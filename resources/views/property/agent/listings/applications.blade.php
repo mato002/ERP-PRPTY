@@ -1,0 +1,148 @@
+@php
+    $applicationCfg = $applicationFields ?? [];
+    $applicationRequired = fn (string $k, bool $d = false) => (bool) (($applicationCfg[$k]['required'] ?? $d) && ($applicationCfg[$k]['enabled'] ?? true));
+    $showApplicationFormByDefault = $errors->hasAny(['applicant_name','applicant_phone','applicant_email','status','property_unit_id','notes']);
+@endphp
+<x-property.workspace
+    title="Applications"
+    :show-search="false"
+    back-route="property.listings.index"
+    :stats="$stats"
+    :columns="$columns"
+    :table-rows="$tableRows"
+    empty-title="No applications"
+>
+    <x-slot name="pageModalsAttributes" x-data="{!! \Illuminate\Support\Js::from(['showApplicationForm' => $showApplicationFormByDefault]) !!}" ></x-slot>
+
+    <x-slot name="actions">
+        <button
+            type="button"
+            class="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+            data-property-modal-open="showApplicationForm" @click="showApplicationForm = true"
+        >
+            <i class="fa-solid fa-file-signature" aria-hidden="true"></i>
+            <span>Add application</span>
+        </button>
+    </x-slot>
+
+    <x-slot name="modals">
+        <x-property.modal
+            show="showApplicationForm"
+            close="showApplicationForm = false"
+            name="application-create"
+            title="New application"
+            max-width="3xl"
+        >
+        <form method="post" action="{{ route('property.listings.applications.store') }}" class="space-y-3">
+            @csrf
+            <h3 class="text-sm font-semibold text-slate-900 dark:text-white">New application</h3>
+            <div class="grid gap-3 sm:grid-cols-2">
+                <div class="sm:col-span-2">
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Applicant name</label>
+                    <input type="text" name="applicant_name" value="{{ old('applicant_name') }}" @required($applicationRequired('applicant_name', true)) class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
+                    @error('applicant_name')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Phone</label>
+                    <input type="text" name="applicant_phone" value="{{ old('applicant_phone') }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
+                    @error('applicant_phone')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Email</label>
+                    <input type="email" name="applicant_email" value="{{ old('applicant_email') }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
+                    @error('applicant_email')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Status</label>
+                    <select name="status" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
+                        @foreach (['received', 'review', 'approved', 'declined', 'withdrawn'] as $st)
+                            <option value="{{ $st }}" @selected(old('status', 'received') === $st)>{{ ucfirst($st) }}</option>
+                        @endforeach
+                    </select>
+                    @error('status')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                </div>
+                <div class="sm:col-span-2">
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Unit (optional)</label>
+                    <x-property.quick-create-select
+                        name="property_unit_id"
+                        :required="$applicationRequired('unit_id', true)"
+                        placeholder="—"
+                        :options="collect($units)->map(fn($u) => ['value' => $u->id, 'label' => $u->property->name.' / '.$u->label, 'selected' => (string) old('property_unit_id') === (string) $u->id])->all()"
+                        :create="\App\Support\Property\PmUnitQuickCreateFields::config(collect($units)->map(fn($u) => ['value' => $u->property_id, 'label' => $u->property->name])->unique('value')->values()->all())"
+                    />
+                    @error('property_unit_id')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                </div>
+                <div class="sm:col-span-2">
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Notes</label>
+                    <textarea name="notes" rows="2" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">{{ old('notes') }}</textarea>
+                    @error('notes')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                </div>
+            </div>
+            <button type="submit" class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">Save application</button>
+        </form>
+        </x-property.modal>
+    </x-slot>
+
+    <x-slot name="toolbar">
+        <form method="get" action="{{ route('property.listings.applications') }}" class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-4 shadow-sm space-y-3 w-full min-w-0">
+            <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+                <div class="lg:col-span-2">
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Search</label>
+                    <input type="text" name="q" value="{{ $filters['q'] ?? '' }}" placeholder="Name, phone, email, notes..." class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Status</label>
+                    <select name="status" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
+                        <option value="">All</option>
+                        @foreach (['received', 'review', 'approved', 'declined', 'withdrawn'] as $st)
+                            <option value="{{ $st }}" @selected(($filters['status'] ?? '') === $st)>{{ ucfirst($st) }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Unit</label>
+                    <select name="unit_id" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
+                        <option value="">All</option>
+                        @foreach ($units as $u)
+                            <option value="{{ $u->id }}" @selected((string) ($filters['unit_id'] ?? '') === (string) $u->id)>{{ $u->property->name }} / {{ $u->label }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">From</label>
+                    <input type="date" name="from" value="{{ $filters['from'] ?? '' }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">To</label>
+                    <input type="date" name="to" value="{{ $filters['to'] ?? '' }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Rows</label>
+                    <select name="per_page" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
+                        @foreach ([10, 20, 50, 100] as $pageSize)
+                            <option value="{{ $pageSize }}" @selected((int) ($filters['per_page'] ?? 100) === $pageSize)>{{ $pageSize }} / page</option>
+                        @endforeach
+                    </select>
+                </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <button type="submit" class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">Apply filters</button>
+                <a href="{{ route('property.listings.applications', absolute: false) }}" class="rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/50">Reset</a>
+                @include('property.agent.partials.table_export_dropdown', ['route' => 'property.listings.applications.export', 'query' => (array) ($filters ?? [])])
+            </div>
+        </form>
+    </x-slot>
+
+    @if (isset($applicationsPager))
+        <x-slot name="footer">
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <p class="text-xs text-slate-500">
+                    Showing {{ $applicationsPager->firstItem() ?? 0 }}-{{ $applicationsPager->lastItem() ?? 0 }} of {{ $applicationsPager->total() }} applications.
+                </p>
+                <div>
+                    {{ $applicationsPager->onEachSide(1)->links() }}
+                </div>
+            </div>
+        </x-slot>
+    @endif
+</x-property.workspace>

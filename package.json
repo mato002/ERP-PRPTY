@@ -1,0 +1,34 @@
+{
+    "$schema": "https://www.schemastore.org/package.json",
+    "private": true,
+    "type": "module",
+    "dependencies": {
+        "@capacitor/android": "^8.3.4",
+        "@capacitor/cli": "^8.3.4",
+        "@capacitor/core": "^8.3.4",
+        "@hotwired/turbo": "^8.0.23",
+        "chart.js": "^4.5.1",
+        "sweetalert2": "^11.26.24"
+    },
+    "scripts": {
+        "build": "vite build",
+        "postbuild": "node scripts/publish-vite-build.mjs",
+        "dev": "vite",
+        "cap:sync": "npx cap sync",
+        "cap:copy": "npx cap copy",
+        "cap:android": "npx cap open android"
+    },
+    "devDependencies": {
+        "@tailwindcss/forms": "^0.5.2",
+        "@tailwindcss/vite": "^4.0.0",
+        "alpinejs": "^3.4.2",
+        "autoprefixer": "^10.4.2",
+        "axios": "^1.11.0",
+        "concurrently": "^9.0.1",
+        "laravel-vite-plugin": "^3.0.0",
+        "postcss": "^8.4.31",
+        "tailwindcss": "^3.1.0",
+        "typescript": "^6.0.3",
+        "vite": "^8.0.0"
+    }
+}
