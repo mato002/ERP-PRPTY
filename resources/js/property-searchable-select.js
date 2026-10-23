@@ -101,6 +101,7 @@ function readOptions(select) {
         label: String(opt.textContent ?? '').trim(),
         search: String(opt.textContent ?? '').trim().toLowerCase(),
         disabled: Boolean(opt.disabled),
+        hidden: Boolean(opt.hidden),
         selected: Boolean(opt.selected),
     }));
 }
@@ -213,9 +214,10 @@ function buildEnhancement(select) {
 
     const renderList = (query = '') => {
         const q = String(query || '').trim().toLowerCase();
+        const visibleOptions = options.filter((opt) => !opt.hidden);
         const filtered = !q
-            ? options
-            : options.filter((opt) => opt.search.includes(q));
+            ? visibleOptions
+            : visibleOptions.filter((opt) => opt.search.includes(q));
 
         list.replaceChildren();
 

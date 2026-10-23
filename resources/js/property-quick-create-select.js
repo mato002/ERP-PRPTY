@@ -33,7 +33,9 @@ function propertyQuickCreateSelect(config) {
         selectId: cfg.selectId || '',
         createMode: cfg.createMode || 'none',
         createEndpoint: cfg.createEndpoint || '',
+        searchEndpoint: cfg.searchEndpoint || '',
         createFields: Array.isArray(cfg.createFields) ? cfg.createFields : [],
+        searchToken: 0,
 
         closeCreateModal() {
             this.open = false;
@@ -95,6 +97,41 @@ function propertyQuickCreateSelect(config) {
                         this.$refs.searchInput?.focus?.();
                     }
                 });
+                if (this.searchEndpoint) {
+                    this.searchRemote();
+                }
+            }
+        },
+
+        async searchRemote() {
+            if (!this.searchEndpoint) return;
+            const token = ++this.searchToken;
+            const url = new URL(this.searchEndpoint, window.location.origin);
+            url.searchParams.set('q', this.query.trim());
+            if (this.selectedValue) url.searchParams.set('selected', this.selectedValue);
+            try {
+                const response = await fetch(url.toString(), {
+                    headers: { Accept: 'application/json' },
+                    credentials: 'same-origin',
+                });
+                if (!response.ok) return;
+                const data = await response.json();
+                if (token !== this.searchToken) return;
+                const items = Array.isArray(data.items) ? data.items : [];
+                const selected = this.options.find((option) => String(option.value) === this.selectedValue);
+                this.options = items.map((item) => ({
+                    value: String(item.value),
+                    label: String(item.label),
+                    search: String(item.search || item.label || ''),
+                    attrs: item.attrs || {},
+                }));
+                if (selected && !this.options.some((option) => String(option.value) === this.selectedValue)) {
+                    this.options.unshift(selected);
+                }
+                this.syncNativeOptions();
+                this.syncHiddenSelectSilent();
+            } catch {
+                return;
             }
         },
 
@@ -125,6 +162,10 @@ function propertyQuickCreateSelect(config) {
 
         pickOption(opt) {
             this.selectedValue = String(opt.value);
+            if (this.searchEndpoint && !this.options.some((option) => String(option.value) === this.selectedValue)) {
+                this.options.unshift(opt);
+            }
+            this.syncNativeOptions();
             this.syncHiddenSelect();
             this.pickerOpen = false;
             this.query = '';
@@ -143,6 +184,26 @@ function propertyQuickCreateSelect(config) {
             sel.dispatchEvent(new Event('change', { bubbles: true }));
         },
 
+        syncNativeOptions() {
+            const select = this.$refs.nativeSelect;
+            if (!(select instanceof HTMLSelectElement)) return;
+            const placeholder = select.options[0]?.textContent || this.placeholder;
+            select.innerHTML = '';
+            const emptyOption = document.createElement('option');
+            emptyOption.value = '';
+            emptyOption.textContent = placeholder;
+            select.appendChild(emptyOption);
+            this.options.forEach((option) => {
+                const element = document.createElement('option');
+                element.value = String(option.value);
+                element.textContent = String(option.label);
+                Object.entries(option.attrs || {}).forEach(([key, value]) => {
+                    element.setAttribute(key, String(value));
+                });
+                select.appendChild(element);
+            });
+        },
+
         /** Set value from external sync (e.g. lease → tenant/unit). Updates visible label. */
         setExternalValue(value, opts = {}) {
             const silent = Boolean(opts.silent);
@@ -153,6 +214,11 @@ function propertyQuickCreateSelect(config) {
                 return;
             }
             this.selectedValue = next;
+            if (this.searchEndpoint && !this.options.some((option) => String(option.value) === next) && next !== '') {
+                this.options.unshift({ value: next, label: `#${next}` });
+                this.syncNativeOptions();
+                this.searchRemote();
+            }
             this.syncHiddenSelectSilent();
             if (!silent) {
                 const sel = this.$refs.nativeSelect;
@@ -187,8 +253,10 @@ function propertyQuickCreateSelect(config) {
                 value: item.id,
                 label,
                 search,
+                attrs: item.attrs || {},
             });
             this.selectedValue = String(item.id);
+            this.syncNativeOptions();
             this.syncHiddenSelect();
         },
 

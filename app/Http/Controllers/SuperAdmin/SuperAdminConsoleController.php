@@ -23,6 +23,7 @@ use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use App\Support\TabularExport;
@@ -464,62 +465,88 @@ class SuperAdminConsoleController extends Controller
     public function storeSubscriptionPackage(Request $request): RedirectResponse
     {
         if (! Schema::hasTable('subscription_packages')) {
-            return back()->withErrors(['error' => 'Subscription packages table is not ready.']);
+            return redirect()->route('superadmin.console.packages')
+                ->withErrors(['error' => 'Subscription packages table is not ready.']);
         }
 
-        $data = $request->validate([
+        $validator = Validator::make($request->all(), [
             'name' => ['required', 'string', 'max:255'],
-            'description' => ['nullable', 'string'],
+            'description' => ['required', 'string'],
             'min_units' => ['required', 'integer', 'min:1'],
-            'max_units' => ['nullable', 'integer', 'min:1'],
+            'unlimited_units' => ['required', 'boolean'],
+            'max_units' => ['exclude_if:unlimited_units,1', 'required', 'integer', 'min:1'],
             'monthly_price_ksh' => ['required', 'numeric', 'min:0'],
-            'annual_price_ksh' => ['nullable', 'numeric', 'min:0'],
-            'is_active' => ['boolean'],
-            'sort_order' => ['integer', 'min:0'],
+            'annual_price_ksh' => ['required', 'numeric', 'min:0'],
+            'is_active' => ['required', 'boolean'],
             'features' => ['nullable', 'array'],
         ]);
+        if ($validator->fails()) {
+            return redirect()->route('superadmin.console.packages')
+                ->withErrors($validator)
+                ->withInput();
+        }
+        $data = $validator->validated();
 
         if (isset($data['max_units']) && $data['max_units'] < $data['min_units']) {
-            return back()->withErrors(['max_units' => 'Maximum units must be greater than or equal to minimum units.']);
+            return redirect()->route('superadmin.console.packages')
+                ->withErrors(['max_units' => 'Maximum units must be greater than or equal to minimum units.'])
+                ->withInput();
         }
 
+        $data['max_units'] = ($data['unlimited_units'] ?? false) ? null : $data['max_units'];
+        unset($data['unlimited_units']);
+        $data['sort_order'] = 0;
         SubscriptionPackage::create($data);
 
-        return back()->with('success', 'Subscription package created successfully.');
+        return redirect()->route('superadmin.console.packages')
+            ->with('success', 'Subscription package created successfully.');
     }
 
     public function updateSubscriptionPackage(Request $request, SubscriptionPackage $package): RedirectResponse
     {
-        $data = $request->validate([
+        $validator = Validator::make($request->all(), [
             'name' => ['required', 'string', 'max:255'],
-            'description' => ['nullable', 'string'],
+            'description' => ['required', 'string'],
             'min_units' => ['required', 'integer', 'min:1'],
-            'max_units' => ['nullable', 'integer', 'min:1'],
+            'unlimited_units' => ['required', 'boolean'],
+            'max_units' => ['exclude_if:unlimited_units,1', 'required', 'integer', 'min:1'],
             'monthly_price_ksh' => ['required', 'numeric', 'min:0'],
-            'annual_price_ksh' => ['nullable', 'numeric', 'min:0'],
-            'is_active' => ['boolean'],
-            'sort_order' => ['integer', 'min:0'],
+            'annual_price_ksh' => ['required', 'numeric', 'min:0'],
+            'is_active' => ['required', 'boolean'],
             'features' => ['nullable', 'array'],
         ]);
+        if ($validator->fails()) {
+            return redirect()->route('superadmin.console.packages', ['edit_package' => $package->id])
+                ->withErrors($validator)
+                ->withInput();
+        }
+        $data = $validator->validated();
 
         if (isset($data['max_units']) && $data['max_units'] < $data['min_units']) {
-            return back()->withErrors(['max_units' => 'Maximum units must be greater than or equal to minimum units.']);
+            return redirect()->route('superadmin.console.packages', ['edit_package' => $package->id])
+                ->withErrors(['max_units' => 'Maximum units must be greater than or equal to minimum units.'])
+                ->withInput();
         }
 
+        $data['max_units'] = ($data['unlimited_units'] ?? false) ? null : $data['max_units'];
+        unset($data['unlimited_units']);
         $package->update($data);
 
-        return back()->with('success', 'Subscription package updated successfully.');
+        return redirect()->route('superadmin.console.packages')
+            ->with('success', 'Subscription package updated successfully.');
     }
 
     public function deleteSubscriptionPackage(SubscriptionPackage $package): RedirectResponse
     {
         if ($package->agentSubscriptions()->exists()) {
-            return back()->withErrors(['error' => 'Cannot delete package with existing subscriptions.']);
+            return redirect()->route('superadmin.console.packages')
+                ->withErrors(['error' => 'Cannot delete package with existing subscriptions.']);
         }
 
         $package->delete();
 
-        return back()->with('success', 'Subscription package deleted successfully.');
+        return redirect()->route('superadmin.console.packages')
+            ->with('success', 'Subscription package deleted successfully.');
     }
 
     public function agentSubscriptions(Request $request)
@@ -667,15 +694,20 @@ class SuperAdminConsoleController extends Controller
     public function bulkSubscriptionPackages(Request $request): RedirectResponse
     {
         if (! Schema::hasTable('subscription_packages')) {
-            return back()->withErrors(['error' => 'Subscription packages table is not ready.']);
+            return redirect()->route('superadmin.console.packages')
+                ->withErrors(['error' => 'Subscription packages table is not ready.']);
         }
 
-        $data = $request->validate([
+        $validator = Validator::make($request->all(), [
             'bulk_action' => ['required', Rule::in(['delete', 'set_active'])],
             'is_active' => ['required_if:bulk_action,set_active', 'nullable', 'boolean'],
             'ids' => ['required', 'array', 'max:200'],
             'ids.*' => ['integer', 'exists:subscription_packages,id'],
         ]);
+        if ($validator->fails()) {
+            return redirect()->route('superadmin.console.packages')->withErrors($validator);
+        }
+        $data = $validator->validated();
 
         $ids = array_values(array_unique(array_map('intval', $data['ids'])));
 
@@ -683,7 +715,8 @@ class SuperAdminConsoleController extends Controller
             $flag = (bool) $data['is_active'];
             $updated = SubscriptionPackage::query()->whereIn('id', $ids)->update(['is_active' => $flag]);
 
-            return back()->with('success', 'Updated '.(int) $updated.' package(s) to '.($flag ? 'active' : 'inactive').'.');
+            return redirect()->route('superadmin.console.packages')
+                ->with('success', 'Updated '.(int) $updated.' package(s) to '.($flag ? 'active' : 'inactive').'.');
         }
 
         $deleted = 0;
@@ -704,7 +737,7 @@ class SuperAdminConsoleController extends Controller
             $msg .= ' Skipped '.$skipped.' in-use package(s).';
         }
 
-        return back()->with('success', $msg);
+        return redirect()->route('superadmin.console.packages')->with('success', $msg);
     }
 
     public function auditTrailExportSelected(Request $request): RedirectResponse|StreamedResponse

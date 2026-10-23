@@ -2961,3 +2961,86 @@ html[data-pwa-context='public'] .from-emerald-500 {
 html[data-pwa-context='public'] .to-emerald-700 {
   --tw-gradient-to: var(--brand-cta-hover) var(--tw-gradient-to-position);
 }
+
+/* White-header palettes keep the global workspace controls legible. */
+html[data-brand-palette='slate-royal-blue'][data-pwa-context='portal'] .property-topbar > .bg-gradient-to-r,
+html[data-brand-palette='clean-light-monochrome'][data-pwa-context='portal'] .property-topbar > .bg-gradient-to-r {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border-bottom: 1px solid var(--brand-navy-border);
+  box-shadow: none;
+}
+
+html[data-brand-palette='slate-royal-blue'] .property-topbar .text-white:not([class*='bg-rose']):not([class*='bg-amber']),
+html[data-brand-palette='slate-royal-blue'] .property-topbar .text-white\/90,
+html[data-brand-palette='slate-royal-blue'] .property-topbar .text-white\/95,
+html[data-brand-palette='slate-royal-blue'] .property-topbar .text-white\/85,
+html[data-brand-palette='slate-royal-blue'] .property-topbar .text-white\/70,
+html[data-brand-palette='slate-royal-blue'] .property-topbar .text-white\/55,
+html[data-brand-palette='clean-light-monochrome'] .property-topbar .text-white:not([class*='bg-rose']):not([class*='bg-amber']),
+html[data-brand-palette='clean-light-monochrome'] .property-topbar .text-white\/90,
+html[data-brand-palette='clean-light-monochrome'] .property-topbar .text-white\/95,
+html[data-brand-palette='clean-light-monochrome'] .property-topbar .text-white\/85,
+html[data-brand-palette='clean-light-monochrome'] .property-topbar .text-white\/70,
+html[data-brand-palette='clean-light-monochrome'] .property-topbar .text-white\/55 {
+  color: #334155 !important;
+}
+
+html[data-brand-palette='slate-royal-blue'] .property-topbar .bg-white\/15,
+html[data-brand-palette='slate-royal-blue'] .property-topbar .bg-white\/20,
+html[data-brand-palette='clean-light-monochrome'] .property-topbar .bg-white\/15,
+html[data-brand-palette='clean-light-monochrome'] .property-topbar .bg-white\/20 {
+  background-color: var(--brand-primary-soft) !important;
+}
+
+html[data-brand-palette='clean-light-monochrome'][data-pwa-context='portal'] .property-sidebar {
+  background-color: #ffffff !important;
+  border-color: #e5e7eb !important;
+  color: #0f172a !important;
+  box-shadow: none !important;
+}
+
+html[data-brand-palette='clean-light-monochrome'] .property-sidebar a,
+html[data-brand-palette='clean-light-monochrome'] .property-sidebar button,
+html[data-brand-palette='clean-light-monochrome'] .property-sidebar span,
+html[data-brand-palette='clean-light-monochrome'] .property-sidebar i {
+  color: #334155;
+}
+
+html[data-brand-palette='clean-light-monochrome'] .property-sidebar [class*=' bg-[#243d3d]'],
+html[data-brand-palette='clean-light-monochrome'] .property-sidebar [class*=' bg-[#406866]'],
+html[data-brand-palette='clean-light-monochrome'] .property-sidebar [class*=' bg-[#2f4f4f]'] {
+  background-color: #f8fafc !important;
+}
+
+html[data-brand-palette='clean-light-monochrome'] .property-sidebar [class*='border-[#406866]'],
+html[data-brand-palette='clean-light-monochrome'] .property-sidebar [class*='border-[#264040]'],
+html[data-brand-palette='clean-light-monochrome'] .property-sidebar [class*='border-[#5a8583]'] {
+  border-color: #e5e7eb !important;
+}
+
+html[data-brand-palette='clean-light-monochrome'] .property-sidebar a:hover,
+html[data-brand-palette='clean-light-monochrome'] .property-sidebar button:hover {
+  background-color: #f1f5f9 !important;
+}
+
+html[data-brand-palette='clean-light-monochrome'] .property-sidebar a[aria-current='page'],
+html[data-brand-palette='clean-light-monochrome'] .property-sidebar [data-section-active] > .property-section-toggle {
+  background-color: #f1f5f9 !important;
+  border-left: 4px solid var(--brand-primary) !important;
+  color: var(--brand-primary) !important;
+}
+
+html[data-brand-palette='clean-light-monochrome'] .property-sidebar a[aria-current='page'] span,
+html[data-brand-palette='clean-light-monochrome'] .property-sidebar a[aria-current='page'] i {
+  color: var(--brand-primary) !important;
+}
+
+html[data-brand-palette='passion-homes'] .property-sidebar .property-sidebar-brand,
+html[data-brand-palette='passion-homes'] .property-sidebar .property-sidebar-brand span,
+html[data-brand-palette='passion-homes'] .property-sidebar .property-sidebar-brand i,
+html[data-brand-palette='clean-light-monochrome'] .property-sidebar .property-sidebar-brand,
+html[data-brand-palette='clean-light-monochrome'] .property-sidebar .property-sidebar-brand span,
+html[data-brand-palette='clean-light-monochrome'] .property-sidebar .property-sidebar-brand i {
+  color: #ffffff !important;
+}

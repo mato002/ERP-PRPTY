@@ -185,20 +185,21 @@ class PropertyPortfolioController extends Controller
         }
         $q->orderBy($sort, $dir)->orderBy('name');
 
-        $perPage = \App\Support\ListPageSize::resolve($request->query('per_page'), 30);
+        $perPage = min(50, \App\Support\ListPageSize::resolve($request->query('per_page'), 30));
         $portfolio = $q->paginate($perPage)->withQueryString();
+
+        $unitStats = PropertyUnit::query()
+            ->when(! $includeArchived, fn ($uq) => $uq->whereIn('property_id', Property::query()->operational()->select('id')))
+            ->selectRaw('COUNT(*) as total_units')
+            ->selectRaw('COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) as occupied_units', [PropertyUnit::STATUS_OCCUPIED])
+            ->selectRaw('COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) as vacant_units', [PropertyUnit::STATUS_VACANT])
+            ->first();
 
         $stats = [
             ['label' => 'Properties', 'value' => (string) $portfolio->total(), 'hint' => $includeArchived ? 'Including archived' : 'Active portfolio'],
-            ['label' => 'Total units', 'value' => (string) PropertyUnit::query()
-                ->when(! $includeArchived, fn ($uq) => $uq->whereIn('property_id', Property::query()->operational()->select('id')))
-                ->count(), 'hint' => 'Across portfolio'],
-            ['label' => 'Occupied', 'value' => (string) PropertyUnit::query()
-                ->when(! $includeArchived, fn ($uq) => $uq->whereIn('property_id', Property::query()->operational()->select('id')))
-                ->where('status', PropertyUnit::STATUS_OCCUPIED)->count(), 'hint' => 'Units'],
-            ['label' => 'Vacant', 'value' => (string) PropertyUnit::query()
-                ->when(! $includeArchived, fn ($uq) => $uq->whereIn('property_id', Property::query()->operational()->select('id')))
-                ->where('status', PropertyUnit::STATUS_VACANT)->count(), 'hint' => 'Units'],
+            ['label' => 'Total units', 'value' => (string) (int) ($unitStats->total_units ?? 0), 'hint' => 'Across portfolio'],
+            ['label' => 'Occupied', 'value' => (string) (int) ($unitStats->occupied_units ?? 0), 'hint' => 'Units'],
+            ['label' => 'Vacant', 'value' => (string) (int) ($unitStats->vacant_units ?? 0), 'hint' => 'Units'],
         ];
 
         $propertyChargeTemplatesByPropertyId = $this->allPropertyChargeTemplates();
@@ -3711,26 +3712,35 @@ class PropertyPortfolioController extends Controller
         }
         $query->orderBy($sort, $dir)->orderBy('label');
 
-        $statusCounts = (clone $query)
+        $unitStats = (clone $query)
             ->setEagerLoads([])
             ->reorder()
             ->toBase()
-            ->selectRaw('status, COUNT(*) as c')
-            ->groupBy('status')
-            ->pluck('c', 'status');
-        $avgRent = (float) ((clone $query)->setEagerLoads([])->reorder()->avg('rent_amount') ?? 0);
+            ->selectRaw('COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) as occupied_count', [PropertyUnit::STATUS_OCCUPIED])
+            ->selectRaw('COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) as vacant_count', [PropertyUnit::STATUS_VACANT])
+            ->selectRaw('COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) as notice_count', [PropertyUnit::STATUS_NOTICE])
+            ->selectRaw('COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) as owner_occupied_count', [PropertyUnit::STATUS_OWNER_OCCUPIED])
+            ->selectRaw('COALESCE(AVG(rent_amount), 0) as avg_rent')
+            ->first();
 
-        $perPage = \App\Support\ListPageSize::resolve($request->input('per_page'), 30);
+        $perPage = min(50, \App\Support\ListPageSize::resolve($request->input('per_page'), 30));
         $units = $query->paginate($perPage)->withQueryString();
         $unitCollection = $units->getCollection();
+        $propertyOptions = $this->operationalPropertiesQuery($includeArchived)
+            ->withCount('units')
+            ->orderBy('name')
+            ->get(['id', 'name']);
+        $propertiesWithoutUnits = $propertyOptions
+            ->filter(fn (Property $property): bool => (int) $property->units_count === 0)
+            ->values();
 
         $stats = [
             ['label' => 'Units', 'value' => (string) $units->total(), 'hint' => 'Matching filters'],
-            ['label' => 'Occupied', 'value' => (string) (int) ($statusCounts[PropertyUnit::STATUS_OCCUPIED] ?? 0), 'hint' => 'All matching'],
-            ['label' => 'Vacant', 'value' => (string) (int) ($statusCounts[PropertyUnit::STATUS_VACANT] ?? 0), 'hint' => 'All matching'],
-            ['label' => 'Notice', 'value' => (string) (int) ($statusCounts[PropertyUnit::STATUS_NOTICE] ?? 0), 'hint' => 'All matching'],
-            ['label' => 'Owner occupied', 'value' => (string) (int) ($statusCounts[PropertyUnit::STATUS_OWNER_OCCUPIED] ?? 0), 'hint' => 'All matching'],
-            ['label' => 'Listed rent (avg)', 'value' => PropertyMoney::kes($avgRent), 'hint' => 'All matching'],
+            ['label' => 'Occupied', 'value' => (string) (int) ($unitStats->occupied_count ?? 0), 'hint' => 'All matching'],
+            ['label' => 'Vacant', 'value' => (string) (int) ($unitStats->vacant_count ?? 0), 'hint' => 'All matching'],
+            ['label' => 'Notice', 'value' => (string) (int) ($unitStats->notice_count ?? 0), 'hint' => 'All matching'],
+            ['label' => 'Owner occupied', 'value' => (string) (int) ($unitStats->owner_occupied_count ?? 0), 'hint' => 'All matching'],
+            ['label' => 'Listed rent (avg)', 'value' => PropertyMoney::kes((float) ($unitStats->avg_rent ?? 0)), 'hint' => 'All matching'],
         ];
 
         $rows = [];
@@ -3763,11 +3773,8 @@ class PropertyPortfolioController extends Controller
             'unitFields' => $this->unitFieldConfig(),
             'paginator' => $units,
             'perPage' => $perPage,
-            'properties' => $this->operationalPropertiesQuery($includeArchived)
-                ->whereDoesntHave('units')
-                ->orderBy('name')
-                ->get(),
-            'allProperties' => $this->operationalPropertiesQuery($includeArchived)->orderBy('name')->get(['id', 'name']),
+            'properties' => $propertiesWithoutUnits,
+            'allProperties' => $propertyOptions,
             'unitTypes' => $this->propertyUnitTypeOptions(),
             'bedroomOptionsByType' => $this->propertyBedroomOptionsByType(),
             'filters' => array_merge($filters, ['include_archived' => $includeArchived ? '1' : '0']),

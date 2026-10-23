@@ -93,6 +93,7 @@
                         placeholder="—"
                         :searchable="true"
                         searchPlaceholder="Search name, phone, or email…"
+                        :search-endpoint="$leaseOptionsUrl ?? null"
                         :options="$leaseSelectOptions"
                         :create="['mode' => 'none']"
                     />
@@ -104,8 +105,11 @@
                         selectId="invoice-unit"
                         name="property_unit_id"
                         :required="true"
-                        :options="collect($units)->map(fn($u) => ['value' => $u->id, 'label' => (($u->property?->name ?? 'Unknown property').' / '.$u->label), 'selected' => (string) old('property_unit_id') === (string) $u->id, 'attrs' => ['data-rent' => (string) ($u->rent_amount ?? 0), 'data-unit-label' => $u->label]])->all()"
-                        :create="\App\Support\Property\PmUnitQuickCreateFields::config(collect($units)->map(fn($u) => ['value' => $u->property_id, 'label' => ($u->property?->name ?? 'Unknown property')])->unique('value')->values()->all())"
+                        :searchable="true"
+                        searchPlaceholder="Search property or unit…"
+                        :search-endpoint="$unitOptionsUrl ?? null"
+                        :options="collect($invoiceFormUnits ?? [])->map(fn($u) => ['value' => $u->id, 'label' => (($u->property?->name ?? 'Unknown property').' / '.$u->label), 'selected' => (string) old('property_unit_id') === (string) $u->id, 'attrs' => ['data-rent' => (string) ($u->rent_amount ?? 0), 'data-unit-label' => $u->label]])->all()"
+                        :create="\App\Support\Property\PmUnitQuickCreateFields::config(collect($properties)->map(fn($p) => ['value' => $p->id, 'label' => $p->name])->all())"
                     />
                     @error('property_unit_id')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                 </div>
@@ -117,6 +121,7 @@
                         :required="true"
                         :searchable="true"
                         searchPlaceholder="Search name, phone, or email…"
+                        :search-endpoint="$tenantOptionsUrl ?? null"
                         :options="\App\Support\Property\PmTenantSelectOptions::fromCollection($tenants, old('pm_tenant_id'))"
                         :create="\App\Support\Property\PmTenantQuickCreateFields::quickCreateConfig()"
                     />

@@ -10,7 +10,8 @@
     @if (! $tablesReady)
         <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-amber-800">`pm_portal_actions` table is not available yet.</div>
     @else
-        <form method="get" data-sa-auto-filter class="mb-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+        <div class="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end">
+        <form method="get" data-sa-auto-filter class="min-w-0 flex-1 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
             <input
                 type="text"
                 name="q"
@@ -35,10 +36,7 @@
                 <a href="{{ route('superadmin.audit_trail') }}" class="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Reset</a>
             </div>
         </form>
-        <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2">
-            <a href="{{ route('superadmin.audit_trail', array_merge(request()->query(), ['export' => 'csv'])) }}" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50">CSV</a>
-            <a href="{{ route('superadmin.audit_trail', array_merge(request()->query(), ['export' => 'xls'])) }}" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50">Excel</a>
-            <a href="{{ route('superadmin.audit_trail', array_merge(request()->query(), ['export' => 'pdf'])) }}" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50">PDF</a>
+        <x-superadmin.export-dropdown route-name="superadmin.audit_trail" />
         </div>
 
         <form id="audit-export-form" method="post" action="{{ route('superadmin.audit_trail.export_selected') }}" class="mb-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">

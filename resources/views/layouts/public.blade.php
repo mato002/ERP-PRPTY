@@ -114,7 +114,9 @@
     <x-public.header :company-name="$companyName" :company-logo-url="$companyLogoUrl" />
 
     <main class="min-h-screen pt-14 sm:pt-16 public-mobile-safe-bottom">
-        {{ $slot }}
+        <turbo-frame id="public-main" data-turbo-action="advance">
+            {{ $slot }}
+        </turbo-frame>
     </main>
 
     @if ($whatsAppDigits !== '' || $phoneHref !== '')

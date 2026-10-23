@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ProfileUpdateRequest;
+use App\Models\AgentSubscription;
+use App\Models\AgentSubscriptionCheckout;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -44,9 +46,40 @@ class ProfileController extends Controller
                 });
         }
 
-        $activeSystem = (string) $request->session()->get('active_system', 'loan');
-        if (! in_array($activeSystem, ['loan', 'property'], true)) {
-            $activeSystem = 'loan';
+        $activeSystem = 'property';
+        $currentSubscription = null;
+        $subscriptionCheckout = null;
+        $latestCheckout = null;
+
+        if (($user->property_portal_role ?? null) === 'agent' && Schema::hasTable('agent_subscriptions')) {
+            $currentSubscription = AgentSubscription::query()
+                ->with('subscriptionPackage')
+                ->active()
+                ->forUser($user->id)
+                ->orderByDesc('ends_at')
+                ->first();
+
+            $currentSubscription ??= AgentSubscription::query()
+                ->with('subscriptionPackage')
+                ->forUser($user->id)
+                ->orderByDesc('starts_at')
+                ->orderByDesc('id')
+                ->first();
+
+            if (Schema::hasTable('agent_subscription_checkouts')) {
+                $latestCheckout = AgentSubscriptionCheckout::query()
+                    ->with('package')
+                    ->where('user_id', $user->id)
+                    ->latest('id')
+                    ->first();
+
+                if ($currentSubscription && filled($currentSubscription->payment_reference)) {
+                    $subscriptionCheckout = AgentSubscriptionCheckout::query()
+                        ->where('user_id', $user->id)
+                        ->where('paystack_reference', $currentSubscription->payment_reference)
+                        ->first();
+                }
+            }
         }
 
         return view('profile.edit', [
@@ -54,6 +87,9 @@ class ProfileController extends Controller
             'activeSystem' => $activeSystem,
             'roleLabel' => $this->resolveRoleLabel($user, $activeSystem),
             'activeDevices' => $activeDevices,
+            'currentSubscription' => $currentSubscription,
+            'subscriptionCheckout' => $subscriptionCheckout,
+            'latestCheckout' => $latestCheckout,
         ]);
     }
 

@@ -2,9 +2,14 @@
 @extends('layouts.superadmin', ['title' => $title])
 
 @section('content')
-    <div class="mb-6">
-        <h1 class="text-2xl font-black tracking-tight text-slate-900">Subscription Packages</h1>
-        <p class="mt-1 text-sm text-slate-600">Manage subscription packages for agents based on unit capacity.</p>
+    <div class="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+            <h1 class="text-2xl font-black tracking-tight text-slate-900">Subscription Packages</h1>
+            <p class="mt-1 text-sm text-slate-600">Manage subscription packages for agents based on unit capacity.</p>
+        </div>
+        @if ($tablesReady)
+            <button type="button" @click="$dispatch('open-package-modal')" class="shrink-0 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-indigo-700">Add package</button>
+        @endif
     </div>
 
     @if (!$tablesReady)
@@ -20,8 +25,7 @@
             <p class="text-amber-700">The subscription packages database tables have not been created yet. Please run the database migrations first.</p>
         </div>
     @else
-        <div x-data="{ packageModalOpen: false }" @keydown.escape.window="packageModalOpen = false" class="mb-6 flex justify-end">
-            <button type="button" @click="packageModalOpen = true" class="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-indigo-700">Add package</button>
+        <div x-data="{ packageModalOpen: @js($errors->any() && !request()->filled('edit_package')), editingPackageId: @js($errors->any() ? (int) request('edit_package', 0) : 0) }" @keydown.escape.window="packageModalOpen = false; editingPackageId = 0" @open-package-modal.window="packageModalOpen = true">
             <div x-show="packageModalOpen" x-cloak class="fixed inset-0 z-[7000] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="package-modal-title">
                 <button type="button" class="absolute inset-0 bg-slate-950/60" aria-label="Close dialog" @click="packageModalOpen = false"></button>
                 <div class="relative max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
@@ -34,39 +38,46 @@
                     </div>
                     <form action="{{ route('superadmin.console.packages.store') }}" method="POST" class="space-y-4">
                 @csrf
+                @if ($errors->any())
+                    <div class="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700" role="alert">
+                        {{ $errors->first() }}
+                    </div>
+                @endif
                 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                     <div>
-                        <label class="block text-sm font-medium text-slate-700 mb-1">Package Name</label>
-                        <input type="text" name="name" required class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <label class="block text-sm font-medium text-slate-700 mb-1">Package Name <span class="text-rose-600">*</span></label>
+                        <input type="text" name="name" value="{{ old('name') }}" required class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
                     </div>
                     <div>
-                        <label class="block text-sm font-medium text-slate-700 mb-1">Min Units</label>
-                        <input type="number" name="min_units" required min="1" class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <label class="block text-sm font-medium text-slate-700 mb-1">Min Units <span class="text-rose-600">*</span></label>
+                        <input type="number" name="min_units" value="{{ old('min_units') }}" required min="1" class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                    <div x-data="{ packageUnlimited: @js((bool) old('unlimited_units', false)) }">
+                        <label class="block text-sm font-medium text-slate-700 mb-1">Max Units <span x-show="!packageUnlimited" class="text-rose-600">*</span></label>
+                        <input type="number" name="max_units" value="{{ old('max_units') }}" :required="!packageUnlimited" :disabled="packageUnlimited" min="1" class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:bg-slate-100 disabled:text-slate-500">
+                        <div class="mt-2 flex items-center gap-2">
+                            <input type="hidden" name="unlimited_units" value="0" :disabled="packageUnlimited">
+                            <input type="checkbox" name="unlimited_units" value="1" x-model="packageUnlimited" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                            <span class="text-sm text-slate-600">Unlimited capacity</span>
+                        </div>
                     </div>
                     <div>
-                        <label class="block text-sm font-medium text-slate-700 mb-1">Max Units (optional)</label>
-                        <input type="number" name="max_units" min="1" class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <label class="block text-sm font-medium text-slate-700 mb-1">Monthly Price (KSH) <span class="text-rose-600">*</span></label>
+                        <input type="number" name="monthly_price_ksh" value="{{ old('monthly_price_ksh') }}" required min="0" step="0.01" class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
                     </div>
                     <div>
-                        <label class="block text-sm font-medium text-slate-700 mb-1">Monthly Price (KSH)</label>
-                        <input type="number" name="monthly_price_ksh" required min="0" step="0.01" class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                    </div>
-                    <div>
-                        <label class="block text-sm font-medium text-slate-700 mb-1">Annual Price (KSH)</label>
-                        <input type="number" name="annual_price_ksh" min="0" step="0.01" class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                    </div>
-                    <div>
-                        <label class="block text-sm font-medium text-slate-700 mb-1">Sort Order</label>
-                        <input type="number" name="sort_order" min="0" class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <label class="block text-sm font-medium text-slate-700 mb-1">Annual Price (KSH) <span class="text-rose-600">*</span></label>
+                        <input type="number" name="annual_price_ksh" value="{{ old('annual_price_ksh') }}" required min="0" step="0.01" class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
                     </div>
                 </div>
                 <div>
-                    <label class="block text-sm font-medium text-slate-700 mb-1">Description</label>
-                    <textarea name="description" rows="3" class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Description <span class="text-rose-600">*</span></label>
+                    <textarea name="description" required rows="3" class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">{{ old('description') }}</textarea>
                 </div>
                 <div class="flex items-center gap-4">
                     <label class="flex items-center gap-2">
-                        <input type="checkbox" name="is_active" checked class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                        <input type="hidden" name="is_active" value="0">
+                        <input type="checkbox" name="is_active" value="1" checked class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
                         <span class="text-sm text-slate-700">Active</span>
                     </label>
                     <button type="submit" class="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors">
@@ -76,11 +87,10 @@
             </form>
                 </div>
             </div>
-        </div>
 
         {{-- Packages List --}}
         <div class="rounded-2xl bg-white shadow-sm">
-            <div class="p-6 border-b border-slate-200">
+            <div class="px-6 py-4 border-b border-slate-200">
                 <h2 class="text-lg font-bold tracking-tight text-slate-900">Current Packages</h2>
             </div>
             @if ($packages->isEmpty())
@@ -92,10 +102,10 @@
                     <p class="mt-1 text-sm text-slate-500">Get started by creating your first subscription package.</p>
                 </div>
             @else
-                <form id="packages-bulk-form" method="post" action="{{ route('superadmin.console.packages.bulk') }}" class="border-b border-slate-200 bg-slate-50/60 px-6 py-4">
+                <form id="packages-bulk-form" method="post" action="{{ route('superadmin.console.packages.bulk') }}" class="border-b border-slate-200 bg-slate-50/60 px-4 py-3">
                     @csrf
                     <div id="packages-bulk-ids"></div>
-                    <p class="text-xs font-semibold text-slate-600 mb-3">Bulk actions — selected rows on this page</p>
+                    <p class="mb-2 text-xs font-semibold text-slate-600">Bulk actions — selected rows on this page</p>
                     <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
                         <div>
                             <label for="packages-bulk-action" class="block text-xs font-medium text-slate-600">Action</label>
@@ -167,6 +177,7 @@
                                         @endif
                                     </td>
                                     <td class="px-6 py-4 text-sm">
+                                        <button type="button" @click="editingPackageId = {{ $package->id }}" class="mr-3 text-indigo-600 hover:text-indigo-900">Edit</button>
                                         <form action="{{ route('superadmin.console.packages.delete', $package) }}" method="POST" class="inline" data-swal-confirm="Are you sure you want to delete this package?">
                                             @csrf
                                             @method('DELETE')
@@ -268,6 +279,68 @@
                     })();
                 </script>
             @endif
+        </div>
+        @foreach ($packages as $package)
+            @php($editOld = (int) request('edit_package', 0) === (int) $package->id && $errors->any() ? session()->getOldInput() : [])
+            <div x-data="{ packageUnlimited: @js((bool) ($editOld['unlimited_units'] ?? ($package->max_units === null))) }" x-show="editingPackageId === {{ $package->id }}" x-cloak class="fixed inset-0 z-[7000] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="edit-package-title-{{ $package->id }}">
+                <button type="button" class="absolute inset-0 bg-slate-950/60" aria-label="Close dialog" @click="editingPackageId = 0"></button>
+                <div class="relative max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
+                    <div class="mb-5 flex items-start justify-between gap-4">
+                        <div>
+                            <h2 id="edit-package-title-{{ $package->id }}" class="text-lg font-bold tracking-tight text-slate-900">Edit {{ $package->name }}</h2>
+                            <p class="mt-1 text-sm text-slate-500">Update unit limits and subscription prices.</p>
+                        </div>
+                        <button type="button" @click="editingPackageId = 0" class="rounded-lg px-3 py-2 text-slate-500 hover:bg-slate-100" aria-label="Close">✕</button>
+                    </div>
+                    <form action="{{ route('superadmin.console.packages.update', $package) }}" method="POST" class="space-y-4">
+                        @csrf
+                        @method('PATCH')
+                        <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+                            <div>
+                                <label class="mb-1 block text-sm font-medium text-slate-700">Package Name *</label>
+                                <input type="text" name="name" value="{{ $editOld['name'] ?? $package->name }}" required class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            </div>
+                            <div>
+                                <label class="mb-1 block text-sm font-medium text-slate-700">Min Units *</label>
+                                <input type="number" name="min_units" value="{{ $editOld['min_units'] ?? $package->min_units }}" required min="1" class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            </div>
+                            <div>
+                                <label class="mb-1 block text-sm font-medium text-slate-700">Max Units <span x-show="!packageUnlimited">*</span></label>
+                                <input type="number" name="max_units" value="{{ $editOld['max_units'] ?? $package->max_units }}" :required="!packageUnlimited" :disabled="packageUnlimited" min="1" class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:bg-slate-100">
+                                <div class="mt-2 flex items-center gap-2">
+                                    <input type="hidden" name="unlimited_units" value="0" :disabled="packageUnlimited">
+                                    <input type="checkbox" name="unlimited_units" value="1" x-model="packageUnlimited" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                                    <span class="text-sm text-slate-600">Unlimited capacity</span>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="mb-1 block text-sm font-medium text-slate-700">Monthly Price (KSH) *</label>
+                                <input type="number" name="monthly_price_ksh" value="{{ $editOld['monthly_price_ksh'] ?? $package->monthly_price_ksh }}" required min="0" step="0.01" class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            </div>
+                            <div>
+                                <label class="mb-1 block text-sm font-medium text-slate-700">Annual Price (KSH) *</label>
+                                <input type="number" name="annual_price_ksh" value="{{ $editOld['annual_price_ksh'] ?? $package->annual_price_ksh }}" required min="0" step="0.01" class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-sm font-medium text-slate-700">Description *</label>
+                            <textarea name="description" required rows="3" class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">{{ $editOld['description'] ?? $package->description }}</textarea>
+                        </div>
+                        <div class="flex items-center justify-between gap-4">
+                            <label class="flex items-center gap-2 text-sm text-slate-700">
+                                <input type="hidden" name="is_active" value="0">
+                                <input type="checkbox" name="is_active" value="1" @checked((bool) ($editOld['is_active'] ?? $package->is_active)) class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                                Active
+                            </label>
+                            <div class="flex gap-3">
+                                <button type="button" @click="editingPackageId = 0" class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700">Cancel</button>
+                                <button type="submit" class="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-bold text-white hover:bg-indigo-700">Save changes</button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        @endforeach
         </div>
     @endif
 @endsection

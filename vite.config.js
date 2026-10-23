@@ -20,6 +20,7 @@ export default defineConfig(({ mode }) => {
                     'resources/js/statement-reversal-confirm.js',
                 ],
                 refresh: true,
+                hotFile: 'storage/framework/vite.hot',
             }),
         ],
         server: {

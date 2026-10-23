@@ -774,51 +774,42 @@ class RevenueController extends Controller
         $summaryInvoiceCount = (int) ($summaryRow->invoice_count ?? 0);
         $summaryTenantCount = (int) ($summaryRow->tenant_count ?? 0);
         $summaryCollectedOnOpen = (float) ($summaryRow->total_collected ?? 0);
-        $overduePct = $summaryTotal > 0 ? round(($summaryOverdue / $summaryTotal) * 100) : 0;
         $avgPerTenant = $summaryTenantCount > 0 ? $summaryTotal / $summaryTenantCount : 0.0;
 
         $statsPrimary = [
             [
                 'label' => 'Total tenant arrears',
                 'value' => PropertyMoney::kes($summaryTotal),
-                'hint' => $dueRangeLabel.' · same balance as the tenant directory',
                 'emphasis' => true,
             ],
             [
                 'label' => 'Total overdue',
                 'value' => PropertyMoney::kes($summaryOverdue),
-                'hint' => $overduePct.'% of arrears · past due date',
                 'emphasis' => true,
             ],
             [
                 'label' => 'Not yet due',
                 'value' => PropertyMoney::kes($summaryBuckets['not_due']),
-                'hint' => 'Unpaid but due date still ahead',
             ],
             [
                 'label' => 'Partially paid (open)',
                 'value' => PropertyMoney::kes($summaryCollectedOnOpen),
-                'hint' => 'Already collected on unpaid invoices',
             ],
             [
                 'label' => 'Tenants with arrears',
                 'value' => (string) $summaryTenantCount,
-                'hint' => 'Distinct tenants · '.$dueRangeLabel,
             ],
             [
                 'label' => 'Tenants overdue',
                 'value' => (string) $overdueTenantCount,
-                'hint' => 'At least one invoice past due',
             ],
             [
                 'label' => 'Unpaid invoices',
                 'value' => (string) $summaryInvoiceCount,
-                'hint' => $dueRangeLabel,
             ],
             [
                 'label' => 'Avg per tenant',
                 'value' => PropertyMoney::kes($avgPerTenant),
-                'hint' => 'Mean open balance',
             ],
         ];
 
@@ -826,22 +817,18 @@ class RevenueController extends Controller
             [
                 'label' => '0–30 days overdue',
                 'value' => PropertyMoney::kes($summaryBuckets['0_30']),
-                'hint' => 'Recent overdue',
             ],
             [
                 'label' => '31–60 days',
                 'value' => PropertyMoney::kes($summaryBuckets['31_60']),
-                'hint' => 'Follow-up',
             ],
             [
                 'label' => '61–90 days',
                 'value' => PropertyMoney::kes($summaryBuckets['61_90']),
-                'hint' => 'Escalate',
             ],
             [
                 'label' => '90+ days',
                 'value' => PropertyMoney::kes($summaryBuckets['over_90']),
-                'hint' => 'Final notice',
             ],
         ];
 
@@ -849,7 +836,6 @@ class RevenueController extends Controller
             [
                 'label' => 'Rows in table',
                 'value' => (string) $total,
-                'hint' => 'After search / aging / workflow filters',
             ],
         ];
 
@@ -1719,6 +1705,42 @@ class RevenueController extends Controller
 
     public function storePenaltyRule(Request $request): RedirectResponse
     {
+        $data = $this->validatedPenaltyRuleData($request);
+
+        $rule = PmPenaltyRule::query()->create([
+            ...$data,
+            'is_active' => $request->boolean('is_active', true),
+        ]);
+
+        $warnings = app(PenaltyEngineService::class)->ruleOperatorWarnings($rule);
+        $message = __('Penalty rule saved.');
+        if ($warnings !== []) {
+            $message .= ' Warning: '.implode(' ', $warnings);
+        }
+
+        return back()->with('success', $message);
+    }
+
+    public function updatePenaltyRule(Request $request, PmPenaltyRule $penalty_rule): RedirectResponse
+    {
+        $data = $this->validatedPenaltyRuleData($request);
+        $penalty_rule->update([
+            ...$data,
+            'is_active' => $request->boolean('is_active', true),
+        ]);
+
+        $warnings = app(PenaltyEngineService::class)->ruleOperatorWarnings($penalty_rule->refresh());
+        $message = __('Penalty rule updated.');
+        if ($warnings !== []) {
+            $message .= ' Warning: '.implode(' ', $warnings);
+        }
+
+        return back()->with('success', $message);
+    }
+
+    /** @return array<string, mixed> */
+    private function validatedPenaltyRuleData(Request $request): array
+    {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:128'],
             'scope' => ['required', 'in:global'],
@@ -1739,23 +1761,14 @@ class RevenueController extends Controller
         if (! empty($data['unit_id'])) {
             $unit = PropertyUnit::query()->findOrFail($data['unit_id']);
             if (! empty($data['property_id']) && (int) $data['property_id'] !== (int) $unit->property_id) {
-                return back()->withErrors(['unit_id' => 'The selected unit does not belong to the selected property.'])->withInput();
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'unit_id' => 'The selected unit does not belong to the selected property.',
+                ]);
             }
             $data['property_id'] = (int) $unit->property_id;
         }
 
-        $rule = PmPenaltyRule::query()->create([
-            ...$data,
-            'is_active' => $request->boolean('is_active', true),
-        ]);
-
-        $warnings = app(PenaltyEngineService::class)->ruleOperatorWarnings($rule);
-        $message = __('Penalty rule saved.');
-        if ($warnings !== []) {
-            $message .= ' Warning: '.implode(' ', $warnings);
-        }
-
-        return back()->with('success', $message);
+        return $data;
     }
 
     public function destroyPenaltyRule(PmPenaltyRule $penalty_rule): RedirectResponse

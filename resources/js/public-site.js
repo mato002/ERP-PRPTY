@@ -1,9 +1,95 @@
 import './swal-init';
+import * as Turbo from '@hotwired/turbo';
 import Alpine from 'alpinejs';
+
+Turbo.start();
+
+function targetPublicNavigation() {
+    document.querySelectorAll('.site-header a[href], .site-footer a[href], header a[href], footer a[href]').forEach((link) => {
+        if (link.target || link.hasAttribute('download') || link.dataset.turbo === 'false') return;
+
+        let url;
+        try { url = new URL(link.href, window.location.href); } catch { return; }
+        if (url.origin !== window.location.origin || url.hash && url.pathname === window.location.pathname) return;
+
+        const leavesMarketingSite = /(?:^|\/)(?:login|agent-signup|signup|checkout)\/?$/.test(url.pathname);
+        link.dataset.turboFrame = leavesMarketingSite ? '_top' : 'public-main';
+    });
+}
+
+document.addEventListener('turbo:load', targetPublicNavigation);
+document.addEventListener('turbo:frame-load', targetPublicNavigation);
+document.addEventListener('DOMContentLoaded', targetPublicNavigation, { once: true });
+
+function initializePlatformPage() {
+    const menuButton = document.getElementById('menu-toggle');
+    const menu = document.getElementById('main-nav');
+    if (menuButton && menu && menuButton.dataset.turboReady !== 'true') {
+        menuButton.dataset.turboReady = 'true';
+        menuButton.addEventListener('click', () => {
+            const open = menu.classList.toggle('is-open');
+            menuButton.setAttribute('aria-expanded', String(open));
+        });
+    }
+
+    const revealItems = document.querySelectorAll('.reveal:not(.is-visible)');
+    if ('IntersectionObserver' in window) {
+        const observer = new IntersectionObserver((entries) => entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+                entry.target.classList.add('is-visible');
+                observer.unobserve(entry.target);
+            }
+        }), { threshold: 0.12 });
+        revealItems.forEach((item) => observer.observe(item));
+    } else revealItems.forEach((item) => item.classList.add('is-visible'));
+
+    if (window.__platformHeroInterval) window.clearInterval(window.__platformHeroInterval);
+    const slides = [...document.querySelectorAll('.hero-slide')];
+    const dots = [...document.querySelectorAll('.slide-dot')];
+    if (slides.length < 2) return;
+
+    let current = Math.max(0, slides.findIndex((slide) => slide.classList.contains('is-active')));
+    const show = (index) => {
+        current = (index + slides.length) % slides.length;
+        slides.forEach((slide, i) => slide.classList.toggle('is-active', i === current));
+        dots.forEach((dot, i) => {
+            dot.classList.toggle('is-active', i === current);
+            dot.setAttribute('aria-current', i === current ? 'true' : 'false');
+        });
+        const title = document.querySelector('[data-hero-title]');
+        const caption = document.querySelector('[data-hero-caption]');
+        const count = document.querySelector('[data-hero-count]');
+        if (title) title.textContent = slides[current].dataset.title;
+        if (caption) caption.textContent = slides[current].dataset.caption;
+        if (count) count.textContent = `0${current + 1} / 0${slides.length}`;
+    };
+    dots.forEach((dot, i) => {
+        if (dot.dataset.turboReady === 'true') return;
+        dot.dataset.turboReady = 'true';
+        dot.addEventListener('click', () => show(i));
+    });
+    const nextButton = document.querySelector('[data-slide-next]');
+    const previousButton = document.querySelector('[data-slide-prev]');
+    if (nextButton && nextButton.dataset.turboReady !== 'true') {
+        nextButton.dataset.turboReady = 'true';
+        nextButton.addEventListener('click', () => show(current + 1));
+    }
+    if (previousButton && previousButton.dataset.turboReady !== 'true') {
+        previousButton.dataset.turboReady = 'true';
+        previousButton.addEventListener('click', () => show(current - 1));
+    }
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        window.__platformHeroInterval = window.setInterval(() => show(current + 1), 6500);
+    }
+}
+
+document.addEventListener('turbo:load', initializePlatformPage);
+document.addEventListener('turbo:frame-load', initializePlatformPage);
+document.addEventListener('DOMContentLoaded', initializePlatformPage, { once: true });
 
 /**
  * Lightweight public-site interactivity — loaded only on marketing pages.
- * Keeps portal modules (Turbo, dashboards) off the public site.
+ * Rehydrates public page interactions after Turbo frame navigation.
  */
 document.addEventListener('alpine:init', () => {
     const loadSavedIds = () => {

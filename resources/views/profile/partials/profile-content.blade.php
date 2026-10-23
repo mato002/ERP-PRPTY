@@ -21,6 +21,74 @@
             </div>
         </div>
 
+        @if (($activeSystem ?? null) === 'property' && ($user->property_portal_role ?? null) === 'agent')
+            @php
+                $subscriptionIsCurrent = $currentSubscription && $currentSubscription->isActive();
+                $subscriptionCheckoutUrl = $latestCheckout
+                    ? \Illuminate\Support\Facades\URL::signedRoute('platform.checkout.status', ['checkout' => $latestCheckout->id])
+                    : null;
+                $renewalUrl = route('subscription.required', array_filter([
+                    'package_id' => $currentSubscription?->subscription_package_id,
+                    'units' => $subscriptionCheckout?->units_count,
+                    'billing_term' => $subscriptionCheckout?->billing_term,
+                ], fn ($value) => $value !== null));
+            @endphp
+            <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm" aria-labelledby="profile-subscription-heading">
+                <div class="flex flex-col gap-4 border-b border-slate-100 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-3">
+                            <h2 id="profile-subscription-heading" class="text-lg font-bold text-[#0f2744]">Property subscription</h2>
+                            @if ($subscriptionIsCurrent)
+                                <span class="rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700 ring-1 ring-emerald-200">Active</span>
+                            @elseif ($currentSubscription)
+                                <span class="rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-700 ring-1 ring-amber-200">{{ ucfirst($currentSubscription->status) }}</span>
+                            @elseif ($latestCheckout && in_array($latestCheckout->status, ['pending', 'initiating'], true))
+                                <span class="rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-700 ring-1 ring-amber-200">Payment pending</span>
+                            @else
+                                <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600">No active plan</span>
+                            @endif
+                        </div>
+                        <p class="mt-1 text-sm text-slate-500">Plan access, renewal date, and payment status.</p>
+                    </div>
+                    @if ($latestCheckout && in_array($latestCheckout->status, ['pending', 'initiating', 'failed'], true) && $subscriptionCheckoutUrl)
+                        <a href="{{ $subscriptionCheckoutUrl }}" class="inline-flex items-center justify-center rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800">{{ in_array($latestCheckout->status, ['pending', 'initiating'], true) ? 'Continue payment' : 'Retry payment' }}</a>
+                    @else
+                        <a href="{{ $renewalUrl }}" class="inline-flex items-center justify-center rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800">{{ $subscriptionIsCurrent ? 'Renew or change plan' : 'Choose a plan' }}</a>
+                    @endif
+                </div>
+
+                <div class="grid gap-4 px-5 py-5 sm:grid-cols-2 lg:grid-cols-4 sm:px-6">
+                    <div>
+                        <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Current plan</p>
+                        <p class="mt-1 text-sm font-semibold text-slate-900">{{ $currentSubscription?->subscriptionPackage?->name ?? ($latestCheckout?->package?->name ?? 'Not subscribed') }}</p>
+                    </div>
+                    <div>
+                        <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Portfolio units</p>
+                        <p class="mt-1 text-sm font-semibold text-slate-900">{{ $subscriptionCheckout?->units_count ?? ($latestCheckout?->units_count ?? '—') }}</p>
+                    </div>
+                    <div>
+                        <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Access through</p>
+                        <p class="mt-1 text-sm font-semibold text-slate-900">{{ $currentSubscription?->ends_at?->format('M j, Y') ?? '—' }}</p>
+                    </div>
+                    <div>
+                        <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Last payment</p>
+                        <p class="mt-1 text-sm font-semibold text-slate-900">
+                            @if ($currentSubscription)
+                                KES {{ number_format((float) $currentSubscription->price_paid, 2) }}
+                            @elseif ($latestCheckout)
+                                KES {{ number_format((float) $latestCheckout->amount, 2) }} · {{ ucfirst($latestCheckout->status) }}
+                            @else
+                                —
+                            @endif
+                        </p>
+                    </div>
+                </div>
+                @if ($subscriptionIsCurrent)
+                    <div class="border-t border-slate-100 bg-slate-50 px-5 py-3 text-xs text-slate-600 sm:px-6">Renewals are paid manually. If you renew before the access-through date, the next plan starts when your current plan ends.</div>
+                @endif
+            </section>
+        @endif
+
         @if (($activeSystem ?? 'loan') === 'loan')
         @php
             $assignedLoanRoleName = method_exists($user, 'activeLoanAccessRole')

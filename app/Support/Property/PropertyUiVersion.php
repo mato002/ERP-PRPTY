@@ -2,6 +2,7 @@
 
 namespace App\Support\Property;
 
+use App\Models\PropertyPortalSetting;
 use Illuminate\Contracts\View\View as ViewContract;
 use Illuminate\Support\Facades\View;
 
@@ -9,6 +10,11 @@ final class PropertyUiVersion
 {
     public static function isV2(): bool
     {
+        $saved = PropertyPortalSetting::getGlobalValue('property_ui_v2');
+        if ($saved === '0' || $saved === '1') {
+            return $saved === '1';
+        }
+
         return (bool) config('property.ui_v2', false);
     }
 

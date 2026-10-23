@@ -3,6 +3,7 @@
 
     $companyLogoUrl = \App\Models\PropertyPortalSetting::getValue('company_logo_url', '');
     $companyName = \App\Models\PropertyPortalSetting::getValue('company_name', '');
+    $activeSince = \App\Support\Property\PropertySessionActivity::activeSince();
     $workspaces = PropertyNavigation::agentWorkspaces();
     $navActive = fn (array $patterns): bool => PropertyNavigation::navActive($patterns);
     $patternsFor = static function (array $workspace): string {
@@ -60,19 +61,21 @@
             data-turbo-frame="property-main"
             data-property-nav="property.dashboard"
             @if ($navActive(['property.dashboard'])) aria-current="page" @endif
-            class="property-sidebar-brand flex items-center gap-3 min-w-0 group property-collapse-center"
+            class="property-sidebar-brand relative isolate min-h-[104px] overflow-hidden rounded-2xl border border-white/20 px-3 py-3 flex items-center gap-3 min-w-0 group property-collapse-center shadow-lg before:absolute before:inset-0 before:z-0 before:bg-gradient-to-r before:from-slate-950/90 before:via-slate-950/60 before:to-slate-950/40"
+            style="background-image: url('https://images.unsplash.com/photo-1760235674447-fe0cc115b697?auto=format&fit=crop&w=720&q=72'); background-size: cover; background-position: center 42%;"
             :title="sidebarDesktopOpen ? '' : '{{ $companyName !== '' ? $companyName : 'Home' }}'"
             @click="if (window.innerWidth < 1024) sidebarOpen = false"
         >
-            <span class="property-sidebar-brand-logo flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#406866]/60 ring-1 ring-[#5a8583]/50 shadow-inner">
+            <span class="property-sidebar-brand-logo relative z-10 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-950/45 ring-1 ring-white/30 shadow-inner">
                 @if ($companyLogoUrl)
                     <img src="{{ $companyLogoUrl }}" alt="{{ $companyName !== '' ? $companyName : 'Company logo' }}" class="h-7 w-7 object-contain rounded-md bg-white/95 p-0.5" />
                 @else
                     <i class="fa-solid fa-building text-lg text-[#c5ebe8]" aria-hidden="true"></i>
                 @endif
             </span>
-            <span class="property-collapse-text flex flex-col min-w-0 leading-tight text-left">
+            <span class="property-collapse-text relative z-10 flex flex-col min-w-0 gap-2 leading-tight text-left">
                 <span class="property-brand-name text-sm font-bold tracking-tight text-white truncate">{{ $companyName !== '' ? $companyName : 'Property' }}</span>
+                @include('layouts.partials.property_session_activity')
             </span>
         </a>
     </div>

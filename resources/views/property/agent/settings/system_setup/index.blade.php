@@ -4,6 +4,7 @@
         $isSuperAdmin = (bool) (auth()->user()->is_super_admin ?? false);
         $canAccessControl = auth()->user()->hasPmPermission('settings.access.manage');
         $systemSetupHubItems = [
+            ['route' => 'property.settings.system_setup.application', 'title' => 'Application behavior', 'description' => 'Choose the property navigation layout and interface version.'],
             ['route' => 'property.settings.system_setup.property_onboarding_fields', 'title' => 'Property onboarding fields', 'description' => 'Define exact fields shown when creating/onboarding a property.'],
             ['route' => 'property.settings.system_setup.unit_fields', 'title' => 'Unit fields', 'description' => 'Configure fields used when adding or editing units.'],
             ['route' => 'property.settings.system_setup.amenity_fields', 'title' => 'Amenity fields', 'description' => 'Define amenity creation fields and optional metadata.'],

@@ -12,9 +12,9 @@
     subtitle="Request approval for a property expense before it becomes a payable bill. Payments then update the bill and the landlord’s property balance."
     :back-route="$billsRoute"
     :stats="[
-        ['label' => 'Pending', 'value' => (string) $requisitions->where('status', 'pending')->count(), 'hint' => 'Awaiting review'],
-        ['label' => 'Approved', 'value' => (string) $requisitions->where('status', 'approved')->count(), 'hint' => 'Payable created'],
-        ['label' => 'Rejected', 'value' => (string) $requisitions->where('status', 'rejected')->count(), 'hint' => 'Not payable'],
+        ['label' => 'Pending', 'value' => (string) ($statusCounts['pending'] ?? 0), 'hint' => 'Awaiting review'],
+        ['label' => 'Approved', 'value' => (string) ($statusCounts['approved'] ?? 0), 'hint' => 'Payable created'],
+        ['label' => 'Rejected', 'value' => (string) ($statusCounts['rejected'] ?? 0), 'hint' => 'Not payable'],
     ]"
     :columns="[]"
     :table-rows="[]"
@@ -118,4 +118,7 @@
             </tbody>
         </table>
     </div>
+    @if ($requisitions->hasPages())
+        <div class="mt-4">{{ $requisitions->links() }}</div>
+    @endif
 </x-property.crud-shell>

@@ -43,16 +43,29 @@
                 x-data="{
                     propertyId: @js((string) old('property_id')),
                     unitId: @js((string) old('property_unit_id')),
-                    units: @js(collect($units)->map(fn($u) => [
-                        'id' => (string) $u->id,
-                        'property_id' => (string) $u->property_id,
-                        'label' => $u->label,
-                        'property_name' => $u->property->name,
-                    ])->values()),
-                    get filteredUnits() {
-                        return this.units.filter(u => u.property_id === this.propertyId);
+                    unitSearch: '',
+                    units: [],
+                    loadingUnits: false,
+                    unitsUrl: @js($unitOptionsUrl),
+                    async loadUnits(resetSelection = true) {
+                        if (resetSelection) this.unitId = '';
+                        this.units = [];
+                        if (!this.propertyId) return;
+                        this.loadingUnits = true;
+                        try {
+                            const url = new URL(this.unitsUrl, window.location.origin);
+                            url.searchParams.set('property_id', this.propertyId);
+                            url.searchParams.set('q', this.unitSearch.trim());
+                            url.searchParams.set('limit', '250');
+                            if (this.unitId) url.searchParams.set('selected_unit_id', this.unitId);
+                            const response = await fetch(url.toString(), { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+                            if (response.ok) this.units = (await response.json()).units || [];
+                        } finally {
+                            this.loadingUnits = false;
+                        }
                     }
                 }"
+                x-init="if (propertyId) loadUnits(false)"
             >
                 @csrf
                 <h3 class="text-sm font-semibold text-slate-900 dark:text-white">New request</h3>
@@ -61,12 +74,12 @@
                     <select
                         name="property_id"
                         x-model="propertyId"
-                        @change="unitId = ''"
+                        @change="unitSearch = ''; loadUnits()"
                         required
                         class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2"
                     >
                         <option value="">Select property...</option>
-                        @foreach (collect($units)->pluck('property')->unique('id')->sortBy('name') as $property)
+                        @foreach ($properties as $property)
                             <option value="{{ $property->id }}">{{ $property->name }}</option>
                         @endforeach
                     </select>
@@ -74,17 +87,27 @@
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Unit</label>
+                    <input
+                        type="search"
+                        x-model="unitSearch"
+                        @input.debounce.300ms="loadUnits()"
+                        :disabled="!propertyId"
+                        placeholder="Search unit label…"
+                        class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2 disabled:bg-slate-100"
+                    />
                     <select
                         name="property_unit_id"
                         x-model="unitId"
                         :disabled="!propertyId"
-                        class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2 disabled:bg-slate-100 disabled:text-slate-500"
+                        class="mt-2 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2 disabled:bg-slate-100 disabled:text-slate-500"
                     >
                         <option value="">Whole property (all units)</option>
-                        <template x-for="u in filteredUnits" :key="u.id">
-                            <option :value="u.id" x-text="u.label"></option>
+                        <template x-for="unit in units" :key="unit.id">
+                            <option :value="unit.id" x-text="unit.label"></option>
                         </template>
                     </select>
+                    <p x-show="loadingUnits" class="mt-1 text-xs text-slate-500">Loading units…</p>
+                    <p x-show="!loadingUnits && units.length === 250" class="mt-1 text-xs text-slate-500">Showing the first 250 matches. Refine the search to find another unit.</p>
                     <p class="mt-1 text-xs text-slate-500">Leave this as whole property when the job covers every unit.</p>
                     @error('property_unit_id')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                 </div>

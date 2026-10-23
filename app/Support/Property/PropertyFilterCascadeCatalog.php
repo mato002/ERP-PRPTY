@@ -238,7 +238,7 @@ final class PropertyFilterCascadeCatalog
     /**
      * @return Collection<int, PmTenant>
      */
-    public function invoiceTenantsForFilter(int $ensureTenantId = 0, int $propertyId = 0, int $unitId = 0): Collection
+    public function invoiceTenantsForFilter(int $ensureTenantId = 0, int $propertyId = 0, int $unitId = 0, ?int $limit = null): Collection
     {
         return $this->tenantsForScopeQuery(
             PmInvoice::query()->whereNotNull('pm_tenant_id'),
@@ -246,17 +246,18 @@ final class PropertyFilterCascadeCatalog
             $propertyId,
             $unitId,
             'property_unit_id',
+            $limit,
         );
     }
 
     /**
      * @return Collection<int, PmTenant>
      */
-    public function leaseTenantsForFilter(int $ensureTenantId = 0, int $propertyId = 0, int $unitId = 0): Collection
+    public function leaseTenantsForFilter(int $ensureTenantId = 0, int $propertyId = 0, int $unitId = 0, ?int $limit = null): Collection
     {
-        $cacheKey = $this->catalogCacheKey('lease_tenants.'.$propertyId.'.'.$unitId.'.'.$ensureTenantId);
+        $cacheKey = $this->catalogCacheKey('lease_tenants.'.$propertyId.'.'.$unitId.'.'.$ensureTenantId.'.'.($limit ?? 'all'));
 
-        $rows = Cache::remember($cacheKey, 300, function () use ($ensureTenantId, $propertyId, $unitId): array {
+        $rows = Cache::remember($cacheKey, 300, function () use ($ensureTenantId, $propertyId, $unitId, $limit): array {
             $query = PmLease::query()->whereNotNull('pm_tenant_id');
 
             if ($unitId > 0) {
@@ -265,7 +266,7 @@ final class PropertyFilterCascadeCatalog
                 $query->whereHas('units', fn (Builder $unitQuery) => $unitQuery->where('property_id', $propertyId));
             }
 
-            $tenantIds = $query->distinct()->pluck('pm_tenant_id');
+            $tenantIds = $query->distinct()->orderBy('pm_tenant_id')->when($limit !== null, fn ($builder) => $builder->limit(max(1, $limit)))->pluck('pm_tenant_id');
 
             return $this->resolveTenants($tenantIds, $ensureTenantId)
                 ->map(static fn (PmTenant $tenant): array => [
@@ -282,7 +283,7 @@ final class PropertyFilterCascadeCatalog
     /**
      * @return Collection<int, PmTenant>
      */
-    public function paymentTenantsForFilter(int $ensureTenantId = 0, int $propertyId = 0, int $unitId = 0): Collection
+    public function paymentTenantsForFilter(int $ensureTenantId = 0, int $propertyId = 0, int $unitId = 0, ?int $limit = null): Collection
     {
         $query = PmPayment::query()->whereNotNull('pm_tenant_id');
 
@@ -298,7 +299,7 @@ final class PropertyFilterCascadeCatalog
             });
         }
 
-        $tenantIds = $query->distinct()->pluck('pm_tenant_id');
+        $tenantIds = $query->distinct()->orderBy('pm_tenant_id')->when($limit !== null, fn ($builder) => $builder->limit(max(1, $limit)))->pluck('pm_tenant_id');
 
         return $this->resolveTenants($tenantIds, $ensureTenantId);
     }
@@ -306,9 +307,9 @@ final class PropertyFilterCascadeCatalog
     /**
      * @return Collection<int, PropertyUnit>
      */
-    public function unitsForProperty(int $propertyId = 0): Collection
+    public function unitsForProperty(int $propertyId = 0, ?int $limit = null, int $selectedUnitId = 0): Collection
     {
-        $rows = Cache::remember($this->catalogCacheKey('units.'.$propertyId), 300, function () use ($propertyId): array {
+        $rows = Cache::remember($this->catalogCacheKey('units.'.$propertyId.'.'.($limit ?? 'all').'.'.$selectedUnitId), 300, function () use ($propertyId, $limit, $selectedUnitId): array {
             $query = PropertyUnit::query()
                 ->select(['id', 'label', 'property_id'])
                 ->with('property:id,name')
@@ -317,8 +318,23 @@ final class PropertyFilterCascadeCatalog
             if ($propertyId > 0) {
                 $query->where('property_id', $propertyId);
             }
+            if ($limit !== null) {
+                $query->limit(max(1, $limit));
+            }
 
-            return $query->get()->map(static fn (PropertyUnit $unit): array => [
+            $units = $query->get();
+            if ($selectedUnitId > 0 && ! $units->contains('id', $selectedUnitId)) {
+                $selectedUnit = PropertyUnit::query()
+                    ->with('property:id,name')
+                    ->whereKey($selectedUnitId)
+                    ->when($propertyId > 0, fn ($builder) => $builder->where('property_id', $propertyId))
+                    ->first(['id', 'label', 'property_id']);
+                if ($selectedUnit) {
+                    $units->prepend($selectedUnit);
+                }
+            }
+
+            return $units->map(static fn (PropertyUnit $unit): array => [
                 'id' => (int) $unit->id,
                 'label' => (string) $unit->label,
                 'property_id' => (int) $unit->property_id,
@@ -460,6 +476,7 @@ final class PropertyFilterCascadeCatalog
         int $propertyId,
         int $unitId,
         string $unitColumn,
+        ?int $limit = null,
     ): Collection {
         if ($unitId > 0) {
             $scopeQuery->where($unitColumn, $unitId);
@@ -467,7 +484,10 @@ final class PropertyFilterCascadeCatalog
             $scopeQuery->whereHas('unit', fn (Builder $unitQuery) => $unitQuery->where('property_id', $propertyId));
         }
 
-        $tenantIds = $scopeQuery->distinct()->pluck('pm_tenant_id');
+        $tenantIds = $scopeQuery->distinct()
+            ->orderBy('pm_tenant_id')
+            ->when($limit !== null, fn ($query) => $query->limit(max(1, $limit)))
+            ->pluck('pm_tenant_id');
 
         return $this->resolveTenants($tenantIds, $ensureTenantId);
     }

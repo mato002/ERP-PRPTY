@@ -18,6 +18,7 @@ Route::middleware('superadmin')->prefix('superadmin')->name('superadmin.')->grou
     Route::get('/agent-workspaces', [SuperAdminAgentWorkspaceController::class, 'index'])->name('agent_workspaces');
     Route::post('/agent-workspaces/bulk', [SuperAdminAgentWorkspaceController::class, 'bulk'])->name('agent_workspaces.bulk');
     Route::get('/agent-branding', [SuperAdminAgentWorkspaceController::class, 'brandingIndex'])->name('agent_branding');
+    Route::post('/my-property-palette', [SuperAdminAgentWorkspaceController::class, 'storeMyPropertyPalette'])->name('my_property_palette.store');
     Route::get('/agent-workspaces/{agent}/branding', [SuperAdminAgentWorkspaceController::class, 'branding'])->name('agent_workspaces.branding');
     Route::post('/agent-workspaces/{agent}/branding', [SuperAdminAgentWorkspaceController::class, 'storeBranding'])->name('agent_workspaces.branding.store');
     Route::get('/agent-workspaces/{agent}', [SuperAdminAgentWorkspaceController::class, 'show'])->name('agent_workspaces.show');

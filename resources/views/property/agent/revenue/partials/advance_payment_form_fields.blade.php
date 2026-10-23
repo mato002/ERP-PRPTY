@@ -21,6 +21,7 @@
                 name="pm_tenant_id"
                 :required="true"
                 :searchable="true"
+                :search-endpoint="$tenantOptionsUrl ?? null"
                 :options="\App\Support\Property\PmTenantSelectOptions::fromCollection($tenantsForAdvance, old('pm_tenant_id'))"
                 :create="\App\Support\Property\PmTenantQuickCreateFields::quickCreateConfig()"
             />

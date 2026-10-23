@@ -7,6 +7,22 @@
         <p class="mt-1 text-sm text-slate-600">Pick an agent and set their company logo, name, and contact details — no impersonation needed. Saves go to that agent’s workspace (invoices, receipts, prints).</p>
     </div>
 
+    <form method="post" action="{{ route('superadmin.my_property_palette.store') }}" class="mb-6 rounded-2xl border border-indigo-200 bg-white p-5 shadow-sm">
+        @csrf
+        <div class="mb-4">
+            <h2 class="text-lg font-bold text-slate-900">Your Property module palette</h2>
+            <p class="mt-1 text-sm text-slate-600">Choose how the Property module looks when you use it as Super Admin. This personal choice does not change any agent’s branding or public website.</p>
+        </div>
+        @include('property.agent.settings.partials.brand_palette_field', [
+            'brandPalette' => $myPropertyPalette,
+            'paletteFieldTitle' => 'My palette',
+            'paletteFieldDescription' => 'This setting applies to your signed-in Super Admin account in the Property module.',
+        ])
+        <div class="mt-4 flex justify-end">
+            <button type="submit" class="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-indigo-700">Save my palette</button>
+        </div>
+    </form>
+
     <div class="mb-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <form method="get" action="{{ route('superadmin.agent_branding') }}" class="flex flex-col gap-3 sm:flex-row sm:items-end">
             <div class="flex-1">

@@ -27,8 +27,10 @@ let propertyPortalShellRecoveryInFlight = false;
 /** Delay before dimming the frame — keep high so fast Turbo swaps feel instant. */
 const FRAME_LOADING_DELAY_MS = 600;
 const WORKSPACE_LOADING_FAILSAFE_MS = 120_000;
+const WORKSPACE_LOADING_DELAY_MS = 120;
 let frameLoadingTimer = null;
 let workspaceLoadingFailsafeTimer = null;
+let workspaceLoadingTimer = null;
 let workspaceLoadingResizeObserver = null;
 let workspaceLoadingResizeHandler = null;
 
@@ -151,6 +153,14 @@ function schedulePropertyFrameLoading(frame) {
 }
 
 function showWorkspaceLoading() {
+    window.clearTimeout(workspaceLoadingTimer);
+    workspaceLoadingTimer = window.setTimeout(() => {
+        workspaceLoadingTimer = null;
+        activateWorkspaceLoading();
+    }, WORKSPACE_LOADING_DELAY_MS);
+}
+
+function activateWorkspaceLoading() {
     const loadingEl = getWorkspaceLoadingEl();
     const main = document.getElementById('property-workspace-main');
     if (loadingEl && main) {
@@ -186,6 +196,8 @@ function showWorkspaceLoading() {
 }
 
 function hideWorkspaceLoading() {
+    window.clearTimeout(workspaceLoadingTimer);
+    workspaceLoadingTimer = null;
     window.clearTimeout(workspaceLoadingFailsafeTimer);
     workspaceLoadingFailsafeTimer = null;
     const loadingEl = getWorkspaceLoadingEl();

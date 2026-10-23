@@ -3,14 +3,12 @@
 use App\Http\Controllers\Auth\ChooseModuleController;
 use App\Support\Auth\StaffModuleRedirect;
 use App\Http\Controllers\Integrations\MpesaDarajaWebhookController;
-use App\Http\Controllers\Loan\LoanPaymentWebhookController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Property\CoopIpnWebhookController;
 use App\Http\Controllers\Property\PropertyCommunicationWebhookController;
 use App\Http\Controllers\Property\PropertyPaymentWebhookController;
 use App\Http\Controllers\PublicController;
 use App\Http\Controllers\PublicListingMediaController;
-use App\Http\Middleware\EnsureLoanAccessPolicy;
 use App\Models\Property;
 use Carbon\Carbon;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -43,6 +41,14 @@ Route::get('/build/{path}', [\App\Http\Controllers\PublicViteBuildController::cl
     ->name('public.vite_build');
 
 Route::get('/', [PublicController::class, 'home'])->name('public.home');
+Route::get('/pricing', [\App\Http\Controllers\PlatformSignupController::class, 'pricing'])->name('platform.pricing');
+Route::get('/agent-signup/{package?}', [\App\Http\Controllers\PlatformSignupController::class, 'create'])->name('platform.signup');
+Route::post('/agent-signup', [\App\Http\Controllers\PlatformSignupController::class, 'store'])->middleware('throttle:5,1')->name('platform.signup.store');
+Route::get('/subscription/checkout/{checkout}', [\App\Http\Controllers\PlatformSignupController::class, 'status'])->middleware('signed')->name('platform.checkout.status');
+Route::post('/subscription/checkout/{checkout}/retry', [\App\Http\Controllers\PlatformSignupController::class, 'retry'])->middleware(['auth', 'signed', 'throttle:5,1'])->name('platform.checkout.retry');
+Route::get('/payments/paystack/callback', [\App\Http\Controllers\PlatformSignupController::class, 'paystackCallback'])->name('platform.paystack.callback');
+Route::post('/webhooks/paystack/subscriptions', [\App\Http\Controllers\Integrations\PaystackWebhookController::class, 'handle'])
+    ->withoutMiddleware([PreventRequestForgery::class])->name('webhooks.paystack.subscriptions');
 Route::get('/media/unit-listings/{path}', [PublicListingMediaController::class, 'show'])
     ->where('path', '.*')
     ->name('public.unit_listing_media');
@@ -157,9 +163,6 @@ Route::post('/webhooks/property/communications/sms-inbound', [PropertyCommunicat
 Route::post('/webhooks/property/communications/pradytec', [PropertyCommunicationWebhookController::class, 'pradytec'])
     ->withoutMiddleware([PreventRequestForgery::class])
     ->name('webhooks.property.communications.pradytec');
-Route::post('/webhooks/loan/payments/sms-ingest', [LoanPaymentWebhookController::class, 'smsIngest'])
-    ->withoutMiddleware([PreventRequestForgery::class])
-    ->name('webhooks.loan.payments.sms_ingest');
 
 // Safaricom Daraja STK callback (raw Daraja format)
 Route::post('/webhooks/mpesa/stk-callback', [MpesaDarajaWebhookController::class, 'stkCallback'])
@@ -193,7 +196,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         $user = auth()->user();
         $system = request()->session()->get('active_system');
 
-        if (! in_array($system, ['property', 'loan'], true)) {
+        if ($system !== 'property') {
             $preferred = StaffModuleRedirect::preferredModule(request());
             if ($preferred !== null && $user && StaffModuleRedirect::isModuleAllowed($user, $preferred)) {
                 StaffModuleRedirect::rememberModule(request(), $preferred);
@@ -205,25 +208,25 @@ Route::middleware(['auth', 'verified'])->group(function () {
             return redirect()->route(StaffModuleRedirect::destinationRouteName($user, 'property'));
         }
 
-        if ($system === 'loan' && $user) {
-            return redirect()->route(StaffModuleRedirect::destinationRouteName($user, 'loan'));
-        }
-
         return redirect()->route('choose_module');
     })->name('dashboard');
 
     Route::get('/choose-module', [ChooseModuleController::class, 'show'])->name('choose_module');
     Route::match(['get', 'post'], '/choose-module/activate/{module}', [ChooseModuleController::class, 'activate'])
-        ->where('module', 'property|loan')
+        ->where('module', 'property')
         ->name('choose_module.activate');
 
     Route::get('/switch-module/{module}', [ChooseModuleController::class, 'activate'])
-        ->where('module', 'property|loan')
+        ->where('module', 'property')
         ->name('module.switch');
 
     Route::get('/subscription/required', function () {
-        return view('subscription.none');
+        return view('subscription.none', [
+            'packages' => \App\Models\SubscriptionPackage::query()->active()->ordered()->get(),
+        ]);
     })->name('subscription.required');
+    Route::post('/subscription/checkout', [\App\Http\Controllers\PlatformSignupController::class, 'resume'])
+        ->middleware('throttle:5,1')->name('platform.checkout.resume');
 
     Route::get('/subscription/expired', function () {
         return view('subscription.expired');
@@ -239,9 +242,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     require __DIR__.'/groups/superadmin.php';
 
-    Route::middleware(['module.access:loan', EnsureLoanAccessPolicy::class])->group(function () {
-        require __DIR__.'/groups/loan.php';
-    });
 });
 
 Route::middleware('auth')->group(function () {

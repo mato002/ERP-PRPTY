@@ -14,11 +14,13 @@ final class StaffModuleRedirect
      */
     public static function approvedModules(User $user): array
     {
-        if (($user->is_super_admin ?? false) === true) {
-            return ['property', 'loan'];
+        // Only grant the retained Property workspace to users already approved
+        // for Property. Existing Loan access records remain untouched.
+        if (($user->is_super_admin ?? false) === true || $user->isModuleApproved('property')) {
+            return ['property'];
         }
 
-        return $user->approvedModules();
+        return [];
     }
 
     public static function isModuleAllowed(User $user, string $module): bool
@@ -33,13 +35,7 @@ final class StaffModuleRedirect
 
     public static function switchTargetModule(User $user, string $currentModule): ?string
     {
-        if (! in_array($currentModule, ['property', 'loan'], true)) {
-            $currentModule = (string) ($user->property_portal_role ?? '') !== '' ? 'property' : 'loan';
-        }
-
-        $target = $currentModule === 'property' ? 'loan' : 'property';
-
-        return self::isModuleAllowed($user, $target) ? $target : null;
+        return null;
     }
 
     public static function moduleShortLabel(string $module): string
@@ -59,12 +55,12 @@ final class StaffModuleRedirect
     public static function preferredModule(Request $request): ?string
     {
         $fromSession = (string) $request->session()->get('active_system', '');
-        if (in_array($fromSession, ['property', 'loan'], true)) {
+        if ($fromSession === 'property') {
             return $fromSession;
         }
 
         $fromCookie = (string) $request->cookie(self::PREFERRED_MODULE_COOKIE, '');
-        if (in_array($fromCookie, ['property', 'loan'], true)) {
+        if ($fromCookie === 'property') {
             return $fromCookie;
         }
 
@@ -73,20 +69,7 @@ final class StaffModuleRedirect
 
     public static function defaultModuleFor(User $user): ?string
     {
-        $approved = self::approvedModules($user);
-        if (count($approved) === 1) {
-            return $approved[0];
-        }
-
-        if (in_array('property', $approved, true) && (string) ($user->property_portal_role ?? '') !== '') {
-            return 'property';
-        }
-
-        if (in_array('loan', $approved, true)) {
-            return 'loan';
-        }
-
-        return $approved[0] ?? null;
+        return self::approvedModules($user)[0] ?? null;
     }
 
     public static function destinationRouteName(User $user, string $activeSystem): string
@@ -101,13 +84,7 @@ final class StaffModuleRedirect
             };
         }
 
-        $loanRole = (string) ($user->effectiveLoanRole() ?? '');
-
-        return match ($loanRole) {
-            'accountant' => 'loan.accounting.books',
-            'applicant' => 'loan.account.show',
-            default => 'loan.dashboard',
-        };
+        return 'property.dashboard';
     }
 
     public static function rememberModule(Request $request, string $module): void

@@ -53,7 +53,7 @@ use App\Http\Controllers\Property\Tenant\TenantPortalController;
 use App\Http\Controllers\Property\Tenant\TenantWorkspaceFormController;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['property.portal:agent', 'property.module'])->prefix('property')->name('property.')->group(function () {
+Route::middleware(['property.portal:agent', 'property.module', 'property.subscription'])->prefix('property')->name('property.')->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'commandCenter'])->name('dashboard');
     Route::get('/dashboard/metrics', [DashboardController::class, 'metricsFrame'])->name('dashboard.metrics');
     Route::get('/search', [PropertySearchController::class, 'index'])->name('search');
@@ -101,12 +101,16 @@ Route::middleware(['property.portal:agent', 'property.module'])->prefix('propert
     Route::post('/revenue/invoices/{invoice}/send', [PmInvoiceController::class, 'sendToTenant'])->middleware('property.permission:communications.manage')->name('revenue.invoices.send');
     Route::post('/revenue/invoices/{invoice}/credit-note', [PmInvoiceController::class, 'createCreditNote'])->middleware('property.permission:invoices.manage')->name('revenue.invoices.credit_note');
     Route::get('/revenue/invoices/lease/{lease}/info', [PmInvoiceController::class, 'leaseInfo'])->name('invoices.lease_info');
+    Route::get('/revenue/invoices/lease-options', [PmInvoiceController::class, 'leaseOptions'])->name('invoices.lease_options');
+    Route::get('/revenue/invoices/unit-options', [PmInvoiceController::class, 'unitOptions'])->name('invoices.unit_options');
     Route::get('/revenue/invoices/{invoice}', [PmInvoiceController::class, 'show'])->name('revenue.invoices.show');
     Route::delete('/revenue/invoices/{invoice}', [PmInvoiceController::class, 'destroy'])->middleware('property.permission:invoices.manage')->name('revenue.invoices.destroy');
     Route::get('/revenue/penalties', [RevenueController::class, 'penalties'])->name('revenue.penalties');
     Route::post('/revenue/penalties', [RevenueController::class, 'storePenaltyRule'])->middleware('property.permission:revenue.penalties.manage')->name('revenue.penalties.store');
+    Route::put('/revenue/penalties/{penalty_rule}', [RevenueController::class, 'updatePenaltyRule'])->middleware('property.permission:revenue.penalties.manage')->name('revenue.penalties.update');
     Route::delete('/revenue/penalties/{penalty_rule}', [RevenueController::class, 'destroyPenaltyRule'])->middleware('property.permission:revenue.penalties.manage')->name('revenue.penalties.destroy');
     Route::get('/revenue/payments', [PmPaymentController::class, 'payments'])->name('revenue.payments');
+    Route::get('/revenue/payments/tenant-options', [PmPaymentController::class, 'tenantOptions'])->name('revenue.payments.tenant_options');
     Route::get('/revenue/payments/receipt-options', [PmPaymentController::class, 'receiptOptions'])->name('revenue.payments.receipt_options');
     Route::get('/revenue/mpesa-inbox', [PmPaymentController::class, 'mpesaInbox'])->name('revenue.mpesa_inbox');
     Route::post('/revenue/mpesa-inbox/verify-receipt', [PmPaymentController::class, 'verifyMpesaReceipt'])->middleware('property.permission:payments.record')->name('revenue.mpesa_inbox.verify_receipt');
@@ -379,8 +383,8 @@ Route::middleware(['property.portal:agent', 'property.module'])->prefix('propert
         ->name('landlords.impersonate');
     Route::get('/properties/units', [PropertyPortfolioController::class, 'unitList'])->name('properties.units');
     Route::get('/properties/units/export', [PropertyPortfolioController::class, 'unitListExport'])->name('properties.units.export');
-    Route::post('/units', [PropertyPortfolioController::class, 'storeUnit'])->middleware('property.permission:properties.manage')->name('units.store');
-    Route::post('/units/create-json', [PropertyPortfolioController::class, 'storeUnitJson'])->middleware('property.permission:properties.manage')->name('units.store_json');
+    Route::post('/units', [PropertyPortfolioController::class, 'storeUnit'])->middleware(['property.permission:properties.manage', 'property.unit_capacity'])->name('units.store');
+    Route::post('/units/create-json', [PropertyPortfolioController::class, 'storeUnitJson'])->middleware(['property.permission:properties.manage', 'property.unit_capacity'])->name('units.store_json');
     Route::get('/units/{unit}/edit', [PropertyPortfolioController::class, 'editUnit'])->middleware('property.permission:properties.manage')->name('units.edit');
     Route::patch('/units/{unit}', [PropertyPortfolioController::class, 'updateUnit'])->middleware('property.permission:properties.manage')->name('units.update');
     Route::post('/units/{unit}/status', [PropertyPortfolioController::class, 'updateUnitStatus'])->middleware('property.permission:properties.manage')->name('units.status');
@@ -397,6 +401,7 @@ Route::middleware(['property.portal:agent', 'property.module'])->prefix('propert
     Route::get('/properties', fn () => PropertyWorkspaceTabs::redirectToDefaultEntry('portfolio'))->name('properties.index');
 
     Route::get('/maintenance/requests/open-count', [PmMaintenanceWebController::class, 'openRequestCount'])->name('maintenance.requests.open_count');
+    Route::get('/maintenance/units/options', [PmMaintenanceWebController::class, 'unitOptions'])->name('maintenance.unit_options');
     Route::get('/maintenance/requests', [PmMaintenanceWebController::class, 'requests'])->name('maintenance.requests');
     Route::get('/maintenance/requests/export', [PmMaintenanceWebController::class, 'requestsExport'])->name('maintenance.requests.export');
     Route::post('/maintenance/requests', [PmMaintenanceWebController::class, 'storeRequest'])->middleware('property.permission:maintenance.manage')->name('maintenance.requests.store');
@@ -669,6 +674,8 @@ Route::middleware(['property.portal:agent', 'property.module'])->prefix('propert
     Route::get('/settings/expenses', [PropertySettingsStoreWebController::class, 'expenses'])->name('settings.expenses');
     Route::post('/settings/expenses', [PropertySettingsStoreWebController::class, 'storeExpenses'])->middleware('property.permission:settings.manage')->name('settings.expenses.store');
     Route::get('/settings/system-setup', [PropertySettingsStoreWebController::class, 'systemSetup'])->middleware('property.permission:settings.manage')->name('settings.system_setup');
+    Route::get('/settings/system-setup/application', [PropertySettingsStoreWebController::class, 'systemSetupApplication'])->middleware('property.permission:settings.manage')->name('settings.system_setup.application');
+    Route::post('/settings/system-setup/application', [PropertySettingsStoreWebController::class, 'storeSystemSetupApplication'])->middleware('property.permission:settings.manage')->name('settings.system_setup.application.store');
     Route::get('/settings/system-setup/forms', [PropertySettingsStoreWebController::class, 'systemSetupForms'])->middleware('property.permission:settings.manage')->name('settings.system_setup.forms');
     Route::post('/settings/system-setup/forms', [PropertySettingsStoreWebController::class, 'storeSystemSetupForms'])->middleware('property.permission:settings.manage')->name('settings.system_setup.forms.store');
     Route::get('/settings/system-setup/property-onboarding-fields', [PropertySettingsStoreWebController::class, 'systemSetupPropertyOnboardingFields'])->middleware('property.permission:settings.manage')->name('settings.system_setup.property_onboarding_fields');

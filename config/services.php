@@ -124,5 +124,9 @@ return [
         'status_result_url' => env('MPESA_STATUS_RESULT_URL'),
         'status_timeout_url' => env('MPESA_STATUS_TIMEOUT_URL', env('MPESA_STATUS_RESULT_URL')),
     ],
+    'paystack' => [
+        'secret_key' => env('PAYSTACK_SECRET_KEY'),
+        'public_key' => env('PAYSTACK_PUBLIC_KEY'),
+    ],
 
 ];

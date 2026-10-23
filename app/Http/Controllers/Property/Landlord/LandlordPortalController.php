@@ -41,23 +41,33 @@ class LandlordPortalController extends Controller
     public function portfolio(Request $request): View
     {
         $user = $request->user();
-        $properties = $user->landlordProperties()->with(['units'])->withCount('units')->get();
+        $properties = $user->landlordProperties()->withCount('units')->get();
         $propertyIds = $properties->pluck('id');
-        $units = PropertyUnit::query()->whereIn('property_id', $propertyIds)->get();
-        $unitIds = $units->pluck('id');
+        $unitStats = PropertyUnit::query()
+            ->whereIn('property_id', $propertyIds)
+            ->selectRaw('property_id, COUNT(*) as total_units')
+            ->selectRaw('SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as occupied_units', [PropertyUnit::STATUS_OCCUPIED])
+            ->selectRaw('SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as vacant_units', [PropertyUnit::STATUS_VACANT])
+            ->selectRaw('SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as notice_units', [PropertyUnit::STATUS_NOTICE])
+            ->groupBy('property_id')
+            ->get()
+            ->keyBy('property_id');
+        $unitIds = PropertyUnit::query()->whereIn('property_id', $propertyIds)->pluck('id');
 
-        $totalU = $units->count();
-        $occupiedUnits = $units->where('status', PropertyUnit::STATUS_OCCUPIED)->count();
-        $vacantUnits = $units->where('status', PropertyUnit::STATUS_VACANT)->count();
-        $noticeUnits = $units->where('status', PropertyUnit::STATUS_NOTICE)->count();
+        $totalU = (int) $unitStats->sum('total_units');
+        $occupiedUnits = (int) $unitStats->sum('occupied_units');
+        $vacantUnits = (int) $unitStats->sum('vacant_units');
+        $noticeUnits = (int) $unitStats->sum('notice_units');
         $occRate = $totalU > 0 ? round(100 * $occupiedUnits / $totalU, 1) : null;
 
         // Billed MTD: invoices due this month (more intuitive for landlords than issue_date)
+        $monthStart = now()->startOfMonth();
+        $nextMonth = $monthStart->copy()->addMonth();
         $mtdInvoicesBase = $unitIds->isNotEmpty()
             ? PmInvoice::query()
                 ->whereIn('property_unit_id', $unitIds)
-                ->whereYear('due_date', now()->year)
-                ->whereMonth('due_date', now()->month)
+                ->where('due_date', '>=', $monthStart->toDateString())
+                ->where('due_date', '<', $nextMonth->toDateString())
             : null;
         $gross = $mtdInvoicesBase ? (float) (clone $mtdInvoicesBase)->sum('amount') : 0.0;
 
@@ -69,8 +79,16 @@ class LandlordPortalController extends Controller
                 ->join('pm_invoices as i', 'i.id', '=', 'a.pm_invoice_id')
                 ->where('p.status', PmPayment::STATUS_COMPLETED)
                 ->whereIn('i.property_unit_id', $unitIds)
-                ->whereRaw('YEAR(COALESCE(p.paid_at, p.created_at)) = ?', [now()->year])
-                ->whereRaw('MONTH(COALESCE(p.paid_at, p.created_at)) = ?', [now()->month])
+                ->where(function ($query) use ($monthStart, $nextMonth): void {
+                    $query->where(function ($query) use ($monthStart, $nextMonth): void {
+                        $query->where('p.paid_at', '>=', $monthStart)
+                            ->where('p.paid_at', '<', $nextMonth);
+                    })->orWhere(function ($query) use ($monthStart, $nextMonth): void {
+                        $query->whereNull('p.paid_at')
+                            ->where('p.created_at', '>=', $monthStart)
+                            ->where('p.created_at', '<', $nextMonth);
+                    });
+                })
                 ->sum('a.amount')
             : 0.0;
 
@@ -78,6 +96,17 @@ class LandlordPortalController extends Controller
 
         $formulas = app(FinancialReportingFormulaService::class);
         $unitIdList = $unitIds->all();
+        $arrearsByProperty = $formulas->outstandingByPropertyId(null, $propertyIds->all());
+        $billedByProperty = $propertyIds->isNotEmpty()
+            ? PmInvoice::query()
+                ->billableAr()
+                ->join('property_units as pu', 'pu.id', '=', 'pm_invoices.property_unit_id')
+                ->whereIn('pu.property_id', $propertyIds)
+                ->whereBetween('pm_invoices.issue_date', [now()->startOfMonth()->toDateString(), now()->endOfMonth()->toDateString()])
+                ->selectRaw('pu.property_id as property_id, SUM(pm_invoices.amount) as total')
+                ->groupBy('pu.property_id')
+                ->pluck('total', 'property_id')
+            : collect();
 
         $arrears = $unitIds->isNotEmpty()
             ? $formulas->unitOutstanding($unitIdList)
@@ -109,36 +138,21 @@ class LandlordPortalController extends Controller
                 ->get()
             : collect();
 
-        $propertyBreakdown = $properties->map(function ($property) use ($balanceSnapshot, $formulas) {
-            $pUnits = $property->units;
-            $pUnitIds = $pUnits->pluck('id')->all();
-
-            $pArrears = $pUnitIds !== []
-                ? $formulas->unitOutstanding($pUnitIds)
-                : 0.0;
-
-            $pMtdBilled = $pUnitIds !== []
-                ? app(FinancialReportingFormulaService::class)->billedForPeriod(
-                    now()->startOfMonth(),
-                    now()->endOfMonth(),
-                    null,
-                    $pUnitIds,
-                )
-                : 0.0;
-
-            $pOcc = $pUnits->count() > 0
-                ? round(($pUnits->where('status', PropertyUnit::STATUS_OCCUPIED)->count() / $pUnits->count()) * 100, 1)
-                : null;
+        $propertyBreakdown = $properties->map(function ($property) use ($unitStats, $arrearsByProperty, $billedByProperty) {
+            $stats = $unitStats->get($property->id);
+            $unitCount = (int) ($stats->total_units ?? 0);
+            $occupiedCount = (int) ($stats->occupied_units ?? 0);
+            $pOcc = $unitCount > 0 ? round(($occupiedCount / $unitCount) * 100, 1) : null;
 
             $ownershipPct = (float) ($property->pivot->ownership_percent ?? 100);
 
             return [
                 'name' => $property->name,
                 'ownership' => $ownershipPct,
-                'units' => $pUnits->count(),
+                'units' => $unitCount,
                 'occupancy' => $pOcc,
-                'mtd_billed' => $pMtdBilled,
-                'arrears' => $pArrears,
+                'mtd_billed' => (float) ($billedByProperty[$property->id] ?? 0),
+                'arrears' => round((float) ($arrearsByProperty[$property->id] ?? 0), 2),
             ];
         })->sortByDesc('mtd_billed')->values();
 
@@ -148,37 +162,66 @@ class LandlordPortalController extends Controller
         $months = [];
         $billedSeries = [];
         $collectedSeries = [];
+        $chartStart = now()->copy()->subMonths(5)->startOfMonth();
+        $chartNextMonth = now()->copy()->addMonth()->startOfMonth();
+        $periodExpression = DB::connection()->getDriverName() === 'sqlite'
+            ? fn (string $column): string => "strftime('%Y-%m', {$column})"
+            : fn (string $column): string => "DATE_FORMAT({$column}, '%Y-%m')";
+        $billedByMonth = $unitIds->isNotEmpty()
+            ? PmInvoice::query()
+                ->whereIn('property_unit_id', $unitIds)
+                ->where('due_date', '>=', $chartStart->toDateString())
+                ->where('due_date', '<', $chartNextMonth->toDateString())
+                ->selectRaw($periodExpression('due_date').' as period')
+                ->selectRaw('SUM(amount) as total')
+                ->groupBy('period')
+                ->pluck('total', 'period')
+            : collect();
+        $collectedByMonth = collect();
+        if ($unitIds->isNotEmpty()) {
+            $collectionQuery = fn () => DB::table('pm_payment_allocations as a')
+                ->join('pm_payments as p', 'p.id', '=', 'a.pm_payment_id')
+                ->join('pm_invoices as i', 'i.id', '=', 'a.pm_invoice_id')
+                ->where('p.status', PmPayment::STATUS_COMPLETED)
+                ->whereIn('i.property_unit_id', $unitIds);
+            $paidCollections = $collectionQuery()
+                ->whereNotNull('p.paid_at')
+                ->where('p.paid_at', '>=', $chartStart)
+                ->where('p.paid_at', '<', $chartNextMonth)
+                ->selectRaw($periodExpression('p.paid_at').' as period')
+                ->selectRaw('SUM(a.amount) as total')
+                ->groupBy('period')
+                ->get();
+            $fallbackCollections = $collectionQuery()
+                ->whereNull('p.paid_at')
+                ->where('p.created_at', '>=', $chartStart)
+                ->where('p.created_at', '<', $chartNextMonth)
+                ->selectRaw($periodExpression('p.created_at').' as period')
+                ->selectRaw('SUM(a.amount) as total')
+                ->groupBy('period')
+                ->get();
+            foreach ($paidCollections->concat($fallbackCollections) as $collection) {
+                $period = (string) $collection->period;
+                $collectedByMonth[$period] = (float) ($collectedByMonth[$period] ?? 0) + (float) $collection->total;
+            }
+        }
         for ($i = 5; $i >= 0; $i--) {
             $ref = now()->copy()->subMonths($i);
+            $period = $ref->format('Y-m');
             $label = $ref->format('M');
             $months[] = $label;
-            if ($unitIds->isNotEmpty()) {
-                $billed = (float) PmInvoice::query()
-                    ->whereIn('property_unit_id', $unitIds)
-                    ->whereYear('due_date', $ref->year)
-                    ->whereMonth('due_date', $ref->month)
-                    ->sum('amount');
-                $collected = (float) DB::table('pm_payment_allocations as a')
-                    ->join('pm_payments as p', 'p.id', '=', 'a.pm_payment_id')
-                    ->join('pm_invoices as i', 'i.id', '=', 'a.pm_invoice_id')
-                    ->where('p.status', PmPayment::STATUS_COMPLETED)
-                    ->whereIn('i.property_unit_id', $unitIds)
-                    ->whereRaw('YEAR(COALESCE(p.paid_at, p.created_at)) = ?', [$ref->year])
-                    ->whereRaw('MONTH(COALESCE(p.paid_at, p.created_at)) = ?', [$ref->month])
-                    ->sum('a.amount');
-            } else {
-                $billed = 0.0;
-                $collected = 0.0;
-            }
+            $billed = (float) ($billedByMonth[$period] ?? 0);
+            $collected = (float) ($collectedByMonth[$period] ?? 0);
             $billedSeries[] = $billed;
             $collectedSeries[] = $collected;
         }
 
         // Occupancy per property miniature bar values
-        $occPerProperty = $properties->map(function ($p) {
-            $total = $p->units->count();
-            $occ = $p->units->where('status', PropertyUnit::STATUS_OCCUPIED)->count();
-            $rate = $total > 0 ? round(($occ / $total) * 100) : 0;
+        $occPerProperty = $properties->map(function ($p) use ($unitStats) {
+            $stats = $unitStats->get($p->id);
+            $total = (int) ($stats->total_units ?? 0);
+            $occupied = (int) ($stats->occupied_units ?? 0);
+            $rate = $total > 0 ? round(($occupied / $total) * 100) : 0;
 
             return ['name' => $p->name, 'rate' => $rate];
         })->sortByDesc('rate')->take(8)->values();
@@ -334,10 +377,12 @@ class LandlordPortalController extends Controller
             ->limit(200)
             ->get();
 
+        $monthStart = now()->startOfMonth();
+        $nextMonth = $monthStart->copy()->addMonth();
         $mtdBase = PmLandlordLedgerEntry::query()
             ->where('user_id', $user->id)
-            ->whereYear('occurred_at', now()->year)
-            ->whereMonth('occurred_at', now()->month);
+            ->where('occurred_at', '>=', $monthStart)
+            ->where('occurred_at', '<', $nextMonth);
         $creditMtd = (float) (clone $mtdBase)->where('direction', PmLandlordLedgerEntry::DIRECTION_CREDIT)->sum('amount');
         $debitMtd = (float) (clone $mtdBase)->where('direction', PmLandlordLedgerEntry::DIRECTION_DEBIT)->sum('amount');
 
@@ -775,6 +820,8 @@ class LandlordPortalController extends Controller
             $monthNum = (int) now()->format('m');
             $month = sprintf('%04d-%02d', $year, $monthNum);
         }
+        $monthStart = now()->setDate($year, $monthNum, 1)->startOfMonth();
+        $nextMonth = $monthStart->copy()->addMonth();
         $propIds = $user->landlordProperties()->pluck('properties.id');
         $selectedPropertyId = $request->integer('property_id');
         if ($selectedPropertyId > 0 && $propIds->contains($selectedPropertyId)) {
@@ -785,8 +832,8 @@ class LandlordPortalController extends Controller
             ? PmInvoice::query()
                 ->with(['unit.property'])
                 ->whereIn('property_unit_id', $unitIds)
-                ->whereYear('due_date', $year)
-                ->whereMonth('due_date', $monthNum)
+                ->where('due_date', '>=', $monthStart->toDateString())
+                ->where('due_date', '<', $nextMonth->toDateString())
                 ->orderByDesc('due_date')
                 ->limit(500)
                 ->get()
@@ -798,8 +845,16 @@ class LandlordPortalController extends Controller
                 ->join('pm_invoices as i', 'i.id', '=', 'a.pm_invoice_id')
                 ->where('p.status', PmPayment::STATUS_COMPLETED)
                 ->whereIn('i.property_unit_id', $unitIds)
-                ->whereRaw('YEAR(COALESCE(p.paid_at, p.created_at)) = ?', [$year])
-                ->whereRaw('MONTH(COALESCE(p.paid_at, p.created_at)) = ?', [$monthNum])
+                ->where(function ($query) use ($monthStart, $nextMonth): void {
+                    $query->where(function ($query) use ($monthStart, $nextMonth): void {
+                        $query->where('p.paid_at', '>=', $monthStart)
+                            ->where('p.paid_at', '<', $nextMonth);
+                    })->orWhere(function ($query) use ($monthStart, $nextMonth): void {
+                        $query->whereNull('p.paid_at')
+                            ->where('p.created_at', '>=', $monthStart)
+                            ->where('p.created_at', '<', $nextMonth);
+                    });
+                })
                 ->sum('a.amount')
             : 0.0;
 
@@ -841,6 +896,8 @@ class LandlordPortalController extends Controller
             $monthNum = (int) now()->format('m');
             $month = sprintf('%04d-%02d', $year, $monthNum);
         }
+        $monthStart = now()->setDate($year, $monthNum, 1)->startOfMonth();
+        $nextMonth = $monthStart->copy()->addMonth();
         $propIds = $user->landlordProperties()->pluck('properties.id');
         $selectedPropertyId = $request->integer('property_id');
         if ($selectedPropertyId > 0 && $propIds->contains($selectedPropertyId)) {
@@ -855,8 +912,8 @@ class LandlordPortalController extends Controller
             ? PmMaintenanceJob::query()
                 ->with(['request.unit.property', 'vendor'])
                 ->whereIn('pm_maintenance_request_id', $reqIds)
-                ->whereYear('updated_at', $year)
-                ->whereMonth('updated_at', $monthNum)
+                ->where('updated_at', '>=', $monthStart)
+                ->where('updated_at', '<', $nextMonth)
                 ->orderByDesc('updated_at')
                 ->limit(500)
                 ->get()
@@ -898,10 +955,12 @@ class LandlordPortalController extends Controller
             $monthNum = (int) now()->format('m');
             $month = sprintf('%04d-%02d', $year, $monthNum);
         }
+        $monthStart = now()->setDate($year, $monthNum, 1)->startOfMonth();
+        $nextMonth = $monthStart->copy()->addMonth();
         $mtdBase = PmLandlordLedgerEntry::query()
             ->where('user_id', $user->id)
-            ->whereYear('occurred_at', $year)
-            ->whereMonth('occurred_at', $monthNum);
+            ->where('occurred_at', '>=', $monthStart)
+            ->where('occurred_at', '<', $nextMonth);
         $cashIn = (float) (clone $mtdBase)->where('direction', PmLandlordLedgerEntry::DIRECTION_CREDIT)->sum('amount');
         $cashOut = (float) (clone $mtdBase)->where('direction', PmLandlordLedgerEntry::DIRECTION_DEBIT)->sum('amount');
 
@@ -967,6 +1026,8 @@ class LandlordPortalController extends Controller
             $monthNum = (int) now()->format('m');
             $month = sprintf('%04d-%02d', $year, $monthNum);
         }
+        $monthStart = now()->setDate($year, $monthNum, 1)->startOfMonth();
+        $nextMonth = $monthStart->copy()->addMonth();
 
         $allowedProperties = $user->landlordProperties()
             ->with(['units' => fn ($q) => $q->orderBy('label')])
@@ -987,8 +1048,8 @@ class LandlordPortalController extends Controller
         $invoices = $unitIds->isNotEmpty()
             ? PmInvoice::query()->with('unit.property')
                 ->whereIn('property_unit_id', $unitIds)
-                ->whereYear('issue_date', $year)
-                ->whereMonth('issue_date', $monthNum)
+                ->where('issue_date', '>=', $monthStart->toDateString())
+                ->where('issue_date', '<', $nextMonth->toDateString())
                 ->orderBy('issue_date')
                 ->get()
             : collect();
@@ -998,24 +1059,32 @@ class LandlordPortalController extends Controller
                 ->join('pm_invoices as i', 'i.id', '=', 'a.pm_invoice_id')
                 ->where('p.status', PmPayment::STATUS_COMPLETED)
                 ->whereIn('i.property_unit_id', $unitIds)
-                ->whereRaw('YEAR(COALESCE(p.paid_at, p.created_at)) = ?', [$year])
-                ->whereRaw('MONTH(COALESCE(p.paid_at, p.created_at)) = ?', [$monthNum])
+                ->where(function ($query) use ($monthStart, $nextMonth): void {
+                    $query->where(function ($query) use ($monthStart, $nextMonth): void {
+                        $query->where('p.paid_at', '>=', $monthStart)
+                            ->where('p.paid_at', '<', $nextMonth);
+                    })->orWhere(function ($query) use ($monthStart, $nextMonth): void {
+                        $query->whereNull('p.paid_at')
+                            ->where('p.created_at', '>=', $monthStart)
+                            ->where('p.created_at', '<', $nextMonth);
+                    });
+                })
                 ->sum('a.amount')
             : 0.0;
         $jobs = $unitIds->isNotEmpty()
             ? PmMaintenanceJob::query()
                 ->with(['request.unit.property', 'vendor'])
                 ->whereHas('request', fn ($q) => $q->whereIn('property_unit_id', $unitIds))
-                ->whereYear('updated_at', $year)
-                ->whereMonth('updated_at', $monthNum)
+                ->where('updated_at', '>=', $monthStart)
+                ->where('updated_at', '<', $nextMonth)
                 ->orderBy('updated_at')
                 ->get()
             : collect();
 
         $ledgerBase = PmLandlordLedgerEntry::query()
             ->where('user_id', $user->id)
-            ->whereYear('occurred_at', $year)
-            ->whereMonth('occurred_at', $monthNum);
+            ->where('occurred_at', '>=', $monthStart)
+            ->where('occurred_at', '<', $nextMonth);
         $ledgerCredits = (float) (clone $ledgerBase)->where('direction', PmLandlordLedgerEntry::DIRECTION_CREDIT)->sum('amount');
         $ledgerDebits = (float) (clone $ledgerBase)->where('direction', PmLandlordLedgerEntry::DIRECTION_DEBIT)->sum('amount');
         $opening = (float) PmLandlordLedgerEntry::query()
@@ -1069,6 +1138,12 @@ class LandlordPortalController extends Controller
         [$year, $monthNum] = array_pad(explode('-', $month), 2, null);
         $year = (int) $year;
         $monthNum = (int) $monthNum;
+        if ($year < 2000 || $monthNum < 1 || $monthNum > 12) {
+            $year = (int) now()->format('Y');
+            $monthNum = (int) now()->format('m');
+        }
+        $monthStart = now()->setDate($year, $monthNum, 1)->startOfMonth();
+        $nextMonth = $monthStart->copy()->addMonth();
 
         $propIds = $this->landlordPropertyIds($user);
         $selectedPropertyId = $request->integer('property_id');
@@ -1083,8 +1158,8 @@ class LandlordPortalController extends Controller
         $invoices = $unitIds->isNotEmpty()
             ? PmInvoice::query()->with('unit.property')
                 ->whereIn('property_unit_id', $unitIds)
-                ->whereYear('issue_date', $year)
-                ->whereMonth('issue_date', $monthNum)
+                ->where('issue_date', '>=', $monthStart->toDateString())
+                ->where('issue_date', '<', $nextMonth->toDateString())
                 ->orderBy('issue_date')
                 ->get()
             : collect();

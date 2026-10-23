@@ -23,6 +23,9 @@
         ->all()"
     :value="(string) ($filters['unit_id'] ?? '0')"
 />
+@if (count($units ?? []) >= 250)
+    <p class="w-full text-xs text-slate-500">Showing up to 250 units. Choose a property to narrow the list.</p>
+@endif
 <x-property.filter-field type="select"
     :name="$tenantField"
     label="Tenant"
@@ -31,3 +34,6 @@
         ->all()"
     :value="(string) ($filters[$tenantField] ?? '0')"
 />
+@if (count($tenantOptions ?? []) >= 250)
+    <p class="w-full text-xs text-slate-500">Showing up to 250 tenants. Filter by property or unit to narrow the list.</p>
+@endif

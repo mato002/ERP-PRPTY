@@ -13,7 +13,7 @@ return new class extends Migration
             $table->string('name');
             $table->text('description')->nullable();
             $table->integer('min_units');
-            $table->integer('max_units');
+            $table->integer('max_units')->nullable();
             $table->decimal('monthly_price_ksh', 10, 2);
             $table->decimal('annual_price_ksh', 10, 2)->nullable();
             $table->boolean('is_active')->default(true);

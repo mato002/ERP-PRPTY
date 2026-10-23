@@ -12,8 +12,7 @@ class PropertyPortalSetting extends Model
 {
     protected $table = 'property_portal_settings';
 
-    /** @var array<string, ?string> */
-    private static array $valueCache = [];
+    private const GLOBAL_SETTINGS_REQUEST_ATTRIBUTE = '__property_portal_global_settings_snapshot';
 
     protected $fillable = [
         'agent_user_id',
@@ -39,23 +38,54 @@ class PropertyPortalSetting extends Model
 
     public static function getGlobalValue(string $key, ?string $default = null): ?string
     {
-        $cacheKey = 'global|'.$key;
-        if (! array_key_exists($cacheKey, static::$valueCache)) {
-            $query = static::query()->where('key', $key);
+        $settings = static::globalSettingsSnapshot();
+
+        return array_key_exists($key, $settings) ? ($settings[$key] ?? $default) : $default;
+    }
+
+    /** @return array<string, ?string> */
+    public static function getGlobalValues(array $keys): array
+    {
+        $keys = array_values(array_unique(array_filter($keys, 'is_string')));
+        if ($keys === []) {
+            return [];
+        }
+
+        return array_intersect_key(static::globalSettingsSnapshot(), array_flip($keys));
+    }
+
+    /** @return array<string, ?string> */
+    private static function globalSettingsSnapshot(): array
+    {
+        $request = request();
+        // Request attributes are scoped to the current HTTP request, so this
+        // remains safe under Octane and never leaks changed settings between requests.
+        $requestScoped = ! app()->runningInConsole();
+        if ($requestScoped && $request->attributes->has(self::GLOBAL_SETTINGS_REQUEST_ATTRIBUTE)) {
+            return $request->attributes->get(self::GLOBAL_SETTINGS_REQUEST_ATTRIBUTE, []);
+        }
+
+        if (! Schema::hasTable('property_portal_settings')) {
+            $settings = [];
+        } else {
+            $query = static::query()->select(['key', 'value']);
             if (Schema::hasColumn('property_portal_settings', 'agent_user_id')) {
                 $query->whereNull('agent_user_id');
             }
-            static::$valueCache[$cacheKey] = $query->value('value');
+            $settings = $query->pluck('value', 'key')->all();
         }
 
-        return static::$valueCache[$cacheKey] ?? $default;
+        if ($requestScoped) {
+            $request->attributes->set(self::GLOBAL_SETTINGS_REQUEST_ATTRIBUTE, $settings);
+        }
+
+        return $settings;
     }
 
     public static function setValue(string $key, ?string $value): void
     {
         if (PropertyWorkspaceBranding::isBrandingKey($key)) {
             PropertyWorkspaceBranding::set($key, $value);
-            static::$valueCache[static::brandingCacheKey($key)] = $value;
             PropertyDashboardCache::forgetAll();
 
             return;
@@ -72,13 +102,13 @@ class PropertyPortalSetting extends Model
         }
 
         static::query()->updateOrCreate($attributes, ['value' => $value]);
-        static::$valueCache['global|'.$key] = $value;
+        $request = request();
+        if (! app()->runningInConsole() && $request->attributes->has(self::GLOBAL_SETTINGS_REQUEST_ATTRIBUTE)) {
+            $settings = $request->attributes->get(self::GLOBAL_SETTINGS_REQUEST_ATTRIBUTE, []);
+            $settings[$key] = $value;
+            $request->attributes->set(self::GLOBAL_SETTINGS_REQUEST_ATTRIBUTE, $settings);
+        }
         PropertyDashboardCache::forgetAll();
-    }
-
-    private static function brandingCacheKey(string $key): string
-    {
-        return $key.'|'.PropertyWorkspaceBranding::cacheScopeKey();
     }
 
     /**

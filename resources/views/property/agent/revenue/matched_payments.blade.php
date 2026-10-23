@@ -11,41 +11,55 @@
         ])->all()
     )"
 >
+    <x-slot name="pageModalsAttributes" x-data="{ showCollectionTrend: false }"></x-slot>
+
     <x-slot name="actions">
         <a href="{{ route('property.equity.unmatched') }}" class="inline-flex rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Unmatched queue</a>
         <a href="{{ route('property.revenue.payments') }}" class="inline-flex rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Record payment</a>
     </x-slot>
 
-    <div class="mb-4 rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div class="border-b border-slate-100 px-4 py-3">
-            <h3 class="text-sm font-semibold text-slate-900">Last 7 days by method</h3>
-            <p class="text-xs text-slate-500">Amounts in KES. Methods come from what this workspace actually collected.</p>
-        </div>
-        <div class="overflow-x-auto">
-            <table class="w-full text-sm">
-                <thead class="bg-slate-50 text-slate-600">
-                    <tr>
-                        <th class="px-4 py-2 text-left font-semibold">Date</th>
-                        @foreach (($trendMethods ?? []) as $method)
-                            <th class="px-4 py-2 text-right font-semibold">{{ $method }}</th>
-                        @endforeach
-                        <th class="px-4 py-2 text-right font-semibold">Total</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100">
-                    @foreach (($sourceTrend ?? []) as $row)
-                        <tr>
-                            <td class="px-4 py-2">{{ $row['date'] }}</td>
-                            @foreach (($trendMethods ?? []) as $method)
-                                <td class="px-4 py-2 text-right">{{ number_format((float) ($row[$method] ?? 0), 2) }}</td>
-                            @endforeach
-                            <td class="px-4 py-2 text-right font-semibold text-slate-900">{{ number_format((float) ($row['total'] ?? 0), 2) }}</td>
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
-        </div>
+    <div class="mb-3">
+        <button type="button" data-property-modal-open="showCollectionTrend" @click="showCollectionTrend = true" class="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50">
+            <span aria-hidden="true">⌄</span> Show last 7 days by method
+        </button>
     </div>
+
+    <x-slot name="modals">
+        <x-property.modal
+            name="matched-payments-source-trend"
+            show="showCollectionTrend"
+            close="showCollectionTrend = false"
+            title="Last 7 days by method"
+            maxWidth="4xl"
+            :close-on-escape="true"
+        >
+            <p class="mb-3 text-sm text-slate-500">Amounts in KES. Methods come from what this workspace actually collected.</p>
+            <div class="overflow-x-auto rounded-xl border border-slate-200">
+                <table class="w-full min-w-max text-sm">
+                    <thead class="bg-slate-50 text-slate-600">
+                        <tr>
+                            <th class="px-4 py-2 text-left font-semibold">Date</th>
+                            @foreach (($trendMethods ?? []) as $method)
+                                <th class="px-4 py-2 text-right font-semibold">{{ $method }}</th>
+                            @endforeach
+                            <th class="px-4 py-2 text-right font-semibold">Total</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        @foreach (($sourceTrend ?? []) as $row)
+                            <tr>
+                                <td class="px-4 py-2 whitespace-nowrap">{{ $row['date'] }}</td>
+                                @foreach (($trendMethods ?? []) as $method)
+                                    <td class="px-4 py-2 text-right tabular-nums">{{ number_format((float) ($row[$method] ?? 0), 2) }}</td>
+                                @endforeach
+                                <td class="px-4 py-2 text-right font-semibold text-slate-900 tabular-nums">{{ number_format((float) ($row['total'] ?? 0), 2) }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </x-property.modal>
+    </x-slot>
 
     <form method="get" class="mb-4 grid grid-cols-1 items-end gap-3 md:grid-cols-6">
         <div>

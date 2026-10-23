@@ -18,7 +18,7 @@ class ChooseModuleController extends Controller
 
         if ($approvedModules === []) {
             return redirect()->route('login')->withErrors([
-                'module' => 'Your account is not approved for Property or Loan module access yet.',
+                'module' => 'Your account is not approved for Property access yet.',
             ]);
         }
 
@@ -37,7 +37,7 @@ class ChooseModuleController extends Controller
 
     public function activate(Request $request, string $module): RedirectResponse
     {
-        abort_unless(in_array($module, ['property', 'loan'], true), 404);
+        abort_unless($module === 'property', 404);
 
         $user = $request->user();
         if (! $user || ! StaffModuleRedirect::isModuleAllowed($user, $module)) {

@@ -96,8 +96,8 @@
         </div>
 
         {{-- Filters --}}
-        <div class="rounded-2xl bg-white p-6 shadow-sm mb-8">
-            <form method="GET" data-sa-auto-filter class="flex flex-wrap gap-4 items-end">
+        <div class="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end">
+            <form method="GET" data-sa-auto-filter class="min-w-0 flex-1 flex flex-wrap gap-3 items-end">
                 <div>
                     <label class="block text-sm font-medium text-slate-700 mb-1">Search</label>
                     <input type="text" name="q" value="{{ $q }}" placeholder="Agent name or email..." class="rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
@@ -128,20 +128,13 @@
                     Clear
                 </a>
             </form>
+            <x-superadmin.export-dropdown route-name="superadmin.console.subscriptions" />
         </div>
 
         {{-- Subscriptions List --}}
         <div class="rounded-2xl bg-white shadow-sm">
             <div class="p-6 border-b border-slate-200 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <h2 class="text-lg font-bold tracking-tight text-slate-900 min-w-0">Subscriptions ({{ $items->total() }})</h2>
-                <div class="flex flex-wrap gap-2 shrink-0">
-                    @foreach (['csv', 'xls', 'pdf'] as $format)
-                        <a href="?{{ http_build_query(array_merge(request()->query(), ['export' => $format])) }}" 
-                           class="px-3 py-1 text-sm bg-slate-100 text-slate-700 rounded hover:bg-slate-200 transition-colors">
-                            Export {{ strtoupper($format) }}
-                        </a>
-                    @endforeach
-                </div>
             </div>
             @if ($items->isEmpty())
                 <div class="p-12 text-center">
@@ -213,6 +206,9 @@
                                         </div>
                                     </td>
                                     <td class="px-6 py-4">
+                                        @if ($subscription->status === 'active' && $subscription->isExpired())
+                                            <span class="inline-flex items-center rounded-full bg-rose-100 px-2.5 py-0.5 text-xs font-medium text-rose-800">Expired</span>
+                                        @else
                                         @switch($subscription->status)
                                             @case('active')
                                                 <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">
@@ -235,6 +231,7 @@
                                                 </span>
                                                 @break
                                         @endswitch
+                                        @endif
                                     </td>
                                     <td class="px-6 py-4 text-sm text-slate-900">
                                         <div>{{ $subscription->starts_at?->format('M j, Y') }}</div>

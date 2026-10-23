@@ -1,6 +1,6 @@
 <x-property.workspace
     title="Arrears"
-    subtitle="Every invoice with an open balance — overdue and not yet due — for follow-up and reminders."
+    subtitle="Open invoices by tenant."
     back-route="property.revenue.index"
     :legacy-toolbar="false"
     :show-search="false"
@@ -9,23 +9,25 @@
     :table-rows="$tableRows"
     :table-footer-row="$tableFooterRow ?? null"
     empty-title="No outstanding invoices"
-    empty-hint="When an invoice has an open balance, it appears here for follow-up."
+    empty-hint="No open invoices."
 >
     <x-slot name="above">
+        <div class="flex justify-end gap-2">
+            <button type="button" data-open-arrears-summary class="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50">
+                <i class="fa-solid fa-chart-column text-emerald-700" aria-hidden="true"></i>
+                View summary
+            </button>
+            <button type="button" data-open-arrears-reminders class="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-emerald-800">
+                <i class="fa-regular fa-paper-plane" aria-hidden="true"></i>
+                Send reminders
+            </button>
+        </div>
         <form
             method="get"
             action="{{ route('property.revenue.arrears', absolute: false) }}"
             data-turbo-frame="property-main"
-            class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-3"
+            class="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm"
         >
-            <div>
-                <p class="text-sm font-semibold text-slate-900">Due date range</p>
-                <p class="mt-0.5 text-xs text-slate-500">
-                    Summary cards use unpaid invoices with due dates in:
-                    <span class="font-medium text-slate-700">{{ $dueRangeLabel ?? 'all dates' }}</span>.
-                    Choose <span class="font-medium">All open</span> to include every unpaid invoice regardless of due date.
-                </p>
-            </div>
             <div class="flex flex-wrap items-end gap-3">
                 <div>
                     <label class="block text-xs font-medium text-slate-600">Quick range</label>
@@ -40,7 +42,6 @@
                     <label class="block text-xs font-medium text-slate-600">Ending month</label>
                     <input type="month" name="range_end" value="{{ $filters['range_end'] ?? now()->format('Y-m') }}" class="mt-1 rounded-lg border border-slate-200 bg-white text-sm px-3 py-2" />
                 </div>
-                <span class="hidden pb-2 text-xs text-slate-400 sm:inline">or exact due dates</span>
                 <div>
                     <label class="block text-xs font-medium text-slate-600">Due from</label>
                     <input type="date" name="from" value="{{ $filters['from'] ?? '' }}" class="mt-1 rounded-lg border border-slate-200 bg-white text-sm px-3 py-2" />
@@ -51,9 +52,6 @@
                 </div>
                 <button type="submit" class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">Apply dates</button>
             </div>
-            <p class="text-[11px] text-slate-500">
-                Leave <span class="font-medium">Due from / Due to</span> empty when using a quick range. Changing the quick range clears custom dates.
-            </p>
         </form>
         <script>
             (function () {
@@ -72,43 +70,68 @@
             })();
         </script>
 
-        @if (count($statsPrimary ?? []) > 0)
-            <div class="space-y-2">
-                <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Portfolio summary</p>
-                <x-property.responsive.stat-card-grid :stats="collect($statsPrimary)->map(fn ($s) => array_merge($s, ['tone' => ! empty($s['emphasis']) ? 'rose' : 'emerald']))->all()" />
+        <dialog id="arrears-summary-modal" class="fixed inset-0 m-auto max-h-[88vh] w-[min(96vw,1100px)] overflow-y-auto rounded-2xl border border-slate-200 bg-slate-50 p-0 shadow-2xl backdrop:bg-slate-950/60">
+            <div class="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white px-5 py-4">
+                <h2 class="text-base font-semibold text-slate-900">Arrears summary</h2>
+                <button type="button" data-close-arrears-summary class="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900" aria-label="Close summary">
+                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                </button>
             </div>
-        @endif
-
-        @if (count($statsAging ?? []) > 0)
-            <div class="space-y-2">
-                <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Aging breakdown (overdue amounts)</p>
-                <x-property.responsive.stat-card-grid :stats="$statsAging" />
+            <div class="space-y-5 p-5">
+                @if (count($statsPrimary ?? []) > 0)
+                    <section class="space-y-2">
+                        <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500">Portfolio</h3>
+                        <x-property.responsive.stat-card-grid :stats="collect($statsPrimary)->map(fn ($s) => array_merge($s, ['tone' => ! empty($s['emphasis']) ? 'rose' : 'emerald']))->all()" />
+                    </section>
+                @endif
+                @if (count($statsAging ?? []) > 0)
+                    <section class="space-y-2">
+                        <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500">Overdue by age</h3>
+                        <x-property.responsive.stat-card-grid :stats="$statsAging" />
+                    </section>
+                @endif
+                @if (count($statsTable ?? []) > 0)
+                    <x-property.responsive.stat-card-grid :stats="$statsTable" />
+                @endif
             </div>
-        @endif
+        </dialog>
 
-        @if (count($statsTable ?? []) > 0)
-            <x-property.responsive.stat-card-grid :stats="$statsTable" />
-        @endif
+        <script>
+            (() => {
+                const dialog = document.getElementById('arrears-summary-modal');
+                if (!dialog) return;
+                document.querySelector('[data-open-arrears-summary]')?.addEventListener('click', () => dialog.showModal());
+                dialog.querySelector('[data-close-arrears-summary]')?.addEventListener('click', () => dialog.close());
+                dialog.addEventListener('click', (event) => {
+                    if (event.target === dialog) dialog.close();
+                });
+            })();
+        </script>
 
-        <div class="property-compact-panel rounded-xl sm:rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/90 shadow-sm p-3 sm:p-4 print-hide space-y-2">
-            <p class="text-sm font-semibold text-slate-900 dark:text-white">Send reminders</p>
-            <div class="flex flex-wrap items-end gap-2">
+        <dialog id="arrears-reminders-modal" aria-labelledby="arrears-reminders-title" @if ($errors->has('arrears_test_email') || $errors->has('selected_invoice_ids') || $errors->has('single_invoice_id')) data-auto-open @endif class="fixed inset-0 m-auto max-h-[88vh] w-[min(96vw,720px)] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-0 shadow-2xl backdrop:bg-slate-950/60">
+            <div class="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white px-5 py-4">
+                <h2 id="arrears-reminders-title" class="text-base font-semibold text-slate-900">Send reminders</h2>
+                <button type="button" data-close-arrears-reminders class="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900" aria-label="Close reminders">
+                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                </button>
+            </div>
+            <div class="space-y-4 p-5">
             <form id="arrears-reminder-form" method="post" action="{{ route('property.revenue.arrears.reminders', absolute: false) }}" class="flex flex-wrap items-end gap-2">
             @csrf
             <div>
                 <label class="block text-xs font-medium text-slate-600">Template</label>
                 <select name="template_key" class="mt-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm">
-                    <option value="friendly">Friendly reminder</option>
-                    <option value="firm">Firm follow-up</option>
-                    <option value="final">Final notice</option>
+                    <option value="friendly" @selected(old('template_key', 'friendly') === 'friendly')>Friendly reminder</option>
+                    <option value="firm" @selected(old('template_key') === 'firm')>Firm follow-up</option>
+                    <option value="final" @selected(old('template_key') === 'final')>Final notice</option>
                 </select>
             </div>
             <div>
                 <label class="block text-xs font-medium text-slate-600">Channel</label>
                 <select name="channel" class="mt-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm">
-                    <option value="sms">SMS only</option>
-                    <option value="email">Email only</option>
-                    <option value="both" selected>SMS + Email</option>
+                    <option value="sms" @selected(old('channel') === 'sms')>SMS only</option>
+                    <option value="email" @selected(old('channel') === 'email')>Email only</option>
+                    <option value="both" @selected(old('channel', 'both') === 'both')>SMS + Email</option>
                 </select>
             </div>
                 <div>
@@ -138,14 +161,26 @@
                     Send test email to me
                 </button>
         </form>
-        </div>
         @error('arrears_test_email')
             <p class="text-xs text-red-600">{{ $message }}</p>
         @enderror
         @error('selected_invoice_ids')
             <p class="text-xs text-red-600">{{ $message }}</p>
         @enderror
-        </div>
+            </div>
+        </dialog>
+        <script>
+            (() => {
+                const dialog = document.getElementById('arrears-reminders-modal');
+                if (!dialog) return;
+                document.querySelector('[data-open-arrears-reminders]')?.addEventListener('click', () => dialog.showModal());
+                dialog.querySelector('[data-close-arrears-reminders]')?.addEventListener('click', () => dialog.close());
+                dialog.addEventListener('click', (event) => {
+                    if (event.target === dialog) dialog.close();
+                });
+                if (dialog.hasAttribute('data-auto-open')) dialog.showModal();
+            })();
+        </script>
     </x-slot>
 
     <x-slot name="table_actions">
@@ -165,9 +200,7 @@
     <x-slot name="footer">
         @if ((int) ($filters['range_months'] ?? 0) > 0 || ! empty($filters['from'] ?? '') || ! empty($filters['to'] ?? ''))
             <p class="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-                <span class="font-medium">Due date filter:</span> {{ $dueRangeLabel ?? '' }}.
-                Unpaid invoices outside this due-date window are hidden from the summary and list.
-                Use <span class="font-medium">All open</span> in the date bar to see the full portfolio.
+                Date range: {{ $dueRangeLabel ?? '' }}
             </p>
         @endif
         @isset($paginator)
@@ -181,8 +214,6 @@
                 {{ $paginator->links() }}
             </div>
         @endisset
-        <p class="font-medium text-slate-700 dark:text-slate-300">Tip</p>
-        <p class="mt-1">Each row rolls up all unpaid invoices for that tenant. Click <span class="font-medium">View invoices</span> to see line-level detail and pick specific invoices for targeted reminders.</p>
     </x-slot>
     <script>
         (function () {

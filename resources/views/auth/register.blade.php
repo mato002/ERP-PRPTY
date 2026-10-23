@@ -26,7 +26,7 @@
 
     <h1 class="text-3xl font-bold tracking-tight text-slate-900">{{ __('Sign up') }}</h1>
     <p class="mt-2 text-sm leading-relaxed text-slate-500">
-        {{ __('Create your workspace account — choose property or loan, then your role for the property portal.') }}
+        {{ __('Create your Property workspace account and choose the role for your portal.') }}
     </p>
 
     <form
@@ -63,7 +63,6 @@
                     class="min-w-0 flex-1 cursor-pointer border-0 bg-transparent p-0 text-base text-slate-900 focus:ring-0"
                 >
                     <option value="property" @selected(old('system', 'property') == 'property')>{{ __('Property management') }}</option>
-                    <option value="loan" @selected(old('system', 'property') == 'loan')>{{ __('Loan management') }}</option>
                 </select>
             </div>
             @if ($sysErr)

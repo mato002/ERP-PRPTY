@@ -41,22 +41,25 @@
     }
 @endphp
 
-<select
-    class="property-export-select {{ $class }}"
-    data-turbo="false"
-    onchange="if(this.value){ window.location.href=this.value; this.selectedIndex=0; }"
->
-    <option value="">Export</option>
-    @if (!empty($csvUrl))
-        <option value="{{ $csvUrl }}">CSV</option>
-    @endif
-    @if (!empty($xlsUrl))
-        <option value="{{ $xlsUrl }}">XLS</option>
-    @endif
-    @if (!empty($pdfUrl))
-        <option value="{{ $pdfUrl }}">PDF</option>
-    @endif
-    @if (!empty($wordUrl))
-        <option value="{{ $wordUrl }}">Word</option>
-    @endif
-</select>
+@php
+    $exportOptions = array_filter([
+        'CSV' => $csvUrl,
+        'XLS' => $xlsUrl,
+        'PDF' => $pdfUrl,
+        'Word' => $wordUrl,
+    ]);
+@endphp
+
+@if ($exportOptions !== [])
+    <details class="property-export-select relative inline-block shrink-0">
+        <summary class="{{ $class }} inline-flex min-h-[38px] cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden">
+            <span>Export</span>
+            <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5.22 7.47a.75.75 0 0 1 1.06 0L10 11.19l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 8.53a.75.75 0 0 1 0-1.06Z" clip-rule="evenodd" /></svg>
+        </summary>
+        <div class="absolute right-0 z-40 mt-2 min-w-36 overflow-hidden rounded-xl border border-slate-200 bg-white p-1 shadow-xl dark:border-slate-700 dark:bg-gray-800">
+            @foreach ($exportOptions as $label => $url)
+                <a href="{{ $url }}" data-turbo="false" class="block rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-gray-700">{{ $label }}</a>
+            @endforeach
+        </div>
+    </details>
+@endif

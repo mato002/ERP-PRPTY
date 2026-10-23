@@ -11,6 +11,7 @@
     'searchable' => true,
     'searchMinOptions' => 1,
     'searchPlaceholder' => 'Search…',
+    'searchEndpoint' => null,
 ])
 
 @php
@@ -27,6 +28,7 @@
         'createEndpoint' => (string) ($create['endpoint'] ?? ''),
         'createFields' => (array) ($create['fields'] ?? []),
         'searchPlaceholder' => $searchPlaceholder,
+        'searchEndpoint' => $searchEndpoint,
     ];
 @endphp
 
@@ -44,6 +46,7 @@
             'placeholder' => $placeholder,
             'options' => $options,
             'searchPlaceholder' => $searchPlaceholder,
+            'searchEndpoint' => $searchEndpoint,
         ])
 
         @if ($createMode === 'ajax')

@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Facades\Schema;
 
 class PmTenant extends Model
@@ -212,6 +213,19 @@ class PmTenant extends Model
     public function leases(): HasMany
     {
         return $this->hasMany(PmLease::class, 'pm_tenant_id');
+    }
+
+    public function activeDisplayLease(): HasOne
+    {
+        return $this->hasOne(PmLease::class, 'pm_tenant_id')
+            ->where('status', PmLease::STATUS_ACTIVE)
+            ->ofMany(['start_date' => 'max', 'id' => 'max']);
+    }
+
+    public function latestDisplayLease(): HasOne
+    {
+        return $this->hasOne(PmLease::class, 'pm_tenant_id')
+            ->ofMany(['start_date' => 'max', 'id' => 'max']);
     }
 
     public function invoices(): HasMany

@@ -11,7 +11,8 @@
         <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-amber-800">`user_module_accesses` table is not available yet.</div>
     @else
         <div class="mb-4 flex flex-col gap-3">
-            <form method="get" data-sa-auto-filter class="grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
+            <div class="flex flex-col gap-2 sm:flex-row sm:items-end">
+            <form method="get" data-sa-auto-filter class="min-w-0 flex-1 grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
                 <input
                     type="text"
                     name="q"
@@ -43,12 +44,9 @@
                     <a href="{{ route('superadmin.access_approvals') }}" class="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Reset</a>
                 </div>
             </form>
+            <x-superadmin.export-dropdown route-name="superadmin.access_approvals" />
+            </div>
             <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2">
-                <div class="flex flex-wrap items-center gap-2">
-                    <a href="{{ route('superadmin.access_approvals', array_merge(request()->query(), ['export' => 'csv'])) }}" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50">CSV</a>
-                    <a href="{{ route('superadmin.access_approvals', array_merge(request()->query(), ['export' => 'xls'])) }}" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50">Excel</a>
-                    <a href="{{ route('superadmin.access_approvals', array_merge(request()->query(), ['export' => 'pdf'])) }}" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50">PDF</a>
-                </div>
                 <div class="flex flex-wrap items-center gap-2">
                     <form method="post" action="{{ route('superadmin.access_approvals.bulk') }}">
                         @csrf

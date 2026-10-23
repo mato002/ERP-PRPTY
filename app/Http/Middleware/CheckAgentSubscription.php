@@ -3,10 +3,12 @@
 namespace App\Http\Middleware;
 
 use App\Models\AgentSubscription;
+use App\Models\AgentSubscriptionCheckout;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\URL;
 
 class CheckAgentSubscription
 {
@@ -28,6 +30,29 @@ class CheckAgentSubscription
         $activeSubscription = AgentSubscription::getActiveSubscriptionForUser($user->id);
 
         if (!$activeSubscription) {
+            $pendingCheckout = Schema::hasTable('agent_subscription_checkouts')
+                ? AgentSubscriptionCheckout::query()
+                    ->where('user_id', $user->id)->whereIn('status', ['pending', 'initiating'])
+                    ->latest('id')->first()
+                : null;
+            if ($pendingCheckout && ($pendingCheckout->checkout_request_id || $pendingCheckout->paystack_reference)) {
+                return redirect(URL::signedRoute('platform.checkout.status', ['checkout' => $pendingCheckout->id]));
+            }
+
+            $latestSubscription = AgentSubscription::query()
+                ->with('subscriptionPackage')
+                ->forUser($user->id)
+                ->orderByDesc('ends_at')
+                ->orderByDesc('id')
+                ->first();
+            if ($latestSubscription?->isExpired()) {
+                $packageName = $latestSubscription->subscriptionPackage?->name ?? 'Your subscription';
+
+                return redirect()->route('subscription.required')
+                    ->with('error', $packageName.' ended on '.$latestSubscription->ends_at->format('F j, Y').'. Choose a package to renew and restore access.')
+                    ->with('subscription_type', 'expired');
+            }
+
             // Redirect to subscription page or show subscription required message
             return redirect()->route('subscription.required')->with('error', 'An active subscription is required to access this feature.');
         }

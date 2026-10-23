@@ -32,29 +32,45 @@ class PropertySettingsStoreWebController extends Controller
     public function systemSetup(): View
     {
         $fieldModules = $this->systemSetupFieldModules();
+        $moduleSettingKeys = array_map(
+            fn (array $module): string => $this->systemSetupModuleSettingKey((string) $module['key']),
+            $fieldModules,
+        );
+        $settingKeys = array_merge($moduleSettingKeys, [
+            'system_setup_forms_count',
+            'system_setup_workflows_count',
+            'system_setup_templates_count',
+        ]);
+        $settings = PropertyPortalSetting::getGlobalValues($settingKeys);
+        $fieldCounts = [];
         $configuredModuleKeys = collect($fieldModules)
             ->pluck('key')
-            ->filter(fn (string $module): bool => $this->isSystemSetupModuleConfigured($module))
+            ->filter(function (string $module) use ($settings, &$fieldCounts): bool {
+                $raw = $settings[$this->systemSetupModuleSettingKey($module)] ?? '';
+                $fieldCounts[$module] = count($this->configuredFieldsFromRaw($module, $raw));
+
+                return $this->isSystemSetupModuleConfigured($module, $raw);
+            })
             ->values()
             ->all();
 
         return property_view('property.agent.settings.system_setup.index', [
-            'formsCount' => (int) PropertyPortalSetting::getValue('system_setup_forms_count', '0'),
-            'propertyOnboardingFieldsCount' => count($this->configuredFields('property_onboarding')),
-            'unitFieldsCount' => count($this->configuredFields('unit')),
-            'amenityFieldsCount' => count($this->configuredFields('amenity')),
-            'landlordFieldsCount' => count($this->configuredFields('landlord')),
-            'leadFieldsCount' => count($this->configuredFields('lead')),
-            'rentalApplicationFieldsCount' => count($this->configuredFields('rental_application')),
-            'tenantFieldsCount' => count($this->configuredFields('tenant')),
-            'leaseFieldsCount' => count($this->configuredFields('lease')),
-            'maintenanceFieldsCount' => count($this->configuredFields('maintenance')),
-            'vendorFieldsCount' => count($this->configuredFields('vendor')),
-            'invoiceFieldsCount' => count($this->configuredFields('invoice')),
-            'tenantNoticeFieldsCount' => count($this->configuredFields('tenant_notice')),
-            'movementFieldsCount' => count($this->configuredFields('movement')),
-            'workflowsCount' => (int) PropertyPortalSetting::getValue('system_setup_workflows_count', '0'),
-            'templatesCount' => (int) PropertyPortalSetting::getValue('system_setup_templates_count', '0'),
+            'formsCount' => (int) ($settings['system_setup_forms_count'] ?? '0'),
+            'propertyOnboardingFieldsCount' => $fieldCounts['property_onboarding'] ?? 0,
+            'unitFieldsCount' => $fieldCounts['unit'] ?? 0,
+            'amenityFieldsCount' => $fieldCounts['amenity'] ?? 0,
+            'landlordFieldsCount' => $fieldCounts['landlord'] ?? 0,
+            'leadFieldsCount' => $fieldCounts['lead'] ?? 0,
+            'rentalApplicationFieldsCount' => $fieldCounts['rental_application'] ?? 0,
+            'tenantFieldsCount' => $fieldCounts['tenant'] ?? 0,
+            'leaseFieldsCount' => $fieldCounts['lease'] ?? 0,
+            'maintenanceFieldsCount' => $fieldCounts['maintenance'] ?? 0,
+            'vendorFieldsCount' => $fieldCounts['vendor'] ?? 0,
+            'invoiceFieldsCount' => $fieldCounts['invoice'] ?? 0,
+            'tenantNoticeFieldsCount' => $fieldCounts['tenant_notice'] ?? 0,
+            'movementFieldsCount' => $fieldCounts['movement'] ?? 0,
+            'workflowsCount' => (int) ($settings['system_setup_workflows_count'] ?? '0'),
+            'templatesCount' => (int) ($settings['system_setup_templates_count'] ?? '0'),
             'accessCount' => Schema::hasTable('pm_roles') ? (int) PmRole::query()->count() : 0,
             'fieldModuleCompletion' => [
                 'total' => count($fieldModules),
@@ -64,6 +80,31 @@ class PropertySettingsStoreWebController extends Controller
                 'items' => $fieldModules,
             ],
         ]);
+    }
+
+    public function systemSetupApplication(): View
+    {
+        return property_view('property.agent.settings.system_setup.application', [
+            'navigationMode' => PropertyPortalSetting::getGlobalValue(
+                'property_nav_mode',
+                (string) config('property.navigation.mode', 'classic')
+            ),
+            'uiV2Enabled' => PropertyPortalSetting::getGlobalValue('property_ui_v2')
+                ?? (config('property.ui_v2', false) ? '1' : '0'),
+        ]);
+    }
+
+    public function storeSystemSetupApplication(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'property_nav_mode' => ['required', Rule::in(['classic', 'workspace', 'hybrid'])],
+            'property_ui_v2' => ['required', Rule::in(['0', '1'])],
+        ]);
+
+        PropertyPortalSetting::setGlobalValue('property_nav_mode', $data['property_nav_mode']);
+        PropertyPortalSetting::setGlobalValue('property_ui_v2', $data['property_ui_v2']);
+
+        return back()->with('success', __('Application settings saved.'));
     }
 
     public function systemSetupForms(): View
@@ -543,23 +584,13 @@ class PropertySettingsStoreWebController extends Controller
 
     private function configuredFields(string $module): array
     {
-        $settingKey = match ($module) {
-            'unit' => 'system_setup_unit_fields_json',
-            'amenity' => 'system_setup_amenity_fields_json',
-            'landlord' => 'system_setup_landlord_fields_json',
-            'lead' => 'system_setup_lead_fields_json',
-            'rental_application' => 'system_setup_rental_application_fields_json',
-            'tenant' => 'system_setup_tenant_fields_json',
-            'lease' => 'system_setup_lease_fields_json',
-            'maintenance' => 'system_setup_maintenance_fields_json',
-            'vendor' => 'system_setup_vendor_fields_json',
-            'invoice' => 'system_setup_invoice_fields_json',
-            'tenant_notice' => 'system_setup_tenant_notice_fields_json',
-            'movement' => 'system_setup_movement_fields_json',
-            default => 'system_setup_property_onboarding_fields_json',
-        };
+        $raw = PropertyPortalSetting::getValue($this->systemSetupModuleSettingKey($module), '');
 
-        $raw = PropertyPortalSetting::getValue($settingKey, '');
+        return $this->configuredFieldsFromRaw($module, $raw);
+    }
+
+    private function configuredFieldsFromRaw(string $module, ?string $raw): array
+    {
         if (is_string($raw) && trim($raw) !== '') {
             $decoded = json_decode($raw, true);
             if (is_array($decoded)) {
@@ -622,14 +653,9 @@ class PropertySettingsStoreWebController extends Controller
         ];
     }
 
-    private function isSystemSetupModuleConfigured(string $module): bool
+    private function isSystemSetupModuleConfigured(string $module, ?string $raw = null): bool
     {
-        $settingKey = $this->systemSetupModuleSettingKey($module);
-        if ($settingKey === '') {
-            return false;
-        }
-
-        $raw = PropertyPortalSetting::getValue($settingKey, '');
+        $raw ??= PropertyPortalSetting::getValue($this->systemSetupModuleSettingKey($module), '');
         if (! is_string($raw) || trim($raw) === '') {
             return false;
         }

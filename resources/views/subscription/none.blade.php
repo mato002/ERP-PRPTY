@@ -1,85 +1,190 @@
-@extends('layouts.app')
+@extends('platform.layout')
+
+@section('title', 'Choose your Property ERP plan')
 
 @section('content')
-<div class="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
-    <div class="max-w-md w-full space-y-8">
-        <div class="text-center">
-            <div class="mx-auto h-12 w-12 rounded-full bg-amber-100 flex items-center justify-center">
-                <svg class="h-6 w-6 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
-                </svg>
-            </div>
-            <h2 class="mt-6 text-3xl font-extrabold text-gray-900">Subscription Required</h2>
-            <p class="mt-2 text-sm text-gray-600">
-                You need an active subscription to access the property management features.
-            </p>
-        </div>
+<style>
+    .resume-page { background: linear-gradient(180deg, #f1f8f5 0, #fff 430px); }
+    .resume-wrap { max-width: 1120px; padding-top: 52px; padding-bottom: 84px; }
+    .resume-intro { max-width: 740px; margin-bottom: 30px; }
+    .resume-intro h1 { font-size: clamp(36px, 5vw, 54px); margin: 14px 0 12px; }
+    .resume-intro .lead { max-width: 700px; }
+    .resume-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(300px, .75fr); gap: 24px; align-items: start; }
+    .resume-form-card, .resume-summary { border: 1px solid var(--line); border-radius: 18px; background: #fff; box-shadow: var(--shadow); }
+    .resume-form-card { padding: clamp(22px, 3.2vw, 36px); }
+    .resume-summary { padding: 26px; position: sticky; top: 104px; }
+    .resume-heading { display: flex; align-items: flex-start; gap: 13px; margin-bottom: 24px; }
+    .resume-step { display: grid; place-items: center; width: 34px; height: 34px; flex: 0 0 34px; border-radius: 50%; color: var(--green-dark); background: #e8f5ef; font-weight: 800; }
+    .resume-heading h2, .resume-summary h2 { margin: 0 0 4px; font-size: 20px; }
+    .resume-heading p, .resume-summary > p { margin: 0; font-size: 13px; }
+    .resume-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+    .resume-field { min-width: 0; }
+    .resume-field.full { grid-column: 1 / -1; }
+    .resume-field label { display: block; margin: 0; color: #314b44; font-weight: 700; font-size: 14px; }
+    .resume-field input, .resume-field select { display: block; width: 100%; margin-top: 7px; background: #fff; }
+    .resume-field small { display: block; margin-top: 6px; color: var(--muted); font-size: 12px; }
+    .resume-payment-note { display: flex; gap: 12px; align-items: flex-start; padding: 15px; border: 1px solid #dcefe7; border-radius: 12px; background: #f3faf6; color: #365c50; font-size: 13px; }
+    .resume-payment-note svg { width: 19px; height: 19px; flex: 0 0 19px; color: var(--green); }
+    .resume-submit { width: 100%; margin-top: 24px; }
+    .resume-summary h2 { font-size: 22px; }
+    .resume-summary > p { margin-bottom: 18px; }
+    .resume-line { display: flex; justify-content: space-between; gap: 14px; padding: 14px 0; border-bottom: 1px solid #edf2ef; font-size: 14px; }
+    .resume-line span { color: var(--muted); }
+    .resume-line strong { color: var(--ink); text-align: right; }
+    .resume-total { margin-top: 16px; padding: 18px; border-radius: 13px; background: #eff8f3; }
+    .resume-total div { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+    .resume-total strong { font: 800 24px Manrope, sans-serif; color: var(--ink); }
+    .resume-total small { display: block; margin-top: 5px; color: var(--muted); }
+    .resume-included { margin: 19px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; color: #49635b; font-size: 13px; }
+    .resume-included li { display: flex; gap: 9px; align-items: center; }
+    .resume-included svg { width: 16px; height: 16px; color: var(--green); flex: 0 0 16px; }
+    .resume-alert { margin-bottom: 20px; }
+    .resume-capacity-alert { margin-top: 12px; padding: 12px 14px; border: 1px solid #f3c6c9; border-radius: 11px; background: #fff5f5; color: #9f2530; font-size: 13px; }
+    .resume-capacity-alert button { margin-left: 6px; color: #8e1c27; font-weight: 800; text-decoration: underline; text-underline-offset: 2px; }
+    @media (max-width: 820px) { .resume-grid { grid-template-columns: 1fr; } .resume-summary { position: static; grid-row: 1; } }
+    @media (max-width: 560px) { .resume-wrap { padding-top: 36px; } .resume-fields { grid-template-columns: 1fr; } .resume-field.full { grid-column: auto; } }
+</style>
 
-        <div class="bg-white shadow rounded-lg p-6">
-            <div class="space-y-4">
-                <h3 class="text-lg font-medium text-gray-900">Choose Your Plan</h3>
-                
-                <div class="space-y-3">
-                    <div class="border border-gray-200 rounded-lg p-4 hover:border-indigo-500 transition-colors">
-                        <div class="flex justify-between items-start">
-                            <div>
-                                <h4 class="font-medium text-gray-900">Starter</h4>
-                                <p class="text-sm text-gray-500">1-50 units</p>
-                            </div>
-                            <div class="text-right">
-                                <p class="text-2xl font-bold text-gray-900">KSH 2,500</p>
-                                <p class="text-sm text-gray-500">per month</p>
-                            </div>
-                        </div>
-                    </div>
+<main class="wrap resume-page resume-wrap">
+    <header class="resume-intro">
+        <span class="eyebrow">Welcome to Property ERP</span>
+        <h1>Choose a plan to open your workspace.</h1>
+        <p class="lead">Your account is ready. Select a unit capacity and billing term to finish setup. Every plan includes the complete Property module.</p>
+    </header>
 
-                    <div class="border border-gray-200 rounded-lg p-4 hover:border-indigo-500 transition-colors">
-                        <div class="flex justify-between items-start">
-                            <div>
-                                <h4 class="font-medium text-gray-900">Professional</h4>
-                                <p class="text-sm text-gray-500">51-150 units</p>
-                            </div>
-                            <div class="text-right">
-                                <p class="text-2xl font-bold text-gray-900">KSH 6,500</p>
-                                <p class="text-sm text-gray-500">per month</p>
-                            </div>
-                        </div>
-                    </div>
+    @if (session('error'))
+        <div class="notice error resume-alert" role="alert">{{ session('error') }}</div>
+    @endif
+    @if ($errors->any())
+        <div class="notice error resume-alert" role="alert">{{ $errors->first() }}</div>
+    @endif
 
-                    <div class="border border-gray-200 rounded-lg p-4 hover:border-indigo-500 transition-colors">
-                        <div class="flex justify-between items-start">
-                            <div>
-                                <h4 class="font-medium text-gray-900">Business</h4>
-                                <p class="text-sm text-gray-500">151-300 units</p>
-                            </div>
-                            <div class="text-right">
-                                <p class="text-2xl font-bold text-gray-900">KSH 12,000</p>
-                                <p class="text-sm text-gray-500">per month</p>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="border border-gray-200 rounded-lg p-4 hover:border-indigo-500 transition-colors">
-                        <div class="flex justify-between items-start">
-                            <div>
-                                <h4 class="font-medium text-gray-900">Enterprise</h4>
-                                <p class="text-sm text-gray-500">301+ units</p>
-                            </div>
-                            <div class="text-right">
-                                <p class="text-2xl font-bold text-gray-900">KSH 20,000</p>
-                                <p class="text-sm text-gray-500">per month</p>
-                            </div>
-                        </div>
-                    </div>
+    @if ($packages->isEmpty())
+        <div class="notice error" role="alert">No subscription packages are available right now. Please contact the platform team.</div>
+    @else
+        <div class="resume-grid" data-resume-pricing>
+            <section class="resume-form-card" aria-labelledby="resume-form-title">
+                <div class="resume-heading">
+                    <span class="resume-step" aria-hidden="true">1</span>
+                    <div><h2 id="resume-form-title">Set your plan</h2><p>Match the package to your portfolio.</p></div>
                 </div>
 
-                <div class="mt-6">
-                    <a href="{{ route('contact') }}" class="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
-                        Contact Sales to Subscribe
-                    </a>
-                </div>
-            </div>
+                <form method="post" action="{{ route('platform.checkout.resume') }}" id="resume-checkout-form">
+                    @csrf
+                    <div class="resume-fields">
+                        <div class="resume-field full">
+                            <label for="resume-package">Package</label>
+                            <select id="resume-package" name="package_id" required>
+                                @foreach ($packages as $package)
+                                    <option value="{{ $package->id }}" data-name="{{ $package->name }}" data-range="{{ $package->unit_range }}" data-min="{{ (int) $package->min_units }}" data-max="{{ $package->max_units !== null ? (int) $package->max_units : '' }}" data-monthly="{{ (float) $package->monthly_price_ksh }}" data-annual="{{ (float) $package->annual_price_ksh }}" @selected(old('package_id', request('package_id')) == $package->id)>
+                                        {{ $package->name }} · {{ $package->unit_range }} · KES {{ number_format((float) $package->monthly_price_ksh) }}/month
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="resume-field">
+                            <label for="resume-units">Portfolio unit count</label>
+                            <input id="resume-units" name="units" type="number" min="1" value="{{ old('units', request('units', 1)) }}" required inputmode="numeric" placeholder="e.g. 46">
+                            <small>We use this to confirm your package capacity.</small>
+                        </div>
+                        <div class="resume-field">
+                            <label for="resume-billing">Billing term</label>
+                            <select id="resume-billing" name="billing_term" required>
+                                <option value="monthly" @selected(old('billing_term', request('billing_term', 'monthly')) === 'monthly')>Monthly</option>
+                                <option value="annual" @selected(old('billing_term', request('billing_term')) === 'annual')>Annual</option>
+                            </select>
+                        </div>
+                        <div class="resume-field full">
+                            <div class="resume-payment-note">
+                                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M10 2 3.5 5v4.5c0 4 2.7 6.7 6.5 8.5 3.8-1.8 6.5-4.5 6.5-8.5V5L10 2Z"/><path d="m7 10 2 2 4-4"/></svg>
+                                <span><strong>Secure checkout by Paystack.</strong> Choose card or M-Pesa on the Paystack checkout page.</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="resume-capacity-alert" class="resume-capacity-alert" role="alert" hidden>
+                        <span data-resume-capacity-message></span>
+                        <button type="button" data-resume-capacity-upgrade hidden></button>
+                    </div>
+                    <button type="submit" class="button resume-submit" id="resume-submit">Continue to Paystack</button>
+                </form>
+            </section>
+
+            <aside class="resume-summary" aria-labelledby="resume-summary-title" aria-live="polite">
+                <h2 id="resume-summary-title">Order summary</h2>
+                <p>Review your plan before payment.</p>
+                <div class="resume-line"><span>Package</span><strong data-resume-package>—</strong></div>
+                <div class="resume-line"><span>Unit capacity</span><strong data-resume-capacity>—</strong></div>
+                <div class="resume-line"><span>Your units</span><strong data-resume-units>1</strong></div>
+                <div class="resume-line"><span>Billing cycle</span><strong data-resume-billing>Monthly</strong></div>
+                <div class="resume-total"><div><span>Total due today</span><strong data-resume-total>—</strong></div><small data-resume-frequency>Price is based on your selected billing term.</small></div>
+                <ul class="resume-included">
+                    <li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m4 10 4 4 8-8"/></svg>Complete Property module included</li>
+                    <li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m4 10 4 4 8-8"/></svg>Card and M-Pesa through Paystack</li>
+                </ul>
+            </aside>
         </div>
-    </div>
-</div>
+    @endif
+</main>
+
+<script>
+(() => {
+    const packageSelect = document.getElementById('resume-package');
+    const billingSelect = document.getElementById('resume-billing');
+    const unitsInput = document.getElementById('resume-units');
+    const capacityAlert = document.getElementById('resume-capacity-alert');
+    const capacityMessage = document.querySelector('[data-resume-capacity-message]');
+    const upgradeButton = document.querySelector('[data-resume-capacity-upgrade]');
+    const submitButton = document.getElementById('resume-submit');
+    if (!packageSelect || !billingSelect || !unitsInput) return;
+
+    const updateSummary = () => {
+        const selected = packageSelect.selectedOptions[0];
+        const annual = billingSelect.value === 'annual';
+        const price = Number(selected?.dataset[annual ? 'annual' : 'monthly'] || 0);
+        const units = Number.parseInt(unitsInput.value, 10);
+        const minUnits = Number.parseInt(selected?.dataset.min || '1', 10);
+        const maxUnits = selected?.dataset.max ? Number.parseInt(selected.dataset.max, 10) : Number.POSITIVE_INFINITY;
+        const hasUnits = Number.isFinite(units) && units > 0;
+        const fitsPackage = !hasUnits || (units >= minUnits && units <= maxUnits);
+        document.querySelector('[data-resume-package]').textContent = selected?.dataset.name || '—';
+        document.querySelector('[data-resume-capacity]').textContent = selected?.dataset.range || '—';
+        document.querySelector('[data-resume-units]').textContent = Number.isFinite(units) && units > 0 ? units.toLocaleString() : 'Enter units';
+        document.querySelector('[data-resume-billing]').textContent = annual ? 'Annual' : 'Monthly';
+        document.querySelector('[data-resume-total]').textContent = price > 0 ? `KES ${price.toLocaleString(undefined, { maximumFractionDigits: 2 })}` : '—';
+        document.querySelector('[data-resume-frequency]').textContent = price > 0 ? (annual ? 'Billed annually' : 'Billed monthly') : 'Price not configured for this term.';
+
+        capacityAlert.hidden = fitsPackage;
+        submitButton.disabled = !fitsPackage;
+        submitButton.setAttribute('aria-disabled', String(!fitsPackage));
+        submitButton.style.opacity = fitsPackage ? '' : '.55';
+        submitButton.style.cursor = fitsPackage ? '' : 'not-allowed';
+        if (!fitsPackage) {
+            const nextFit = [...packageSelect.options].find(option => {
+                const optionMin = Number.parseInt(option.dataset.min || '1', 10);
+                const optionMax = option.dataset.max ? Number.parseInt(option.dataset.max, 10) : Number.POSITIVE_INFINITY;
+                return units >= optionMin && units <= optionMax;
+            });
+            capacityMessage.textContent = units > maxUnits
+                ? `${selected.dataset.name} covers ${selected.dataset.range}, but your portfolio has ${units} units. Choose a package that supports your portfolio.`
+                : `Your portfolio has ${units} units, below ${selected.dataset.name}'s minimum of ${minUnits}. Choose a package that includes this unit count.`;
+            upgradeButton.hidden = !nextFit || nextFit.value === selected.value;
+            if (nextFit && nextFit.value !== selected.value) {
+                upgradeButton.textContent = `Switch to ${nextFit.dataset.name} (${nextFit.dataset.range})`;
+                upgradeButton.onclick = () => {
+                    packageSelect.value = nextFit.value;
+                    updateSummary();
+                };
+            }
+        } else {
+            upgradeButton.hidden = true;
+            capacityMessage.textContent = '';
+        }
+    };
+
+    packageSelect.addEventListener('change', updateSummary);
+    billingSelect.addEventListener('change', updateSummary);
+    unitsInput.addEventListener('input', updateSummary);
+    updateSummary();
+})();
+</script>
 @endsection

@@ -1,8 +1,20 @@
 <!DOCTYPE html>
 @php
     use App\Support\Property\PropertyPortalTheme;
+    use App\Support\Property\PropertyNavMode;
 
     $propertyPortalThemeClass = PropertyPortalTheme::htmlClass();
+    $propertyNavMode = ($propertyPortal ?? 'agent') === 'agent'
+        ? PropertyNavMode::current()
+        : PropertyNavMode::CLASSIC;
+    $propertySidebarExpanded = match ($propertyNavMode) {
+        PropertyNavMode::HYBRID => '16rem',
+        default => '19rem',
+    };
+    $propertySidebarCollapsed = match ($propertyNavMode) {
+        PropertyNavMode::HYBRID => '4.75rem',
+        default => '5.5rem',
+    };
 @endphp
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="h-full {{ $propertyPortalThemeClass }}" data-pwa-context="portal" data-pwa-sw="{{ asset('sw.js') }}" {!! \App\Support\Property\PropertyBrandPalette::htmlRootAttributes('portal') !!}>
     <head>
@@ -341,21 +353,6 @@
                 border-radius: 0.375rem;
             }
         </style>
-        @php
-            use App\Support\Property\PropertyNavMode;
-
-            $propertyNavMode = ($propertyPortal ?? 'agent') === 'agent'
-                ? PropertyNavMode::current()
-                : PropertyNavMode::CLASSIC;
-            $propertySidebarExpanded = match ($propertyNavMode) {
-                PropertyNavMode::HYBRID => '16rem',
-                default => '19rem',
-            };
-            $propertySidebarCollapsed = match ($propertyNavMode) {
-                PropertyNavMode::HYBRID => '4.75rem',
-                default => '5.5rem',
-            };
-        @endphp
     </head>
     <body
         class="font-sans antialiased h-screen overflow-hidden text-slate-900 selection:bg-emerald-200/80 @if(($propertyPortal ?? 'agent') === 'tenant') selection:bg-teal-200 @endif"
@@ -515,10 +512,9 @@
                 const overlay = document.getElementById("global-loading-overlay");
                 if (!overlay) return;
 
-                function showLoading() {
-                    overlay.classList.remove("hidden");
-                    overlay.classList.add("flex");
-                }
+                // The workspace loader in property-portal-turbo.js owns frame navigation.
+                // Keep this legacy global overlay disabled to avoid stacking two spinners.
+                function showLoading() {}
 
                 function hideLoading() {
                     overlay.classList.add("hidden");

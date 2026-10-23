@@ -200,16 +200,16 @@ final class FinancialReportingFormulaService
         $start = ($start ?? Carbon::now()->startOfMonth())->copy()->startOfDay();
         $end = ($end ?? Carbon::now()->endOfMonth())->copy()->endOfDay();
 
-        $billedRows = $this->billableIssuedQuery($start, $end)
+        $invoiceRows = $this->balances->billableArQuery()
             ->selectRaw('invoice_type')
-            ->selectRaw('COALESCE(SUM(amount), 0) as billed')
-            ->selectRaw('COALESCE(SUM(amount_paid), 0) as applied')
-            ->groupBy('invoice_type')
-            ->get()
-            ->keyBy(fn ($row) => (string) ($row->invoice_type ?? ''));
-
-        $outstandingRows = $this->balances->billableArQuery()
-            ->selectRaw('invoice_type')
+            ->selectRaw('COALESCE(SUM(CASE WHEN issue_date BETWEEN ? AND ? THEN amount ELSE 0 END), 0) as billed', [
+                $start->toDateString(),
+                $end->toDateString(),
+            ])
+            ->selectRaw('COALESCE(SUM(CASE WHEN issue_date BETWEEN ? AND ? THEN amount_paid ELSE 0 END), 0) as applied', [
+                $start->toDateString(),
+                $end->toDateString(),
+            ])
             ->selectRaw(FinanceBalanceSnapshotService::OUTSTANDING_SUM_SQL.' as outstanding')
             ->groupBy('invoice_type')
             ->get()
@@ -259,19 +259,18 @@ final class FinancialReportingFormulaService
         ];
 
         $keys = collect($priority)
-            ->merge($billedRows->keys())
+            ->merge($invoiceRows->keys())
             ->merge($collectedRows->keys())
-            ->merge($outstandingRows->keys())
             ->map(fn ($key) => (string) $key)
             ->unique()
             ->values();
 
         $types = [];
         foreach ($keys as $key) {
-            $billed = round((float) ($billedRows[$key]->billed ?? 0), 2);
-            $applied = round((float) ($billedRows[$key]->applied ?? 0), 2);
+            $billed = round((float) ($invoiceRows[$key]->billed ?? 0), 2);
+            $applied = round((float) ($invoiceRows[$key]->applied ?? 0), 2);
             $collected = round((float) ($collectedRows[$key]->collected ?? 0), 2);
-            $outstanding = round((float) ($outstandingRows[$key]->outstanding ?? 0), 2);
+            $outstanding = round((float) ($invoiceRows[$key]->outstanding ?? 0), 2);
             $alwaysShow = in_array($key, [
                 PmInvoice::TYPE_RENT,
                 PmInvoice::TYPE_WATER,

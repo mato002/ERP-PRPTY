@@ -2,6 +2,7 @@
 
 namespace App\Support\Property;
 
+use App\Models\PropertyPortalSetting;
 use App\Models\User;
 use Illuminate\Support\Facades\Schema;
 
@@ -23,6 +24,11 @@ final class PropertyNavMode
             self::WORKSPACE,
             self::HYBRID,
         ]);
+
+        $savedMode = strtolower(trim((string) (PropertyPortalSetting::getGlobalValue('property_nav_mode') ?? '')));
+        if ($savedMode !== '' && in_array($savedMode, $allowed, true)) {
+            return $savedMode;
+        }
 
         $userMode = self::userPreference($user);
         if ($userMode !== null && in_array($userMode, $allowed, true)) {

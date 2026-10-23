@@ -47,7 +47,7 @@ class SubscriptionPackage extends Model
     public function getUnitRangeAttribute(): string
     {
         if ($this->max_units === null) {
-            return "{$this->min_units}+ units";
+            return "Unlimited ({$this->min_units}+ units)";
         }
         
         return "{$this->min_units} - {$this->max_units} units";

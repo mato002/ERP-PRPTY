@@ -236,7 +236,21 @@ class SuperAdminAgentWorkspaceController extends Controller
         return view('superadmin.console.agent_branding_index', [
             'agents' => $agents,
             'companyNames' => $companyNames,
+            'myPropertyPalette' => PropertyBrandPalette::resolve('portal'),
         ]);
+    }
+
+    public function storeMyPropertyPalette(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'brand_palette' => ['required', Rule::in(PropertyBrandPalette::OPTIONS)],
+        ]);
+
+        PropertyBrandPalette::persistForSuperAdmin($request->user(), $data['brand_palette']);
+
+        return redirect()
+            ->route('superadmin.agent_branding')
+            ->with('success', 'Your Property module palette has been saved.');
     }
 
     public function branding(User $agent): View

@@ -2,14 +2,33 @@
 @extends('layouts.superadmin', ['title' => $title])
 
 @section('content')
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+<div x-data="{ userCreateModalOpen: @js($errors->any() || request()->boolean('create')) }" @open-user-create-modal.window="userCreateModalOpen = true" @keydown.escape.window="userCreateModalOpen = false">
+    <div class="mb-6">
         <div>
             <h1 class="text-2xl font-black tracking-tight text-slate-900">People</h1>
             <p class="text-sm text-slate-600 mt-1">Platform operators sit outside the agent companies. Everyone else is an agent company, or an employee, landlord, or tenant of one company.</p>
         </div>
-        <a href="{{ route('superadmin.users.create') }}" class="inline-flex items-center justify-center rounded-xl bg-indigo-600 px-5 py-3 text-sm font-bold text-white hover:bg-indigo-700">
-            Add user
-        </a>
+    </div>
+
+    <div x-show="userCreateModalOpen" x-cloak class="fixed inset-0 z-[7000] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="user-create-modal-title">
+        <button type="button" class="absolute inset-0 bg-slate-950/60" aria-label="Close dialog" @click="userCreateModalOpen = false"></button>
+        <div class="relative max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl sm:p-7">
+            <div class="mb-5 flex items-start justify-between gap-4">
+                <div>
+                    <h2 id="user-create-modal-title" class="text-xl font-black tracking-tight text-slate-900">Add user</h2>
+                    <p class="mt-1 text-sm text-slate-600">Create a staff account and configure roles and module access.</p>
+                </div>
+                <button type="button" @click="userCreateModalOpen = false" class="rounded-lg px-3 py-2 text-slate-500 hover:bg-slate-100" aria-label="Close">✕</button>
+            </div>
+            <form method="post" action="{{ route('superadmin.users.store') }}" class="space-y-5">
+                @csrf
+                @include('superadmin.users._create_fields')
+                <div class="flex justify-end gap-3">
+                    <button type="button" @click="userCreateModalOpen = false" class="rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50">Cancel</button>
+                    <button type="submit" class="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-indigo-700">Create user</button>
+                </div>
+            </form>
+        </div>
     </div>
 
     <div class="mb-4 flex flex-wrap gap-2">
@@ -30,8 +49,9 @@
         @endforeach
     </div>
 
-    <form method="get" data-sa-auto-filter class="mb-6">
-        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+    <div class="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end">
+    <form method="get" data-sa-auto-filter class="min-w-0 flex-1">
+        <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
             <input
                 type="text"
                 name="q"
@@ -62,11 +82,6 @@
             </div>
         </div>
     </form>
-
-    <div class="mb-4 flex items-center gap-2">
-        <a href="{{ route('superadmin.users.index', array_merge(request()->query(), ['export' => 'csv'])) }}" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50">CSV</a>
-        <a href="{{ route('superadmin.users.index', array_merge(request()->query(), ['export' => 'xls'])) }}" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50">Excel</a>
-        <a href="{{ route('superadmin.users.index', array_merge(request()->query(), ['export' => 'pdf'])) }}" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50">PDF</a>
     </div>
 
     <form id="users-bulk-form" method="post" action="{{ route('superadmin.users.bulk') }}" class="mb-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -280,5 +295,6 @@
             });
         })();
     </script>
+    </div>
 @endsection
 

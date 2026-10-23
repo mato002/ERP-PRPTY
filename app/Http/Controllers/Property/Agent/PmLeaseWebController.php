@@ -294,7 +294,7 @@ SQL;
     private function paginateLeaseList(Builder $query, array $filters, int $perPage = 50): LengthAwarePaginator
     {
         $this->applyLeaseCarryForwardFilter($query, $filters);
-        $perPage = \App\Support\ListPageSize::resolve($filters['per_page'] ?? null, 100);
+        $perPage = min(50, \App\Support\ListPageSize::resolve($filters['per_page'] ?? null, 100));
 
         return $query->paginate($perPage)->withQueryString();
     }
@@ -1499,8 +1499,8 @@ SQL;
         $tenantId = (int) $filters['pm_tenant_id'];
         $cascadeViewData = [
             'properties' => $cascade->properties(),
-            'units' => $cascade->unitsForProperty($propertyId),
-            'tenantsForFilter' => $cascade->leaseTenantsForFilter($tenantId, $propertyId, $unitId),
+            'units' => $cascade->unitsForProperty($propertyId, 250, $unitId),
+            'tenantsForFilter' => $cascade->leaseTenantsForFilter($tenantId, $propertyId, $unitId, 250),
         ];
 
         $export = strtolower((string) $request->query('export', ''));

@@ -28,9 +28,13 @@ use App\Models\UnassignedPayment;
 use App\Observers\LoanBookApplicationClientLeadObserver;
 use App\Observers\LoanBookLoanClientLeadObserver;
 use App\Observers\PropertyDashboardCacheObserver;
+use App\Support\Property\PropertySessionActivity;
 use App\View\Compilers\AppBladeCompiler;
+use Illuminate\Auth\Events\Login;
 use Illuminate\Pagination\Paginator;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use RuntimeException;
@@ -76,6 +80,14 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Vite::useHotFile(storage_path('framework/vite.hot'));
+
+        Event::listen(Login::class, static function (Login $event): void {
+            if (request()->hasSession()) {
+                request()->session()->put(PropertySessionActivity::SESSION_KEY, now()->timestamp);
+            }
+        });
+
         if (config('app.env') === 'production') {
             URL::forceScheme('https');
             URL::forceRootUrl(config('app.url'));

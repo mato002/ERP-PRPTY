@@ -28,6 +28,14 @@ class PublicController extends Controller
      */
     public function home(): View
     {
+        $mainHost = PropertyWorkspaceBranding::normalizePublicHost((string) parse_url((string) config('app.url'), PHP_URL_HOST));
+        $requestHost = PropertyWorkspaceBranding::normalizePublicHost((string) request()->getHost());
+        if ($mainHost !== '' && $requestHost === $mainHost) {
+            return view('platform.home', [
+                'packages' => \App\Models\SubscriptionPackage::query()->active()->ordered()->get(),
+            ]);
+        }
+
         $featuredUnits = $this->scopePublicPropertyUnits(
             PropertyUnit::query()
         )
@@ -56,8 +64,11 @@ class PublicController extends Controller
     /**
      * Display the searchable properties listing page.
      */
-    public function properties(Request $request): View
+    public function properties(Request $request): View|RedirectResponse
     {
+        if ($this->isPlatformMainHost()) {
+            return redirect()->route('platform.pricing');
+        }
         $query = $this->scopePublicPropertyUnits(
             PropertyUnit::query()
         )
@@ -224,6 +235,7 @@ class PublicController extends Controller
      */
     public function propertyDetails(int|string $id): View
     {
+        abort_if($this->isPlatformMainHost(), 404);
         $unit = $this->scopePublicPropertyUnits(
             PropertyUnit::query()
         )
@@ -314,6 +326,10 @@ class PublicController extends Controller
      */
     public function about(): View
     {
+        if ($this->isPlatformMainHost()) {
+            return view('platform.about');
+        }
+
         return view('public.about', [
             'publicPageTitle' => 'About Us',
             'publicPageDescription' => 'Learn about our property management team, our mission, and how we help landlords and tenants succeed.',
@@ -403,8 +419,11 @@ class PublicController extends Controller
     /**
      * Display the application wizard: search first, then pick a vacant unit, then details.
      */
-    public function apply(Request $request): View
+    public function apply(Request $request): View|RedirectResponse
     {
+        if ($this->isPlatformMainHost()) {
+            return redirect()->route('platform.signup');
+        }
         $propertyUnitId = $request->integer('property_unit') ?: $request->integer('property_unit_id');
         if ($propertyUnitId <= 0 && old('property_unit_id')) {
             $propertyUnitId = (int) old('property_unit_id');
@@ -473,6 +492,9 @@ class PublicController extends Controller
      */
     public function applyStore(Request $request): RedirectResponse
     {
+        if ($this->isPlatformMainHost()) {
+            return redirect()->route('platform.signup');
+        }
         $data = $request->validate([
             'full_name' => ['required', 'string', 'max:255'],
             'phone' => ['required', 'string', 'max:64'],
@@ -704,5 +726,12 @@ class PublicController extends Controller
             'landlords' => $landlordsQuery->count(),
             'tenants' => $tenantsQuery->count(),
         ];
+    }
+
+    private function isPlatformMainHost(): bool
+    {
+        $mainHost = PropertyWorkspaceBranding::normalizePublicHost((string) parse_url((string) config('app.url'), PHP_URL_HOST));
+
+        return $mainHost !== '' && PropertyWorkspaceBranding::normalizePublicHost((string) request()->getHost()) === $mainHost;
     }
 }

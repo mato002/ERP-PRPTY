@@ -47,12 +47,12 @@ class AgentSubscription extends Model
     {
         return $this->status === self::STATUS_ACTIVE 
             && $this->starts_at?->lte(now()) 
-            && ($this->ends_at === null || $this->ends_at->gte(now()));
+            && ($this->ends_at === null || $this->ends_at->endOfDay()->gte(now()));
     }
 
     public function isExpired(): bool
     {
-        return $this->ends_at && $this->ends_at->lt(now());
+        return $this->ends_at && $this->ends_at->endOfDay()->lt(now());
     }
 
     public function getFormattedPricePaidAttribute(): string
@@ -66,7 +66,7 @@ class AgentSubscription extends Model
             ->where('starts_at', '<=', now())
             ->where(function ($query) {
                 $query->whereNull('ends_at')
-                    ->orWhere('ends_at', '>=', now());
+                    ->orWhereDate('ends_at', '>=', today()->toDateString());
             });
     }
 

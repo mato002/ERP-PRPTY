@@ -154,11 +154,9 @@ class SuperAdminUserController extends Controller
         return back()->with('success', 'Updated '.$module.' module access for '.$count.' user(s).');
     }
 
-    public function create(): View
+    public function create(): RedirectResponse
     {
-        return view('superadmin.users.create', [
-            'hasModuleAccessTable' => Schema::hasTable('user_module_accesses'),
-        ]);
+        return redirect()->route('superadmin.users.index', ['create' => 1]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -206,7 +204,7 @@ class SuperAdminUserController extends Controller
         $this->applyDefaultPropertyRolesOnCreate($user);
 
         return redirect()
-            ->route('superadmin.users.edit', $user)
+            ->route('superadmin.users.index')
             ->with('success', 'User created.');
     }
 

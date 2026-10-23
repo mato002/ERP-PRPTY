@@ -180,7 +180,7 @@ class PmPaymentController extends Controller
             $filters['from'] = $rangeFrom->toDateString();
             $filters['to'] = $rangeTo->toDateString();
         }
-        $perPage = \App\Support\ListPageSize::resolve($request->input('per_page'), 30);
+        $perPage = min(50, \App\Support\ListPageSize::resolve($request->input('per_page'), 30));
 
         $baseQuery = $this->applyPaymentListFilters(
             PmPayment::query()->with([
@@ -379,15 +379,50 @@ class PmPaymentController extends Controller
             'perPage' => $perPage,
             'filters' => $filters,
             'properties' => $cascade->properties(),
-            'units' => $cascade->unitsForProperty($propertyId),
-            'tenantsForFilter' => $cascade->paymentTenantsForFilter($tenantId, $propertyId, $unitId),
+            'units' => $cascade->unitsForProperty($propertyId, 250, $unitId),
+            'tenantsForFilter' => $cascade->paymentTenantsForFilter($tenantId, $propertyId, $unitId, 250),
             // Keep rendering the payment workspace resilient during deploys where
             // Laravel's route cache has not yet been rebuilt for the new AJAX route.
             // The endpoint remains covered by the named route in agent.php.
             'receiptOptionsUrl' => url('/property/revenue/payments/receipt-options'),
             'cashAccounts' => $this->cashAccountsForReceipt(),
-            'tenantsForAdvance' => PmTenant::query()->orderBy('name')->get(['id', 'name']),
+            'tenantsForAdvance' => PmTenant::query()
+                ->when((int) old('pm_tenant_id') > 0, fn (Builder $query) => $query->whereKey((int) old('pm_tenant_id')))
+                ->limit(1)
+                ->get(['id', 'name']),
+            'tenantOptionsUrl' => route('property.revenue.payments.tenant_options', absolute: false),
             'advanceCreditsEnabled' => app(TenantCreditService::class)->isEnabled(),
+        ]);
+    }
+
+    public function tenantOptions(Request $request): JsonResponse
+    {
+        $search = trim((string) $request->query('q', ''));
+        $selectedTenantId = max(0, (int) $request->query('selected', 0));
+        $limit = min(50, max(1, (int) $request->query('limit', 30)));
+        $tenants = PmTenant::query()
+            ->when($search !== '', function (Builder $builder) use ($search): void {
+                $builder->where(function (Builder $match) use ($search): void {
+                    $match->where('name', 'like', $search.'%')
+                        ->orWhere('phone', 'like', $search.'%')
+                        ->orWhere('account_number', 'like', $search.'%');
+                });
+            })
+            ->orderBy('name')
+            ->limit($limit)
+            ->get(['id', 'name']);
+        if ($selectedTenantId > 0 && ! $tenants->contains('id', $selectedTenantId)) {
+            $selectedTenant = PmTenant::query()->find($selectedTenantId, ['id', 'name']);
+            if ($selectedTenant) {
+                $tenants->prepend($selectedTenant);
+            }
+        }
+
+        return response()->json([
+            'items' => $tenants->map(fn (PmTenant $tenant): array => [
+                'value' => (string) $tenant->id,
+                'label' => (string) $tenant->name,
+            ])->values()->all(),
         ]);
     }
 

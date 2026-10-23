@@ -400,12 +400,17 @@ class PmTenantDirectoryController extends Controller
                     ->where('is_past_due', true)
                     ->where('balance_due', '>', 0.009);
             }])
-            ->with(['leases' => function ($query): void {
-                $query->with(['units.property'])
-                    ->orderByRaw('CASE WHEN status = ? THEN 0 ELSE 1 END', [PmLease::STATUS_ACTIVE])
-                    ->orderByDesc('start_date')
-                    ->orderByDesc('id');
-            }])
+            ->with([
+                // The statement balance needs every lease to find historic units
+                // and the matching invoices. Load those relations across the page
+                // once instead of querying leases again per tenant.
+                'leases' => function ($query): void {
+                    $query->with(['units.property'])
+                        ->orderByRaw('CASE WHEN status = ? THEN 0 ELSE 1 END', [PmLease::STATUS_ACTIVE])
+                        ->orderByDesc('start_date')
+                        ->orderByDesc('id');
+                },
+            ])
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->paginate($perPage)
@@ -511,7 +516,7 @@ class PmTenantDirectoryController extends Controller
                 'per_page' => $perPage,
             ],
             'properties' => $cascade->properties(),
-            'units' => $cascade->unitsForProperty($propertyId),
+            'units' => $cascade->unitsForProperty($propertyId, 250, $unitId),
             'tenantPager' => $tenants,
             'columns' => ['Tenant', 'Ac/No', 'Phone', 'Email', 'Unit', 'A/c balance', 'Rent', 'Charges', 'Lease start', 'Lease end', 'Leases', 'Status', 'Risk', 'Actions'],
             'tableRows' => $rows,
@@ -929,7 +934,7 @@ class PmTenantDirectoryController extends Controller
 
     private function directoryPerPage(Request $request): int
     {
-        return \App\Support\ListPageSize::resolve($request->input('per_page'), 30);
+        return min(50, \App\Support\ListPageSize::resolve($request->input('per_page'), 30));
     }
 
     private function buildTenantDirectoryQuery(Request $request): Builder
@@ -951,16 +956,21 @@ class PmTenantDirectoryController extends Controller
         $filteredTenants = PmTenant::query();
         $this->applyTenantDirectoryFilters($filteredTenants, $request);
 
+        $activeTenantIds = PmTenant::query()
+            ->whereHas('leases', fn ($query) => $query->where('status', PmLease::STATUS_ACTIVE))
+            ->select('pm_tenants.id')
+            ->distinct();
+
         $aggregates = (clone $filteredTenants)
-            ->selectRaw('COUNT(*) as total_count')
+            ->leftJoinSub($activeTenantIds, 'active_tenants', 'active_tenants.id', '=', 'pm_tenants.id')
+            ->selectRaw('COUNT(DISTINCT pm_tenants.id) as total_count')
             ->selectRaw('COALESCE(SUM(CASE WHEN pm_tenants.user_id IS NOT NULL THEN 1 ELSE 0 END), 0) as portal_count')
             ->selectRaw("COALESCE(SUM(CASE WHEN pm_tenants.risk_level = 'high' THEN 1 ELSE 0 END), 0) as high_risk_count")
+            ->selectRaw('COUNT(DISTINCT active_tenants.id) as active_count')
             ->first();
 
-        $activeTenants = (clone $filteredTenants)
-            ->whereHas('leases', fn ($q) => $q->where('status', PmLease::STATUS_ACTIVE))
-            ->count();
         $totalTenants = (int) ($aggregates->total_count ?? 0);
+        $activeTenants = (int) ($aggregates->active_count ?? 0);
 
         return [
             ['label' => 'Tenants', 'value' => (string) $totalTenants, 'hint' => 'Filtered records'],

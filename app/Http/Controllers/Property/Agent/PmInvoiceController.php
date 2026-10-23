@@ -32,6 +32,7 @@ use Dompdf\Dompdf;
 use Dompdf\Options;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Cache;
@@ -339,6 +340,109 @@ class PmInvoiceController extends Controller
         return response()->json($response);
     }
 
+    public function leaseOptions(Request $request): JsonResponse
+    {
+        $search = trim((string) $request->query('q', ''));
+        $selectedLeaseId = max(0, (int) $request->query('selected', 0));
+        $limit = min(50, max(1, (int) $request->query('limit', 30)));
+        $query = PmLease::query()
+            ->with([
+                'pmTenant:id,name,phone,email',
+                'units:id,label,property_id',
+                'units.property:id,name',
+            ])
+            ->when($search !== '', function ($builder) use ($search): void {
+                $builder->where(function ($match) use ($search): void {
+                    $match->whereHas('pmTenant', fn ($tenant) => $tenant
+                        ->where('name', 'like', $search.'%')
+                        ->orWhere('phone', 'like', $search.'%')
+                        ->orWhere('email', 'like', $search.'%'))
+                        ->orWhereHas('units', fn ($unit) => $unit
+                            ->where('label', 'like', $search.'%')
+                            ->orWhereHas('property', fn ($property) => $property->where('name', 'like', $search.'%')));
+                });
+            })
+            ->orderByDesc('start_date')
+            ->orderByDesc('id')
+            ->limit($limit);
+        $leases = $query->get(['id', 'pm_tenant_id', 'monthly_rent', 'start_date']);
+        if ($selectedLeaseId > 0 && ! $leases->contains('id', $selectedLeaseId)) {
+            $selectedLease = PmLease::query()
+                ->with(['pmTenant:id,name,phone,email', 'units:id,label,property_id', 'units.property:id,name'])
+                ->find($selectedLeaseId, ['id', 'pm_tenant_id', 'monthly_rent', 'start_date']);
+            if ($selectedLease) {
+                $leases->prepend($selectedLease);
+            }
+        }
+
+        return response()->json([
+            'items' => $leases->map(function (PmLease $lease): array {
+                $unitIds = $lease->units->pluck('id')->implode(',');
+                $unitSummary = $lease->units
+                    ->map(fn ($unit) => trim(($unit->property?->name ?? '').' / '.$unit->label, ' /'))
+                    ->filter()
+                    ->implode(', ');
+                $tenantName = $lease->pmTenant?->name ?? 'Unknown tenant';
+                $contact = trim((string) ($lease->pmTenant?->phone ?: $lease->pmTenant?->email));
+                $label = $unitSummary !== '' ? $tenantName.' · '.$unitSummary : $tenantName;
+
+                return [
+                    'value' => (string) $lease->id,
+                    'label' => $label,
+                    'search' => mb_strtolower(trim($tenantName.' '.$unitSummary.' '.$contact)),
+                    'attrs' => [
+                        'data-tenant-id' => (string) ($lease->pm_tenant_id ?? ''),
+                        'data-unit-ids' => $unitIds,
+                        'data-rent' => (string) ($lease->monthly_rent ?? 0),
+                    ],
+                ];
+            })->values()->all(),
+        ]);
+    }
+
+    public function unitOptions(Request $request): JsonResponse
+    {
+        $search = trim((string) $request->query('q', ''));
+        $propertyId = max(0, (int) $request->query('property_id', 0));
+        $selectedUnitId = max(0, (int) $request->query('selected', 0));
+        $limit = min(50, max(1, (int) $request->query('limit', 30)));
+        $query = PropertyUnit::query()
+            ->with('property:id,name')
+            ->when($propertyId > 0, fn ($builder) => $builder->where('property_id', $propertyId))
+            ->when($search !== '', function ($builder) use ($search): void {
+                $builder->where(function ($match) use ($search): void {
+                    $match->where('label', 'like', $search.'%')
+                        ->orWhereHas('property', fn ($property) => $property->where('name', 'like', $search.'%'));
+                });
+            })
+            ->orderBy('property_id')
+            ->orderBy('label')
+            ->limit($limit);
+        $units = $query->get(['id', 'label', 'property_id', 'rent_amount']);
+        if ($selectedUnitId > 0 && ! $units->contains('id', $selectedUnitId)) {
+            $selectedUnit = PropertyUnit::query()
+                ->with('property:id,name')
+                ->whereKey($selectedUnitId)
+                ->when($propertyId > 0, fn ($builder) => $builder->where('property_id', $propertyId))
+                ->first(['id', 'label', 'property_id', 'rent_amount']);
+            if ($selectedUnit) {
+                $units->prepend($selectedUnit);
+            }
+        }
+
+        return response()->json([
+            'items' => $units->map(fn (PropertyUnit $unit): array => [
+                'value' => (string) $unit->id,
+                'label' => trim(($unit->property?->name ?? 'Unknown property').' / '.$unit->label, ' /'),
+                'search' => mb_strtolower(trim(($unit->property?->name ?? '').' '.$unit->label)),
+                'attrs' => [
+                    'data-rent' => (string) ($unit->rent_amount ?? 0),
+                    'data-unit-label' => (string) $unit->label,
+                ],
+            ])->values()->all(),
+        ]);
+    }
+
     public function storeCustomType(Request $request)
     {
         $data = $request->validate([
@@ -591,7 +695,7 @@ class PmInvoiceController extends Controller
                 $filters['to'] = $rangeTo->toDateString();
             }
         }
-        $perPage = \App\Support\ListPageSize::resolve($request->query('per_page'), 30);
+        $perPage = min(50, \App\Support\ListPageSize::resolve($request->query('per_page'), 30));
 
         $baseQuery = $this->applyInvoiceListFilters(
             PmInvoice::query()->with([
@@ -797,17 +901,29 @@ class PmInvoiceController extends Controller
                 'per_page' => (string) $perPage,
             ],
             'leases' => PmLease::query()
+                ->when((int) old('pm_lease_id') > 0, fn ($query) => $query->whereKey((int) old('pm_lease_id')))
+                ->when((int) old('pm_lease_id') <= 0, fn ($query) => $query->whereRaw('1 = 0'))
                 ->with([
                     'pmTenant:id,name,phone,email',
                     'units:id,label,property_id',
                     'units.property:id,name',
                 ])
-                ->orderByDesc('start_date')
                 ->get(['id', 'pm_tenant_id', 'monthly_rent', 'start_date']),
-            'units' => $cascade->unitsForProperty($propertyId),
+            'invoiceFormUnits' => PropertyUnit::query()
+                ->when((int) old('property_unit_id') > 0, fn ($query) => $query->whereKey((int) old('property_unit_id')))
+                ->when((int) old('property_unit_id') <= 0, fn ($query) => $query->whereRaw('1 = 0'))
+                ->with('property:id,name')
+                ->get(['id', 'label', 'property_id', 'rent_amount']),
+            'units' => $cascade->unitsForProperty($propertyId, 250, $unitId),
             'properties' => $cascade->properties(),
-            'tenants' => PmTenant::query()->orderBy('name')->get(['id', 'name', 'phone', 'email', 'account_number']),
-            'tenantsForFilter' => $cascade->invoiceTenantsForFilter($tenantId, $propertyId, $unitId),
+            'tenants' => PmTenant::query()
+                ->when((int) old('pm_tenant_id') > 0, fn ($query) => $query->whereKey((int) old('pm_tenant_id')))
+                ->limit(1)
+                ->get(['id', 'name', 'phone', 'email', 'account_number']),
+            'leaseOptionsUrl' => route('property.invoices.lease_options', absolute: false),
+            'unitOptionsUrl' => route('property.invoices.unit_options', absolute: false),
+            'tenantOptionsUrl' => route('property.revenue.payments.tenant_options', absolute: false),
+            'tenantsForFilter' => $cascade->invoiceTenantsForFilter($tenantId, $propertyId, $unitId, 250),
         ]);
     }
 

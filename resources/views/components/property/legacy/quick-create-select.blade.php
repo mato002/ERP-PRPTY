@@ -10,6 +10,7 @@
     'selectId' => null,
     'searchable' => false,
     'searchMinOptions' => 8,
+    'searchEndpoint' => null,
 ])
 
 @include('components.property.v2.quick-create-select', get_defined_vars())

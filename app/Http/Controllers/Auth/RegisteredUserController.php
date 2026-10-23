@@ -33,7 +33,7 @@ class RegisteredUserController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $request->validate([
-            'system' => ['required', 'string', 'in:property,loan'],
+            'system' => ['required', 'string', 'in:property'],
             'property_portal_role' => ['nullable', 'string', 'in:agent,landlord,tenant'],
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:'.User::class],

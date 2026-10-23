@@ -64,15 +64,19 @@ class PmMaintenanceWebController extends Controller
         $workflowAutoAssignTickets = PropertyPortalSetting::getValue('workflow_auto_assign_tickets', '0') === '1';
         $filters = $request->only(['q', 'status', 'urgency', 'unit_id', 'from', 'to', 'sort', 'dir', 'per_page']);
         $requestQuery = $this->requestsQuery($filters);
-        $statsSource = (clone $requestQuery)->get();
+        $requestStats = (clone $requestQuery)
+            ->reorder()
+            ->selectRaw('status, COUNT(*) as aggregate')
+            ->groupBy('status')
+            ->pluck('aggregate', 'status');
         $perPage = $this->listPerPage($filters);
         $requests = $requestQuery->paginate($perPage)->withQueryString();
 
         $stats = [
-            ['label' => 'Open', 'value' => (string) $statsSource->where('status', 'open')->count(), 'hint' => ''],
-            ['label' => 'In progress', 'value' => (string) $statsSource->where('status', 'in_progress')->count(), 'hint' => ''],
-            ['label' => 'Done', 'value' => (string) $statsSource->where('status', 'done')->count(), 'hint' => ''],
-            ['label' => 'Total', 'value' => (string) $statsSource->count(), 'hint' => 'Filtered'],
+            ['label' => 'Open', 'value' => (string) ($requestStats['open'] ?? 0), 'hint' => ''],
+            ['label' => 'In progress', 'value' => (string) ($requestStats['in_progress'] ?? 0), 'hint' => ''],
+            ['label' => 'Done', 'value' => (string) ($requestStats['done'] ?? 0), 'hint' => ''],
+            ['label' => 'Total', 'value' => (string) $requests->total(), 'hint' => 'Filtered'],
         ];
 
         $canManageRequests = (bool) $request->user()?->hasPmPermission('maintenance.manage');
@@ -125,11 +129,50 @@ class PmMaintenanceWebController extends Controller
             'stats' => $stats,
             'columns' => ['ID', 'Unit', 'Category', 'Summary', 'Reported', 'Priority', 'Status', 'Assignee', 'Actions'],
             'tableRows' => $rows,
-            'units' => PropertyUnit::query()->with('property')->orderBy('property_id')->get(),
+            'properties' => Property::query()->orderBy('name')->get(['id', 'name']),
+            'unitOptionsUrl' => route('property.maintenance.unit_options', absolute: false),
             'maintenanceEnabled' => $maintenanceEnabled,
             'workflowAutoAssignTickets' => $workflowAutoAssignTickets,
             'filters' => [...$filters, 'per_page' => $perPage],
             'requestPager' => $requests,
+        ]);
+    }
+
+    public function unitOptions(Request $request): JsonResponse
+    {
+        $propertyId = max(0, (int) $request->query('property_id', 0));
+        if ($propertyId <= 0) {
+            return response()->json(['units' => [], 'has_more' => false]);
+        }
+
+        Property::query()->findOrFail($propertyId);
+        $limit = min(250, max(1, (int) $request->query('limit', 100)));
+        $query = PropertyUnit::query()
+            ->where('property_id', $propertyId)
+            ->orderBy('label');
+        $search = trim((string) $request->query('q', ''));
+        if ($search !== '') {
+            $query->where('label', 'like', $search.'%');
+        }
+
+        $units = $query->limit($limit)->get(['id', 'label']);
+        $selectedUnitId = max(0, (int) $request->query('selected_unit_id', 0));
+        if ($selectedUnitId > 0 && ! $units->contains('id', $selectedUnitId)) {
+            $selectedUnit = PropertyUnit::query()
+                ->where('property_id', $propertyId)
+                ->whereKey($selectedUnitId)
+                ->first(['id', 'label']);
+            if ($selectedUnit) {
+                $units->prepend($selectedUnit);
+            }
+        }
+
+        return response()->json([
+            'units' => $units->map(fn (PropertyUnit $unit): array => [
+                'id' => (string) $unit->id,
+                'label' => (string) $unit->label,
+            ])->all(),
+            'has_more' => $units->count() >= $limit,
         ]);
     }
 
@@ -377,7 +420,7 @@ class PmMaintenanceWebController extends Controller
     {
         $filters = $request->only(['q', 'status', 'vendor_id', 'from', 'to', 'sort', 'dir', 'per_page']);
         $jobQuery = $this->jobsQuery($filters);
-        $statsSource = (clone $jobQuery)->get();
+        $filteredJobCount = (clone $jobQuery)->reorder()->count();
         $perPage = $this->listPerPage($filters);
         $jobs = $jobQuery->paginate($perPage)->withQueryString();
 
@@ -393,7 +436,7 @@ class PmMaintenanceWebController extends Controller
             ->sum('quote_amount');
 
         $stats = [
-            ['label' => 'Jobs', 'value' => (string) $statsSource->count(), 'hint' => 'Filtered'],
+            ['label' => 'Jobs', 'value' => (string) $filteredJobCount, 'hint' => 'Filtered'],
             ['label' => 'Completed (MTD)', 'value' => (string) $mtdCompletedCount, 'hint' => ''],
             ['label' => 'Spend (MTD)', 'value' => PropertyMoney::kes($mtdSpend), 'hint' => 'Quoted'],
         ];
@@ -839,7 +882,7 @@ class PmMaintenanceWebController extends Controller
      */
     private function listPerPage(array $filters): int
     {
-        return \App\Support\ListPageSize::resolve($filters['per_page'] ?? null, 20);
+        return min(100, \App\Support\ListPageSize::resolve($filters['per_page'] ?? null, 20));
     }
 
     public function frequency(): View

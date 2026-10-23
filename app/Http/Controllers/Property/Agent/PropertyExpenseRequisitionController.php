@@ -20,14 +20,21 @@ class PropertyExpenseRequisitionController extends Controller
     {
         $status = trim((string) $request->query('status', ''));
         $vendorFilter = (int) $request->query('vendor_id', 0);
+        $statusCounts = PmPropertyExpenseRequisition::query()
+            ->selectRaw('status, COUNT(*) as aggregate')
+            ->groupBy('status')
+            ->pluck('aggregate', 'status');
         $requisitions = PmPropertyExpenseRequisition::query()
             ->with(['vendor', 'property', 'requester', 'reviewer', 'bill'])
             ->when(in_array($status, ['pending', 'approved', 'rejected'], true), fn ($query) => $query->where('status', $status))
             ->when($vendorFilter > 0, fn ($query) => $query->where('pm_vendor_id', $vendorFilter))
-            ->orderByDesc('requested_date')->orderByDesc('id')->limit(500)->get();
+            ->orderByDesc('requested_date')->orderByDesc('id')
+            ->paginate(min(100, \App\Support\ListPageSize::resolve($request->query('per_page'), 100)))
+            ->withQueryString();
 
         return property_view('property.agent.accounting.expense_requisitions', [
             'requisitions' => $requisitions,
+            'statusCounts' => $statusCounts,
             'statusFilter' => $status,
             'vendors' => PmVendor::query()->where('status', 'active')->orderBy('name')->get(['id', 'name']),
             'vendorFilter' => $vendorFilter,

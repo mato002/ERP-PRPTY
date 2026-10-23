@@ -326,11 +326,14 @@ class TenantPortalController extends Controller
                 ->first()
             : null;
 
+        $yearStart = now()->startOfYear();
+        $nextYear = $yearStart->copy()->addYear();
         $yearPaid = $tenant
             ? (float) PmPayment::query()
                 ->where('pm_tenant_id', $tenant->id)
                 ->where('status', PmPayment::STATUS_COMPLETED)
-                ->whereYear('paid_at', now()->year)
+                ->where('paid_at', '>=', $yearStart)
+                ->where('paid_at', '<', $nextYear)
                 ->sum('amount')
             : 0.0;
 

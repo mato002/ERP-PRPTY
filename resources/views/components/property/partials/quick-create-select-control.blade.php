@@ -39,6 +39,9 @@
                         x-ref="searchInput"
                         type="search"
                         x-model="query"
+                        @if(!empty($searchEndpoint))
+                            @input.debounce.250ms="searchRemote()"
+                        @endif
                         placeholder="{{ $searchPlaceholder }}"
                         class="w-full rounded-md border border-slate-200 bg-white px-2.5 py-2 text-sm dark:border-slate-600 dark:bg-gray-950"
                         @keydown.escape.prevent="closePicker()"
