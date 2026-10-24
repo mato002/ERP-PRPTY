@@ -12,7 +12,7 @@
         <title>{{ $title ?? ('Super Admin — '.$displayName) }}</title>
 
         <link rel="preconnect" href="https://fonts.bunny.net">
-        <link href="https://fonts.bunny.net/css?family=plus-jakarta-sans:400,500,600,700&display=swap" rel="stylesheet" />
+        <link href="https://fonts.bunny.net/css?family=roboto-condensed:400,500,600,700&display=swap" rel="stylesheet" />
         @vite(['resources/css/app.css', 'resources/js/app.js'])
         <style>
             @media (min-width: 1024px) {
@@ -21,7 +21,7 @@
             }
         </style>
     </head>
-    <body class="h-screen min-h-0 overflow-hidden bg-[#f4f7fb] text-slate-900 antialiased" style="font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;">
+    <body class="h-screen min-h-0 overflow-hidden bg-[#f4f7fb] text-slate-900 antialiased">
         <div
             class="h-full min-h-0 flex overflow-hidden"
             x-data="{

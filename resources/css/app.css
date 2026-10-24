@@ -25,6 +25,19 @@
 }
 
 @layer base {
+  /* Shared interface typography, based on the clear condensed sans-serif in the reference. */
+  html,
+  body {
+    font-family: 'Roboto Condensed', 'Arial Narrow', Arial, sans-serif !important;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font-family: inherit;
+  }
+
   /* Safety: ensure the page can scroll unless a specific component intentionally locks it */
   html, body {
     height: 100%;
