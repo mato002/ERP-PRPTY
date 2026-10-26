@@ -10,12 +10,13 @@
         @csrf
         <div>
             <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Employee</label>
-            <select name="employee_id" required class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
+            <select name="employee_id" required @disabled(!($canManage ?? false)) class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
                 <option value="">Select employee…</option>
                 @foreach ($employees as $employee)
                     <option value="{{ $employee->id }}" @selected((int) old('employee_id', $defaultEmployeeId ?? 0) === (int) $employee->id)>{{ $employee->full_name }} ({{ $employee->employee_number }})</option>
                 @endforeach
             </select>
+            @if (!($canManage ?? false))<input type="hidden" name="employee_id" value="{{ $defaultEmployeeId }}">@endif
             @error('employee_id')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
         </div>
         <div>

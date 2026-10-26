@@ -18,6 +18,7 @@ import './property-workspace-ui';
 import './property-row-alerts';
 import './property-workspace-tabs';
 import './property-bulk-actions';
+import './property-employee-portfolio';
 import './lease-form-modals';
 import './property-portal-turbo';
 import './loan-portal-turbo';

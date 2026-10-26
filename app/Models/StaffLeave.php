@@ -16,6 +16,8 @@ class StaffLeave extends Model
         'status',
         'form_meta',
         'notes',
+        'reviewed_by_user_id',
+        'reviewed_at',
     ];
 
     protected function casts(): array
@@ -24,6 +26,7 @@ class StaffLeave extends Model
             'start_date' => 'date',
             'end_date' => 'date',
             'form_meta' => 'array',
+            'reviewed_at' => 'datetime',
         ];
     }
 

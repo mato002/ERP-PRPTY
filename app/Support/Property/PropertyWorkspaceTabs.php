@@ -293,8 +293,11 @@ final class PropertyWorkspaceTabs
                 ['key' => 'frequency', 'label' => 'Issue frequency', 'route' => 'property.maintenance.frequency', 'active' => ['property.maintenance.frequency']],
             ],
             'hr' => [
+                ['key' => 'my_hr', 'label' => 'My HR', 'route' => 'property.hr.me', 'active' => ['property.hr.me']],
                 ['key' => 'employees', 'label' => 'Employees', 'route' => 'property.hr.employees.index', 'active' => ['property.hr.employees.*']],
                 ['key' => 'leaves', 'label' => 'Leave', 'route' => 'property.hr.leaves.index', 'active' => ['property.hr.leaves.*']],
+                ['key' => 'attendance', 'label' => 'Attendance', 'route' => 'property.hr.attendance.index', 'active' => ['property.hr.attendance.*']],
+                ['key' => 'recruitment', 'label' => 'Recruitment', 'route' => 'property.hr.recruitment.index', 'active' => ['property.hr.recruitment.*']],
                 ['key' => 'payroll', 'label' => 'Payroll', 'route' => 'property.accounting.payroll', 'active' => ['property.accounting.payroll', 'property.accounting.payroll.*']],
             ],
             'vendors' => [

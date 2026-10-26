@@ -59,6 +59,13 @@ final class PropertyEntityHub
         ['key' => 'history', 'label' => 'Occupancy'],
     ];
 
+    public const LEASE_TABS = [
+        ['key' => 'overview', 'label' => 'Overview'],
+        ['key' => 'terms', 'label' => 'Terms & charges'],
+        ['key' => 'units', 'label' => 'Linked units'],
+        ['key' => 'activity', 'label' => 'Invoices & payments'],
+    ];
+
     public const FIELD_OFFICER_TABS = [
         ['key' => 'overview', 'label' => 'Overview'],
         ['key' => 'properties', 'label' => 'Properties'],
@@ -71,6 +78,7 @@ final class PropertyEntityHub
         ['key' => 'access', 'label' => 'Access'],
         ['key' => 'permissions', 'label' => 'Role & permissions'],
         ['key' => 'leave', 'label' => 'Leave'],
+        ['key' => 'records', 'label' => 'Reviews & records'],
         ['key' => 'portfolio', 'label' => 'Portfolio'],
     ];
 
@@ -95,6 +103,7 @@ final class PropertyEntityHub
             'tenant' => self::TENANT_TABS,
             'property' => self::PROPERTY_TABS,
             'unit' => self::UNIT_TABS,
+            'lease' => self::LEASE_TABS,
             'field_officer' => self::FIELD_OFFICER_TABS,
             'employee' => self::EMPLOYEE_TABS,
             default => [],

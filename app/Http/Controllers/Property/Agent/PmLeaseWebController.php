@@ -2063,6 +2063,7 @@ SQL;
 
         return property_view('property.agent.tenants.lease_show', [
             'lease' => $lease,
+            'activeTab' => \App\Support\Property\PropertyEntityHub::activeTabFromRequest(request(), 'lease'),
             'unitsLabel' => $units !== '' ? $units : '—',
             'daysLeft' => $daysLeft,
             'isEndingSoon' => $isEndingSoon,

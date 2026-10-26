@@ -19,7 +19,7 @@ final class PropertyModuleAccess
         'tenants' => ['tenants.manage', 'leases.manage'],
         'collections' => ['invoices.manage', 'payments.record', 'payments.settle', 'revenue.utilities.manage', 'utilities.readings.capture', 'revenue.penalties.manage'],
         'maintenance' => ['maintenance.manage', 'maintenance.resolve', 'maintenance.approve_high_value'],
-        'hr' => ['team.users.manage'],
+        'hr' => ['team.users.manage', 'properties.manage'],
         'listings' => ['listings.manage'],
         'reports' => ['properties.manage', 'invoices.manage', 'payments.settle', 'accounting.entries.manage'],
         'accounting' => ['accounting.entries.manage', 'accounting.payroll.manage'],
@@ -36,7 +36,16 @@ final class PropertyModuleAccess
      * @var list<array{0: string, 1: list<string>}>
      */
     private const ROUTE_RULES = [
-        ['property.hr', ['team.users.manage']],
+        // These routes apply strict employee ownership checks in their controllers,
+        // so staff can use their own self-service profile without HR manager access.
+        ['property.hr.me', []],
+        ['property.hr.employees.show', []],
+        ['property.hr.employees.documents.download', []],
+        ['property.hr.employees.training.certificate', []],
+        ['property.hr.leaves', []],
+        ['property.hr.attendance.clock', []],
+        ['property.hr.attendance.index', []],
+        ['property.hr', ['team.users.manage', 'properties.manage']],
         ['property.field_officers', ['team.users.manage']],
         ['property.field.readings', ['utilities.readings.capture', 'revenue.utilities.manage']],
         ['property.accounting.payroll', ['accounting.payroll.manage']],

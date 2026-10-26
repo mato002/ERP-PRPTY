@@ -300,7 +300,7 @@ final class PropertyNavigation
             'hr' => [
                 'key' => 'hr',
                 'label' => 'HR',
-                'sublabel' => 'Employees, leave, payroll',
+                'sublabel' => 'Employees, attendance, recruitment, leave',
                 'icon' => 'fa-id-badge',
                 'route' => 'property.hr.index',
                 'sidebar' => true,
@@ -308,8 +308,11 @@ final class PropertyNavigation
                     'property.hr.*',
                 ],
                 'flyout' => [
+                    ['label' => 'My HR profile', 'route' => 'property.hr.me', 'active' => ['property.hr.me']],
                     ['label' => 'Employees', 'route' => 'property.hr.employees.index', 'active' => ['property.hr.employees.*']],
                     ['label' => 'Leave', 'route' => 'property.hr.leaves.index', 'active' => ['property.hr.leaves.*']],
+                    ['label' => 'Attendance', 'route' => 'property.hr.attendance.index', 'active' => ['property.hr.attendance.*']],
+                    ['label' => 'Recruitment', 'route' => 'property.hr.recruitment.index', 'active' => ['property.hr.recruitment.*']],
                     ['label' => 'Payroll', 'route' => 'property.accounting.payroll', 'active' => ['property.accounting.payroll', 'property.accounting.payroll.*']],
                 ],
             ],

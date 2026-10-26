@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\ConfigureViteHotRequests;
 use App\Http\Middleware\EnsureActivePropertySystem;
+use App\Http\Middleware\EnsureAnyPropertyPermission;
 use App\Http\Middleware\EnsurePropertyModuleAccess;
 use App\Http\Middleware\EnsurePropertyPermission;
 use App\Http\Middleware\EnsurePropertyPortalRole;
@@ -33,6 +34,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'property.system' => EnsureActivePropertySystem::class,
             'property.portal' => EnsurePropertyPortalRole::class,
             'property.permission' => EnsurePropertyPermission::class,
+            'property.any_permission' => EnsureAnyPropertyPermission::class,
             'property.module' => EnsurePropertyModuleAccess::class,
             'property.subscription' => CheckAgentSubscription::class,
             'property.unit_capacity' => EnsurePropertyUnitCapacity::class,

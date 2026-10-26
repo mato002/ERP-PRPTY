@@ -45,6 +45,15 @@
         @endif
     </x-slot>
 
+    <x-property.entity-hub
+        entity="lease"
+        route-name="property.leases.show"
+        :route-params="['lease' => $lease->id]"
+        :active-tab="$activeTab ?? 'overview'"
+    />
+
+    @if (($activeTab ?? 'overview') === 'overview')
+    <div class="space-y-4">
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
             <div class="flex items-center justify-between gap-2">
@@ -100,6 +109,10 @@
         </div>
     </div>
 
+    </div>
+    @endif
+
+    @if (($activeTab ?? 'overview') === 'terms')
     <div class="mt-4 grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
             <h3 class="text-sm font-semibold text-slate-900">Carry-forward & extra charges</h3>
@@ -161,7 +174,9 @@
             </div>
         </div>
     </div>
+    @endif
 
+    @if (($activeTab ?? 'overview') === 'units')
     <div class="mt-5 rounded-2xl border border-slate-200 bg-white shadow-sm overflow-x-auto">
         <div class="px-4 py-3 border-b border-slate-100">
             <h3 class="text-sm font-semibold text-slate-900">Linked units</h3>
@@ -198,7 +213,9 @@
             </tbody>
         </table>
     </div>
+    @endif
 
+    @if (($activeTab ?? 'overview') === 'activity')
     <div class="mt-5 grid grid-cols-1 xl:grid-cols-2 gap-4">
         <div class="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-x-auto">
             <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2">
@@ -265,4 +282,5 @@
             </table>
         </div>
     </div>
+    @endif
 </x-property.workspace>

@@ -15,13 +15,16 @@
     empty-hint="Submit leave for an employee from HR → Leaves."
 >
     <x-slot name="actions">
-        @if (auth()->check() && auth()->user()?->hasPmPermission('properties.manage'))
-            <a href="{{ route('property.hr.leaves.create', absolute: false) }}" data-turbo-frame="property-main" class="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-emerald-800">New leave request</a>
+        @if (auth()->check() && (auth()->user()?->hasPmPermission('properties.manage') || auth()->user()?->hasPmPermission('team.users.manage') || (auth()->user()?->is_super_admin ?? false) || \App\Models\Employee::query()->where('user_id', auth()->id())->exists()))
+            <a href="{{ route('property.hr.leaves.create', auth()->user()?->hasPmPermission('team.users.manage') || auth()->user()?->hasPmPermission('properties.manage') ? [] : ['employee_id' => \App\Models\Employee::query()->where('user_id', auth()->id())->value('id')], false) }}" data-turbo-frame="property-main" class="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-emerald-800">New leave request</a>
         @endif
     </x-slot>
 
     @if (session('status'))
         <div class="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">{{ session('status') }}</div>
+    @endif
+    @if ($errors->any())
+        <div class="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-900"><ul class="list-disc pl-5">@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
     @endif
 
     <x-slot name="toolbar">

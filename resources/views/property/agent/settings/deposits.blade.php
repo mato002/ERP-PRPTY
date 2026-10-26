@@ -28,13 +28,13 @@
                     @forelse($definitions->toArray() as $idx =>$row)
                         <div class="deposit-rule-row grid grid-cols-1 gap-2 rounded-lg border border-slate-200 p-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 dark:border-slate-800">
                             <select name="definitions[{{ $idx }}][property_id]" class="rounded-lg border border-slate-200 px-2 py-2 text-sm dark:border-slate-700 dark:bg-gray-800 dark:text-white">
-                                @foreach($properties as$property)
+                                @foreach($properties as $property)
                                     <option value="{{ $property->id }}" @selected((int) ($row['property_id'] ?? 0) === (int) $property->id)>{{$property->name }}</option>
                                 @endforeach
                             </select>
                             <select name="definitions[{{ $idx }}][property_unit_id]" class="rounded-lg border border-slate-200 px-2 py-2 text-sm dark:border-slate-700 dark:bg-gray-800 dark:text-white">
                                 <option value="">Property default</option>
-                                @foreach($units as$unit)
+                                @foreach($units as $unit)
                                     <option value="{{ $unit->id }}" @selected((int) ($row['property_unit_id'] ?? 0) === (int)$unit->id)>{{ $unit->property?->name }} / {{$unit->label }}</option>
                                 @endforeach
                             </select>

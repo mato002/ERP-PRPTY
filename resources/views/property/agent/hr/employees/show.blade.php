@@ -51,7 +51,9 @@
             <a href="{{ route('property.hr.leaves.create', ['employee_id' => $employee->id], false) }}" data-turbo-frame="property-main" class="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50">Request leave</a>
             @endif
         @endif
-        <a href="{{ route('property.accounting.payroll', absolute: false) }}" data-turbo-frame="property-main" class="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50">Payroll</a>
+        @if ($canManage ?? false)
+            <a href="{{ route('property.accounting.payroll', absolute: false) }}" data-turbo-frame="property-main" class="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50">Payroll</a>
+        @endif
         @if ($isFieldOfficer ?? false)
             <a href="{{ route('property.field.readings', absolute: false) }}" data-turbo="false" class="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-cyan-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-cyan-800">Meter app</a>
         @endif
@@ -62,6 +64,9 @@
     @endif
     @if (session('error'))
         <div class="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-900">{{ session('error') }}</div>
+    @endif
+    @if ($errors->any())
+        <div class="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-900"><ul class="list-disc pl-5">@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
     @endif
     @if (is_array(session('hr_user_created')))
         <div class="mb-4 rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
@@ -101,6 +106,8 @@
             @include('property.agent.hr.employees.partials.tab-permissions')
         @elseif (($activeTab ?? 'overview') === 'leave')
             @include('property.agent.hr.employees.partials.tab-leave')
+        @elseif (($activeTab ?? 'overview') === 'records')
+            @include('property.agent.hr.employees.partials.tab-records')
         @else
             @include('property.agent.hr.employees.partials.tab-overview')
         @endif

@@ -9,6 +9,7 @@ use App\Models\Employee;
 use App\Models\PmPermission;
 use App\Models\PmRole;
 use App\Models\Property;
+use App\Models\StaffLeaveEntitlement;
 use App\Models\User;
 use App\Services\Property\PropertyHrEmployeeService;
 use App\Services\Property\PropertyMoney;
@@ -32,8 +33,11 @@ class PropertyHrEmployeesController extends Controller
         private readonly PropertyHrEmployeeService $hr,
     ) {}
 
-    public function index(Request $request): View
+    public function index(Request $request): View|RedirectResponse
     {
+        if (! $this->canManageHr($request)) {
+            return redirect()->route('property.hr.me');
+        }
         $filters = $this->indexFilters($request);
         $query = $this->hr->queryForActor($request->user());
 
@@ -179,6 +183,16 @@ class PropertyHrEmployeesController extends Controller
             ? ['Number', 'Name', 'Role', 'Properties', 'Units', 'Tenants', 'Rent portfolio', 'Contact', 'Actions']
             : ['Number', 'Name', 'Department', 'Job title', 'Role', 'Status', 'Contact', 'Actions'];
 
+        $bulkAgentId = (int) (AgentWorkspaceScope::currentAgentUserId()
+            ?: $filters['agent_user_id']
+            ?: (($request->user()->is_super_admin ?? false) ? 0 : $request->user()->id));
+        $bulkEmployees = $bulkAgentId > 0
+            ? $employees->where('agent_user_id', $bulkAgentId)->values()
+            : collect();
+        $bulkProperties = $bulkAgentId > 0
+            ? Property::query()->operational()->where('agent_user_id', $bulkAgentId)->orderBy('name')->get(['id', 'name', 'city'])
+            : collect();
+
         return property_view('property.agent.hr.employees.index', [
             'filters' => $filters,
             'agents' => $this->agentOptionsForForm($request),
@@ -190,6 +204,9 @@ class PropertyHrEmployeesController extends Controller
             'tableRowFilters' => $tableRowFilters,
             'columnConfig' => [],
             'isFieldOfficerList' => $isFieldOfficerList,
+            'bulkAgentId' => $bulkAgentId,
+            'bulkEmployees' => $bulkEmployees,
+            'bulkProperties' => $bulkProperties,
         ]);
     }
 
@@ -264,6 +281,12 @@ class PropertyHrEmployeesController extends Controller
 
     public function show(Request $request, Employee $employee): View
     {
+        if (! $this->hr->queryForActor($request->user())->whereKey($employee->id)->exists()) {
+            abort(404);
+        }
+        if (! $this->canManageHr($request) && (int) $employee->user_id !== (int) $request->user()->id) {
+            abort(404);
+        }
         $employee->loadMissing(['fieldOfficerProfile', 'supervisor', 'agentUser', 'user.pmRoles', 'staffLeaves' => fn ($q) => $q->orderByDesc('start_date')->limit(5)]);
 
         $isFieldOfficer = $this->hr->isFieldOfficerEmployee($employee);
@@ -280,6 +303,20 @@ class PropertyHrEmployeesController extends Controller
             'rent_portfolio' => (float) array_sum(array_column($assignedProperties, 'rent')),
         ];
         $canManage = $this->canManageHr($request);
+        $leaveBalances = collect();
+        if ($activeTab === 'leave') {
+            $year = (int) now()->year;
+            $leaveBalances = StaffLeaveEntitlement::query()->where('employee_id', $employee->id)->where('year', $year)->get()->map(function (StaffLeaveEntitlement $entitlement) use ($employee, $year) {
+                $used = $employee->staffLeaves()->where('leave_type', $entitlement->leave_type)->where('status', 'approved')
+                    ->whereDate('start_date', '<=', $year.'-12-31')->whereDate('end_date', '>=', $year.'-01-01')->get()
+                    ->sum(function ($leave) use ($year) {
+                        $start = $leave->start_date->copy()->max(\Illuminate\Support\Carbon::create($year, 1, 1));
+                        $end = $leave->end_date->copy()->min(\Illuminate\Support\Carbon::create($year, 12, 31));
+                        return $start->diffInDays($end) + 1;
+                    });
+                return ['leave_type' => $entitlement->leave_type, 'entitled' => (float) $entitlement->entitled_days, 'carried' => (float) $entitlement->carried_days, 'used' => (float) $used, 'remaining' => max(0, (float) $entitlement->entitled_days + (float) $entitlement->carried_days - (float) $used)];
+            });
+        }
         $loginState = $this->hr->loginActionState($employee);
         $accessRank = $this->employeeAccessRank($request->user(), $employee);
 
@@ -299,9 +336,24 @@ class PropertyHrEmployeesController extends Controller
                 : null,
             'loginState' => $loginState,
             'recentLeaves' => $employee->staffLeaves,
+            'leaveBalances' => $leaveBalances,
+            'leaveYear' => (int) now()->year,
+            'employeeDocuments' => $activeTab === 'records'
+                ? $employee->documents()->when(! $canManage, fn ($q) => $q->where('category', '<>', 'disciplinary'))->latest()->get()
+                : collect(),
+            'trainingRecords' => $activeTab === 'records' ? $employee->trainingRecords()->latest('completed_on')->get() : collect(),
+            'performanceReviews' => $activeTab === 'records'
+                ? $employee->performanceReviews()->when(! $canManage, fn ($q) => $q->where('status', 'published'))->latest('period_end')->get()
+                : collect(),
             'onboardingChecklist' => $this->hr->onboardingChecklist($employee),
             'exitReasons' => Employee::EXIT_REASONS,
         ]);
+    }
+
+    public function me(Request $request): RedirectResponse
+    {
+        $employee = Employee::query()->where('user_id', $request->user()->id)->firstOrFail();
+        return redirect()->route('property.hr.employees.show', ['employee' => $employee->id, 'tab' => 'leave']);
     }
 
     public function updatePermissions(Request $request, Employee $employee): RedirectResponse
@@ -419,14 +471,58 @@ class PropertyHrEmployeesController extends Controller
     public function assignProperty(Request $request, Employee $employee): RedirectResponse
     {
         $data = $request->validate([
-            'property_id' => ['required', 'integer', 'exists:properties,id'],
+            'property_ids' => ['required', 'array', 'min:1'],
+            'property_ids.*' => ['required', 'integer', 'distinct', 'exists:properties,id'],
         ]);
 
-        $property = $this->hr->assignPropertyToEmployee($employee, (int) $data['property_id']);
+        $assigned = DB::transaction(function () use ($employee, $data) {
+            return collect($data['property_ids'])
+                ->map(fn ($propertyId) => $this->hr->assignPropertyToEmployee($employee, (int) $propertyId));
+        });
+
+        $count = $assigned->count();
+        $status = $count === 1
+            ? 'Property "'.$assigned->first()->name.'" assigned.'
+            : $count.' properties assigned to '.$employee->full_name.'.';
 
         return redirect()
             ->route('property.hr.employees.show', ['employee' => $employee->id, 'tab' => 'portfolio'])
-            ->with('status', 'Property "'.$property->name.'" assigned.');
+            ->with('status', $status);
+    }
+
+    public function bulkAssignProperties(Request $request): RedirectResponse
+    {
+        abort_unless($this->canManageHr($request), 403);
+        $agentId = (int) (AgentWorkspaceScope::currentAgentUserId()
+            ?: $request->input('agent_user_id', 0)
+            ?: (($request->user()->is_super_admin ?? false) ? 0 : $request->user()->id));
+        abort_if($agentId <= 0, 422, 'Select a company workspace before assigning properties in bulk.');
+
+        $employeeIds = $this->hr->queryForActor($request->user())
+            ->where('agent_user_id', $agentId)->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $propertyIds = Property::query()->operational()->where('agent_user_id', $agentId)
+            ->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $data = $request->validate([
+            'employee_ids' => ['required', 'array', 'min:1'],
+            'employee_ids.*' => ['required', 'integer', 'distinct', Rule::in($employeeIds)],
+            'property_ids' => ['required', 'array', 'min:1'],
+            'property_ids.*' => ['required', 'integer', 'distinct', Rule::in($propertyIds)],
+        ]);
+
+        $assignments = DB::transaction(function () use ($data): int {
+            $count = 0;
+            foreach ($data['employee_ids'] as $employeeId) {
+                $employee = Employee::query()->findOrFail($employeeId);
+                foreach ($data['property_ids'] as $propertyId) {
+                    $this->hr->assignPropertyToEmployee($employee, (int) $propertyId);
+                    $count++;
+                }
+            }
+            return $count;
+        });
+
+        return redirect()->route('property.hr.employees.index', ['agent_user_id' => $agentId] + $request->query())
+            ->with('status', "Bulk assignment complete: {$assignments} employee-property links processed.");
     }
 
     public function detachProperty(Request $request, Employee $employee): RedirectResponse

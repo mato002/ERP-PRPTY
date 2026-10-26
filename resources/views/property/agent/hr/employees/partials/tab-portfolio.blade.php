@@ -1,23 +1,31 @@
 @if ($canManage ?? false)
-    <div class="property-compact-panel rounded-xl sm:rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-4 sm:p-5 shadow-sm max-w-2xl">
-        <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Assign property</h3>
-        <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Properties linked here are where this employee receives work, including maintenance tickets they are allowed to resolve.</p>
+    <div class="property-compact-panel rounded-xl sm:rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-4 sm:p-5 shadow-sm max-w-3xl">
+        <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Assign properties</h3>
+        <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Select one or more properties for this employee. Use Select all to assign the full available portfolio.</p>
         @if (($unassignedProperties ?? []) === [])
             <p class="mt-3 text-sm text-slate-500 dark:text-slate-400">Every property in this company is already linked to this employee.</p>
         @else
-            <form method="post" action="{{ route('property.hr.employees.properties.assign', $employee, false) }}" class="mt-3 flex flex-col sm:flex-row gap-2 items-stretch sm:items-end">
+            <form method="post" action="{{ route('property.hr.employees.properties.assign', $employee, false) }}" class="mt-3 space-y-3" data-property-bulk-assign>
                 @csrf
-                <div class="flex-1 min-w-0">
-                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Property</label>
-                    <select name="property_id" required class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
-                        <option value="">Select property…</option>
-                        @foreach ($unassignedProperties as $property)
-                            <option value="{{ $property['id'] }}" @selected((string) old('property_id') === (string) $property['id'])>{{ $property['name'] }}@if ($property['city'] !== '—') — {{ $property['city'] }}@endif</option>
-                        @endforeach
-                    </select>
-                    @error('property_id')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <label class="inline-flex min-h-[40px] items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-200">
+                        <input type="checkbox" data-property-select-all class="rounded border-slate-300 text-blue-600 focus:ring-blue-500">
+                        Select all available properties ({{ count($unassignedProperties) }})
+                    </label>
+                    <span class="text-xs text-slate-500 dark:text-slate-400">You can choose specific properties below.</span>
                 </div>
-                <button type="submit" class="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700">Assign</button>
+                <div class="max-h-64 overflow-y-auto rounded-lg border border-slate-200 dark:border-slate-700 divide-y divide-slate-100 dark:divide-slate-700">
+                    @foreach ($unassignedProperties as $property)
+                        <label class="flex min-h-[44px] cursor-pointer items-center gap-3 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700/40">
+                            <input type="checkbox" name="property_ids[]" value="{{ $property['id'] }}" data-property-option class="rounded border-slate-300 text-blue-600 focus:ring-blue-500" @checked(in_array((string) $property['id'], (array) old('property_ids', []), true))>
+                            <span>{{ $property['name'] }}@if ($property['city'] !== '—') <span class="text-slate-500 dark:text-slate-400">— {{ $property['city'] }}</span>@endif</span>
+                        </label>
+                    @endforeach
+                </div>
+                @error('property_ids')<p class="text-xs text-red-600">{{ $message }}</p>@enderror
+                @error('property_ids.*')<p class="text-xs text-red-600">{{ $message }}</p>@enderror
+                @error('property_id')<p class="text-xs text-red-600">{{ $message }}</p>@enderror
+                <button type="submit" class="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700">Assign selected</button>
             </form>
         @endif
     </div>

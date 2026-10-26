@@ -169,6 +169,21 @@ class Employee extends Model
         return $this->hasMany(EmployeeDocument::class);
     }
 
+    public function attendance(): HasMany
+    {
+        return $this->hasMany(StaffAttendance::class);
+    }
+
+    public function performanceReviews(): HasMany
+    {
+        return $this->hasMany(StaffPerformanceReview::class);
+    }
+
+    public function leaveEntitlements(): HasMany
+    {
+        return $this->hasMany(StaffLeaveEntitlement::class);
+    }
+
     public function trainingRecords(): HasMany
     {
         return $this->hasMany(StaffTrainingRecord::class);
