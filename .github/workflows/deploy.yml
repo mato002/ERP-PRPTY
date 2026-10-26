@@ -46,7 +46,7 @@ jobs:
           protocol: ftps
           port: 21
           local-dir: ./
-          server-dir: ${{ secrets.FTP_APP_DIR }}
+          server-dir: ./
           dangerous-clean-slate: false
           exclude: |
             **/.git*/**
@@ -63,15 +63,3 @@ jobs:
             **/auth.json
             **/public/hot
             **/.phpunit.result.cache
-
-      - name: Upload built public assets
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.6
-        with:
-          server: ${{ secrets.FTP_SERVER }}
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          protocol: ftps
-          port: 21
-          local-dir: ./public/build/
-          server-dir: ${{ secrets.FTP_PUBLIC_BUILD_DIR }}
-          dangerous-clean-slate: false

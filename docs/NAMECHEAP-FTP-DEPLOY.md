@@ -1,11 +1,11 @@
 # Namecheap cPanel deployment
 
-This project uses Laravel with the app in a directory beside `public_html`. The GitHub Actions workflow uploads the app and its built PHP dependencies to the app directory, and uploads Vite's `public/build` assets to the existing web root. It does not upload `.env` or `storage`.
+The `property.updrivehub.com` document root is its `public` subfolder. Keep the Laravel project in the parent folder and point the domain document root at the project's `public` directory. The GitHub Actions workflow uploads the project, including its built `public` files and production PHP dependencies, into the FTP account's home directory. It does not upload `.env` or `storage`.
 
 ## Before the first deploy
 
-1. Keep the Laravel app outside the public web root (for example, `/home/CPANEL_USER/property`) and configure the existing public web root to bootstrap that app. The FTP workflow does not replace or rewrite the web root's `index.php`.
-2. Create the app `.env` on the server. Set production values including `APP_ENV=production`, `APP_DEBUG=false`, `APP_KEY`, `APP_URL`, MySQL connection details, and `PUBLIC_HTML` to the absolute `public_html` path. Create a production `storage` directory and ensure Laravel's storage and bootstrap cache directories are writable.
+1. Set the `property@updrivehub.com` FTP account's directory to the Laravel project folder (the parent of `public`), not to the `public` folder itself. The domain document root should remain the project's `public` subfolder. This keeps Laravel source files outside the web root while allowing the FTP account to update both application code and public assets.
+2. Create the app `.env` on the server. Set production values including `APP_ENV=production`, `APP_DEBUG=false`, `APP_KEY`, `APP_URL`, MySQL connection details, and `PUBLIC_HTML` to the absolute path of this subdomain's `public` directory. Create a production `storage` directory and ensure Laravel's storage and bootstrap cache directories are writable.
 3. Build the app's `vendor` dependencies with Composer before uploading, or upload the production `vendor` directory from the GitHub build. Verify the cPanel PHP version is 8.3 or newer and required PHP extensions are enabled.
 4. Add these GitHub repository Actions secrets:
 
@@ -14,8 +14,6 @@ This project uses Laravel with the app in a directory beside `public_html`. The 
    | `FTP_SERVER` | Namecheap FTP hostname (not the cPanel login URL) |
    | `FTP_USERNAME` | FTP account username |
    | `FTP_PASSWORD` | FTP account password |
-   | `FTP_APP_DIR` | Absolute FTP path to the Laravel app directory, ending in `/` |
-   | `FTP_PUBLIC_BUILD_DIR` | Absolute FTP path to `public_html/build/`, ending in `/` |
    Prefer FTPS with a dedicated FTP account scoped to the required directories. The deployment workflow uses explicit FTPS on port 21. Never put credentials or `.env` contents in the repository.
 
 ## Deploy and maintain
