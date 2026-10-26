@@ -4,9 +4,9 @@ The `property.updrivehub.com` document root is its `public` subfolder. Keep the 
 
 ## Before the first deploy
 
-1. Set the `property@updrivehub.com` FTP account's directory to the Laravel project folder (the parent of `public`), not to the `public` folder itself. The domain document root should remain the project's `public` subfolder. This keeps Laravel source files outside the web root while allowing the FTP account to update both application code and public assets.
+1. Set the `property@property.updrivehub.com` FTP account's directory to the Laravel project folder (the parent of `public`), not to the `public` folder itself. The domain document root should remain the project's `public` subfolder. This keeps Laravel source files outside the web root while allowing the FTP account to update both application code and public assets.
 2. Create the app `.env` on the server. Set production values including `APP_ENV=production`, `APP_DEBUG=false`, `APP_KEY`, `APP_URL`, MySQL connection details, and `PUBLIC_HTML` to the absolute path of this subdomain's `public` directory. Create a production `storage` directory and ensure Laravel's storage and bootstrap cache directories are writable.
-3. Build the app's `vendor` dependencies with Composer before uploading, or upload the production `vendor` directory from the GitHub build. Verify the cPanel PHP version is 8.3 or newer and required PHP extensions are enabled.
+3. Set the `property.updrivehub.com` PHP version to 8.4 in cPanel. The production Composer lockfile includes packages requiring PHP 8.4, and the GitHub build now uses PHP 8.4 too. Ensure required PHP extensions are enabled.
 4. Add these GitHub repository Actions secrets:
 
    | Secret | Value |
