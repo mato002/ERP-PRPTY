@@ -23,14 +23,14 @@
 
     <x-slot name="toolbar">
         <div class="w-full flex flex-wrap items-center justify-between gap-3">
-            <form method="get" class="flex flex-wrap items-end gap-2">
+            <form method="get" data-tenant-statement-filters class="flex w-full flex-wrap items-end gap-2 lg:flex-nowrap">
                 <div>
                     <label class="block text-xs font-medium text-slate-600">From</label>
                     <input
                         type="date"
                         name="from"
                         value="{{ $filters['from'] ?? request('from') }}"
-                        class="mt-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
+                        class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
                     />
                 </div>
                 <div>
@@ -39,11 +39,11 @@
                         type="date"
                         name="to"
                         value="{{ $filters['to'] ?? request('to') }}"
-                        class="mt-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
+                        class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
                     />
                 </div>
-                <button type="submit" class="rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700">Apply</button>
-                <a href="{{ url()->current() }}" class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Reset</a>
+                <button type="submit" class="shrink-0 rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700">Apply</button>
+                <a href="{{ url()->current() }}" class="shrink-0 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Reset</a>
             </form>
             @include('property.agent.partials.statement_report_builder', [
                 'showUrl' => route('property.tenants.statement', $tenant, false),
