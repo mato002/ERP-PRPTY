@@ -18,6 +18,6 @@ The `property.updrivehub.com` document root is its `public` subfolder. Keep the 
 
 ## Deploy and maintain
 
-- Push to `main` or run **Deploy to Namecheap** in GitHub Actions to build production Composer/Node assets and upload them over FTPS.
+- Push to `main` or run **Deploy to Namecheap** in GitHub Actions to build production Composer/Node assets and upload them over FTPS. The workflow caches the FTP sync state between runs, so the first run after this change does a full sync and later runs transfer only changed files. Overlapping deploys are serialized so their sync states stay in order.
 
 FTP only transfers files. It cannot run `php artisan migrate`, clear Laravel caches, or install Composer dependencies on the server. When a release needs migrations or cache refreshes, run `php artisan migrate --force` and the required cache commands using a server-side command interface after taking a database backup. Do not expose Artisan through a public PHP upload or web endpoint.
