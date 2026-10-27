@@ -24,7 +24,7 @@
             </p>
         </div>
 
-        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">
             @foreach ($stats as $s)
                 <div class="rounded-lg border border-slate-200 bg-white p-3">
                     <div class="text-[11px] uppercase tracking-wide text-slate-500">{{ $s['label'] }}</div>
