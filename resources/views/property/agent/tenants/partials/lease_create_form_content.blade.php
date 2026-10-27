@@ -20,7 +20,7 @@
             action="{{ route('property.leases.store') }}"
             id="lease-form-wrapper"
             data-turbo-frame="{{ $leaseFormTurboFrame ?? 'property-main' }}"
-            class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-5 shadow-sm space-y-3 w-full max-w-3xl"
+            class="w-full max-w-none rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-4 sm:p-5 shadow-sm space-y-3"
         >
             @csrf
             @if (request('return_to') === 'tenant_show' || old('return_to') === 'tenant_show')
@@ -32,10 +32,9 @@
                 <input type="hidden" name="return_property_id" value="{{ old('return_property_id', request('return_property_id', request('property_id'))) }}" />
                 <input type="hidden" name="return_tab" value="{{ old('return_tab', request('return_tab', 'occupancy')) }}" />
             @endif
-            <h3 class="text-sm font-semibold text-slate-900 dark:text-white">New lease</h3>
-            <p class="text-xs text-slate-600 dark:text-slate-400">Allocate one vacant unit to a tenant to activate tenancy and unlock monthly billing.</p>
-            <div class="grid gap-3 sm:grid-cols-2">
-                <div class="sm:col-span-2">
+            <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Lease details</h3>
+            <div class="grid gap-x-4 gap-y-3 md:grid-cols-3">
+                <div class="md:col-span-3">
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Tenant</label>
                     <x-property.quick-create-select
                         name="pm_tenant_id"
@@ -47,62 +46,59 @@
                     />
                     @error('pm_tenant_id')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                 </div>
+                <div class="md:col-span-3 grid gap-3 md:grid-cols-2">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Property</label>
+                        <select id="lease-property-select" data-property-searchable="true" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
+                            <option value="">All properties</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Unit</label>
+                        <select id="lease-unit-select" name="property_unit_ids[]" data-property-searchable="true" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
+                            <option value="">Loading units…</option>
+                        </select>
+                        @error('property_unit_ids')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                        @error('property_unit_ids.*')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                    </div>
+                </div>
                 <div>
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Start</label>
                     <input type="date" name="start_date" value="{{ old('start_date') }}" @required($leaseRequired('start_date', true)) class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
                     @error('start_date')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                 </div>
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">End</label>
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">End <span class="font-normal text-slate-400">(optional)</span></label>
                     <input type="date" name="end_date" value="{{ old('end_date') }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
                     @error('end_date')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
-                    <p class="mt-1 text-xs text-slate-500">Optional for open-ended leases.</p>
                 </div>
-            </div>
-            <div>
-                <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Property (with vacant units)</label>
-                <select id="lease-property-select" data-property-searchable="true" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
-                    <option value="">All properties</option>
-                </select>
-            </div>
-            <div>
-                <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Unit (vacant)</label>
-                <select id="lease-unit-select" name="property_unit_ids[]" data-property-searchable="true" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
-                    <option value="">Loading units…</option>
-                </select>
-                <p class="mt-1 text-xs text-slate-500">A tenant can only be assigned one unit.</p>
-                @error('property_unit_ids')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
-                @error('property_unit_ids.*')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
-            </div>
-            <div>
-                <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Status</label>
-                <select name="status" @required($leaseRequired('status', true)) class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
-                    <option value="draft" @selected(old('status', 'active') === 'draft')>Draft</option>
-                    <option value="active" @selected(old('status', 'active') === 'active')>Active</option>
-                    <option value="expired" @selected(old('status', 'active') === 'expired')>Expired</option>
-                    <option value="terminated" @selected(old('status', 'active') === 'terminated')>Terminated</option>
-                </select>
-                @error('status')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
-            </div>
-            <div>
-                <button type="button" id="open-optional-fields-create-modal" class="inline-flex items-center gap-2 rounded-lg border border-emerald-700 bg-emerald-600 px-3 py-2 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:border-emerald-300 disabled:bg-emerald-400/90 disabled:text-white/95 disabled:shadow-none dark:border-emerald-600 dark:bg-emerald-600 dark:hover:bg-emerald-500 dark:disabled:bg-emerald-800/80" disabled>
-                    <i class="fa-solid fa-clipboard-list" aria-hidden="true"></i>
-                    Utilities, deposits & terms
-                </button>
-            </div>
-            <div class="grid gap-3 sm:grid-cols-2">
                 <div>
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Monthly rent</label>
                     <input id="lease-monthly-rent" type="number" name="monthly_rent" value="{{ old('monthly_rent') }}" step="0.01" min="0" @required($leaseRequired('rent_amount', true)) class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
-                    <p class="mt-1 text-xs text-slate-500">Auto-fills from selected unit rent.</p>
                     @error('monthly_rent')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                 </div>
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Rent due day override</label>
-                    <input type="number" name="rent_due_day" value="{{ old('rent_due_day') }}" min="1" max="31" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="Blank = property / system default" />
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Rent due day <span class="font-normal text-slate-400">(optional)</span></label>
+                    <input type="number" name="rent_due_day" value="{{ old('rent_due_day') }}" min="1" max="31" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="Property default" />
                     @error('rent_due_day')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                 </div>
-                @include('property.agent.tenants.partials.lease_register_fields')
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Status</label>
+                    <select name="status" @required($leaseRequired('status', true)) class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
+                        <option value="draft" @selected(old('status', 'active') === 'draft')>Draft</option>
+                        <option value="active" @selected(old('status', 'active') === 'active')>Active</option>
+                        <option value="expired" @selected(old('status', 'active') === 'expired')>Expired</option>
+                        <option value="terminated" @selected(old('status', 'active') === 'terminated')>Terminated</option>
+                    </select>
+                    @error('status')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                </div>
+                @include('property.agent.tenants.partials.lease_register_fields', ['registerGridSpan' => 'md:col-span-3'])
+                <div class="md:col-span-3">
+                    <button type="button" id="open-optional-fields-create-modal" class="inline-flex items-center gap-2 rounded-lg border border-emerald-700 bg-emerald-600 px-3 py-2 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:border-emerald-300 disabled:bg-emerald-400/90 disabled:text-white/95 disabled:shadow-none dark:border-emerald-600 dark:bg-emerald-600 dark:hover:bg-emerald-500 dark:disabled:bg-emerald-800/80" disabled>
+                        <i class="fa-solid fa-clipboard-list" aria-hidden="true"></i>
+                        Utilities, deposits &amp; terms
+                    </button>
+                </div>
             </div>
             <div id="deposit-rules-section" class="hidden space-y-3">
                 <h4 class="text-xs font-semibold text-slate-700 dark:text-slate-300">Deposits</h4>
