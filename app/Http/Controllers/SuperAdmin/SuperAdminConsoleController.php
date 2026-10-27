@@ -4,10 +4,6 @@ namespace App\Http\Controllers\SuperAdmin;
 
 use App\Http\Controllers\Controller;
 use App\Models\AgentSubscription;
-use App\Models\LoanBookApplication;
-use App\Models\LoanBookLoan;
-use App\Models\LoanBookPayment;
-use App\Models\LoanClient;
 use App\Models\PmPermission;
 use App\Models\PmPortalAction;
 use App\Models\PmRole;
@@ -32,82 +28,6 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class SuperAdminConsoleController extends Controller
 {
-    /**
-     * System-wide loan book snapshot (super admin, not portfolio-scoped).
-     *
-     * @return array<string, mixed>
-     */
-    private function buildGlobalLoanStats(): array
-    {
-        $bookReady = Schema::hasTable('loan_book_loans');
-        $paymentsReady = Schema::hasTable('loan_book_payments');
-        $clientsReady = Schema::hasTable('loan_clients');
-        $applicationsReady = Schema::hasTable('loan_book_applications');
-
-        $loanStats = [
-            'tables_ready' => $bookReady || $paymentsReady || $clientsReady || $applicationsReady,
-            'book_ready' => $bookReady,
-            'active_loans' => 0,
-            'total_loans' => 0,
-            'outstanding' => 0.0,
-            'npl_count' => 0,
-            'clients' => 0,
-            'leads' => 0,
-            'pipeline' => 0,
-            'credit_review' => 0,
-            'mtd_collections' => 0.0,
-            'unposted_payments' => 0,
-            'pending_loan_access' => 0,
-        ];
-
-        if ($bookReady) {
-            $portfolioStatuses = [
-                LoanBookLoan::STATUS_ACTIVE,
-                LoanBookLoan::STATUS_RESTRUCTURED,
-                LoanBookLoan::STATUS_PENDING_DISBURSEMENT,
-            ];
-            $loanStats['active_loans'] = (int) LoanBookLoan::query()->where('status', LoanBookLoan::STATUS_ACTIVE)->count();
-            $loanStats['total_loans'] = (int) LoanBookLoan::query()->count();
-            $loanStats['outstanding'] = (float) LoanBookLoan::query()->whereIn('status', $portfolioStatuses)->sum('balance');
-            $loanStats['npl_count'] = (int) LoanBookLoan::query()
-                ->where('status', LoanBookLoan::STATUS_ACTIVE)
-                ->where('dpd', '>', 30)
-                ->count();
-        }
-
-        if ($clientsReady) {
-            $loanStats['clients'] = (int) LoanClient::query()->where('kind', LoanClient::KIND_CLIENT)->count();
-            $loanStats['leads'] = (int) LoanClient::query()->where('kind', LoanClient::KIND_LEAD)->count();
-        }
-
-        if ($applicationsReady) {
-            $loanStats['pipeline'] = (int) LoanBookApplication::query()
-                ->whereNotIn('stage', [LoanBookApplication::STAGE_DISBURSED, LoanBookApplication::STAGE_DECLINED])
-                ->count();
-            $loanStats['credit_review'] = (int) LoanBookApplication::query()
-                ->where('stage', LoanBookApplication::STAGE_CREDIT_REVIEW)
-                ->count();
-        }
-
-        if ($paymentsReady) {
-            $loanStats['mtd_collections'] = (float) LoanBookPayment::query()
-                ->where('status', LoanBookPayment::STATUS_PROCESSED)
-                ->whereNull('merged_into_payment_id')
-                ->whereBetween('transaction_at', [now()->startOfMonth(), now()->endOfMonth()])
-                ->sum('amount');
-            $loanStats['unposted_payments'] = (int) LoanBookPayment::query()->unpostedQueue()->count();
-        }
-
-        if (Schema::hasTable('user_module_accesses')) {
-            $loanStats['pending_loan_access'] = (int) UserModuleAccess::query()
-                ->where('module', 'loan')
-                ->where('status', UserModuleAccess::STATUS_PENDING)
-                ->count();
-        }
-
-        return $loanStats;
-    }
-
     public function dashboard(): View
     {
         $stats = [
@@ -125,22 +45,14 @@ class SuperAdminConsoleController extends Controller
             ? PmPortalAction::query()->with('user:id,name,email')->latest('id')->limit(5)->get() 
             : collect();
 
-        $loanStats = $this->buildGlobalLoanStats();
-        $showTenantFinancialAggregates = (bool) config('superadmin.show_tenant_financial_aggregates', false);
-
-        return view('superadmin.console.dashboard', compact(
-            'stats',
-            'recentActivities',
-            'loanStats',
-            'showTenantFinancialAggregates',
-        ));
+        return view('superadmin.console.dashboard', compact('stats', 'recentActivities'));
     }
 
     public function accessApprovals(Request $request)
     {
         $q = trim((string) $request->query('q', ''));
         $module = strtolower(trim((string) $request->query('module', '')));
-        if (! in_array($module, ['', 'property', 'property_agent', 'property_landlord', 'property_tenant', 'loan'], true)) {
+        if (! in_array($module, ['', 'property', 'property_agent', 'property_landlord', 'property_tenant'], true)) {
             $module = '';
         }
         $perPage = \App\Support\ListPageSize::resolve($request->query('per_page'), 25);
@@ -150,6 +62,7 @@ class SuperAdminConsoleController extends Controller
         }
         $query = Schema::hasTable('user_module_accesses')
             ? UserModuleAccess::query()
+                ->where('module', 'property')
                 ->with('user:id,name,email,property_portal_role')
                 ->when($status !== '', fn ($builder) => $builder->where('status', $status))
                 ->when($module !== '', fn (EloquentBuilder $builder) => $this->filterAccessModule($builder, $module))
@@ -181,7 +94,6 @@ class SuperAdminConsoleController extends Controller
                                 'agent' => 'Agent workspace',
                                 default => 'Workspace role not set',
                             },
-                            'loan' => 'Loan module',
                             default => strtoupper((string) $item->module),
                         };
 
@@ -213,6 +125,8 @@ class SuperAdminConsoleController extends Controller
 
     public function updateAccessApproval(Request $request, UserModuleAccess $access): RedirectResponse
     {
+        abort_unless($access->module === 'property', 404);
+
         $data = $request->validate([
             'status' => ['required', 'in:approved,revoked,pending'],
         ]);
@@ -267,11 +181,12 @@ class SuperAdminConsoleController extends Controller
             : UserModuleAccess::STATUS_REVOKED;
         $q = trim((string) ($data['q'] ?? ''));
         $module = strtolower(trim((string) ($data['module'] ?? '')));
-        if (! in_array($module, ['', 'property', 'property_agent', 'property_landlord', 'property_tenant', 'loan'], true)) {
+        if (! in_array($module, ['', 'property', 'property_agent', 'property_landlord', 'property_tenant'], true)) {
             $module = '';
         }
 
         $query = UserModuleAccess::query()
+            ->where('module', 'property')
             ->where('status', UserModuleAccess::STATUS_PENDING)
             ->when($module !== '', fn (EloquentBuilder $builder) => $this->filterAccessModule($builder, $module))
             ->when($q !== '', function ($builder) use ($q) {
@@ -300,12 +215,8 @@ class SuperAdminConsoleController extends Controller
     /** Apply a module or Property portal-specific filter to access records. */
     private function filterAccessModule(EloquentBuilder $query, string $module): EloquentBuilder
     {
-        if ($module === 'loan') {
-            return $query->where('module', 'loan');
-        }
-
         if (! str_starts_with($module, 'property')) {
-            return $query;
+            return $query->where('module', 'property');
         }
 
         $query->where('module', 'property');
@@ -336,6 +247,7 @@ class SuperAdminConsoleController extends Controller
         if ($action === 'approve') {
             $affected = UserModuleAccess::query()
                 ->whereIn('id', $ids)
+                ->where('module', 'property')
                 ->whereIn('status', [UserModuleAccess::STATUS_PENDING, UserModuleAccess::STATUS_REVOKED])
                 ->update([
                     'status' => UserModuleAccess::STATUS_APPROVED,
@@ -345,6 +257,7 @@ class SuperAdminConsoleController extends Controller
         } elseif ($action === 'revoke') {
             $affected = UserModuleAccess::query()
                 ->whereIn('id', $ids)
+                ->where('module', 'property')
                 ->whereIn('status', [UserModuleAccess::STATUS_PENDING, UserModuleAccess::STATUS_APPROVED])
                 ->update([
                     'status' => UserModuleAccess::STATUS_REVOKED,
@@ -354,6 +267,7 @@ class SuperAdminConsoleController extends Controller
         } else {
             $affected = UserModuleAccess::query()
                 ->whereIn('id', $ids)
+                ->where('module', 'property')
                 ->whereIn('status', [UserModuleAccess::STATUS_APPROVED, UserModuleAccess::STATUS_REVOKED])
                 ->update([
                     'status' => UserModuleAccess::STATUS_PENDING,

@@ -108,6 +108,5 @@ class PradytecBulkSmsWebhookService
         ]);
 
         $this->communications->markProviderCallback('bulksms', $messageId, $payload);
-        app(\App\Services\Loan\LoanCommunicationService::class)->markProviderCallback('bulksms', $messageId, $payload);
     }
 }

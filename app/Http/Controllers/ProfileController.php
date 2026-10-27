@@ -85,7 +85,7 @@ class ProfileController extends Controller
         return view('profile.edit', [
             'user' => $user,
             'activeSystem' => $activeSystem,
-            'roleLabel' => $this->resolveRoleLabel($user, $activeSystem),
+            'roleLabel' => $this->resolveRoleLabel($user),
             'activeDevices' => $activeDevices,
             'currentSubscription' => $currentSubscription,
             'subscriptionCheckout' => $subscriptionCheckout,
@@ -187,32 +187,13 @@ class ProfileController extends Controller
         return Redirect::route('profile.edit')->with('status', 'devices-cleared');
     }
 
-    private function resolveRoleLabel(Model $user, string $activeSystem): string
+    private function resolveRoleLabel(Model $user): string
     {
         if ((bool) ($user->is_super_admin ?? false)) {
             return 'Super Administrator';
         }
 
-        return $activeSystem === 'property'
-            ? $this->resolvePropertyRoleLabel($user)
-            : $this->resolveLoanRoleLabel($user);
-    }
-
-    private function resolveLoanRoleLabel(Model $user): string
-    {
-        if (method_exists($user, 'activeLoanAccessRole')) {
-            $assignedLoanRole = $user->activeLoanAccessRole();
-            if ($assignedLoanRole && filled($assignedLoanRole->name)) {
-                return (string) $assignedLoanRole->name;
-            }
-        }
-
-        $loanRole = trim((string) ($user->loan_role ?? ''));
-        if ($loanRole !== '') {
-            return 'Loan '.Str::title(str_replace('_', ' ', $loanRole));
-        }
-
-        return 'User';
+        return $this->resolvePropertyRoleLabel($user);
     }
 
     private function resolvePropertyRoleLabel(Model $user): string

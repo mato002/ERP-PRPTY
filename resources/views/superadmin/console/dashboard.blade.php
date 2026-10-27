@@ -6,7 +6,7 @@
         <h1 class="text-2xl font-black tracking-tight text-slate-900">Platform control</h1>
         <p class="mt-1 text-sm text-slate-600 max-w-3xl">
             Use this console for <span class="font-semibold text-slate-800">access, users, subscriptions, and governance</span>.
-            Client money, loan balances, and payment ledgers live in each tenant’s workspace (agent / loan / property staff)—not here by default.
+            Property operations and payment ledgers are managed in the Property workspace.
         </p>
     </div>
 
@@ -43,81 +43,6 @@
             </div>
         </div>
     </div>
-
-    {{-- Loan module: counts only unless opted in for money aggregates --}}
-    <h2 class="text-sm font-bold tracking-widest text-slate-500 uppercase mb-2 mt-2">Loan module health</h2>
-    <p class="text-xs text-slate-500 mb-4 max-w-3xl">Non-money counts for platform monitoring. Open the <strong>loan</strong> product with a loan staff account to work balances, applications, and payments.</p>
-
-    @if (! ($loanStats['tables_ready'] ?? false))
-        <div class="rounded-2xl border border-dashed border-slate-200 bg-slate-50/80 p-8 mb-8 text-center">
-            <p class="text-sm font-semibold text-slate-600">Loan book tables are not installed or migrated yet.</p>
-            <p class="mt-1 text-xs text-slate-500">After migrations, operational counts will appear here.</p>
-        </div>
-    @else
-        @if (($loanStats['pending_loan_access'] ?? 0) > 0)
-            <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 mb-6 flex flex-wrap items-center justify-between gap-3">
-                <p class="text-sm font-bold text-amber-900">
-                    {{ number_format($loanStats['pending_loan_access']) }} pending loan module access request(s)
-                </p>
-                <a href="{{ route('superadmin.access_approvals', ['module' => 'loan']) }}" class="inline-flex rounded-lg bg-amber-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-800">Review access</a>
-            </div>
-        @endif
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-4">
-            @if ($loanStats['book_ready'] ?? false)
-                <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                    <p class="text-xs font-bold uppercase tracking-wide text-slate-500">Active loans</p>
-                    <p class="mt-2 text-2xl font-black text-slate-900">{{ number_format($loanStats['active_loans']) }}</p>
-                    <p class="mt-1 text-xs text-slate-500">{{ number_format($loanStats['total_loans']) }} total in book</p>
-                </div>
-                @if ($showTenantFinancialAggregates ?? false)
-                    <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                        <p class="text-xs font-bold uppercase tracking-wide text-slate-500">Outstanding (system aggregate)</p>
-                        <p class="mt-2 text-2xl font-black text-slate-900">{{ 'Ksh '.number_format((float) ($loanStats['outstanding'] ?? 0), 2) }}</p>
-                        <p class="mt-1 text-xs text-slate-500">Active, restructured &amp; pending disbursement</p>
-                    </div>
-                @endif
-                <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                    <p class="text-xs font-bold uppercase tracking-wide text-slate-500">NPL (31+ DPD)</p>
-                    <p class="mt-2 text-2xl font-black text-rose-700">{{ number_format($loanStats['npl_count']) }}</p>
-                    <p class="mt-1 text-xs text-slate-500">Count of active loans</p>
-                </div>
-            @endif
-
-            @if ($showTenantFinancialAggregates ?? false)
-                <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                    <p class="text-xs font-bold uppercase tracking-wide text-slate-500">MTD collections (aggregate)</p>
-                    <p class="mt-2 text-2xl font-black text-emerald-700">{{ 'Ksh '.number_format((float) ($loanStats['mtd_collections'] ?? 0), 2) }}</p>
-                    <p class="mt-1 text-xs text-slate-500">Processed pay-ins, this month</p>
-                </div>
-            @elseif ($loanStats['book_ready'] ?? false)
-                <div class="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-5 shadow-sm sm:col-span-2 xl:col-span-1">
-                    <p class="text-xs font-bold uppercase tracking-wide text-slate-600">Money totals hidden</p>
-                    <p class="mt-2 text-sm text-slate-600 leading-relaxed">
-                        Outstanding and collection <strong>amounts</strong> are off in Super Admin by default. Enable
-                        <code class="rounded bg-white px-1 py-0.5 text-xs border border-slate-200">SUPERADMIN_SHOW_TENANT_FINANCIAL_AGGREGATES=true</code>
-                        in <code class="rounded bg-white px-1 py-0.5 text-xs border border-slate-200">.env</code> only if you need system-wide figures here.
-                    </p>
-                </div>
-            @endif
-
-            <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                <p class="text-xs font-bold uppercase tracking-wide text-slate-500">Clients &amp; leads</p>
-                <p class="mt-2 text-2xl font-black text-slate-900">{{ number_format($loanStats['clients']) }} <span class="text-lg font-bold text-slate-400">/ {{ number_format($loanStats['leads']) }}</span></p>
-                <p class="mt-1 text-xs text-slate-500">Loan CRM records</p>
-            </div>
-            <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                <p class="text-xs font-bold uppercase tracking-wide text-slate-500">Applications pipeline</p>
-                <p class="mt-2 text-2xl font-black text-slate-900">{{ number_format($loanStats['pipeline']) }}</p>
-                <p class="mt-1 text-xs text-slate-500">{{ number_format($loanStats['credit_review']) }} in credit review</p>
-            </div>
-            <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                <p class="text-xs font-bold uppercase tracking-wide text-slate-500">Unposted payments (queue)</p>
-                <p class="mt-2 text-2xl font-black text-slate-900">{{ number_format($loanStats['unposted_payments']) }}</p>
-                <p class="mt-1 text-xs text-slate-500">Awaiting posting in loan workflows</p>
-            </div>
-        </div>
-    @endif
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <div class="lg:col-span-1 space-y-8">

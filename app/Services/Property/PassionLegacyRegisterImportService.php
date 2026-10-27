@@ -6,7 +6,6 @@ use App\Models\Property;
 use App\Models\PropertyPortalSetting;
 use App\Models\PropertyUnit;
 use App\Models\User;
-use App\Services\LoanClientIdentifierNormalizer;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
@@ -17,7 +16,7 @@ final class PassionLegacyRegisterImportService
     public function __construct(
         private PassionLegacyRegisterParser $parser,
         private PassionLegacyRegisterPdfTextExtractor $extractor,
-        private LoanClientIdentifierNormalizer $normalizer,
+        private PhoneNumberNormalizer $normalizer,
     ) {}
 
     /**
@@ -387,7 +386,7 @@ final class PassionLegacyRegisterImportService
     private function resolveLandlord(array $record, int $agentUserId, array &$summary): ?User
     {
         $email = isset($record['email']) ? Str::lower(trim((string) $record['email'])) : null;
-        $phone = isset($record['phone']) ? $this->normalizer->normalizePhone((string) $record['phone']) : null;
+        $phone = isset($record['phone']) ? $this->normalizer->normalize((string) $record['phone']) : null;
         $name = trim((string) ($record['landlord_name'] ?? ''));
 
         if ($email === '' && $phone === '' && $name === '') {

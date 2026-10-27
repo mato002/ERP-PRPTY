@@ -4,7 +4,6 @@ namespace App\Services\Property;
 
 use App\Models\PmLandlordPortalProfile;
 use App\Models\User;
-use App\Services\LoanClientIdentifierNormalizer;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
@@ -16,7 +15,7 @@ final class PassionLegacyLandlordImportService
         private PassionLegacyLandlordRegisterParser $parser,
         private PassionLegacyRegisterPdfTextExtractor $extractor,
         private PassionPropertyCodeResolver $codeResolver,
-        private LoanClientIdentifierNormalizer $normalizer,
+        private PhoneNumberNormalizer $normalizer,
     ) {}
 
     /**
@@ -101,7 +100,7 @@ final class PassionLegacyLandlordImportService
     {
         $legacyCode = $this->codeResolver->normalizeCode($record['code'] ?? '');
         $email = isset($record['email']) ? Str::lower(trim((string) $record['email'])) : null;
-        $phone = isset($record['phone']) ? $this->normalizer->normalizePhone((string) $record['phone']) : null;
+        $phone = isset($record['phone']) ? $this->normalizer->normalize((string) $record['phone']) : null;
         $name = trim((string) ($record['name'] ?? ''));
 
         $existing = $this->findByLegacyCode($legacyCode);

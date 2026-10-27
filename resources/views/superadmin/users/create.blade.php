@@ -4,7 +4,7 @@
 @section('content')
     <div class="mb-6">
         <h1 class="text-2xl font-black tracking-tight text-slate-900">Add user</h1>
-        <p class="mt-1 text-sm text-slate-600">Create a staff account, set loan role for loan staff, and approve Property / Loan module access as needed.</p>
+        <p class="mt-1 text-sm text-slate-600">Create a staff account and set Property portal role and module access.</p>
     </div>
 
     <form method="post" action="{{ route('superadmin.users.store') }}" class="max-w-2xl space-y-6">

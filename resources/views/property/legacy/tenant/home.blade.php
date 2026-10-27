@@ -98,18 +98,6 @@
                     </div>
                 </div>
             </div>
-            <div class="bg-white rounded-xl border border-gray-200 p-4">
-                <p class="text-xs font-semibold text-gray-500 uppercase tracking-wide">Loan eligibility</p>
-                <p class="mt-2 text-lg font-semibold {{ ($loanEligible ?? false) ? 'text-emerald-700' : 'text-red-600' }}">
-                    {{ ($loanEligible ?? false) ? 'Eligible' : 'Blocked by arrears' }}
-                </p>
-                <p class="mt-1 text-xs text-gray-500">
-                    {{ ($loanEligible ?? false) ? 'You can submit a loan request from Loans.' : 'Clear arrears first to unlock loan requests.' }}
-                </p>
-                <a href="{{ route('property.tenant.loans') }}" class="inline-flex mt-3 rounded-lg bg-teal-600 px-3 py-2 text-xs font-semibold text-white hover:bg-teal-700">
-                    Open loans
-                </a>
-            </div>
         </div>
 
         <div class="bg-white rounded-xl border border-gray-200 p-4 mb-8">

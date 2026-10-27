@@ -88,9 +88,6 @@ Route::middleware(['property.portal:landlord'])->prefix('property/landlord')->na
     Route::get('/documents', [LandlordPortalController::class, 'documents'])->name('documents');
     Route::get('/audit-trail', [LandlordPortalController::class, 'auditTrail'])->name('audit_trail');
     Route::get('/audit-trail/export', [LandlordPortalController::class, 'exportAuditTrailCsv'])->name('audit_trail.export');
-    Route::get('/loans', [LandlordPortalController::class, 'loans'])->name('loans');
-    Route::post('/loans/apply', [LandlordPortalController::class, 'applyLoan'])->name('loans.apply');
-    Route::post('/loans/repay', [LandlordPortalController::class, 'repayLoan'])->name('loans.repay');
     Route::redirect('/opportunities', '/property/landlord/properties?view=vacancies')->name('opportunities');
 
     Route::get('/quick-action', function () {

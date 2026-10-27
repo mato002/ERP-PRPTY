@@ -7,7 +7,7 @@ use Illuminate\Support\Str;
 
 /**
  * Parses forwarded M-Pesa / Equity-style payment confirmation SMS payloads.
- * Shared by property and loan SMS ingest webhooks.
+ * Used by Property SMS ingest webhooks.
  */
 final class MpesaSmsForwarderParser
 {

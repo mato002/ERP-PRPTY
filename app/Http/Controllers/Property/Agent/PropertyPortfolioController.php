@@ -31,7 +31,7 @@ use App\Support\Property\ResponsiveTableColumns;
 use App\Support\Property\UnitListPresentation;
 use App\Support\Property\WorkspaceRowAlert;
 use App\Support\TabularExport;
-use App\Services\LoanClientIdentifierNormalizer;
+use App\Services\Property\PhoneNumberNormalizer;
 use App\Services\Property\FinancialReportingFormulaService;
 use App\Services\Property\InvoiceStateIntegrityService;
 use App\Services\Property\LandlordPortalOnboardingService;
@@ -3223,13 +3223,13 @@ class PropertyPortfolioController extends Controller
         $this->ensureLandlordVisibleForActor($request->user(), $landlord);
 
         $landlordFields = $this->landlordFieldConfig();
-        $normalizer = app(LoanClientIdentifierNormalizer::class);
+        $normalizer = app(PhoneNumberNormalizer::class);
 
         $emailRaw = trim((string) $request->input('email', ''));
         $phoneRaw = trim((string) $request->input('phone', ''));
         $request->merge([
             'email' => $emailRaw !== '' ? strtolower($emailRaw) : null,
-            'phone' => $phoneRaw !== '' ? $normalizer->normalizePhone($phoneRaw) : null,
+            'phone' => $phoneRaw !== '' ? $normalizer->normalize($phoneRaw) : null,
         ]);
 
         $data = $request->validate([

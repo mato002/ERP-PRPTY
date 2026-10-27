@@ -124,28 +124,22 @@ class User extends Authenticatable
     }
 
     /**
-     * @return list<string> modules the user is approved for (e.g. ['property', 'loan'])
+     * @return list<string> modules the user is approved for
      */
     public function approvedModules(): array
     {
         if (($this->is_super_admin ?? false) === true) {
-            return ['property', 'loan'];
+            return ['property'];
         }
 
         if (! Schema::hasTable('user_module_accesses')) {
-            // Legacy-safe: before migrations, infer module from existing field.
-            // Property users have `property_portal_role` set; loan users typically do not.
-            return $this->property_portal_role ? ['property'] : ['loan'];
+            return $this->property_portal_role ? ['property'] : [];
         }
 
         $modules = [];
         if ($this->isModuleApproved('property')) {
             $modules[] = 'property';
         }
-        if ($this->isModuleApproved('loan')) {
-            $modules[] = 'loan';
-        }
-
         return $modules;
     }
 
@@ -162,16 +156,16 @@ class User extends Authenticatable
 
     public function isModuleApproved(string $module): bool
     {
+        if ($module !== 'property') {
+            return false;
+        }
+
         if (($this->is_super_admin ?? false) === true) {
             return true;
         }
 
         if (! Schema::hasTable('user_module_accesses')) {
-            return match ($module) {
-                'property' => (bool) ($this->property_portal_role ?? null),
-                'loan' => ! (bool) ($this->property_portal_role ?? null),
-                default => true,
-            };
+            return (bool) ($this->property_portal_role ?? null);
         }
 
         $access = $this->moduleAccesses()->where('module', $module)->first();
@@ -186,12 +180,7 @@ class User extends Authenticatable
 
         // Row missing or still "pending": match real access for users created before module rows
         // were synced (or rows defaulted to pending). Only "revoked" blocks outright above.
-        return match ($module) {
-            'property' => (bool) ($this->property_portal_role ?? null),
-            'loan' => trim((string) ($this->loan_role ?? '')) !== ''
-                || ! (bool) ($this->property_portal_role ?? null),
-            default => false,
-        };
+        return (bool) ($this->property_portal_role ?? null);
     }
 
     public function effectiveLoanRole(): string

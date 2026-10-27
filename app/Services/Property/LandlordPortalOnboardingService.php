@@ -8,7 +8,6 @@ use App\Models\PmPortalAction;
 use App\Models\User;
 use App\Support\Property\LandlordWorkspaceScope;
 use App\Services\BulkSmsService;
-use App\Services\LoanClientIdentifierNormalizer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
@@ -22,7 +21,7 @@ use Throwable;
 class LandlordPortalOnboardingService
 {
     public function __construct(
-        private LoanClientIdentifierNormalizer $normalizer,
+        private PhoneNumberNormalizer $normalizer,
         private BulkSmsService $bulkSms,
     ) {}
 
@@ -37,7 +36,7 @@ class LandlordPortalOnboardingService
         $phoneRaw = trim((string) $request->input('phone', ''));
         $request->merge([
             'email' => $emailRaw !== '' ? strtolower($emailRaw) : null,
-            'phone' => $phoneRaw !== '' ? $this->normalizer->normalizePhone($phoneRaw) : null,
+            'phone' => $phoneRaw !== '' ? $this->normalizer->normalize($phoneRaw) : null,
         ]);
 
         $data = $request->validate([
@@ -345,7 +344,7 @@ class LandlordPortalOnboardingService
                 ->first();
         }
 
-        $normalized = $this->normalizer->normalizePhone($login);
+        $normalized = $this->normalizer->normalize($login);
         if ($normalized === '') {
             return null;
         }

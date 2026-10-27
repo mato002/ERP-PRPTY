@@ -335,7 +335,7 @@
             return;
         }
         hoistDrawerSearch();
-        document.querySelectorAll('main form, main div.grid, main div.flex, main section, #property-main form, #property-main div.grid, #loan-main form, #loan-main div.grid').forEach(function (el) {
+        document.querySelectorAll('main form, main div.grid, main div.flex, main section, #property-main form, #property-main div.grid').forEach(function (el) {
             if (el.closest('[data-property-filter-drawer-host]')) return;
             collapseCluster(el);
         });

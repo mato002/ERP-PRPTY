@@ -48,15 +48,6 @@ class SuperAdminUserController extends Controller
         $users = $userQuery->paginate($perPage)->withQueryString();
         $directory->decorate($users->getCollection());
 
-        $loanRoleLabels = [
-            'admin' => 'Administrator',
-            'manager' => 'Manager',
-            'officer' => 'Loan officer',
-            'accountant' => 'Accountant',
-            'applicant' => 'Applicant',
-            'user' => 'General user',
-        ];
-
         $export = strtolower((string) $request->query('export', ''));
         if (in_array($export, ['csv', 'xls', 'pdf', 'word'], true)) {
             $exportQuery = User::query()
@@ -71,7 +62,7 @@ class SuperAdminUserController extends Controller
 
             return TabularExport::stream(
                 'superadmin-people-'.now()->format('Ymd_His'),
-                ['ID', 'Name', 'Email', 'Place', 'Company', 'Note', 'Property role', 'Loan role', 'Created'],
+                ['ID', 'Name', 'Email', 'Place', 'Company', 'Note', 'Property role', 'Created'],
                 function () use ($rows) {
                     foreach ($rows as $u) {
                         yield [
@@ -82,7 +73,6 @@ class SuperAdminUserController extends Controller
                             (string) ($u->directory_company ?? ''),
                             (string) ($u->directory_note ?? ''),
                             (string) ($u->property_portal_role ?? '—'),
-                            (string) ($u->loan_role ?? '—'),
                             optional($u->created_at)->format('Y-m-d H:i:s') ?? '',
                         ];
                     }
@@ -100,7 +90,6 @@ class SuperAdminUserController extends Controller
             'companies' => $directory->companyOptions(),
             'counts' => $directory->counts(),
             'perPage' => $perPage,
-            'loanRoleLabels' => $loanRoleLabels,
             'hasModuleAccessTable' => Schema::hasTable('user_module_accesses'),
         ]);
     }
@@ -108,7 +97,7 @@ class SuperAdminUserController extends Controller
     public function bulk(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'bulk_kind' => ['required', Rule::in(['property_role', 'module_property', 'module_loan'])],
+            'bulk_kind' => ['required', Rule::in(['property_role', 'module_property'])],
             'bulk_value' => ['required', 'string', 'max:32'],
             'ids' => ['required', 'array', 'max:300'],
             'ids.*' => ['integer', 'exists:users,id'],
@@ -132,7 +121,7 @@ class SuperAdminUserController extends Controller
             return back()->withErrors(['bulk' => 'Module access table is not ready.']);
         }
 
-        $module = $data['bulk_kind'] === 'module_property' ? 'property' : 'loan';
+        $module = 'property';
         if (! in_array($data['bulk_value'], [
             UserModuleAccess::STATUS_APPROVED,
             UserModuleAccess::STATUS_PENDING,
@@ -167,16 +156,10 @@ class SuperAdminUserController extends Controller
             'password' => ['required', 'string', 'min:6'],
             'is_super_admin' => ['nullable', 'boolean'],
             'property_portal_role' => ['nullable', 'string', Rule::in(['agent', 'landlord', 'tenant'])],
-            'loan_role' => ['nullable', 'string', Rule::in(self::loanRoleOptions())],
         ];
 
         if (Schema::hasTable('user_module_accesses')) {
             $rules['module_property'] = ['required', Rule::in([
-                UserModuleAccess::STATUS_APPROVED,
-                UserModuleAccess::STATUS_PENDING,
-                UserModuleAccess::STATUS_REVOKED,
-            ])];
-            $rules['module_loan'] = ['required', Rule::in([
                 UserModuleAccess::STATUS_APPROVED,
                 UserModuleAccess::STATUS_PENDING,
                 UserModuleAccess::STATUS_REVOKED,
@@ -191,14 +174,12 @@ class SuperAdminUserController extends Controller
             'password' => Hash::make($validated['password']),
             'is_super_admin' => (bool) ($validated['is_super_admin'] ?? false),
             'property_portal_role' => $validated['property_portal_role'] ?? null,
-            'loan_role' => $validated['loan_role'] ?? null,
             'email_verified_at' => now(),
         ]);
 
         if (Schema::hasTable('user_module_accesses')) {
             $approverId = $request->user()?->id;
             $this->upsertModuleAccess($user->id, 'property', $validated['module_property'], $approverId);
-            $this->upsertModuleAccess($user->id, 'loan', $validated['module_loan'], $approverId);
         }
 
         $this->applyDefaultPropertyRolesOnCreate($user);
@@ -212,7 +193,6 @@ class SuperAdminUserController extends Controller
     {
         $moduleAccess = [
             'property' => $user->resolvedModuleAccessStatusForAdmin('property'),
-            'loan' => $user->resolvedModuleAccessStatusForAdmin('loan'),
         ];
 
         $pmRoles = Schema::hasTable('pm_roles')
@@ -254,10 +234,7 @@ class SuperAdminUserController extends Controller
             'password' => ['nullable', 'string', 'min:6'],
             'is_super_admin' => ['nullable', 'boolean'],
             'property_portal_role' => ['nullable', 'string', Rule::in(['agent', 'landlord', 'tenant'])],
-            'loan_role' => ['nullable', 'string', Rule::in(self::loanRoleOptions())],
-
             'module_property' => ['required', Rule::in([UserModuleAccess::STATUS_APPROVED, UserModuleAccess::STATUS_PENDING, UserModuleAccess::STATUS_REVOKED])],
-            'module_loan' => ['required', Rule::in([UserModuleAccess::STATUS_APPROVED, UserModuleAccess::STATUS_PENDING, UserModuleAccess::STATUS_REVOKED])],
 
             'pm_role_ids' => ['array'],
             'pm_role_ids.*' => ['integer'],
@@ -270,7 +247,6 @@ class SuperAdminUserController extends Controller
             'email' => $validated['email'],
             'is_super_admin' => (bool) ($validated['is_super_admin'] ?? false),
             'property_portal_role' => $validated['property_portal_role'] ?? null,
-            'loan_role' => $validated['loan_role'] ?? null,
         ]);
 
         if (! empty($validated['password'])) {
@@ -281,7 +257,6 @@ class SuperAdminUserController extends Controller
 
         if (Schema::hasTable('user_module_accesses')) {
             $this->upsertModuleAccess($user->id, 'property', $validated['module_property'], $request->user()?->id);
-            $this->upsertModuleAccess($user->id, 'loan', $validated['module_loan'], $request->user()?->id);
         }
 
         if (Schema::hasTable('pm_roles') && Schema::hasTable('pm_user_role')) {
@@ -315,14 +290,6 @@ class SuperAdminUserController extends Controller
             ['user_id' => $userId, 'module' => $module],
             $payload,
         );
-    }
-
-    /**
-     * @return list<string>
-     */
-    private static function loanRoleOptions(): array
-    {
-        return ['admin', 'officer', 'manager', 'applicant', 'accountant', 'user'];
     }
 
     /**

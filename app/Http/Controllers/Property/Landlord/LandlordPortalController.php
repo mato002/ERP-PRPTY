@@ -3,10 +3,6 @@
 namespace App\Http\Controllers\Property\Landlord;
 
 use App\Http\Controllers\Controller;
-use App\Models\LoanBookApplication;
-use App\Models\LoanBookLoan;
-use App\Models\LoanBookPayment;
-use App\Models\LoanClient;
 use App\Models\PmInvoice;
 use App\Models\PmLandlordLedgerEntry;
 use App\Models\PmLandlordRemittanceRequest;
@@ -17,8 +13,6 @@ use App\Models\PmPortalAction;
 use App\Models\Property;
 use App\Models\PropertyUnit;
 use App\Models\User;
-use App\Services\LoanClientIdentifierNormalizer;
-use App\Services\LoanClientPortalMatchService;
 use App\Services\Property\FinanceBalanceSnapshotService;
 use App\Services\Property\FinancialReportingFormulaService;
 use App\Services\Property\LandlordLedger;
@@ -1279,185 +1273,6 @@ class LandlordPortalController extends Controller
             $a->notes ?? '',
             is_array($a->context) ? json_encode($a->context, JSON_UNESCAPED_SLASHES) : '',
         ])->all());
-    }
-
-    public function loans(Request $request): View
-    {
-        return property_view('property.landlord.loans', [
-            'defaultProductName' => 'Landlord property improvement loan',
-            'defaultPurpose' => 'Property-related financing request from landlord portal.',
-            'portalLoans' => $this->portalLoansFor($request->user()),
-        ]);
-    }
-
-    public function applyLoan(Request $request): RedirectResponse
-    {
-        $validated = $request->validate([
-            'product_name' => ['required', 'string', 'max:160'],
-            'amount_requested' => ['required', 'numeric', 'min:1'],
-            'term_value' => ['nullable', 'integer', 'min:1', 'max:3660'],
-            'term_unit' => ['nullable', 'string', 'in:daily,weekly,monthly'],
-            'term_months' => ['nullable', 'integer', 'min:1', 'max:600'],
-            'interest_rate' => ['nullable', 'numeric', 'min:0', 'max:1000'],
-            'interest_rate_period' => ['nullable', 'string', 'in:daily,weekly,monthly,annual'],
-            'purpose' => ['nullable', 'string', 'max:2000'],
-            'branch' => ['nullable', 'string', 'max:120'],
-            'notes' => ['nullable', 'string', 'max:5000'],
-        ]);
-        $termValue = (int) ($validated['term_value'] ?? 0);
-        $termUnit = strtolower(trim((string) ($validated['term_unit'] ?? 'monthly')));
-        if ($termValue <= 0) {
-            $termValue = max(1, (int) ($validated['term_months'] ?? 1));
-            $termUnit = 'monthly';
-        }
-        $termMonths = match ($termUnit) {
-            'daily' => max(1, (int) ceil($termValue / 30)),
-            'weekly' => max(1, (int) ceil($termValue / 4)),
-            default => min(600, $termValue),
-        };
-        $user = $request->user();
-        $client = $this->resolveOrCreatePortalClient($user, 'landlord');
-
-        LoanBookApplication::query()->create([
-            'loan_client_id' => $client->id,
-            'reference' => LoanBookApplication::allocateUniqueReference(),
-            'product_name' => $validated['product_name'],
-            'amount_requested' => $validated['amount_requested'],
-            'term_months' => $termMonths,
-            'term_value' => $termValue,
-            'term_unit' => $termUnit,
-            'interest_rate' => isset($validated['interest_rate']) ? (float) $validated['interest_rate'] : null,
-            'interest_rate_period' => strtolower((string) ($validated['interest_rate_period'] ?? 'annual')),
-            'purpose' => $validated['purpose'] ?? null,
-            'stage' => LoanBookApplication::STAGE_SUBMITTED,
-            'branch' => trim((string) ($validated['branch'] ?? '')) !== '' ? $validated['branch'] : $client->branch,
-            'notes' => trim((string) ($validated['notes'] ?? '')) !== '' ? $validated['notes'] : 'Submitted from landlord portal.',
-            'submission_source' => 'landlord_portal',
-            'submitted_at' => now(),
-        ]);
-
-        return back()->with('success', 'Loan request submitted successfully. It is now visible in the loan module applications queue.');
-    }
-
-    public function repayLoan(Request $request): RedirectResponse
-    {
-        $validated = $request->validate([
-            'loan_id' => ['required', 'integer'],
-            'amount' => ['required', 'numeric', 'min:0.01'],
-            'channel' => ['required', 'in:cash,mpesa,bank,cheque,card'],
-            'transaction_at' => ['required', 'date'],
-            'notes' => ['nullable', 'string', 'max:500'],
-        ]);
-
-        $loan = $this->portalLoansFor($request->user())
-            ->firstWhere('id', (int) $validated['loan_id']);
-        if (! $loan) {
-            return back()->withErrors(['loan' => 'Selected loan was not found in your portal profile.']);
-        }
-
-        $payment = LoanBookPayment::query()->create([
-            'reference' => null,
-            'loan_book_loan_id' => (int) $loan->id,
-            'amount' => (float) $validated['amount'],
-            'currency' => 'KES',
-            'channel' => $validated['channel'],
-            'status' => LoanBookPayment::STATUS_UNPOSTED,
-            'payment_kind' => LoanBookPayment::KIND_NORMAL,
-            'transaction_at' => $validated['transaction_at'],
-            'notes' => trim((string) ($validated['notes'] ?? '')) !== '' ? $validated['notes'] : 'Submitted from landlord portal repayment form.',
-            'created_by' => $request->user()->id,
-        ]);
-        $payment->update([
-            'reference' => 'PAY-'.str_pad((string) $payment->id, 6, '0', STR_PAD_LEFT),
-        ]);
-
-        return back()->with('success', 'Repayment submitted successfully. Reference: '.$payment->reference.'.');
-    }
-
-    private function resolveOrCreatePortalClient(User $user, string $role): LoanClient
-    {
-        $normalizer = app(LoanClientIdentifierNormalizer::class);
-        $matcher = app(LoanClientPortalMatchService::class);
-
-        $email = trim((string) ($user->email ?? ''));
-        $email = $email !== '' ? strtolower($email) : null;
-
-        $phone = null;
-        if (Schema::hasColumn('users', 'phone')) {
-            $rawPhone = trim((string) ($user->phone ?? ''));
-            $phone = $rawPhone !== '' ? $normalizer->normalizePhone($rawPhone) : null;
-        }
-
-        $idNumber = null;
-        if ($role === 'tenant') {
-            $nid = trim((string) ($user->pmTenantProfile?->national_id ?? ''));
-            $idNumber = $nid !== '' ? $nid : null;
-        }
-
-        $existing = $matcher->findExistingClientForPortal($idNumber, $phone, $email);
-        if ($existing) {
-            return $existing;
-        }
-
-        $name = trim((string) ($user->name ?? ''));
-        $parts = preg_split('/\s+/', $name) ?: [];
-        $firstName = trim((string) ($parts[0] ?? ucfirst($role)));
-        $lastName = trim((string) (count($parts) > 1 ? implode(' ', array_slice($parts, 1)) : 'Portal'));
-
-        $seed = $email !== null ? strtolower($email) : 'u'.$user->id;
-        $clientNumber = 'PORTAL-'.strtoupper(substr(md5($role.'|'.$seed), 0, 8));
-        while (LoanClient::query()->where('client_number', $clientNumber)->exists()) {
-            $clientNumber = 'PORTAL-'.strtoupper(substr(md5($clientNumber.'|'.microtime(true)), 0, 8));
-        }
-
-        return LoanClient::query()->create([
-            'client_number' => $clientNumber,
-            'kind' => LoanClient::KIND_CLIENT,
-            'first_name' => $firstName,
-            'last_name' => $lastName,
-            'phone' => $phone,
-            'email' => $email,
-            'id_number' => $idNumber,
-            'client_status' => 'active',
-            'notes' => 'Auto-created from '.$role.' portal loan request.',
-            'created_by' => $user->id,
-            'source_channel' => LoanClient::SOURCE_PORTAL,
-        ]);
-    }
-
-    private function portalLoansFor(User $user)
-    {
-        $client = $this->resolveOrCreatePortalClient($user, 'landlord');
-        $loans = LoanBookLoan::query()
-            ->where('loan_client_id', $client->id)
-            ->whereIn('status', [
-                LoanBookLoan::STATUS_ACTIVE,
-                LoanBookLoan::STATUS_PENDING_DISBURSEMENT,
-                LoanBookLoan::STATUS_RESTRUCTURED,
-            ])
-            ->orderByDesc('id')
-            ->get();
-
-        if ($loans->isEmpty()) {
-            return $loans;
-        }
-
-        $paidMap = LoanBookPayment::query()
-            ->whereIn('loan_book_loan_id', $loans->pluck('id'))
-            ->where('status', LoanBookPayment::STATUS_PROCESSED)
-            ->where('amount', '>', 0)
-            ->selectRaw('loan_book_loan_id, COALESCE(SUM(amount),0) as paid')
-            ->groupBy('loan_book_loan_id')
-            ->pluck('paid', 'loan_book_loan_id');
-
-        return $loans->map(function (LoanBookLoan $loan) use ($paidMap) {
-            $fallbackOutstanding = (float) $loan->principal_outstanding + (float) $loan->interest_outstanding + (float) $loan->fees_outstanding;
-            $returnAmount = (float) $loan->balance > 0 ? (float) $loan->balance : max($fallbackOutstanding, 0.0);
-            $loan->setAttribute('return_amount', $returnAmount);
-            $loan->setAttribute('processed_paid_total', (float) ($paidMap[$loan->id] ?? 0));
-
-            return $loan;
-        });
     }
 
     private function redirectToReportsHub(string $panel, Request $request): RedirectResponse

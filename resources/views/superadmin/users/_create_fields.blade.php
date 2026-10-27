@@ -28,23 +28,6 @@
             </select>
             @error('property_portal_role')<p class="text-sm text-red-600 mt-1">{{ $message }}</p>@enderror
         </div>
-        <div>
-            <label class="block text-sm font-bold text-slate-700 mb-2">Loan role (optional)</label>
-            <select name="loan_role" class="w-full rounded-xl border-slate-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
-                <option value="">None</option>
-                @foreach ([
-                    'admin' => 'Administrator',
-                    'manager' => 'Manager',
-                    'officer' => 'Loan officer',
-                    'accountant' => 'Accountant',
-                    'applicant' => 'Applicant',
-                    'user' => 'General user',
-                ] as $k => $lbl)
-                    <option value="{{ $k }}" @selected(old('loan_role') === $k)>{{ $lbl }}</option>
-                @endforeach
-            </select>
-            @error('loan_role')<p class="text-sm text-red-600 mt-1">{{ $message }}</p>@enderror
-        </div>
     </div>
 
     <div class="flex items-end">
@@ -58,8 +41,7 @@
         @php($statuses = ['approved' => 'Approved', 'pending' => 'Pending', 'revoked' => 'Revoked'])
         <div class="rounded-xl border border-slate-100 bg-slate-50 p-4 space-y-4">
             <h2 class="text-sm font-black text-slate-900">Module access</h2>
-            <p class="text-xs text-slate-600">Loan staff need <span class="font-semibold">Loan module</span> set to Approved (and usually a loan role above).</p>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="grid grid-cols-1 gap-4">
                 <div>
                     <label class="block text-sm font-bold text-slate-700 mb-2">Property module</label>
                     <select name="module_property" class="w-full rounded-xl border-slate-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
@@ -68,15 +50,6 @@
                         @endforeach
                     </select>
                     @error('module_property')<p class="text-sm text-red-600 mt-1">{{ $message }}</p>@enderror
-                </div>
-                <div>
-                    <label class="block text-sm font-bold text-slate-700 mb-2">Loan module</label>
-                    <select name="module_loan" class="w-full rounded-xl border-slate-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
-                        @foreach ($statuses as $k => $lbl)
-                            <option value="{{ $k }}" @selected(old('module_loan', 'approved') === $k)>{{ $lbl }}</option>
-                        @endforeach
-                    </select>
-                    @error('module_loan')<p class="text-sm text-red-600 mt-1">{{ $message }}</p>@enderror
                 </div>
             </div>
         </div>

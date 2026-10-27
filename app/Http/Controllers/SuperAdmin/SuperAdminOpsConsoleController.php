@@ -130,7 +130,6 @@ class SuperAdminOpsConsoleController extends Controller
             'Finance integrity & reconciliation',
             'Tenants, leases, payments (property)',
             'SMS & communications',
-            'Loan module',
             'Infrastructure & ops',
         ];
         $groups = [];

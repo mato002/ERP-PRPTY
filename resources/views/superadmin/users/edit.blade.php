@@ -50,23 +50,6 @@
                             </select>
                             @error('property_portal_role')<p class="text-sm text-red-600 mt-1">{{ $message }}</p>@enderror
                         </div>
-                        <div class="sm:col-span-2">
-                            <label class="block text-sm font-bold text-slate-700 mb-2">Loan role</label>
-                            <select name="loan_role" class="w-full rounded-xl border-slate-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
-                                <option value="">None</option>
-                                @foreach ([
-                                    'admin' => 'Administrator',
-                                    'manager' => 'Manager',
-                                    'officer' => 'Loan officer',
-                                    'accountant' => 'Accountant',
-                                    'applicant' => 'Applicant',
-                                    'user' => 'General user',
-                                ] as $k => $lbl)
-                                    <option value="{{ $k }}" @selected(old('loan_role', $user->loan_role) === $k)>{{ $lbl }}</option>
-                                @endforeach
-                            </select>
-                            @error('loan_role')<p class="text-sm text-red-600 mt-1">{{ $message }}</p>@enderror
-                        </div>
                     </div>
 
                     <label class="inline-flex items-center gap-2 text-sm font-bold text-slate-700">
@@ -77,10 +60,10 @@
 
                 <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-5">
                     <h2 class="text-lg font-black text-slate-900">Module approvals</h2>
-                    <p class="text-sm text-slate-600">Set which modules this user can access. <span class="font-semibold text-slate-700">Revoked</span> is the only status that always blocks. If a user already has a Property portal role (agent/landlord/tenant) or a Loan role, they are treated as allowed for that module until you revoke or clear those roles—even when the database row is still “pending”.</p>
+                    <p class="text-sm text-slate-600">Set this user’s Property module access. A revoked status always blocks access.</p>
 
                     @php($statuses = ['approved' => 'Approved', 'pending' => 'Pending', 'revoked' => 'Revoked'])
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div class="grid grid-cols-1 gap-4">
                         <div>
                             <label class="block text-sm font-bold text-slate-700 mb-2">Property module</label>
                             <select name="module_property" class="w-full rounded-xl border-slate-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
@@ -89,15 +72,6 @@
                                 @endforeach
                             </select>
                             @error('module_property')<p class="text-sm text-red-600 mt-1">{{ $message }}</p>@enderror
-                        </div>
-                        <div>
-                            <label class="block text-sm font-bold text-slate-700 mb-2">Loan module</label>
-                            <select name="module_loan" class="w-full rounded-xl border-slate-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
-                                @foreach ($statuses as $k => $lbl)
-                                    <option value="{{ $k }}" @selected(old('module_loan', $moduleAccess['loan']) === $k)>{{ $lbl }}</option>
-                                @endforeach
-                            </select>
-                            @error('module_loan')<p class="text-sm text-red-600 mt-1">{{ $message }}</p>@enderror
                         </div>
                     </div>
                 </div>

@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Property;
 
 use App\Http\Controllers\Controller;
-use App\Http\Controllers\Loan\LoanPaymentWebhookController;
 use App\Models\PmForwarderToken;
 use App\Models\PmPayment;
 use App\Models\PmSmsIngest;
@@ -72,7 +71,6 @@ class PropertyPaymentWebhookController extends Controller
             }
         }
 
-        $this->mirrorToLoanIngest($request);
 
         try {
             return $this->ingestPropertySms($request, $daraja, $payments, $matcher, $auditLogs, $resolvedAgentUserId);
@@ -431,35 +429,6 @@ class PropertyPaymentWebhookController extends Controller
         $driverCode = (int) ($e->errorInfo[1] ?? 0);
 
         return $sqlState === '23000' || $driverCode === 1062;
-    }
-
-    private function mirrorToLoanIngest(Request $request): void
-    {
-        // Guard to prevent property->loan->property recursion.
-        if ((string) $request->header('X-Payments-Mirrored', '') === '1') {
-            return;
-        }
-
-        $loanSecret = (string) config('services.loan_sms_ingest.secret', '');
-        if ($loanSecret === '') {
-            $loanSecret = (string) config('services.property_sms_ingest.secret', '');
-        }
-        if ($loanSecret === '') {
-            return;
-        }
-
-        try {
-            $mirrored = $request->duplicate();
-            $mirrored->headers->set('X-Loan-Sms-Secret', $loanSecret);
-            $mirrored->headers->set('X-Payments-Mirrored', '1');
-            app()->call([app(LoanPaymentWebhookController::class), 'smsIngest'], [
-                'request' => $mirrored,
-            ]);
-        } catch (\Throwable $e) {
-            Log::warning('Property->Loan SMS ingest mirror failed', [
-                'message' => $e->getMessage(),
-            ]);
-        }
     }
 
     public function stkCallback(Request $request): JsonResponse

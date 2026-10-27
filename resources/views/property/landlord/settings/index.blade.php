@@ -4,7 +4,6 @@
     <x-property.page title="Account">
         <div class="flex flex-wrap gap-2 mb-4 print-hide">
             <a href="{{ route('property.landlord.audit_trail') }}" data-turbo-frame="property-main" class="rounded-xl border border-slate-200 dark:border-slate-600 px-3 py-2 text-sm hover:bg-slate-50 dark:hover:bg-slate-800">Audit trail</a>
-            <a href="{{ route('property.landlord.loans') }}" data-turbo-frame="property-main" class="rounded-xl border border-slate-200 dark:border-slate-600 px-3 py-2 text-sm hover:bg-slate-50 dark:hover:bg-slate-800">Loans</a>
             <a href="{{ route('property.landlord.notifications') }}" data-turbo-frame="property-main" class="rounded-xl border border-slate-200 dark:border-slate-600 px-3 py-2 text-sm hover:bg-slate-50 dark:hover:bg-slate-800">Notification inbox</a>
         </div>
 

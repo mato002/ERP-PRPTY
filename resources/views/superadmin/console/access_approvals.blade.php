@@ -4,7 +4,7 @@
 @section('content')
     <div class="mb-6">
         <h1 class="text-2xl font-black tracking-tight text-slate-900">Access approvals</h1>
-        <p class="mt-1 text-sm text-slate-600">All module access records stay listed here so you can approve, revoke, or set back to pending at any time.</p>
+        <p class="mt-1 text-sm text-slate-600">Property module access records stay listed here so you can approve, revoke, or set back to pending at any time.</p>
     </div>
 
     @if (! $tablesReady)
@@ -21,12 +21,11 @@
                     class="w-full rounded-xl border-slate-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 lg:col-span-2"
                 />
                 <select name="module" class="w-full rounded-xl border-slate-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
-                    <option value="">All modules and portals</option>
+                    <option value="">All Property access</option>
                     <option value="property" @selected(($module ?? '') === 'property')>Property — all access</option>
                     <option value="property_agent" @selected(($module ?? '') === 'property_agent')>Property — agent workspace</option>
                     <option value="property_landlord" @selected(($module ?? '') === 'property_landlord')>Property — landlord portal</option>
                     <option value="property_tenant" @selected(($module ?? '') === 'property_tenant')>Property — tenant portal</option>
-                    <option value="loan" @selected(($module ?? '') === 'loan')>Loan</option>
                 </select>
                 <select name="status" class="w-full rounded-xl border-slate-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
                     <option value="" @selected(($status ?? '') === '')>All statuses</option>
@@ -152,8 +151,6 @@
                                             default => 'Workspace role not set',
                                         } }}
                                     </div>
-                                @elseif ($item->module === 'loan')
-                                    Loan module
                                 @else
                                     {{ strtoupper((string) $item->module) }}
                                 @endif

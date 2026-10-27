@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
-use App\Services\LoanSecurityPolicyService;
 use App\Services\Property\LoginActivityLogger;
 use App\Support\Auth\StaffModuleRedirect;
 use Illuminate\Http\RedirectResponse;
@@ -57,7 +56,7 @@ class AuthenticatedSessionController extends Controller
             ]
         );
 
-        // Super admins can enter either module; remember last choice via cookie.
+        // Route approved staff into the Property workspace.
         $approvedModules = StaffModuleRedirect::approvedModules($user);
 
         // Ensure users don't keep a stale intended redirect from a prior session.
@@ -76,32 +75,8 @@ class AuthenticatedSessionController extends Controller
             );
             return redirect()->route('login')
                 ->withErrors([
-                    'module' => 'Your account is not approved for Property or Loan module access yet.',
+                    'module' => 'Your account is not approved for Property access yet.',
                 ])
-                ->withInput($request->only('email'));
-        }
-
-        // Enforce role login windows and device governance (when enabled).
-        $policyError = app(LoanSecurityPolicyService::class)->evaluateLoginPolicies($request, $user);
-        if ($policyError !== null) {
-            Auth::guard('web')->logout();
-            $request->session()->invalidate();
-            $request->session()->regenerateToken();
-
-            app(LoginActivityLogger::class)->log(
-                (int) $user->id,
-                'failed',
-                'Staff login blocked by security policy',
-                (string) $user->email,
-                [
-                    'portal' => 'staff',
-                    'ip' => (string) $request->ip(),
-                    'reason' => $policyError,
-                ]
-            );
-
-            return redirect()->route('login')
-                ->withErrors(['email' => $policyError])
                 ->withInput($request->only('email'));
         }
 

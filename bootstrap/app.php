@@ -7,11 +7,8 @@ use App\Http\Middleware\EnsurePropertyModuleAccess;
 use App\Http\Middleware\EnsurePropertyPermission;
 use App\Http\Middleware\EnsurePropertyPortalRole;
 use App\Http\Middleware\EnsureModuleAccess;
-use App\Http\Middleware\EnsureLoanPermission;
-use App\Http\Middleware\EnsureLoanAccessPolicy;
 use App\Http\Middleware\CheckAgentSubscription;
 use App\Http\Middleware\EnsurePropertyUnitCapacity;
-use App\Http\Middleware\EnsureLoanRole;
 use App\Http\Middleware\EnsureSuperAdmin;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -39,9 +36,6 @@ return Application::configure(basePath: dirname(__DIR__))
             'property.subscription' => CheckAgentSubscription::class,
             'property.unit_capacity' => EnsurePropertyUnitCapacity::class,
             'module.access' => EnsureModuleAccess::class,
-            'loan.role' => EnsureLoanRole::class,
-            'loan.permission' => EnsureLoanPermission::class,
-            'loan.access_policy' => EnsureLoanAccessPolicy::class,
             'superadmin' => EnsureSuperAdmin::class,
         ]);
     })

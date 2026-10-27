@@ -277,7 +277,6 @@
 
                 <div class="hidden sm:block w-px h-8 bg-white/20 mx-0.5" aria-hidden="true"></div>
 
-                <x-staff-module-switcher current="property" variant="pill" />
 
                 <div class="relative z-[60]" x-data="{ userMenuOpen: false }" @click.outside="userMenuOpen = false">
                     <button
@@ -321,7 +320,6 @@
                             Profile settings
                         </a>
 
-                        <x-staff-module-switcher current="property" variant="menu-property" />
 
                         <div class="border-t border-slate-100 my-1"></div>
 

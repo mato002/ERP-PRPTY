@@ -5,7 +5,7 @@ namespace App\Support\Property;
 use Illuminate\Support\Facades\View;
 
 /**
- * Request-scoped viewport for property/loan filter toolbars.
+ * Request-scoped viewport for Property filter toolbars.
  *
  * Workspace and page shells set this around toolbar slots so
  * x-property.filter-toolbar can collapse on mobile without a second Filters button.

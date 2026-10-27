@@ -11,6 +11,8 @@ class EnsureModuleAccess
 {
     public function handle(Request $request, Closure $next, string $module): Response
     {
+        abort_unless($module === 'property', 404);
+
         $user = $request->user();
 
         if (! $user) {

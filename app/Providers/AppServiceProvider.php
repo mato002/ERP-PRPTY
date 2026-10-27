@@ -2,16 +2,11 @@
 
 namespace App\Providers;
 
-use App\Http\Middleware\EnsureLoanAccessPolicy;
-use App\Http\Middleware\EnsureLoanPermission;
-use App\Http\Middleware\EnsureLoanRole;
 use App\Http\Middleware\EnsureModuleAccess;
 use App\Http\Middleware\EnsurePropertyModuleAccess;
 use App\Http\Middleware\EnsurePropertyPermission;
 use App\Http\Middleware\EnsurePropertyPortalRole;
 use App\Http\Middleware\EnsureSuperAdmin;
-use App\Models\LoanBookApplication;
-use App\Models\LoanBookLoan;
 use App\Models\DepositDefinition;
 use App\Models\ExpenseDefinition;
 use App\Models\PmInvoice;
@@ -25,8 +20,6 @@ use App\Models\PmTenant;
 use App\Models\Property;
 use App\Models\PropertyUnit;
 use App\Models\UnassignedPayment;
-use App\Observers\LoanBookApplicationClientLeadObserver;
-use App\Observers\LoanBookLoanClientLeadObserver;
 use App\Observers\PropertyDashboardCacheObserver;
 use App\Support\Property\PropertySessionActivity;
 use App\View\Compilers\AppBladeCompiler;
@@ -47,13 +40,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        // Fallback container aliases for middleware strings. This prevents
-        // "Target class [loan.permission] does not exist" when production
-        // caches are stale and route middleware strings resolve via container.
+        // Fallback container aliases for middleware strings when production caches are stale.
         $this->app->bind('module.access', EnsureModuleAccess::class);
-        $this->app->bind('loan.role', EnsureLoanRole::class);
-        $this->app->bind('loan.permission', EnsureLoanPermission::class);
-        $this->app->bind('loan.access_policy', EnsureLoanAccessPolicy::class);
         $this->app->bind('property.portal', EnsurePropertyPortalRole::class);
         $this->app->bind('property.permission', EnsurePropertyPermission::class);
         $this->app->bind('property.module', EnsurePropertyModuleAccess::class);
@@ -96,9 +84,6 @@ class AppServiceProvider extends ServiceProvider
         $this->loadGroupedMigrationPaths();
         $this->guardAgainstDestructiveLocalCommands();
 
-        LoanBookApplication::observe(LoanBookApplicationClientLeadObserver::class);
-        LoanBookLoan::observe(LoanBookLoanClientLeadObserver::class);
-
         $dashboardCacheObserver = PropertyDashboardCacheObserver::class;
         foreach ([
             PmInvoice::class,
@@ -133,7 +118,7 @@ class AppServiceProvider extends ServiceProvider
 
     private function loadGroupedMigrationPaths(): void
     {
-        foreach (['core', 'loan', 'property', 'shared'] as $group) {
+        foreach (['core', 'property', 'shared'] as $group) {
             $path = database_path('migrations/'.$group);
             if (is_dir($path)) {
                 $this->loadMigrationsFrom($path);

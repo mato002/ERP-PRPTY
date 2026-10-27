@@ -3,14 +3,13 @@
 namespace App\Services\Property;
 
 use App\Models\User;
-use App\Services\LoanClientIdentifierNormalizer;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 
 class PropertyPortalAuthService
 {
     public function __construct(
-        private LoanClientIdentifierNormalizer $normalizer,
+        private PhoneNumberNormalizer $normalizer,
         private LandlordPortalOnboardingService $landlordOnboarding,
     ) {}
 
@@ -41,6 +40,6 @@ class PropertyPortalAuthService
             return strtolower($login);
         }
 
-        return $this->normalizer->normalizePhone($login);
+        return $this->normalizer->normalize($login);
     }
 }

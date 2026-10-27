@@ -20,7 +20,6 @@ class PlatformPeopleDirectory
         'employee' => 'Employees',
         'landlord' => 'Landlords',
         'tenant' => 'Tenants',
-        'loan' => 'Loan staff',
         'unplaced' => 'Not placed',
     ];
 
@@ -43,7 +42,6 @@ class PlatformPeopleDirectory
                 WHEN property_portal_role = 'agent' THEN 1
                 WHEN property_portal_role = 'landlord' THEN 3
                 WHEN property_portal_role = 'tenant' THEN 4
-                WHEN loan_role IS NOT NULL AND loan_role != '' THEN 5
                 ELSE 2
             END"
         )->orderBy('name');
@@ -138,15 +136,8 @@ class PlatformPeopleDirectory
                 : $query->whereRaw('1 = 0'),
             'landlord' => $query->where('is_super_admin', false)->where('property_portal_role', 'landlord'),
             'tenant' => $query->where('is_super_admin', false)->where('property_portal_role', 'tenant'),
-            'loan' => $query->where('is_super_admin', false)
-                ->whereNull('property_portal_role')
-                ->whereNotNull('loan_role')
-                ->where('loan_role', '!=', ''),
             'unplaced' => $query->where('is_super_admin', false)
                 ->whereNull('property_portal_role')
-                ->where(function (Builder $inner): void {
-                    $inner->whereNull('loan_role')->orWhere('loan_role', '');
-                })
                 ->when(Schema::hasTable('employees'), function (Builder $inner): void {
                     $inner->whereNotIn('id', function ($sub): void {
                         $sub->select('user_id')->from('employees')->whereNotNull('user_id');
@@ -365,16 +356,6 @@ class PlatformPeopleDirectory
 
         if ((string) $user->property_portal_role === 'tenant' || isset($tenants[$id])) {
             return $this->companyPlacement('tenant', 'Tenant', $tenants[$id] ?? [], $companyNames, 'Tenant of this company');
-        }
-
-        if (filled($user->loan_role)) {
-            return [
-                'category' => 'loan',
-                'label' => 'Loan staff',
-                'company' => 'Platform',
-                'company_id' => null,
-                'note' => 'Loan module. Not inside an agent company.',
-            ];
         }
 
         return [

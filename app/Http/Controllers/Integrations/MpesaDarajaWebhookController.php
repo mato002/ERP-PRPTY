@@ -6,10 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\MpesaPlatformTransaction;
 use App\Models\PmPayment;
 use App\Services\BulkSmsService;
-use App\Services\Integrations\MpesaC2bConfirmationService;
 use App\Services\Integrations\MpesaReceiptVerificationService;
-use App\Services\LoanBook\LoanDisbursementPayoutService;
-use App\Services\LoanBook\LoanStkRepaymentService;
 use App\Services\Property\PropertyPaymentSettlementService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -59,23 +56,6 @@ class MpesaDarajaWebhookController extends Controller
         $paidAmount = isset($metaMap['Amount']) ? (float) $metaMap['Amount'] : null;
 
         if (! $payment) {
-            $loanHandled = app(LoanStkRepaymentService::class)->applyStkCallback(
-                $checkoutRequestId,
-                $merchantRequestId,
-                $resultCode,
-                $resultDesc,
-                $metaMap,
-                $receipt,
-                $paidAmount
-            );
-            if ($loanHandled) {
-                return response()->json([
-                    'ok' => true,
-                    'status' => $resultCode === 0 ? 'success' : 'failed',
-                    'target' => 'loan_repayment',
-                ]);
-            }
-
             return $this->handleSmsWalletTopupCallback(
                 $checkoutRequestId,
                 $merchantRequestId,
@@ -246,13 +226,13 @@ class MpesaDarajaWebhookController extends Controller
      */
     public function c2bConfirmation(Request $request): JsonResponse
     {
-        $result = app(MpesaC2bConfirmationService::class)->handleConfirmation($request->all());
+        $result = app(\App\Services\Property\PropertyC2bIngestService::class)->handleConfirmation($request->all());
 
         // Always acknowledge so Daraja does not retry endlessly.
         return response()->json([
             'ResultCode' => 0,
             'ResultDesc' => 'Success',
-            'ok' => (bool) ($result['ok'] ?? false),
+            'ok' => (bool) ($result['handled'] ?? false),
             'message' => (string) ($result['message'] ?? ''),
         ]);
     }
@@ -349,8 +329,6 @@ class MpesaDarajaWebhookController extends Controller
             MpesaPlatformTransaction::query()->create($data);
         }
 
-        // If this B2C callback belongs to a loan disbursement initiation, update that row too.
-        app(LoanDisbursementPayoutService::class)->applyB2cCallbackToDisbursement($payload, $map, $status);
         // Property landlord / vendor / payroll B2C payouts.
         app(\App\Services\Property\PropertyB2cPayoutService::class)->applyB2cCallback($payload, $map, $status);
 

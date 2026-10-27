@@ -11,7 +11,7 @@
 {{ __('Open tenant sign-in') }}
 </x-mail::button>
 
-{{ __('Use the email and temporary password above on that page only — it is separate from staff and loan system sign-in.') }}
+{{ __('Use the email and temporary password above on that page only — it is separate from staff sign-in.') }}
 
 <x-mail::button :url="$tenantHomeUrl">
 {{ __('Tenant dashboard (after sign-in)') }}

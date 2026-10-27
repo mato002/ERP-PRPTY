@@ -83,9 +83,6 @@ Route::middleware(['property.portal:tenant'])->prefix('property/tenant')->name('
     Route::get('/notifications', [TenantPortalController::class, 'notifications'])->name('notifications');
     Route::post('/notifications/read-all', [TenantPortalController::class, 'notificationsReadAll'])->name('notifications.read_all');
     Route::post('/notifications/{log}/read', [TenantPortalController::class, 'notificationsReadOne'])->whereNumber('log')->name('notifications.read_one');
-    Route::get('/loans', [TenantPortalController::class, 'loans'])->name('loans');
-    Route::post('/loans/apply', [TenantPortalController::class, 'applyLoan'])->name('loans.apply');
-    Route::post('/loans/repay', [TenantPortalController::class, 'repayLoan'])->name('loans.repay');
     Route::get('/explore', [TenantPortalController::class, 'explore'])->name('explore');
 
     Route::get('/quick-action', function () {

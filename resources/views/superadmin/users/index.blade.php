@@ -95,7 +95,6 @@
                     <option value="property_role">Set property portal role</option>
                     @if ($hasModuleAccessTable ?? false)
                         <option value="module_property">Set Property module access</option>
-                        <option value="module_loan">Set Loan module access</option>
                     @endif
                 </select>
             </div>
@@ -144,8 +143,7 @@
                                 'bg-sky-100 text-sky-900' => ($u->directory_category ?? '') === 'employee',
                                 'bg-violet-100 text-violet-900' => ($u->directory_category ?? '') === 'landlord',
                                 'bg-emerald-100 text-emerald-900' => ($u->directory_category ?? '') === 'tenant',
-                                'bg-teal-100 text-teal-900' => ($u->directory_category ?? '') === 'loan',
-                                'bg-slate-100 text-slate-700' => ! in_array((string) ($u->directory_category ?? ''), ['platform', 'agent', 'employee', 'landlord', 'tenant', 'loan'], true),
+                                'bg-slate-100 text-slate-700' => ! in_array((string) ($u->directory_category ?? ''), ['platform', 'agent', 'employee', 'landlord', 'tenant'], true),
                             ])>{{ $u->directory_label ?? 'Not placed' }}</span>
                         </td>
                         <td class="px-5 py-4">
@@ -158,18 +156,12 @@
                             @endif
                         </td>
                         <td class="px-5 py-4">
-                            @php($loanAccessRow = $u->relationLoaded('moduleAccesses') ? $u->moduleAccesses->firstWhere('module', 'loan') : null)
                             <div class="flex flex-wrap gap-2">
                                 @if ($u->is_super_admin)
                                     <span class="inline-flex items-center rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">Super Admin</span>
                                 @endif
                                 @if ($u->property_portal_role)
                                     <span class="inline-flex items-center rounded-full bg-indigo-100 px-3 py-1 text-xs font-bold text-indigo-800">Property: {{ $u->property_portal_role }}</span>
-                                @endif
-                                @if (filled($u->loan_role))
-                                    <span class="inline-flex items-center rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-900">Loan: {{ ($loanRoleLabels ?? [])[strtolower((string) $u->loan_role)] ?? str_replace('_', ' ', (string) $u->loan_role) }}</span>
-                                @elseif ($loanAccessRow)
-                                    <span class="inline-flex items-center rounded-full bg-teal-100 px-3 py-1 text-xs font-bold text-teal-900">Loan module: {{ ucfirst((string) $loanAccessRow->status) }}</span>
                                 @endif
                             </div>
                         </td>
@@ -211,11 +203,6 @@
                     { v: 'none', t: 'None (clear)' },
                 ],
                 module_property: [
-                    { v: 'approved', t: 'Approved' },
-                    { v: 'pending', t: 'Pending' },
-                    { v: 'revoked', t: 'Revoked' },
-                ],
-                module_loan: [
                     { v: 'approved', t: 'Approved' },
                     { v: 'pending', t: 'Pending' },
                     { v: 'revoked', t: 'Revoked' },

@@ -3,10 +3,6 @@
 namespace App\Http\Controllers\Property\Tenant;
 
 use App\Http\Controllers\Controller;
-use App\Models\LoanBookApplication;
-use App\Models\LoanBookLoan;
-use App\Models\LoanBookPayment;
-use App\Models\LoanClient;
 use App\Models\PmInvoice;
 use App\Models\PmLease;
 use App\Models\PmMaintenanceRequest;
@@ -17,8 +13,6 @@ use App\Models\PmPaymentAllocation;
 use App\Models\PmTenantPortalRequest;
 use App\Models\PropertyUnit;
 use App\Services\Integrations\MpesaDarajaService;
-use App\Services\LoanClientIdentifierNormalizer;
-use App\Services\LoanClientPortalMatchService;
 use App\Services\Property\FinancialReportingFormulaService;
 use App\Support\Property\TenantBankPaymentInstructions;
 use App\Services\Property\PropertyMoney;
@@ -119,7 +113,6 @@ class TenantPortalController extends Controller
     public function home(Request $request): View
     {
         $tenant = $request->user()->pmTenantProfile;
-        $balance = 0.0;
         $rentBalance = 0.0;
         $waterBalance = 0.0;
         $due = null;
@@ -128,12 +121,10 @@ class TenantPortalController extends Controller
         $statusCounts = ['completed' => 0, 'pending' => 0, 'failed' => 0];
         $channelCounts = [];
         $monthlyPaidTrend = [];
-        $loanEligible = false;
         $creditBalance = 0.0;
         if ($tenant) {
             $creditBalance = app(TenantCreditService::class)->balanceForTenant((int) $tenant->id);
             $formulas = app(FinancialReportingFormulaService::class);
-            $balance = $formulas->outstandingForTenant((int) $tenant->id);
             $rentBalance = $formulas->outstandingForTenant((int) $tenant->id, PmInvoice::TYPE_RENT);
             $waterBalance = $formulas->outstandingForTenant((int) $tenant->id, PmInvoice::TYPE_WATER);
             $due = PmInvoice::query()
@@ -196,8 +187,6 @@ class TenantPortalController extends Controller
                     'amount' => (float) ($paidRows[$ym] ?? 0),
                 ];
             })->all();
-
-            $loanEligible = $balance <= 0;
         }
 
         return property_view('property.tenant.home', [
@@ -214,7 +203,6 @@ class TenantPortalController extends Controller
             'paymentStatusCounts' => $statusCounts,
             'paymentChannelCounts' => $channelCounts,
             'monthlyPaidTrend' => $monthlyPaidTrend,
-            'loanEligible' => $loanEligible,
             'tenantAccountNumber' => strtoupper(trim((string) ($tenant?->account_number ?? ''))),
             'bankPaymentInstructions' => TenantBankPaymentInstructions::forTenant($tenant),
         ]);
@@ -1242,206 +1230,6 @@ class TenantPortalController extends Controller
         return property_view('property.tenant.explore', [
             'units' => $units,
             'leasePropertyIds' => $leasePropertyIds,
-        ]);
-    }
-
-    public function loans(Request $request): View
-    {
-        $arrearsOutstanding = $this->tenantArrearsOutstanding($request->user());
-        $portalLoans = $this->portalLoansFor($request->user());
-
-        return property_view('property.tenant.loans', [
-            'arrearsOutstanding' => $arrearsOutstanding,
-            'hasArrears' => $arrearsOutstanding > 0,
-            'defaultProductName' => 'Tenant personal loan',
-            'defaultPurpose' => 'Personal or household financing request via tenant portal.',
-            'portalLoans' => $portalLoans,
-        ]);
-    }
-
-    public function applyLoan(Request $request): RedirectResponse
-    {
-        $user = $request->user();
-        $arrearsOutstanding = $this->tenantArrearsOutstanding($user);
-        if ($arrearsOutstanding > 0) {
-            return back()->withErrors([
-                'loan' => 'Clear your rent arrears first before applying for a loan. Outstanding arrears: '.PropertyMoney::kes($arrearsOutstanding).'.',
-            ]);
-        }
-        $validated = $request->validate([
-            'product_name' => ['required', 'string', 'max:160'],
-            'amount_requested' => ['required', 'numeric', 'min:1'],
-            'term_value' => ['nullable', 'integer', 'min:1', 'max:3660'],
-            'term_unit' => ['nullable', 'string', 'in:daily,weekly,monthly'],
-            'term_months' => ['nullable', 'integer', 'min:1', 'max:600'],
-            'interest_rate' => ['nullable', 'numeric', 'min:0', 'max:1000'],
-            'interest_rate_period' => ['nullable', 'string', 'in:daily,weekly,monthly,annual'],
-            'purpose' => ['nullable', 'string', 'max:2000'],
-            'branch' => ['nullable', 'string', 'max:120'],
-            'notes' => ['nullable', 'string', 'max:5000'],
-        ]);
-        $termValue = (int) ($validated['term_value'] ?? 0);
-        $termUnit = strtolower(trim((string) ($validated['term_unit'] ?? 'monthly')));
-        if ($termValue <= 0) {
-            $termValue = max(1, (int) ($validated['term_months'] ?? 1));
-            $termUnit = 'monthly';
-        }
-        $termMonths = match ($termUnit) {
-            'daily' => max(1, (int) ceil($termValue / 30)),
-            'weekly' => max(1, (int) ceil($termValue / 4)),
-            default => min(600, $termValue),
-        };
-        $client = $this->resolveOrCreatePortalClient($user, 'tenant');
-
-        LoanBookApplication::query()->create([
-            'loan_client_id' => $client->id,
-            'reference' => LoanBookApplication::allocateUniqueReference(),
-            'product_name' => $validated['product_name'],
-            'amount_requested' => $validated['amount_requested'],
-            'term_months' => $termMonths,
-            'term_value' => $termValue,
-            'term_unit' => $termUnit,
-            'interest_rate' => isset($validated['interest_rate']) ? (float) $validated['interest_rate'] : null,
-            'interest_rate_period' => strtolower((string) ($validated['interest_rate_period'] ?? 'annual')),
-            'purpose' => $validated['purpose'] ?? null,
-            'stage' => LoanBookApplication::STAGE_SUBMITTED,
-            'branch' => trim((string) ($validated['branch'] ?? '')) !== '' ? $validated['branch'] : $client->branch,
-            'notes' => trim((string) ($validated['notes'] ?? '')) !== '' ? $validated['notes'] : 'Submitted from tenant portal.',
-            'submission_source' => 'tenant_portal',
-            'submitted_at' => now(),
-        ]);
-
-        return back()->with('success', 'Loan request submitted successfully. It is now visible in the loan module applications queue.');
-    }
-
-    public function repayLoan(Request $request): RedirectResponse
-    {
-        $validated = $request->validate([
-            'loan_id' => ['required', 'integer'],
-            'amount' => ['required', 'numeric', 'min:0.01'],
-            'channel' => ['required', 'in:cash,mpesa,bank,cheque,card'],
-            'transaction_at' => ['required', 'date'],
-            'notes' => ['nullable', 'string', 'max:500'],
-        ]);
-
-        $loan = $this->portalLoansFor($request->user())
-            ->firstWhere('id', (int) $validated['loan_id']);
-        if (! $loan) {
-            return back()->withErrors(['loan' => 'Selected loan was not found in your portal profile.']);
-        }
-
-        $payment = LoanBookPayment::query()->create([
-            'reference' => null,
-            'loan_book_loan_id' => (int) $loan->id,
-            'amount' => (float) $validated['amount'],
-            'currency' => 'KES',
-            'channel' => $validated['channel'],
-            'status' => LoanBookPayment::STATUS_UNPOSTED,
-            'payment_kind' => LoanBookPayment::KIND_NORMAL,
-            'transaction_at' => $validated['transaction_at'],
-            'notes' => trim((string) ($validated['notes'] ?? '')) !== '' ? $validated['notes'] : 'Submitted from tenant portal repayment form.',
-            'created_by' => $request->user()->id,
-        ]);
-        $payment->update([
-            'reference' => 'PAY-'.str_pad((string) $payment->id, 6, '0', STR_PAD_LEFT),
-        ]);
-
-        return back()->with('success', 'Repayment submitted successfully. Reference: '.$payment->reference.'.');
-    }
-
-    private function tenantArrearsOutstanding($user): float
-    {
-        $tenant = $user->pmTenantProfile;
-        if (! $tenant) {
-            return 0.0;
-        }
-
-        return app(FinancialReportingFormulaService::class)->outstandingForTenant((int) $tenant->id);
-    }
-
-    private function portalLoansFor($user)
-    {
-        $client = $this->resolveOrCreatePortalClient($user, 'tenant');
-        $loans = LoanBookLoan::query()
-            ->where('loan_client_id', $client->id)
-            ->whereIn('status', [
-                LoanBookLoan::STATUS_ACTIVE,
-                LoanBookLoan::STATUS_PENDING_DISBURSEMENT,
-                LoanBookLoan::STATUS_RESTRUCTURED,
-            ])
-            ->orderByDesc('id')
-            ->get();
-
-        if ($loans->isEmpty()) {
-            return $loans;
-        }
-
-        $paidMap = LoanBookPayment::query()
-            ->whereIn('loan_book_loan_id', $loans->pluck('id'))
-            ->where('status', LoanBookPayment::STATUS_PROCESSED)
-            ->where('amount', '>', 0)
-            ->selectRaw('loan_book_loan_id, COALESCE(SUM(amount),0) as paid')
-            ->groupBy('loan_book_loan_id')
-            ->pluck('paid', 'loan_book_loan_id');
-
-        return $loans->map(function (LoanBookLoan $loan) use ($paidMap) {
-            $fallbackOutstanding = (float) $loan->principal_outstanding + (float) $loan->interest_outstanding + (float) $loan->fees_outstanding;
-            $returnAmount = (float) $loan->balance > 0 ? (float) $loan->balance : max($fallbackOutstanding, 0.0);
-            $loan->setAttribute('return_amount', $returnAmount);
-            $loan->setAttribute('processed_paid_total', (float) ($paidMap[$loan->id] ?? 0));
-
-            return $loan;
-        });
-    }
-
-    private function resolveOrCreatePortalClient($user, string $role): LoanClient
-    {
-        $normalizer = app(LoanClientIdentifierNormalizer::class);
-        $matcher = app(LoanClientPortalMatchService::class);
-
-        $email = trim((string) ($user->email ?? ''));
-        $email = $email !== '' ? strtolower($email) : null;
-
-        $phone = null;
-        if (Schema::hasColumn('users', 'phone')) {
-            $rawPhone = trim((string) ($user->phone ?? ''));
-            $phone = $rawPhone !== '' ? $normalizer->normalizePhone($rawPhone) : null;
-        }
-
-        $idNumber = null;
-        if ($role === 'tenant') {
-            $nid = trim((string) ($user->pmTenantProfile?->national_id ?? ''));
-            $idNumber = $nid !== '' ? $nid : null;
-        }
-
-        $existing = $matcher->findExistingClientForPortal($idNumber, $phone, $email);
-        if ($existing) {
-            return $existing;
-        }
-
-        $name = trim((string) ($user->name ?? ''));
-        $parts = preg_split('/\s+/', $name) ?: [];
-        $firstName = trim((string) ($parts[0] ?? ucfirst($role)));
-        $lastName = trim((string) (count($parts) > 1 ? implode(' ', array_slice($parts, 1)) : 'Portal'));
-
-        $seed = $email !== null ? strtolower($email) : 'u'.$user->id;
-        $clientNumber = 'PORTAL-'.strtoupper(substr(md5($role.'|'.$seed), 0, 8));
-        while (LoanClient::query()->where('client_number', $clientNumber)->exists()) {
-            $clientNumber = 'PORTAL-'.strtoupper(substr(md5($clientNumber.'|'.microtime(true)), 0, 8));
-        }
-
-        return LoanClient::query()->create([
-            'client_number' => $clientNumber,
-            'kind' => LoanClient::KIND_CLIENT,
-            'first_name' => $firstName,
-            'last_name' => $lastName,
-            'phone' => $phone,
-            'email' => $email,
-            'id_number' => $idNumber,
-            'client_status' => 'active',
-            'notes' => 'Auto-created from '.$role.' portal loan request.',
-            'created_by' => $user->id,
-            'source_channel' => LoanClient::SOURCE_PORTAL,
         ]);
     }
 

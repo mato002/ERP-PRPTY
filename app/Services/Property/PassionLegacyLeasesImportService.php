@@ -5,7 +5,6 @@ namespace App\Services\Property;
 use App\Models\PmLease;
 use App\Models\PmTenant;
 use App\Models\PropertyUnit;
-use App\Services\LoanClientIdentifierNormalizer;
 use Illuminate\Support\Facades\Schema;
 
 final class PassionLegacyLeasesImportService
@@ -15,7 +14,7 @@ final class PassionLegacyLeasesImportService
         private PassionLegacyRegisterPdfTextExtractor $extractor,
         private PassionPropertyCodeResolver $codeResolver,
         private PassionLegacyUnitResolver $unitResolver,
-        private LoanClientIdentifierNormalizer $normalizer,
+        private PhoneNumberNormalizer $normalizer,
     ) {}
 
     /**
@@ -231,7 +230,7 @@ final class PassionLegacyLeasesImportService
     private function resolveTenant(array $record, int $agentUserId, bool $updateExisting, array &$summary, int $rowNum): PmTenant
     {
         $accountNumber = strtoupper((string) $record['account_number']);
-        $phone = isset($record['phone']) ? $this->normalizer->normalizePhone((string) $record['phone']) : null;
+        $phone = isset($record['phone']) ? $this->normalizer->normalize((string) $record['phone']) : null;
 
         $existing = PmTenant::query()
             ->withoutGlobalScopes()

@@ -2,7 +2,6 @@
 
 namespace App\Services\Integrations;
 
-use App\Models\LoanBookPayment;
 use App\Models\MpesaPlatformTransaction;
 use App\Models\PmPayment;
 use App\Services\Property\PropertyPaymentSettlementService;
@@ -40,15 +39,6 @@ class MpesaReceiptVerificationService
             ];
         }
 
-        $existingLoan = LoanBookPayment::query()->where('mpesa_receipt_number', $receipt)->first();
-        if ($existingLoan) {
-            return [
-                'ok' => true,
-                'duplicate' => true,
-                'message' => 'This receipt is already on loan payment '.($existingLoan->reference ?: '#'.$existingLoan->id).'.',
-            ];
-        }
-
         if (! $this->daraja->isStatusQueryConfigured()) {
             return [
                 'ok' => false,
@@ -72,7 +62,7 @@ class MpesaReceiptVerificationService
         }
 
         $response = $this->daraja->transactionStatusQuery($receipt, [
-            'Occasion' => $module === 'loan' ? 'loan_verify' : 'property_verify',
+            'Occasion' => 'property_verify',
         ]);
         $body = is_array($response['body'] ?? null) ? $response['body'] : [];
         $conversationId = (string) ($body['ConversationID'] ?? '');
@@ -90,7 +80,7 @@ class MpesaReceiptVerificationService
             'result_desc' => (string) ($response['message'] ?? null),
             'meta' => [
                 'purpose' => 'receipt_verify',
-                'module' => $module === 'loan' ? 'loan' : 'property',
+                'module' => 'property',
                 'requested_by' => $userId,
                 'phone_hint' => $phone,
                 'bill_ref_hint' => $billRef,
@@ -285,13 +275,10 @@ class MpesaReceiptVerificationService
         ];
 
         try {
-            $ingested = app(MpesaC2bConfirmationService::class)->handleConfirmation($confirmation);
+            $ingested = app(\App\Services\Property\PropertyC2bIngestService::class)->handleConfirmation($confirmation);
             $freshMeta = is_array($tx->fresh()?->meta) ? $tx->fresh()->meta : $meta;
             if (! empty($ingested['pm_payment_id'])) {
                 $freshMeta['pm_payment_id'] = $ingested['pm_payment_id'];
-            }
-            if (! empty($ingested['loan_book_payment_id'])) {
-                $freshMeta['loan_book_payment_id'] = $ingested['loan_book_payment_id'];
             }
             $tx->update([
                 'meta' => $freshMeta,

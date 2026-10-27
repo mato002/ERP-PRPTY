@@ -36,7 +36,7 @@ class PropertyGeoController extends Controller
 
             $headers = [
                 // Nominatim asks for a valid UA identifying the application.
-                'User-Agent' => 'LoanAndPropertyManagementSystem/1.0 (address autocomplete; Kenya)',
+                'User-Agent' => 'PropertyManagementSystem/1.0 (address autocomplete; Kenya)',
                 'Accept' => 'application/json',
             ];
 

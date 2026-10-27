@@ -224,10 +224,6 @@ class PropertyHrEmployeeService
                         'approved_at' => now(),
                     ],
                 );
-                UserModuleAccess::query()->updateOrCreate(
-                    ['user_id' => $user->id, 'module' => 'loan'],
-                    ['status' => UserModuleAccess::STATUS_REVOKED],
-                );
             }
 
             $user->pmRoles()->sync($roleIds);

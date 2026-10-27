@@ -14,8 +14,7 @@ final class StaffModuleRedirect
      */
     public static function approvedModules(User $user): array
     {
-        // Only grant the retained Property workspace to users already approved
-        // for Property. Existing Loan access records remain untouched.
+        // Grant access only to the retained Property workspace.
         if (($user->is_super_admin ?? false) === true || $user->isModuleApproved('property')) {
             return ['property'];
         }
@@ -42,7 +41,6 @@ final class StaffModuleRedirect
     {
         return match ($module) {
             'property' => 'Property',
-            'loan' => 'Loan',
             default => ucfirst($module),
         };
     }

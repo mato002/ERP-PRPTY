@@ -89,7 +89,6 @@ Route::get('/robots.txt', function () {
         'User-agent: *',
         'Allow: /',
         'Disallow: /dashboard',
-        'Disallow: /loan',
         'Disallow: /property',
         'Disallow: /superadmin',
         'Sitemap: '.url('/sitemap.xml'),

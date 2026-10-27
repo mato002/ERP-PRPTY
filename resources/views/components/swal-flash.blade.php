@@ -93,7 +93,7 @@
         } else {
             $flashes[] = [
                 'icon' => 'success',
-                'title' => session('loan_register_bulk_title') ?: 'Success',
+                'title' => 'Success',
                 'text' => $statusMessage,
                 'confirmButtonColor' => '#2563eb',
             ];

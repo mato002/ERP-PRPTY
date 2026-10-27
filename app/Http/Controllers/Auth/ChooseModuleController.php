@@ -7,11 +7,10 @@ use App\Http\Controllers\Property\Agent\DashboardController;
 use App\Support\Auth\StaffModuleRedirect;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\View\View;
 
 class ChooseModuleController extends Controller
 {
-    public function show(Request $request): RedirectResponse|View
+    public function show(Request $request): RedirectResponse
     {
         $user = $request->user();
         $approvedModules = StaffModuleRedirect::approvedModules($user);
@@ -26,13 +25,7 @@ class ChooseModuleController extends Controller
             return $this->enterModule($request, $user, $approvedModules[0]);
         }
 
-        return view('auth.choose_module', [
-            'propertyApproved' => in_array('property', $approvedModules, true),
-            'loanApproved' => in_array('loan', $approvedModules, true),
-            'title' => __('Choose module').' — '.config('app.name'),
-            'heroCardTitle' => __('Choose a module'),
-            'heroCardBody' => __('Pick Property or Loan to open your workspace.'),
-        ]);
+        return $this->enterModule($request, $user, $approvedModules[0]);
     }
 
     public function activate(Request $request, string $module): RedirectResponse

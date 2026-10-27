@@ -237,7 +237,6 @@
 
             function scrollParent(bar) {
                 return document.getElementById('property-workspace-main')
-                    || document.getElementById('loan-workspace-main')
                     || (bar.parentElement ? bar.parentElement.querySelector('main') : null);
             }
 
@@ -483,7 +482,7 @@
             }
 
             function isShellLink(link) {
-                return !!link.closest('#property-shell-sidebar, #property-shell-header, #loan-shell-sidebar, #loan-shell-header, .superadmin-sidebar, .property-mobile-bottom-nav, .property-mobile-more-drawer');
+                return !!link.closest('#property-shell-sidebar, #property-shell-header, .superadmin-sidebar, .property-mobile-bottom-nav, .property-mobile-more-drawer');
             }
 
             function sync() {
