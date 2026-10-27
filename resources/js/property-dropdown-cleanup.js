@@ -111,20 +111,25 @@ function placeTeleportedMenu(details, menu, summary, attempt = 0) {
     menu.style.minWidth = `${Math.max(176, Math.round(Math.max(rect.width, 120)))}px`;
 
     const menuH = menu.offsetHeight || 0;
-    const openBelow = rect.bottom + gap + menuH <= viewportBottom;
+    const spaceAbove = Math.max(0, rect.top - pad);
+    const spaceBelow = Math.max(0, viewportBottom - rect.bottom);
+    // Row menus should open over the row when possible so the table's scroll
+    // viewport does not hide the actions below it.
+    const openAbove = spaceAbove >= menuH || spaceAbove >= spaceBelow;
     const maxLeft = Math.max(pad, window.innerWidth - pad - 176);
 
     menu.style.left = `${Math.round(Math.min(Math.max(pad, rect.left), maxLeft))}px`;
 
-    if (openBelow) {
-        menu.style.top = `${Math.round(rect.bottom + gap)}px`;
-    } else {
+    if (openAbove) {
         menu.style.top = `${Math.round(Math.max(pad, rect.top - gap - menuH))}px`;
+    } else {
+        menu.style.top = `${Math.round(rect.bottom + gap)}px`;
     }
 
     const menuRect = menu.getBoundingClientRect();
-    if (menuRect.bottom > viewportBottom) {
-        const maxH = Math.max(120, viewportBottom - menuRect.top);
+    const availableHeight = openAbove ? spaceAbove : spaceBelow;
+    if (menuRect.bottom > viewportBottom || menuRect.top < pad || menuRect.height > availableHeight) {
+        const maxH = Math.max(120, availableHeight);
         menu.style.maxHeight = `${Math.round(maxH)}px`;
         menu.style.overflowY = 'auto';
     }
@@ -340,6 +345,14 @@ function bindGlobalDropdownListeners() {
             closeAllPropertyDropdowns();
         }
     }, true);
+
+    // Action menus are portaled to <body>; track their trigger while any
+    // nested table or workspace scroller moves.
+    document.addEventListener('scroll', () => {
+        if (document.querySelector(PROPERTY_DROPDOWN_OPEN_SELECTOR)) {
+            repositionOpenPropertyDropdowns();
+        }
+    }, { passive: true, capture: true });
 
     ['property-workspace-main', 'loan-workspace-main'].forEach((id) => {
         const workspaceMain = document.getElementById(id);
