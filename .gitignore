@@ -2,6 +2,7 @@
 *.zip
 *.phar
 test-lead-out.txt
+.last-successful-deploy-sha
 .DS_Store
 .env
 .env.backup

@@ -7,7 +7,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: namecheap-deploy-refs/heads/main
+  group: namecheap-migrations-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
