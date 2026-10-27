@@ -337,6 +337,42 @@ function bindGlobalDropdownListeners() {
 
     document.addEventListener('click', handleOutsideClick, true);
 
+    // Some workspace rows are hydrated after the initial frame scan. Catch
+    // their trigger click as a fallback so the menu still escapes the table's
+    // overflow container on its first open.
+    document.addEventListener('click', (event) => {
+        const target = event.target;
+        const trigger = target instanceof Element ? target.closest(PROPERTY_DROPDOWN_TRIGGER_SELECTOR) : null;
+        const details = trigger?.closest('details');
+        if (!(details instanceof HTMLDetailsElement) || !trigger) {
+            return;
+        }
+
+        if (details.parentElement) {
+            setupPropertyActionMenus(details.parentElement);
+        }
+
+        requestAnimationFrame(() => {
+            if (!details.open) {
+                return;
+            }
+
+            const menu = menuForRoot(details);
+            if (!menu) {
+                return;
+            }
+
+            menu._propertyDropdownOwner = details;
+            if (details.dataset.propertyDropdownId) {
+                menu.dataset.propertyDropdownFor = details.dataset.propertyDropdownId;
+            }
+            if (menu.parentElement !== document.body) {
+                document.body.appendChild(menu);
+            }
+            placeTeleportedMenu(details, menu, trigger);
+        });
+    }, true);
+
     document.addEventListener('click', (event) => {
         const actionable = event.target?.closest?.(
             `${PROPERTY_DROPDOWN_MENU_SELECTOR} a[href], ${PROPERTY_DROPDOWN_MENU_SELECTOR} button[type="submit"], ${PROPERTY_DROPDOWN_MENU_SELECTOR} button:not([type="button"]), ${PROPERTY_DROPDOWN_MENU_SELECTOR} [data-property-lease-row-action]`,
