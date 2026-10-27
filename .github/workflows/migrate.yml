@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: read
   contents: read
 
 concurrency:
@@ -32,6 +33,22 @@ jobs:
           test -n "$FTP_SERVER" || { echo "::error::Add FTP_SERVER to repository Actions secrets."; exit 1; }
           test -n "$FTP_USERNAME" || { echo "::error::Add FTP_USERNAME to repository Actions secrets."; exit 1; }
           test -n "$FTP_PASSWORD" || { echo "::error::Add FTP_PASSWORD to repository Actions secrets."; exit 1; }
+
+      - name: Require the application deploy for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          API_URL="$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/workflows/deploy.yml/runs?branch=$GITHUB_REF_NAME&status=success&per_page=30"
+          if ! curl --fail --silent --show-error \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "$API_URL" \
+            | jq -e --arg sha "$GITHUB_SHA" 'any(.workflow_runs[]; .head_sha == $sha)' >/dev/null; then
+            echo "::error::The main deployment for commit $GITHUB_SHA has not succeeded yet. Wait for Deploy to Namecheap to finish, then rerun migrations. No migration request was sent."
+            exit 1
+          fi
+          echo "Confirmed successful application deployment for $GITHUB_SHA."
 
       - name: Ensure migration endpoint is deployed
         uses: SamKirkland/FTP-Deploy-Action@v4.3.6
