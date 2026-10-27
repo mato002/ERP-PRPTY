@@ -23,6 +23,11 @@ jobs:
           tools: composer:v2
           coverage: none
 
+      - name: Prepare SQLite database for Laravel boot
+        run: |
+          mkdir -p database
+          touch database/database.sqlite
+
       - name: Install production PHP dependencies
         run: composer install --no-dev --prefer-dist --no-interaction --no-progress --optimize-autoloader
 
@@ -61,5 +66,7 @@ jobs:
             **/.env
             **/.env.*
             **/auth.json
+            **/database.sqlite
+            **/*.sqlite
             **/public/hot
             **/.phpunit.result.cache
