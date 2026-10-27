@@ -14,10 +14,14 @@ The `property.updrivehub.com` document root is its `public` subfolder. Keep the 
    | `FTP_SERVER` | Namecheap FTP hostname (not the cPanel login URL) |
    | `FTP_USERNAME` | FTP account username |
    | `FTP_PASSWORD` | FTP account password |
+   | `DEPLOY_SITE_URL` | `https://property.updrivehub.com` |
+   | `DEPLOY_MIGRATION_TOKEN` | A randomly generated secret of at least 32 characters; set the exact same value in the server `.env` |
    Prefer FTPS with a dedicated FTP account scoped to the required directories. The deployment workflow uses explicit FTPS on port 21. Never put credentials or `.env` contents in the repository.
 
 ## Deploy and maintain
 
-- Push to `main` or run **Deploy to Namecheap** in GitHub Actions to build production Composer/Node assets and upload them over FTPS. The workflow caches the FTP sync state between runs, so the first run after this change does a full sync and later runs transfer only changed files. Overlapping deploys are serialized so their sync states stay in order.
+- Push to `main` or run **Deploy to Namecheap** in GitHub Actions to build production Composer/Node assets and sync them over FTPS. The FTP action compares local files with its sync manifest on the server and transfers differences; if that manifest is missing or unreadable, it treats the upload as a first deployment and transfers the full tree. Deploys are serialized to keep the server manifest consistent.
+- To apply migrations without running the full build and application upload, select **Run production migrations** in GitHub Actions and choose **Run workflow**. It uploads only `database/migrations/` plus the protected runner, then sends one authenticated request to the server. Add `DEPLOY_MIGRATION_TOKEN=<same secret value>` to the server `.env` and the `DEPLOY_MIGRATION_TOKEN` GitHub Actions secret. Run a normal application deploy first if the app code itself needs updating. Back up the database before running production migrations.
+- Deployment excludes development dependencies, source archives, sample exports, local tools, tests, docs, and runtime storage. It includes the Laravel application, migrations, production `vendor/`, and built public assets.
 
-FTP only transfers files. It cannot run `php artisan migrate`, clear Laravel caches, or install Composer dependencies on the server. When a release needs migrations or cache refreshes, run `php artisan migrate --force` and the required cache commands using a server-side command interface after taking a database backup. Do not expose Artisan through a public PHP upload or web endpoint.
+FTP only transfers files. The separate migration workflow uses a small public PHP runner protected by a bearer token stored in the server `.env` and GitHub Actions secrets; it accepts POST requests only and runs `php artisan migrate --force` inside Laravel. Keep the token private and rotate both copies together if it is exposed.

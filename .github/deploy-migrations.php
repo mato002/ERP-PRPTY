@@ -1,0 +1,64 @@
+<?php
+
+declare(strict_types=1);
+
+header('Content-Type: text/plain; charset=utf-8');
+
+if (strtoupper($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+    http_response_code(405);
+    header('Allow: POST');
+    exit("POST required.\n");
+}
+
+$root = dirname(__DIR__);
+$envFile = $root.'/.env';
+$expected = '';
+foreach (is_readable($envFile) ? (file($envFile, FILE_IGNORE_NEW_LINES) ?: []) : [] as $line) {
+    if (preg_match('/^\s*DEPLOY_MIGRATION_TOKEN\s*=\s*(.*?)\s*$/', $line, $matches)) {
+        $expected = trim($matches[1], " \t\n\r\0\x0B\"'");
+        break;
+    }
+}
+
+$authorization = (string) ($_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '');
+$provided = preg_match('/^Bearer\s+(.+)$/i', $authorization, $matches) ? trim($matches[1]) : '';
+if (strlen($expected) < 32 || $provided === '' || ! hash_equals($expected, $provided)) {
+    http_response_code(403);
+    exit("Forbidden. Configure DEPLOY_MIGRATION_TOKEN on the server and in GitHub Actions secrets.\n");
+}
+
+if (! is_file($root.'/vendor/autoload.php')) {
+    http_response_code(500);
+    exit("Laravel vendor/autoload.php is missing. Deploy the application first.\n");
+}
+
+try {
+    require $root.'/vendor/autoload.php';
+    $app = require $root.'/bootstrap/app.php';
+    $kernel = $app->make(Illuminate\Contracts\Console\Kernel::class);
+    $kernel->bootstrap();
+
+    $statusCode = $kernel->call('migrate:status', ['--no-ansi' => true, '--no-interaction' => true]);
+    $status = trim($kernel->output());
+    if ($statusCode !== 0) {
+        http_response_code(500);
+        exit("Migration status check failed:\n{$status}\n");
+    }
+
+    $migrateCode = $kernel->call('migrate', [
+        '--force' => true,
+        '--no-ansi' => true,
+        '--no-interaction' => true,
+    ]);
+    $output = trim($kernel->output());
+    echo "Migration status before run:\n{$status}\n\nMigration result:\n{$output}\n";
+    if ($migrateCode !== 0) {
+        http_response_code(500);
+        echo "Migration command failed. Review the output above.\n";
+        exit;
+    }
+} catch (Throwable $exception) {
+    http_response_code(500);
+    echo "Migration runner failed: ".get_class($exception)."\n";
+    error_log('Deployment migration runner failed: '.$exception->getMessage());
+}
