@@ -1,6 +1,26 @@
 @php
     $showMovementFormByDefault = $errors->hasAny(['property_unit_id', 'movement_type', 'status', 'scheduled_on', 'completed_on', 'notes']);
 @endphp
+<style>
+    @media (min-width: 768px) {
+        .property-workspace-toolbar-host .movement-filter-form > .movement-filter-grid {
+            display: grid !important;
+            grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+            align-items: end;
+        }
+        .property-workspace-toolbar-host .movement-filter-form > .movement-filter-grid > .movement-filter-actions {
+            grid-column: 1 / -1;
+        }
+    }
+    @media (min-width: 1600px) {
+        .property-workspace-toolbar-host .movement-filter-form > .movement-filter-grid {
+            grid-template-columns: repeat(12, minmax(0, 1fr)) !important;
+        }
+        .movement-filter-search,
+        .movement-filter-property { grid-column: span 2; }
+        .movement-filter-actions { grid-column: span 4 !important; }
+    }
+</style>
 <x-property.workspace
     :legacy-toolbar="false"
     title="Move-in / move-out"
@@ -91,13 +111,13 @@
     </x-slot>
 
     <x-slot name="toolbar">
-        <form method="get" action="{{ route('property.tenants.movements') }}" class="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-4 shadow-sm space-y-3">
-            <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-7">
-                <div class="lg:col-span-2">
+        <form method="get" action="{{ route('property.tenants.movements') }}" class="movement-filter-form w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-4 shadow-sm space-y-3">
+            <div class="movement-filter-grid grid gap-3 sm:grid-cols-2">
+                <div class="movement-filter-search sm:col-span-2">
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Search</label>
                     <input type="text" name="q" value="{{ $filters['q'] ?? '' }}" placeholder="Tenant, account, phone, unit..." class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
                 </div>
-                <div>
+                <div class="movement-filter-property">
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Property</label>
                     <select name="property_id" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
                         <option value="">All</option>
@@ -131,15 +151,12 @@
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">To</label>
                     <input type="date" name="to" value="{{ $filters['to'] ?? '' }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
                 </div>
+                <div class="movement-filter-actions flex flex-wrap items-end gap-2 sm:col-span-2">
+                    <button type="submit" class="rounded-xl bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700">Apply</button>
+                    <a href="{{ route('property.tenants.movements', absolute: false) }}" class="rounded-xl border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/50">Reset</a>
+                </div>
             </div>
             <input type="hidden" name="preset" value="{{ $filters['preset'] ?? '' }}" />
-            <div class="flex flex-wrap gap-2">
-                <button type="submit" class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">Apply filters</button>
-                <a href="{{ route('property.tenants.movements', absolute: false) }}" class="rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/50">Reset</a>
-                <a href="{{ route('property.tenants.movements', array_merge((array) ($filters ?? []), ['export' => 'csv']), absolute: false) }}" data-turbo="false" class="rounded-xl border border-indigo-300 px-4 py-2 text-sm font-medium text-indigo-700 hover:bg-indigo-50">CSV</a>
-                <a href="{{ route('property.tenants.movements', array_merge((array) ($filters ?? []), ['export' => 'pdf']), absolute: false) }}" data-turbo="false" class="rounded-xl border border-indigo-300 px-4 py-2 text-sm font-medium text-indigo-700 hover:bg-indigo-50">PDF</a>
-                <a href="{{ route('property.tenants.movements', array_merge((array) ($filters ?? []), ['export' => 'word']), absolute: false) }}" data-turbo="false" class="rounded-xl border border-indigo-300 px-4 py-2 text-sm font-medium text-indigo-700 hover:bg-indigo-50">Word</a>
-            </div>
         </form>
     </x-slot>
 
