@@ -1,4 +1,4 @@
-﻿        @php
+        @php
             $leaseCfg = $leaseFields ?? [];
             $leaseRequired = fn (string $k, bool $d = false) => (bool) (($leaseCfg[$k]['required'] ?? $d) && ($leaseCfg[$k]['enabled'] ?? true));
             $leaseCreateAlpineConfig = \App\Support\Property\LeaseCreateAlpineConfig::build($errors ?? null, $openingArrearsTypeOptions ?? []);
@@ -81,6 +81,11 @@
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Rent due day <span class="font-normal text-slate-400">(optional)</span></label>
                     <input type="number" name="rent_due_day" value="{{ old('rent_due_day') }}" min="1" max="31" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="Property default" />
                     @error('rent_due_day')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Penalty grace days <span class="font-normal text-slate-400">(optional)</span></label>
+                    <input type="number" name="penalty_grace_days" value="{{ old('penalty_grace_days') }}" min="0" max="365" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="Use rule default" />
+                    @error('penalty_grace_days')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Status</label>

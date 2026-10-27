@@ -26,6 +26,7 @@ class PmLease extends Model
         'pm_tenant_id',
         'start_date',
         'rent_due_day',
+        'penalty_grace_days',
         'end_date',
         'monthly_rent',
         'deposit_amount',
@@ -50,6 +51,7 @@ class PmLease extends Model
         return [
             'start_date' => 'date',
             'rent_due_day' => 'integer',
+            'penalty_grace_days' => 'integer',
             'end_date' => 'date',
             'monthly_rent' => 'decimal:2',
             'deposit_amount' => 'decimal:2',

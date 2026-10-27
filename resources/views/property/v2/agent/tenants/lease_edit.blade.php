@@ -149,6 +149,11 @@
             </div>
             @include('property.agent.tenants.partials.lease_register_fields', ['lease' => $lease, 'registerGridSpan' => 'md:col-span-3'])
             <div>
+                <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Penalty grace days <span class="font-normal text-slate-400">(optional)</span></label>
+                <input type="number" name="penalty_grace_days" value="{{ old('penalty_grace_days', $lease->penalty_grace_days) }}" min="0" max="365" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="Use rule default" />
+                @error('penalty_grace_days')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+            </div>
+            <div>
                 <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Status</label>
                 <select name="status" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
                     <option value="draft" @selected(old('status', $lease->status) === 'draft')>Draft</option>

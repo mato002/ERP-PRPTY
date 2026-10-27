@@ -52,7 +52,7 @@ final class FinanceIntegrityService
         self::CATEGORY_GL_AR_MISMATCH => 'Run `php artisan finance:detect-accounting-drift --audit` and backfill missing invoice_issued batches (`finance:backfill-carry-forward-gl`).',
         self::CATEGORY_LANDLORD_IMBALANCE => 'Run `php artisan finance:backfill-landlord-subledger` and `finance:reconcile-landlord-subledger`.',
         self::CATEGORY_TENANT_CREDIT_GL => 'Review tenant credit apply/refund flows and payment reversal hardening.',
-        self::CATEGORY_PENALTY_GL => 'Reverse and re-apply penalties or post missing water_penalty_applied GL batches.',
+        self::CATEGORY_PENALTY_GL => 'Reverse and re-apply penalties or post missing rent/water penalty GL batches.',
         self::CATEGORY_ORPHAN_ALLOCATIONS => 'Remove or reverse allocations on cancelled/deleted invoices; re-run payment settlement for affected payments.',
         self::CATEGORY_STALE_CARRY_FORWARD => 'Consolidate or invoice lease carry-forward lines; run `finance:reconcile-carry-forward`.',
     ];

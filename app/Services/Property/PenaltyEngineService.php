@@ -94,7 +94,7 @@ final class PenaltyEngineService
      *     warnings: list<string>
      * }
      */
-    public function simulate(PmPenaltyRule $rule, PmInvoice $invoice, string $asOfDate, string $thresholdDate): array
+    public function simulate(PmPenaltyRule $rule, PmInvoice $invoice, string $asOfDate, string $thresholdDate, ?int $graceDaysOverride = null): array
     {
         $warnings = [];
         $mode = $this->normalizeCompoundingMode((string) ($rule->compounding_mode ?? PmPenaltyRule::COMPOUNDING_SIMPLE));
@@ -102,10 +102,13 @@ final class PenaltyEngineService
             $warnings[] = 'Daily compounding enabled for rule '.$rule->name;
         }
 
-        $graceDays = (int) ($rule->grace_days ?? 0);
+        $graceDays = max(0, $graceDaysOverride ?? (int) ($rule->grace_days ?? 0));
         $daysOverdue = $this->daysOverdue($invoice, $asOfDate, $graceDays);
-        $base = $this->openPenaltyBase($invoice);
         $cumulativeApplied = $this->cumulativeAppliedAmount((int) $invoice->id, (int) $rule->id);
+        // Keep the compounding principal stable across runs; invoice totals include prior penalties.
+        $base = $cumulativeApplied > 0
+            ? $this->originalPenaltyBase((int) $invoice->id, (int) $rule->id, $this->openPenaltyBase($invoice))
+            : $this->openPenaltyBase($invoice);
 
         if ($base <= 0 || $daysOverdue <= 0) {
             return [
@@ -118,7 +121,10 @@ final class PenaltyEngineService
             ];
         }
 
-        $penalty = $this->calculatePenaltyAmount($rule, $base, $daysOverdue, $mode);
+        $targetPenalty = $this->calculatePenaltyAmount($rule, $base, $daysOverdue, $mode);
+        $penalty = $mode === PmPenaltyRule::COMPOUNDING_DAILY
+            ? max(0.0, $targetPenalty - $cumulativeApplied)
+            : $targetPenalty;
         $penalty = $this->applyCumulativeCap($rule, $penalty, $cumulativeApplied);
 
         return [
@@ -138,7 +144,7 @@ final class PenaltyEngineService
     ): bool {
         $mode = $this->normalizeCompoundingMode((string) ($rule->compounding_mode ?? PmPenaltyRule::COMPOUNDING_SIMPLE));
 
-        if ($mode === PmPenaltyRule::COMPOUNDING_ONE_SHOT) {
+        if ($mode !== PmPenaltyRule::COMPOUNDING_DAILY) {
             return PmInvoicePenaltyApplication::query()
                 ->where('pm_invoice_id', $invoice->id)
                 ->where('pm_penalty_rule_id', $rule->id)
@@ -163,6 +169,18 @@ final class PenaltyEngineService
             ->sum('amount'), 2);
     }
 
+    private function originalPenaltyBase(int $invoiceId, int $ruleId, float $fallback): float
+    {
+        $original = PmInvoicePenaltyApplication::query()
+            ->where('pm_invoice_id', $invoiceId)
+            ->where('pm_penalty_rule_id', $ruleId)
+            ->whereNull('reversed_at')
+            ->orderBy('id')
+            ->value('base_amount');
+
+        return max(0.0, round((float) ($original ?? $fallback), 2));
+    }
+
     public function calculatePenaltyAmount(
         PmPenaltyRule $rule,
         float $base,
@@ -173,7 +191,8 @@ final class PenaltyEngineService
         $penalty = 0.0;
 
         if (in_array((string) $rule->formula, ['flat', 'fixed'], true)) {
-            $penalty = (float) ($rule->amount ?? 0);
+            $penalty = (float) ($rule->amount ?? 0)
+                * ($mode === PmPenaltyRule::COMPOUNDING_DAILY ? max(1, $daysOverdue) : 1);
         } else {
             $rate = ((float) ($rule->percent ?? 0)) / 100;
             $penalty = match ($mode) {

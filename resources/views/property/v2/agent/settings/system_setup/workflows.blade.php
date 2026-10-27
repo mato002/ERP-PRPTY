@@ -32,6 +32,7 @@
             <input type="hidden" name="workflow_auto_water_invoices" value="0" />
             <input type="hidden" name="workflow_auto_rent_reminders" value="0" />
             <input type="hidden" name="workflow_auto_water_penalties" value="0" />
+            <input type="hidden" name="workflow_auto_rent_penalties" value="0" />
 
             <label class="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
                 <input type="checkbox" name="workflow_auto_assign_tickets" value="1" @checked(old('workflow_auto_assign_tickets', $autoAssignTickets ? '1' : '0') === '1') />
@@ -65,6 +66,10 @@
                 <label class="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
                     <input type="checkbox" name="workflow_auto_water_penalties" value="1" @checked(old('workflow_auto_water_penalties', $waterPenaltiesAuto ? '1' : '0') === '1') />
                     Overdue water penalties (<code class="text-xs">water:apply-penalties</code>)
+                </label>
+                <label class="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
+                    <input type="checkbox" name="workflow_auto_rent_penalties" value="1" @checked(old('workflow_auto_rent_penalties', $rentPenaltiesAuto ? '1' : '0') === '1') />
+                    Overdue rent penalties (<code class="text-xs">rent:apply-penalties</code>)
                 </label>
             </div>
 

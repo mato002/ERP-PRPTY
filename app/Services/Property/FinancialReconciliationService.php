@@ -105,7 +105,7 @@ class FinancialReconciliationService
             self::LAYER_PENALTIES_VS_GL => [
                 'label' => 'Penalties vs penalty GL',
                 'mismatches' => $this->reconcilePenaltiesVsPenaltyGl($tenantId, $limit),
-                'repair_hint' => 'Reverse and re-apply penalties or post missing water_penalty_applied batches.',
+                'repair_hint' => 'Reverse and re-apply penalties or post missing rent/water penalty batches.',
             ],
             self::LAYER_SUSPENSE_VS_UNMATCHED => [
                 'label' => 'Suspense vs unmatched payments',
@@ -387,7 +387,7 @@ class FinancialReconciliationService
                     ->join('pm_invoice_penalty_applications as p', function ($join) {
                         $join->on('p.id', '=', 'accounting_journal_batches.source_id')
                             ->where('accounting_journal_batches.source_type', 'pm_invoice_penalty_application')
-                            ->where('accounting_journal_batches.event_type', 'water_penalty_applied');
+                            ->whereIn('accounting_journal_batches.event_type', ['water_penalty_applied', 'rent_penalty_applied']);
                     })
                     ->where('p.pm_invoice_id', $invoiceId)
                     ->whereNull('p.reversed_at')
@@ -408,7 +408,7 @@ class FinancialReconciliationService
                     'gl_penalty_ar' => $glPenalties,
                     'drift' => $drift,
                     'severity' => $this->severityForDrift($drift),
-                    'repair_recommendation' => 'Re-apply or reverse penalties on invoice '.$row->invoice_no.'; verify water_penalty_applied batches.',
+                    'repair_recommendation' => 'Re-apply or reverse penalties on invoice '.$row->invoice_no.'; verify the related rent/water penalty batch.',
                     'message' => sprintf(
                         'Invoice %s penalty ops (KES %s) vs GL penalty AR (KES %s), drift KES %s.',
                         $row->invoice_no,

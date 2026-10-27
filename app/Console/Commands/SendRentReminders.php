@@ -91,6 +91,10 @@ class SendRentReminders extends Command
                 continue;
             }
 
+            if ((int) ($stage['days_overdue'] ?? 0) >= 30) {
+                $this->createArrearsDemandDraftIfMissing($inv, $today);
+            }
+
             $tenant = $inv->tenant;
             $tenantId = (int) ($inv->pm_tenant_id ?? 0);
             $invoiceNo = (string) $inv->invoice_no;
@@ -250,5 +254,38 @@ class SendRentReminders extends Command
         ]);
 
         return true;
+    }
+
+    private function createArrearsDemandDraftIfMissing(PmInvoice $invoice, string $today): void
+    {
+        $marker = 'Invoice: '.(string) $invoice->invoice_no;
+        $exists = PmTenantNotice::query()
+            ->where('pm_tenant_id', (int) $invoice->pm_tenant_id)
+            ->where('property_unit_id', (int) $invoice->property_unit_id)
+            ->where('notice_type', 'arrears_demand')
+            ->where('notes', 'like', '%'.$marker.'%')
+            ->whereNotIn('status', ['cancelled', 'closed'])
+            ->exists();
+        if ($exists) return;
+
+        $notice = PmTenantNotice::query()->create([
+            'pm_tenant_id' => (int) $invoice->pm_tenant_id,
+            'property_unit_id' => (int) $invoice->property_unit_id,
+            'notice_type' => 'arrears_demand',
+            'status' => 'draft',
+            'due_on' => $today,
+            'effective_date' => $today,
+            'notes' => "Automated draft for staff review; not sent.\nInvoice: {$invoice->invoice_no}\nAmount outstanding: KES ".number_format($invoice->balanceFloat(), 2)."\nDue date: ".optional($invoice->due_date)->toDateString(),
+            'created_by_user_id' => null,
+        ]);
+        \App\Models\PmTenantNoticeEvent::query()->create([
+            'notice_id' => (int) $notice->id,
+            'event_type' => 'created',
+            'from_status' => null,
+            'to_status' => 'draft',
+            'actor_user_id' => null,
+            'notes' => 'Automatically generated after 30 or more overdue days; staff review required.',
+            'meta' => ['invoice_id' => (int) $invoice->id, 'invoice_no' => (string) $invoice->invoice_no, 'amount_due' => round($invoice->balanceFloat(), 2), 'automatic_dispatch' => false],
+        ]);
     }
 }

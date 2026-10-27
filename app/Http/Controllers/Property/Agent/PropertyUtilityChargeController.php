@@ -974,7 +974,7 @@ class PropertyUtilityChargeController extends Controller
     {
         $data = $request->validate([
             'application_id' => ['required', 'integer', 'exists:pm_invoice_penalty_applications,id'],
-            'reason' => ['nullable', 'string', 'max:500'],
+            'reason' => ['required', 'string', 'min:5', 'max:500'],
             'utility_override_request_id' => ['nullable', 'integer'],
         ]);
 
@@ -993,6 +993,20 @@ class PropertyUtilityChargeController extends Controller
         }
 
         return back()->with('success', 'Water penalty reversed.');
+    }
+
+    public function reverseRentPenalty(Request $request, \App\Services\Property\RentPenaltyService $penalties): RedirectResponse
+    {
+        $data = $request->validate([
+            'application_id' => ['required', 'integer', 'exists:pm_invoice_penalty_applications,id'],
+            'reason' => ['required', 'string', 'min:5', 'max:500'],
+        ]);
+        $application = \App\Models\PmInvoicePenaltyApplication::query()->findOrFail($data['application_id']);
+        if (! $penalties->reverseApplication($application, $request->user(), $data['reason'])) {
+            return back()->withErrors(['application_id' => 'Rent penalty could not be reversed (already reversed or invalid).']);
+        }
+
+        return back()->with('success', 'Rent penalty reversed with audit reason.');
     }
 
     public function destroy(PmUnitUtilityCharge $charge): RedirectResponse

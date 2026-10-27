@@ -22,6 +22,8 @@ class PmFinanceAuditLog extends Model
 
     public const ACTION_PENALTY_APPLIED = 'penalty_applied';
 
+    public const ACTION_PENALTY_REVERSED = 'penalty_reversed';
+
     public const ACTION_INVOICE_STATE_VIOLATION = 'invoice_state_violation';
 
     public const ACTION_PROPERTY_OFFBOARDING_STARTED = 'property_offboarding_started';

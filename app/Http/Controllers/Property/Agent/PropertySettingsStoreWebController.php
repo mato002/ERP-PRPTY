@@ -296,6 +296,7 @@ class PropertySettingsStoreWebController extends Controller
             'waterInvoicesAuto' => PropertyPortalSetting::isWaterInvoiceAutomationEnabled(),
             'rentRemindersAuto' => PropertyPortalSetting::isRentReminderAutomationEnabled(),
             'waterPenaltiesAuto' => PropertyPortalSetting::isWaterPenaltyAutomationEnabled(),
+            'rentPenaltiesAuto' => PropertyPortalSetting::isRentPenaltyAutomationEnabled(),
             'attachedUtilityChargesAuto' => PropertyPortalSetting::isAttachedUtilityChargeAutomationEnabled(),
             'invoiceDeliveryAuto' => PropertyPortalSetting::isInvoiceDeliveryAutomationEnabled(),
             'reminderLeadDays' => PropertyPortalSetting::getValue('workflow_reminder_lead_days', '3'),
@@ -315,6 +316,7 @@ class PropertySettingsStoreWebController extends Controller
             'workflow_auto_water_invoices' => ['nullable', 'in:0,1'],
             'workflow_auto_rent_reminders' => ['nullable', 'in:0,1'],
             'workflow_auto_water_penalties' => ['nullable', 'in:0,1'],
+            'workflow_auto_rent_penalties' => ['nullable', 'in:0,1'],
             'workflow_auto_attached_utility_charges' => ['nullable', 'in:0,1'],
             'workflow_auto_invoice_delivery' => ['nullable', 'in:0,1'],
             'workflow_reminder_lead_days' => ['nullable', 'integer', 'min:0', 'max:60'],
@@ -329,6 +331,7 @@ class PropertySettingsStoreWebController extends Controller
         PropertyPortalSetting::setValue('workflow_auto_water_invoices', (string) ($data['workflow_auto_water_invoices'] ?? '0'));
         PropertyPortalSetting::setValue('workflow_auto_rent_reminders', (string) ($data['workflow_auto_rent_reminders'] ?? '0'));
         PropertyPortalSetting::setValue('workflow_auto_water_penalties', (string) ($data['workflow_auto_water_penalties'] ?? '0'));
+        PropertyPortalSetting::setValue('workflow_auto_rent_penalties', (string) ($data['workflow_auto_rent_penalties'] ?? '0'));
         PropertyPortalSetting::setValue('workflow_auto_attached_utility_charges', (string) ($data['workflow_auto_attached_utility_charges'] ?? '0'));
         PropertyPortalSetting::setValue('workflow_auto_invoice_delivery', (string) ($data['workflow_auto_invoice_delivery'] ?? '0'));
         PropertyPortalSetting::setValue('workflow_reminder_lead_days', (string) ($data['workflow_reminder_lead_days'] ?? 3));

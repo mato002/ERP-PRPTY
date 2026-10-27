@@ -70,6 +70,7 @@ scheduleAutomation('water:generate-invoices', oneServer: true, overlapMinutes: 9
 scheduleAutomation('loan:refresh-dpd', oneServer: true, overlapMinutes: 90)->dailyAt('00:30');
 scheduleAutomation('loan:accrue-penalties', oneServer: true, overlapMinutes: 90)->dailyAt('00:35');
 scheduleAutomation('water:apply-penalties', oneServer: true, overlapMinutes: 90)->dailyAt('00:40');
+scheduleAutomation('rent:apply-penalties', oneServer: true, overlapMinutes: 90)->dailyAt('00:42');
 scheduleAutomation('loan:expire-temporary-access', overlapMinutes: 15)->everyTenMinutes();
 scheduleAutomation('landlord:send-portal-alerts', oneServer: true, overlapMinutes: 30)->dailyAt('07:00');
 

@@ -161,6 +161,7 @@ class PropertyPortalSetting extends Model
             'workflow_auto_water_invoices',
             'workflow_auto_rent_reminders',
             'workflow_auto_water_penalties',
+            'workflow_auto_rent_penalties',
             'workflow_auto_attached_utility_charges',
             'workflow_auto_invoice_delivery',
             'workflow_auto_payment_receipts',
@@ -220,6 +221,17 @@ class PropertyPortalSetting extends Model
     public static function isWaterPenaltyAutomationEnabled(): bool
     {
         return self::granularAutomationEnabled('workflow_auto_water_penalties');
+    }
+
+    public static function isRentPenaltyAutomationEnabled(): bool
+    {
+        if (self::workflowAutomationEnvOverride() === false) {
+            return false;
+        }
+
+        // Penalties are financially consequential, so legacy automation flags
+        // must never turn them on implicitly.
+        return self::getGlobalValue('workflow_auto_rent_penalties', '0') === '1';
     }
 
     public static function isAttachedUtilityChargeAutomationEnabled(): bool
@@ -284,6 +296,7 @@ class PropertyPortalSetting extends Model
             ['key' => 'workflow_auto_water_invoices', 'group' => 'Billing', 'label' => 'Water invoices', 'command' => 'water:generate-invoices', 'when' => 'Daily 00:25', 'sends' => 'Creates water invoices from readings.', 'enabled' => self::isWaterInvoiceAutomationEnabled()],
             ['key' => 'workflow_auto_attached_utility_charges', 'group' => 'Billing', 'label' => 'Attached charges', 'command' => 'utility:materialize-attached-charges', 'when' => 'Daily 00:22', 'sends' => 'Creates garbage, service charge, and similar monthly lines.', 'enabled' => self::isAttachedUtilityChargeAutomationEnabled()],
             ['key' => 'workflow_auto_water_penalties', 'group' => 'Billing', 'label' => 'Water penalties', 'command' => 'water:apply-penalties', 'when' => 'Daily 00:40', 'sends' => 'Adds penalties on overdue water balances.', 'enabled' => self::isWaterPenaltyAutomationEnabled()],
+            ['key' => 'workflow_auto_rent_penalties', 'group' => 'Billing', 'label' => 'Rent penalties', 'command' => 'rent:apply-penalties', 'when' => 'Daily 00:42', 'sends' => 'Adds rule-based penalties to overdue rent invoices.', 'enabled' => self::isRentPenaltyAutomationEnabled()],
         ];
 
         return $rows;

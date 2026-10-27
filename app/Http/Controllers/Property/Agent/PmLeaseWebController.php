@@ -1680,6 +1680,7 @@ SQL;
             'pm_tenant_id' => [Rule::requiredIf($this->isFieldRequired($cfg, 'tenant_id')), 'nullable', 'exists:pm_tenants,id'],
             'start_date' => [Rule::requiredIf($this->isFieldRequired($cfg, 'start_date')), 'nullable', 'date'],
             'rent_due_day' => ['nullable', 'integer', 'min:1', 'max:31'],
+            'penalty_grace_days' => ['nullable', 'integer', 'min:0', 'max:365'],
             'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
             'monthly_rent' => [Rule::requiredIf($this->isFieldRequired($cfg, 'rent_amount')), 'nullable', 'numeric', 'min:0'],
             'deposit_amount' => ['nullable', 'numeric', 'min:0'],
@@ -1755,6 +1756,9 @@ SQL;
                     : PropertyPortalSetting::getValue('template_lease_text', null),
             ];
             $this->applyRentDueDayToPayload($payload, $data);
+            if (Schema::hasColumn('pm_leases', 'penalty_grace_days')) {
+                $payload['penalty_grace_days'] = $data['penalty_grace_days'] ?? null;
+            }
             $this->applyLeaseRegisterFieldsToPayload($payload, $data);
 
             if (Schema::hasColumn('pm_leases', 'additional_deposits')) {
@@ -2330,6 +2334,7 @@ SQL;
             'pm_tenant_id' => ['required', 'exists:pm_tenants,id'],
             'start_date' => ['required', 'date'],
             'rent_due_day' => ['nullable', 'integer', 'min:1', 'max:31'],
+            'penalty_grace_days' => ['nullable', 'integer', 'min:0', 'max:365'],
             'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
             'monthly_rent' => ['required', 'numeric', 'min:0'],
             'deposit_amount' => ['nullable', 'numeric', 'min:0'],
@@ -2410,6 +2415,9 @@ SQL;
                     : PropertyPortalSetting::getValue('template_lease_text', null),
             ];
             $this->applyRentDueDayToPayload($payload, $data);
+            if (Schema::hasColumn('pm_leases', 'penalty_grace_days')) {
+                $payload['penalty_grace_days'] = $data['penalty_grace_days'] ?? null;
+            }
             $this->applyLeaseRegisterFieldsToPayload($payload, $data);
             if (Schema::hasColumn('pm_leases', 'additional_deposits')) {
                 $payload['additional_deposits'] = $this->normalizeAdditionalDeposits((array) ($data['additional_deposits'] ?? []));

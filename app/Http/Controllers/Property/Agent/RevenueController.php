@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Property\Agent;
 use App\Http\Controllers\Controller;
 use App\Models\PmEzenReceiptRegister;
 use App\Models\PmInvoice;
+use App\Models\PmInvoicePenaltyApplication;
 use App\Models\PmMessageLog;
 use App\Models\PmPayment;
 use App\Models\PmPenaltyRule;
@@ -1690,6 +1691,14 @@ class RevenueController extends Controller
 
         $rules = (clone $query)->paginate($perPage)->withQueryString();
         $active = $rules->getCollection()->where('is_active', true);
+        $penaltyApplications = PmInvoicePenaltyApplication::query()
+            ->with(['invoice:id,invoice_no,invoice_type,pm_tenant_id'])
+            ->whereHas('invoice', fn (Builder $q) => $q->where('invoice_type', PmInvoice::TYPE_RENT))
+            ->latest('applied_at')->limit(25)->get();
+        $monthApplied = PmInvoicePenaltyApplication::query()->whereHas('invoice', fn (Builder $q) => $q->where('invoice_type', PmInvoice::TYPE_RENT))
+            ->whereNull('reversed_at')->whereMonth('applied_at', now()->month)->whereYear('applied_at', now()->year)->sum('amount');
+        $monthWaived = PmInvoicePenaltyApplication::query()->whereHas('invoice', fn (Builder $q) => $q->where('invoice_type', PmInvoice::TYPE_RENT))
+            ->whereNotNull('reversed_at')->whereMonth('reversed_at', now()->month)->whereYear('reversed_at', now()->year)->sum('amount');
 
         $rows = $rules->getCollection()->map(function (PmPenaltyRule $r) {
             $how = PmPenaltyRule::formulaLabel((string) $r->formula);
@@ -1720,12 +1729,13 @@ class RevenueController extends Controller
             'stats' => [
                 ['label' => 'Rules', 'value' => (string) $rules->total(), 'hint' => 'Filtered total'],
                 ['label' => 'Active', 'value' => (string) $active->count(), 'hint' => ''],
-                ['label' => 'Charged this month', 'value' => PropertyMoney::kes(0), 'hint' => 'Charges posted this month'],
-                ['label' => 'Waived this month', 'value' => PropertyMoney::kes(0), 'hint' => ''],
+                ['label' => 'Charged this month', 'value' => PropertyMoney::kes((float) $monthApplied), 'hint' => 'Charges posted this month'],
+                ['label' => 'Waived this month', 'value' => PropertyMoney::kes((float) $monthWaived), 'hint' => 'Reversals with audit reason'],
             ],
             'columns' => ['Rule name', 'Applies to', 'How it is calculated', 'When it is charged', 'Maximum charge', 'Starts', 'Status'],
             'tableRows' => $rows,
             'penaltyRules' => $rules->getCollection(),
+            'penaltyApplications' => $penaltyApplications,
             'properties' => Property::query()->orderBy('name')->get(['id', 'name']),
             'penaltyUnits' => PropertyUnit::query()->with('property:id,name')->orderBy('property_id')->orderBy('label')->get(['id', 'property_id', 'label']),
             'paginator' => $rules,

@@ -230,6 +230,35 @@ class PropertyAccountingPostingService
         }
     }
 
+    public static function postRentPenalty(PmInvoice $invoice, float $penaltyAmount, int $applicationId, ?User $actor = null): void
+    {
+        if (! self::ledgerReady() || $penaltyAmount <= 0 || (string) $invoice->invoice_type !== PmInvoice::TYPE_RENT) return;
+        $existing = AccountingJournalBatch::query()->where('source_type', 'pm_invoice_penalty_application')->where('source_id', $applicationId)->where('event_type', 'rent_penalty_applied')->where('status', AccountingJournalBatch::STATUS_POSTED)->exists();
+        if ($existing) return;
+        $invoice->loadMissing('unit.property');
+        $propertyId = optional($invoice->unit)->property_id;
+        $agentUserId = (int) ($invoice->agent_user_id ?? optional(optional($invoice->unit)->property)->agent_user_id ?? 0) ?: null;
+        $date = now()->toDateString();
+        $reference = $invoice->invoice_no.'-PEN-'.$applicationId;
+        $journal = app(PropertyJournalService::class);
+        $journal->postBatch([
+            'date' => $date, 'description' => 'Rent penalty on '.$invoice->invoice_no,
+            'source_type' => 'pm_invoice_penalty_application', 'source_id' => $applicationId,
+            'event_type' => 'rent_penalty_applied', 'source_key' => 'rent_penalty:'.$applicationId,
+            'agent_user_id' => $agentUserId, 'created_by' => $actor?->id, 'posted_by' => $actor?->id,
+        ], [
+            ['account_id' => $journal->accountIdByCode(self::ACC_AR), 'debit' => $penaltyAmount, 'credit' => 0, 'reference' => $reference, 'property_id' => $propertyId, 'tenant_id' => $invoice->pm_tenant_id, 'unit_id' => $invoice->property_unit_id, 'agent_user_id' => $agentUserId],
+            ['account_id' => $journal->accountIdByCode(self::ACC_PENALTY_INCOME), 'debit' => 0, 'credit' => $penaltyAmount, 'reference' => $reference, 'property_id' => $propertyId, 'tenant_id' => $invoice->pm_tenant_id, 'unit_id' => $invoice->property_unit_id, 'agent_user_id' => $agentUserId],
+        ]);
+    }
+
+    public static function reverseRentPenalty(PmInvoice $invoice, float $penaltyAmount, int $applicationId, ?User $actor = null, ?string $reason = null): void
+    {
+        if (! self::ledgerReady() || $penaltyAmount <= 0) return;
+        $batch = AccountingJournalBatch::query()->where('source_type', 'pm_invoice_penalty_application')->where('source_id', $applicationId)->where('event_type', 'rent_penalty_applied')->where('status', AccountingJournalBatch::STATUS_POSTED)->first();
+        if ($batch) app(PropertyJournalService::class)->reverseBatch($batch, $actor?->id, $reason ?: 'Rent penalty reversed');
+    }
+
     public static function receivableAccountCodeForInvoice(PmInvoice $invoice): string
     {
         if (self::isCarryForwardInvoice($invoice)) {

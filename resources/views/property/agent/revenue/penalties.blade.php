@@ -180,6 +180,32 @@
             @endforeach
         </ul>
     </div>
+    <section class="mt-5 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
+        <h2 class="text-sm font-semibold text-slate-800 dark:text-slate-100">Recent rent penalties</h2>
+        <div class="mt-3 divide-y divide-slate-100 dark:divide-slate-800">
+            @forelse (($penaltyApplications ?? collect()) as $application)
+                <div class="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
+                    <div>
+                        <span class="font-medium">{{ $application->invoice?->invoice_no ?? 'Invoice' }}</span>
+                        <span class="ml-2 text-slate-500">KES {{ number_format((float) $application->amount, 2) }} · {{ optional($application->applied_at)->format('Y-m-d') }}</span>
+                        @if ($application->reversed_at)
+                            <span class="ml-2 text-amber-700">Waived: {{ $application->reversal_reason }}</span>
+                        @endif
+                    </div>
+                    @if (! $application->reversed_at)
+                        <form method="post" action="{{ route('property.revenue.rent_penalties.reverse') }}" class="flex flex-wrap items-center gap-2">
+                            @csrf
+                            <input type="hidden" name="application_id" value="{{ $application->id }}" />
+                            <input type="text" name="reason" required minlength="5" maxlength="500" placeholder="Reason for waiver" class="rounded-lg border border-slate-200 px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-950" />
+                            <button type="submit" class="rounded-lg border border-amber-300 px-2 py-1 text-xs font-medium text-amber-800 hover:bg-amber-50">Waive</button>
+                        </form>
+                    @endif
+                </div>
+            @empty
+                <p class="py-3 text-sm text-slate-500">No rent penalties have been applied.</p>
+            @endforelse
+        </div>
+    </section>
     <x-slot name="footer">
         @isset($paginator)
             <div class="mt-2 flex flex-wrap items-center justify-between gap-3">

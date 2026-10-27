@@ -809,6 +809,9 @@ class PropertyPaymentSettlementService
             })
             ->when($invoiceType !== null, fn (Builder $q) => $q->where('invoice_type', $invoiceType))
             ->when($excludeInvoiceId !== null, fn (Builder $q) => $q->where('id', '!=', $excludeInvoiceId))
+            // Protect rent arrears when a payment is not pinned to a target
+            // invoice; within each charge class, settle the oldest due date first.
+            ->orderByRaw("CASE WHEN invoice_type = 'rent' THEN 0 ELSE 1 END")
             ->orderBy('due_date')
             ->orderBy('id');
     }
