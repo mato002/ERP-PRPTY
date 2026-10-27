@@ -1,4 +1,7 @@
 *.log
+*.zip
+*.phar
+test-lead-out.txt
 .DS_Store
 .env
 .env.backup

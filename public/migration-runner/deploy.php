@@ -38,24 +38,24 @@ try {
     $kernel = $app->make(Illuminate\Contracts\Console\Kernel::class);
     $kernel->bootstrap();
 
-    $statusCode = $kernel->call('migrate:status', ['--no-ansi' => true, '--no-interaction' => true]);
-    $status = trim($kernel->output());
-    if ($statusCode !== 0) {
-        http_response_code(500);
-        exit("Migration status check failed:\n{$status}\n");
-    }
-
     $migrateCode = $kernel->call('migrate', [
         '--force' => true,
         '--no-ansi' => true,
         '--no-interaction' => true,
     ]);
     $output = trim($kernel->output());
-    echo "Migration status before run:\n{$status}\n\nMigration result:\n{$output}\n";
     if ($migrateCode !== 0) {
         http_response_code(500);
-        echo "Migration command failed. Review the output above.\n";
+        echo "Migration command failed:\n{$output}\n";
         exit;
+    }
+
+    $statusCode = $kernel->call('migrate:status', ['--no-ansi' => true, '--no-interaction' => true]);
+    $status = trim($kernel->output());
+    echo "Migration result:\n{$output}\n\nMigration status after run:\n{$status}\n";
+    if ($statusCode !== 0) {
+        http_response_code(500);
+        echo "Migration status verification failed. Review the output above.\n";
     }
 } catch (Throwable $exception) {
     http_response_code(500);
