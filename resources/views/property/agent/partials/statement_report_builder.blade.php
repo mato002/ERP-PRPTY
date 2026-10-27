@@ -97,7 +97,7 @@
     @keydown.escape.window="open = false"
 >
     @if ($isSplit)
-        <div class="relative inline-flex" @click.outside="open = false">
+        <div class="relative inline-flex">
             <div class="inline-flex rounded-lg shadow-sm">
                 <button
                     type="button"
@@ -121,15 +121,21 @@
                 </button>
             </div>
 
+            <template x-teleport="body">
             <div
                 x-show="open"
                 x-cloak
                 x-transition.opacity.duration.150ms
-                class="absolute left-0 right-auto z-[120] mt-2 w-[min(100vw-2rem,22rem)] rounded-xl border border-slate-200 bg-white p-3 shadow-xl dark:border-slate-700 dark:bg-slate-900"
-                style="top: 100%;"
-                role="dialog"
-                aria-label="Statement export options"
+                class="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/50 p-4"
+                @click.self="open = false"
             >
+                <div class="relative max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl dark:border-slate-700 dark:bg-slate-900 sm:p-5" role="dialog" aria-modal="true" aria-label="Statement export options">
+                <div class="mb-3 flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-700">
+                    <h2 class="text-base font-semibold text-slate-900 dark:text-white">Print / Export Statement</h2>
+                    <button type="button" @click="open = false" class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:hover:bg-slate-800 dark:hover:text-white" aria-label="Close export options">
+                        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                    </button>
+                </div>
                 <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Filters</p>
                 <div class="mt-2 grid grid-cols-1 gap-2">
                     @if ($showProperty)
@@ -233,7 +239,9 @@
                         </div>
                     </div>
                 @endif
+                </div>
             </div>
+            </template>
         </div>
     @else
         <div>
