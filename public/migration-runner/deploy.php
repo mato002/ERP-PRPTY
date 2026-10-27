@@ -57,6 +57,14 @@ try {
         http_response_code(500);
         echo "Migration status verification failed. Review the output above.\n";
     }
+} catch (Illuminate\Database\QueryException $exception) {
+    http_response_code(500);
+    $sqlState = (string) $exception->getCode();
+    $driverMessage = (string) ($exception->errorInfo[2] ?? 'No database driver detail was provided.');
+    $driverMessage = substr(preg_replace('/\s+/', ' ', $driverMessage) ?? '', 0, 500);
+    echo "Database migration failed (SQLSTATE {$sqlState}): {$driverMessage}\n";
+    echo "Review the Laravel production log before retrying migrations.\n";
+    error_log('Deployment migration database failure (SQLSTATE '.$sqlState.'): '.$driverMessage);
 } catch (Throwable $exception) {
     http_response_code(500);
     echo "Migration runner failed: ".get_class($exception)."\n";
