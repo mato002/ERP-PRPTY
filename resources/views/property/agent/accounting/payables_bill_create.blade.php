@@ -34,6 +34,16 @@
                 <input name="vendor_invoice_no" maxlength="191" value="{{ old('vendor_invoice_no') }}" class="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm" />
                 @error('vendor_invoice_no')<span class="mt-1 block text-xs text-red-600">{{ $message }}</span>@enderror
             </label>
+            <label class="block text-sm font-medium text-slate-700 sm:col-span-2">Maintenance job (optional)
+                <select name="pm_maintenance_job_id" class="mt-1 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm">
+                    <option value="">Not linked to a maintenance job</option>
+                    @foreach ($maintenanceJobs as $job)
+                        <option value="{{ $job->id }}" @selected((string) old('pm_maintenance_job_id') === (string) $job->id)>Job #{{ $job->id }} · {{ $job->vendor?->name }} · {{ $job->request?->locationLabel() }} · KES {{ number_format((float) $job->quote_amount, 2) }}</option>
+                    @endforeach
+                </select>
+                @error('pm_maintenance_job_id')<span class="mt-1 block text-xs text-red-600">{{ $message }}</span>@enderror
+                <span class="mt-1 block text-xs text-slate-500">Link maintenance work here so direct job settlement is blocked and the payable stays traceable.</span>
+            </label>
             <label class="block text-sm font-medium text-slate-700">Bill date <span class="text-rose-600">*</span>
                 <input type="date" name="bill_date" required value="{{ old('bill_date', now()->toDateString()) }}" class="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm" />
                 @error('bill_date')<span class="mt-1 block text-xs text-red-600">{{ $message }}</span>@enderror

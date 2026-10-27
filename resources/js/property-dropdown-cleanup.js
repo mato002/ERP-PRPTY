@@ -266,6 +266,12 @@ function handleOutsideClick(event) {
         return;
     }
 
+    // The action menu is portaled to <body>. Treat every interaction within
+    // the popup (including inputs, selects and notes fields) as an inside click.
+    if (target instanceof Element && target.closest(`${PROPERTY_DROPDOWN_MENU_SELECTOR}, [data-property-dropdown-bridge]`)) {
+        return;
+    }
+
     if (window.PropertyModalManager?.isModalElement?.(target)) {
         return;
     }

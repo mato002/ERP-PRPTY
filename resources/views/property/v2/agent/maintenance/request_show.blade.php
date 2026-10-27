@@ -50,6 +50,12 @@
                 <dt class="text-slate-500">Description</dt>
                 <dd class="mt-1 whitespace-pre-wrap text-slate-800 dark:text-slate-100">{{ $requestItem->description }}</dd>
             </div>
+            @if ($requestItem->resolution_notes)
+                <div class="sm:col-span-2">
+                    <dt class="text-slate-500">Resolution{{ $requestItem->resolved_at ? ' · '.$requestItem->resolved_at->format('Y-m-d') : '' }}</dt>
+                    <dd class="mt-1 whitespace-pre-wrap text-slate-800 dark:text-slate-100">{{ $requestItem->resolution_notes }}</dd>
+                </div>
+            @endif
         </dl>
     </div>
 

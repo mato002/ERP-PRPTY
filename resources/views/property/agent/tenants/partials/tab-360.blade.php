@@ -13,6 +13,35 @@
     <span class="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700">{{ $profileStatus['label'] ?? '—' }} · {{ $profileStatus['hint'] ?? '' }}</span>
 </div>
 
+<section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+            <h3 class="text-sm font-semibold text-slate-900">Collection contact history</h3>
+            <p class="mt-1 text-xs text-slate-500">Call outcomes and payment promises recorded by your team.</p>
+        </div>
+        <span class="rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700">{{ ($recentCollectionContacts ?? collect())->count() }} logged</span>
+    </div>
+    <div class="mt-3 divide-y divide-slate-100">
+        @forelse (($recentCollectionContacts ?? collect())->take(8) as $contact)
+            <article class="py-3 first:pt-0 last:pb-0">
+                <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+                    <p class="text-sm font-medium text-slate-800">
+                        {{ \Illuminate\Support\Str::headline(str_replace('_', ' ', (string) $contact->outcome)) }}
+                        <span class="font-normal text-slate-500">via {{ \Illuminate\Support\Str::headline(str_replace('_', ' ', (string) $contact->contact_method)) }}</span>
+                    </p>
+                    <p class="text-xs text-slate-500">{{ $contact->contacted_at?->format('d M Y, H:i') }} · {{ $contact->createdBy?->name ?? 'System' }}</p>
+                </div>
+                @if ($contact->promised_payment_date)
+                    <p class="mt-1 text-xs font-semibold text-amber-700">Promised payment: {{ $contact->promised_payment_date->format('d M Y') }}</p>
+                @endif
+                <p class="mt-1 whitespace-pre-wrap text-sm text-slate-600">{{ $contact->notes }}</p>
+            </article>
+        @empty
+            <p class="mt-3 rounded-lg bg-slate-50 px-3 py-4 text-center text-sm text-slate-500">No collection contacts logged yet.</p>
+        @endforelse
+    </div>
+</section>
+
 <div class="profile-beside-cards">
     <div class="profile-beside-cards__aside auto-fit-cards">
         <div class="rounded-xl bg-rose-50 border border-rose-100 p-3">

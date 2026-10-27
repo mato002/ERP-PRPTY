@@ -24,7 +24,14 @@ class PmMaintenanceRequest extends Model
         'description',
         'urgency',
         'status',
+        'resolution_notes',
+        'resolved_at',
     ];
+
+    protected function casts(): array
+    {
+        return ['resolved_at' => 'datetime'];
+    }
 
     protected static function booted(): void
     {

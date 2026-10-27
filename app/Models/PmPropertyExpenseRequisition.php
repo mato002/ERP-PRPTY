@@ -15,6 +15,7 @@ class PmPropertyExpenseRequisition extends Model
         'agent_user_id', 'pm_vendor_id', 'property_id', 'title', 'description',
         'vendor_invoice_no', 'attachment_path', 'requested_date', 'due_date', 'amount', 'status',
         'requested_by', 'reviewed_by', 'reviewed_at', 'pm_ezen_bill_id', 'review_note',
+        'pm_maintenance_job_id',
     ];
 
     protected function casts(): array

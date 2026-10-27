@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use App\Models\Concerns\AgentWorkspaceScope;
 use Illuminate\Support\Facades\Schema;
 
@@ -19,6 +20,7 @@ class PmMaintenanceJob extends Model
         'expense_borne_by',
         'recoverable',
         'deduct_from_landlord',
+        'tenant_charge_invoice_id',
         'status',
         'notes',
         'completed_at',
@@ -64,5 +66,20 @@ class PmMaintenanceJob extends Model
     public function vendor(): BelongsTo
     {
         return $this->belongsTo(PmVendor::class, 'pm_vendor_id');
+    }
+
+    public function vendorBill(): HasOne
+    {
+        return $this->hasOne(PmEzenBill::class, 'pm_maintenance_job_id');
+    }
+
+    public function expenseRequisition(): HasOne
+    {
+        return $this->hasOne(PmPropertyExpenseRequisition::class, 'pm_maintenance_job_id');
+    }
+
+    public function tenantChargeInvoice(): BelongsTo
+    {
+        return $this->belongsTo(PmInvoice::class, 'tenant_charge_invoice_id');
     }
 }

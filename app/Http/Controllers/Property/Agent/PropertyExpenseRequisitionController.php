@@ -7,6 +7,9 @@ use App\Models\Concerns\AgentWorkspaceScope;
 use App\Models\PmEzenBill;
 use App\Models\PmPropertyExpenseRequisition;
 use App\Models\PmVendor;
+use App\Models\PmMaintenanceJob;
+use App\Models\PmAccountingEntry;
+use App\Models\MpesaPlatformTransaction;
 use App\Models\Property;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -39,6 +42,7 @@ class PropertyExpenseRequisitionController extends Controller
             'vendors' => PmVendor::query()->where('status', 'active')->orderBy('name')->get(['id', 'name']),
             'vendorFilter' => $vendorFilter,
             'properties' => Property::query()->orderBy('name')->get(['id', 'name', 'code']),
+            'maintenanceJobs' => PmMaintenanceJob::query()->with(['request.unit.property', 'vendor'])->where('status', 'done')->whereNotNull('pm_vendor_id')->orderByDesc('id')->limit(500)->get(),
         ]);
     }
 
@@ -54,6 +58,7 @@ class PropertyExpenseRequisitionController extends Controller
             'due_date' => ['nullable', 'date', 'after_or_equal:requested_date'],
             'amount' => ['required', 'numeric', 'gt:0'],
             'attachment' => ['nullable', 'file', 'max:10240'],
+            'pm_maintenance_job_id' => ['nullable', 'integer', 'exists:pm_maintenance_jobs,id'],
         ]);
         $vendor = PmVendor::query()->findOrFail((int) $data['pm_vendor_id']);
         $property = Property::query()->findOrFail((int) $data['property_id']);
@@ -61,13 +66,27 @@ class PropertyExpenseRequisitionController extends Controller
 
         $attachmentPath = $request->file('attachment')?->store('property/expense-requisitions', 'local');
         unset($data['attachment']);
-        PmPropertyExpenseRequisition::query()->create([
-            ...$data,
-            'attachment_path' => $attachmentPath,
-            'agent_user_id' => AgentWorkspaceScope::ownerIdForNewRecord() ?: (int) $request->user()->id,
-            'requested_by' => (int) $request->user()->id,
-            'status' => 'pending',
-        ]);
+        DB::transaction(function () use ($data, $attachmentPath, $request, $vendor, $property): void {
+            $job = null;
+            if (! empty($data['pm_maintenance_job_id'])) {
+                $job = PmMaintenanceJob::query()->lockForUpdate()->findOrFail((int) $data['pm_maintenance_job_id']);
+                abort_unless((int) $job->pm_vendor_id === (int) $vendor->id, 422, 'The selected job is not assigned to this vendor.');
+                abort_unless((int) optional(optional($job->request)->unit)->property_id === (int) $property->id, 422, 'The selected job belongs to a different property.');
+                abort_unless($job->status === 'done', 422, 'Only completed maintenance jobs can be attached to a requisition.');
+                abort_if(PmEzenBill::query()->where('pm_maintenance_job_id', $job->id)->exists(), 422, 'This maintenance job already has an AP bill.');
+                abort_if(PmPropertyExpenseRequisition::query()->where('pm_maintenance_job_id', $job->id)->whereIn('status', ['pending', 'approved'])->exists(), 422, 'This maintenance job already has an active requisition.');
+                abort_if(PmAccountingEntry::query()->where('source_key', 'maintenance_payment')->where('reference', 'MNT-'.$job->id)->exists(), 422, 'This maintenance job has already been settled directly.');
+                abort_if(MpesaPlatformTransaction::query()->where('channel', 'b2c')->where('status', 'pending')->where('meta->purpose', 'vendor_payment')->whereJsonContains('meta->job_ids', (int) $job->id)->exists(), 422, 'An M-Pesa payout for this job is still pending.');
+            }
+            unset($data['attachment']);
+            PmPropertyExpenseRequisition::query()->create([
+                ...$data,
+                'attachment_path' => $attachmentPath,
+                'agent_user_id' => AgentWorkspaceScope::ownerIdForNewRecord() ?: (int) $request->user()->id,
+                'requested_by' => (int) $request->user()->id,
+                'status' => 'pending',
+            ]);
+        });
 
         return back()->with('success', 'Expense requisition submitted for approval. It will appear as a payable bill after approval.');
     }
@@ -103,6 +122,7 @@ class PropertyExpenseRequisitionController extends Controller
                     'payment_status' => PmEzenBill::STATUS_UNPAID,
                     'property_id' => (int) $property->id,
                     'landlord_id' => $landlordId,
+                    'pm_maintenance_job_id' => $locked->pm_maintenance_job_id,
                 ],
             );
             $locked->update([
@@ -112,6 +132,10 @@ class PropertyExpenseRequisitionController extends Controller
                 'review_note' => $data['review_note'] ?? null,
                 'pm_ezen_bill_id' => (int) $bill->id,
             ]);
+            if ($locked->pm_maintenance_job_id) {
+                $job = PmMaintenanceJob::query()->lockForUpdate()->findOrFail((int) $locked->pm_maintenance_job_id);
+                abort_if(PmAccountingEntry::query()->where('source_key', 'maintenance_payment')->where('reference', 'MNT-'.$job->id)->exists(), 422, 'This job was directly settled while its requisition awaited approval.');
+            }
 
             return $bill;
         });

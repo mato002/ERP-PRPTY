@@ -8,6 +8,7 @@ use App\Models\PmMessageLog;
 use App\Models\PmMessagePreference;
 use App\Models\PmMessageRecipient;
 use App\Models\PmTenant;
+use App\Models\PropertyPortalSetting;
 use App\Services\BulkSmsService;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -17,6 +18,9 @@ use Illuminate\Support\Facades\DB;
 
 final class RentReminderEligibilityService
 {
+    /** @var array<string, array{gross:float,credit:float}> */
+    private array $dueAccountBalanceCache = [];
+
     public const REASON_NO_OPEN_BALANCE = 'no_open_balance';
 
     public const REASON_PAID = 'paid';
@@ -96,18 +100,23 @@ final class RentReminderEligibilityService
             ];
         }
 
-        if ($balance < $this->minBalanceThreshold()) {
+        $tenantId = (int) ($invoice->pm_tenant_id ?? 0);
+        $consolidatedBalance = $tenantId > 0
+            ? $this->consolidatedAccountBalanceFor($invoice, $asOf)
+            : $balance;
+
+        if ($consolidatedBalance <= 0.009) {
             return [
                 'eligible' => false,
-                'reason' => self::REASON_BELOW_MIN_BALANCE,
+                'reason' => self::REASON_CREDIT_COVERS,
                 'balance' => $balance,
             ];
         }
 
-        if ($this->creditCoversOpenBalance((int) ($invoice->pm_tenant_id ?? 0), $balance)) {
+        if ($consolidatedBalance < $this->minBalanceThreshold()) {
             return [
                 'eligible' => false,
-                'reason' => self::REASON_CREDIT_COVERS,
+                'reason' => self::REASON_BELOW_MIN_BALANCE,
                 'balance' => $balance,
             ];
         }
@@ -931,35 +940,53 @@ final class RentReminderEligibilityService
      * @param  array<string, mixed>  $stage
      * @return array<string, mixed>
      */
-    public function buildRentReminderContext(PmInvoice $invoice, array $stage, PropertyAgentContactResolver $agentContacts): array
+    public function buildRentReminderContext(
+        PmInvoice $invoice,
+        array $stage,
+        PropertyAgentContactResolver $agentContacts,
+        ?CarbonInterface $asOf = null,
+    ): array
     {
         $invoice = $this->syncInvoiceForReminder($invoice);
-        $invoice->loadMissing(['tenant:id,name,email,phone', 'unit:id,label,property_id', 'unit.property:id,name']);
+        $invoice->loadMissing(['tenant:id,name,email,phone,account_number', 'unit:id,label,property_id', 'unit.property:id,name']);
 
-        $balance = $invoice->balanceFloat();
+        $invoiceBalance = $invoice->balanceFloat();
+        $accountBalance = $this->consolidatedAccountBalanceFor($invoice, $asOf ?? now());
         $invoiceAmount = round((float) $invoice->amount, 2);
         $amountPaid = round((float) $invoice->amount_paid, 2);
         $unitName = trim((string) (($invoice->unit?->property?->name ?? '').'/'.($invoice->unit?->label ?? '')), '/');
         $due = $invoice->due_date?->toDateString() ?? '';
 
         $partialNote = '';
-        if ($amountPaid > 0.009 && $balance > 0.009) {
+        if ($amountPaid > 0.009 && $invoiceBalance > 0.009) {
             $partialNote = sprintf(
-                'Partial payment of KES %s is on record. Outstanding balance: KES %s.',
+                'Partial payment of KES %s is on record. This invoice balance is KES %s; consolidated account balance is KES %s.',
                 number_format($amountPaid, 2),
-                number_format($balance, 2)
+                number_format($invoiceBalance, 2),
+                number_format($accountBalance, 2)
             );
         }
+
+        $paybill = trim((string) PropertyPortalSetting::getValue('mpesa_paybill', ''));
+        $tenantAccount = trim((string) ($invoice->tenant?->account_number ?? ''));
+        $paymentPrompt = $paybill !== '' && $tenantAccount !== ''
+            ? 'Pay via M-Pesa Paybill '.$paybill.', account '.$tenantAccount.'.'
+            : '';
 
         $context = [
             'tenant_name' => (string) ($invoice->tenant?->name ?? 'Tenant'),
             'invoice_no' => (string) $invoice->invoice_no,
             'unit_name' => $unitName !== '' ? $unitName : '—',
-            'balance' => number_format($balance, 2),
-            'balance_due' => number_format($balance, 2),
+            'balance' => number_format($accountBalance, 2),
+            'balance_due' => number_format($accountBalance, 2),
+            'account_balance' => number_format($accountBalance, 2),
+            'invoice_balance' => number_format($invoiceBalance, 2),
+            'tenant_account_number' => $tenantAccount,
+            'mpesa_paybill' => $paybill,
+            'payment_prompt' => $paymentPrompt,
             'invoice_amount' => number_format($invoiceAmount, 2),
             'amount_paid' => number_format($amountPaid, 2),
-            'amount' => number_format($balance, 2),
+            'amount' => number_format($accountBalance, 2),
             'due_date' => $due,
             'stage' => $stage,
             'partial_payment_note' => $partialNote,
@@ -970,6 +997,35 @@ final class RentReminderEligibilityService
         }
 
         return $agentContacts->mergeIntoContext($context, $invoice);
+    }
+
+    private function consolidatedAccountBalanceFor(PmInvoice $invoice, CarbonInterface $asOf): float
+    {
+        $asOfDate = $asOf->toDateString();
+        $invoiceBalance = $invoice->balanceFloat();
+        $tenantId = (int) ($invoice->pm_tenant_id ?? 0);
+        $cacheKey = $tenantId.':'.$asOfDate;
+        if (! array_key_exists($cacheKey, $this->dueAccountBalanceCache)) {
+            $dueInvoiceBalance = PmInvoice::query()
+                ->openBillable()
+                ->where('pm_tenant_id', $tenantId)
+                ->whereNotIn('status', [PmInvoice::STATUS_PAID, PmInvoice::STATUS_CANCELLED, PmInvoice::STATUS_DRAFT])
+                ->whereDate('due_date', '<=', $asOfDate)
+                ->sum('balance_due');
+            $creditBalance = $tenantId > 0
+                ? app(TenantCreditService::class)->balanceForTenant($tenantId)
+                : 0.0;
+            $this->dueAccountBalanceCache[$cacheKey] = [
+                'gross' => round((float) $dueInvoiceBalance, 2),
+                'credit' => round($creditBalance, 2),
+            ];
+        }
+        $grossBalance = $this->dueAccountBalanceCache[$cacheKey]['gross'];
+        if (! $invoice->due_date || $invoice->due_date->toDateString() > $asOfDate) {
+            $grossBalance = round($grossBalance + $invoiceBalance, 2);
+        }
+
+        return round(max(0.0, $grossBalance - $this->dueAccountBalanceCache[$cacheKey]['credit']), 2);
     }
 
     public function invoiceIdFromRentReminderIdempotencyKey(?string $key): ?int

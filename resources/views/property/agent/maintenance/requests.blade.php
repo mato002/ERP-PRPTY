@@ -13,7 +13,14 @@
     empty-title="No maintenance requests"
     empty-hint="Log a request below; create a job from the Jobs screen once scoped."
 >
-    <x-slot name="pageModalsAttributes" x-data="{!! \Illuminate\Support\Js::from(['showRequestForm' => $showRequestFormByDefault]) !!}" ></x-slot>
+    <x-slot name="pageModalsAttributes" x-data="{!! \Illuminate\Support\Js::from([
+        'showRequestForm' => $showRequestFormByDefault,
+        'showAssignStaff' => false,
+        'assignStaffAction' => '',
+        'assignStaffLabel' => '',
+        'assignableStaff' => [],
+        'assignedStaffId' => '',
+    ]) !!}" ></x-slot>
 
     @if ($maintenanceEnabled)
         <x-slot name="actions">
@@ -28,6 +35,38 @@
         </x-slot>
 
         <x-slot name="modals">
+            @if ($canManageRequests)
+                <x-property.modal
+                    show="showAssignStaff"
+                    close="showAssignStaff = false"
+                    name="maintenance-request-assign-staff"
+                    title="Assign staff"
+                    max-width="md"
+                >
+                    <form method="post" :action="assignStaffAction" class="space-y-4">
+                        @csrf
+                        <p class="text-sm text-slate-600 dark:text-slate-300">
+                            Select an eligible staff member for <span class="font-semibold text-slate-900 dark:text-white" x-text="assignStaffLabel"></span>.
+                        </p>
+                        <div>
+                            <label for="maintenance-request-assignee" class="block text-xs font-semibold uppercase text-slate-500">Staff member</label>
+                            <select id="maintenance-request-assignee" name="assigned_user_id" x-model="assignedStaffId" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-gray-900">
+                                <option value="">Unassigned</option>
+                                <template x-for="staff in assignableStaff" :key="staff.id">
+                                    <option :value="String(staff.id)" x-text="staff.name"></option>
+                                </template>
+                            </select>
+                            <p x-show="assignableStaff.length === 0" class="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                                No eligible staff are assigned to this property. Add a staff member to the property team and grant maintenance resolve access.
+                            </p>
+                        </div>
+                        <div class="flex justify-end gap-2">
+                            <button type="button" @click="showAssignStaff = false" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700">Cancel</button>
+                            <button type="submit" class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">Save assignment</button>
+                        </div>
+                    </form>
+                </x-property.modal>
+            @endif
             <x-property.modal
                 show="showRequestForm"
                 close="showRequestForm = false"

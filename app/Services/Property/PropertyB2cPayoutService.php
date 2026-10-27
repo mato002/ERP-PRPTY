@@ -6,8 +6,10 @@ use App\Models\AccountingPayrollLine;
 use App\Models\AccountingPayrollPeriod;
 use App\Models\MpesaPlatformTransaction;
 use App\Models\PmAccountingEntry;
+use App\Models\PmEzenBill;
 use App\Models\PmLandlordPayout;
 use App\Models\PmMaintenanceJob;
+use App\Models\PmPropertyExpenseRequisition;
 use App\Models\PmVendor;
 use App\Models\Property;
 use App\Models\User;
@@ -296,8 +298,12 @@ class PropertyB2cPayoutService
 
         return $jobs->filter(function (PmMaintenanceJob $j) use ($allocatedRefs, $paidRefs) {
             $ref = 'MNT-'.$j->id;
+            $hasApPayable = PmEzenBill::query()->where('pm_maintenance_job_id', $j->id)->exists()
+                || PmPropertyExpenseRequisition::query()->where('pm_maintenance_job_id', $j->id)->whereIn('status', ['pending', 'approved'])->exists();
+            $b2cPending = MpesaPlatformTransaction::query()->where('channel', 'b2c')->where('status', 'pending')
+                ->where('meta->purpose', 'vendor_payment')->whereJsonContains('meta->job_ids', (int) $j->id)->exists();
 
-            return isset($allocatedRefs[$ref]) && ! isset($paidRefs[$ref]);
+            return isset($allocatedRefs[$ref]) && ! isset($paidRefs[$ref]) && ! $hasApPayable && ! $b2cPending;
         })->values();
     }
 

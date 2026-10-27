@@ -34,6 +34,7 @@ class PmEzenBill extends Model
         'property_id',
         'landlord_id',
         'pm_vendor_service_agreement_id',
+        'pm_maintenance_job_id',
     ];
 
     protected function casts(): array

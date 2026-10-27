@@ -61,9 +61,9 @@ class PmVendorWebController extends Controller
 
             $actions = new HtmlString(
                 '<div class="relative inline-block text-left">'.
-                '<details>'.
-                '<summary class="list-none cursor-pointer rounded border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">Actions <span class="text-slate-400">▼</span></summary>'.
-                '<div class="absolute right-0 z-30 mt-1 w-40 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg">'.
+                '<details data-property-dropdown-root>'.
+                '<summary data-property-dropdown-trigger class="list-none cursor-pointer rounded border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">Actions <span class="text-slate-400">▼</span></summary>'.
+                '<div data-property-dropdown-menu class="absolute right-0 z-30 mt-1 w-40 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg">'.
                 '<a href="'.route('property.vendors.show', $v).'" class="block px-3 py-2 text-xs text-emerald-700 hover:bg-emerald-50">View</a>'.
                 '<a href="'.route('property.vendors.edit', $v).'" class="block px-3 py-2 text-xs text-indigo-700 hover:bg-indigo-50">Edit</a>'.
                 '<a href="'.route('property.vendors.quotes').'" class="block px-3 py-2 text-xs text-indigo-700 hover:bg-indigo-50">Quotes</a>'.
@@ -349,48 +349,53 @@ class PmVendorWebController extends Controller
             return back()->withErrors(['job' => 'This job is not allocated yet. Allocate expense before marking paid.']);
         }
 
-        $alreadyPaid = PmAccountingEntry::query()
-            ->where('source_key', 'maintenance_payment')
-            ->where('category', PmAccountingEntry::CATEGORY_LIABILITY)
-            ->where('entry_type', PmAccountingEntry::TYPE_DEBIT)
-            ->where('reference', $reference)
-            ->exists();
-        if ($alreadyPaid) {
-            return back()->with('success', 'Vendor payment was already marked.');
-        }
-
         $entryDate = ! empty($data['paid_date']) ? (string) $data['paid_date'] : now()->toDateString();
         $note = trim((string) ($data['payment_note'] ?? ''));
         $description = 'Vendor payment settled'.($note !== '' ? ' - '.$note : '');
         $propertyId = optional(optional($job->request)->unit)->property_id;
 
-        PmAccountingEntry::query()->create([
-            'entry_date' => $entryDate,
-            'property_id' => $propertyId,
-            'recorded_by_user_id' => $request->user()->id,
-            'account_name' => 'Accounts Payable',
-            'category' => PmAccountingEntry::CATEGORY_LIABILITY,
-            'entry_type' => PmAccountingEntry::TYPE_DEBIT,
-            'amount' => $amount,
-            'reference' => $reference,
-            'description' => $description,
-            'source_key' => 'maintenance_payment',
-        ]);
-        PmAccountingEntry::query()->create([
-            'entry_date' => $entryDate,
-            'property_id' => $propertyId,
-            'recorded_by_user_id' => $request->user()->id,
-            'account_name' => 'Cash / Bank',
-            'category' => PmAccountingEntry::CATEGORY_ASSET,
-            'entry_type' => PmAccountingEntry::TYPE_CREDIT,
-            'amount' => $amount,
-            'reference' => $reference,
-            'description' => $description,
-            'source_key' => 'maintenance_payment',
-        ]);
-        $property = $propertyId ? Property::query()->find((int) $propertyId) : null;
-        if ($property) {
-            LandlordLedger::postPropertyExpenseShares($property, $amount, $description, 'maintenance_vendor_payment', (int) $job->id, \Illuminate\Support\Carbon::parse($entryDate), (int) $request->user()->id);
+        $settlementError = DB::transaction(function () use ($job, $request, $entryDate, $description, $amount, $reference, $propertyId): ?string {
+            $lockedJob = PmMaintenanceJob::query()->lockForUpdate()->findOrFail($job->id);
+            if (PmEzenBill::query()->where('pm_maintenance_job_id', $lockedJob->id)->exists()
+                || \App\Models\PmPropertyExpenseRequisition::query()->where('pm_maintenance_job_id', $lockedJob->id)->whereIn('status', ['pending', 'approved'])->exists()) {
+                return 'This job is in the AP workflow. Settle its linked bill through a payment voucher.';
+            }
+            $alreadyPaid = PmAccountingEntry::query()->where('source_key', 'maintenance_payment')->where('category', PmAccountingEntry::CATEGORY_LIABILITY)->where('entry_type', PmAccountingEntry::TYPE_DEBIT)->where('reference', $reference)->exists();
+            if ($alreadyPaid) {
+                return null;
+            }
+            PmAccountingEntry::query()->create([
+                'entry_date' => $entryDate,
+                'property_id' => $propertyId,
+                'recorded_by_user_id' => $request->user()->id,
+                'account_name' => 'Accounts Payable',
+                'category' => PmAccountingEntry::CATEGORY_LIABILITY,
+                'entry_type' => PmAccountingEntry::TYPE_DEBIT,
+                'amount' => $amount,
+                'reference' => $reference,
+                'description' => $description,
+                'source_key' => 'maintenance_payment',
+            ]);
+            PmAccountingEntry::query()->create([
+                'entry_date' => $entryDate,
+                'property_id' => $propertyId,
+                'recorded_by_user_id' => $request->user()->id,
+                'account_name' => 'Cash / Bank',
+                'category' => PmAccountingEntry::CATEGORY_ASSET,
+                'entry_type' => PmAccountingEntry::TYPE_CREDIT,
+                'amount' => $amount,
+                'reference' => $reference,
+                'description' => $description,
+                'source_key' => 'maintenance_payment',
+            ]);
+            $property = $propertyId ? Property::query()->find((int) $propertyId) : null;
+            if ($property) {
+                LandlordLedger::postPropertyExpenseShares($property, $amount, $description, 'maintenance_vendor_payment', (int) $job->id, \Illuminate\Support\Carbon::parse($entryDate), (int) $request->user()->id);
+            }
+            return null;
+        });
+        if ($settlementError !== null) {
+            return back()->withErrors(['job' => $settlementError]);
         }
 
         return back()->with('success', 'Vendor marked as paid for job #'.$job->id.'.');
@@ -441,7 +446,9 @@ class PmVendorWebController extends Controller
 
         $eligible = $jobs->filter(function (PmMaintenanceJob $j) use ($allocatedRefs, $paidRefs) {
             $ref = 'MNT-'.$j->id;
-            return isset($allocatedRefs[$ref]) && ! isset($paidRefs[$ref]);
+            $hasApPayable = PmEzenBill::query()->where('pm_maintenance_job_id', $j->id)->exists()
+                || \App\Models\PmPropertyExpenseRequisition::query()->where('pm_maintenance_job_id', $j->id)->whereIn('status', ['pending', 'approved'])->exists();
+            return isset($allocatedRefs[$ref]) && ! isset($paidRefs[$ref]) && ! $hasApPayable;
         })->values();
 
         if ($eligible->isEmpty()) {
@@ -449,38 +456,34 @@ class PmVendorWebController extends Controller
         }
 
         foreach ($eligible as $job) {
-            $amount = (float) ($job->quote_amount ?? 0);
-            $reference = 'MNT-'.$job->id;
-            $propertyId = optional(optional($job->request)->unit)->property_id;
-
-            PmAccountingEntry::query()->create([
-                'entry_date' => $entryDate,
-                'property_id' => $propertyId,
-                'recorded_by_user_id' => $request->user()->id,
-                'account_name' => 'Accounts Payable',
-                'category' => PmAccountingEntry::CATEGORY_LIABILITY,
-                'entry_type' => PmAccountingEntry::TYPE_DEBIT,
-                'amount' => $amount,
-                'reference' => $reference,
-                'description' => $description,
-                'source_key' => 'maintenance_payment',
-            ]);
-            $property = $propertyId ? Property::query()->find((int) $propertyId) : null;
-            if ($property) {
-                LandlordLedger::postPropertyExpenseShares($property, $amount, $description, 'maintenance_vendor_payment', (int) $job->id, \Illuminate\Support\Carbon::parse($entryDate), (int) $request->user()->id);
-            }
-            PmAccountingEntry::query()->create([
-                'entry_date' => $entryDate,
-                'property_id' => $propertyId,
-                'recorded_by_user_id' => $request->user()->id,
-                'account_name' => 'Cash / Bank',
-                'category' => PmAccountingEntry::CATEGORY_ASSET,
-                'entry_type' => PmAccountingEntry::TYPE_CREDIT,
-                'amount' => $amount,
-                'reference' => $reference,
-                'description' => $description,
-                'source_key' => 'maintenance_payment',
-            ]);
+            DB::transaction(function () use ($job, $entryDate, $description, $request): void {
+                $lockedJob = PmMaintenanceJob::query()->lockForUpdate()->findOrFail($job->id);
+                $hasApPayable = PmEzenBill::query()->where('pm_maintenance_job_id', $lockedJob->id)->exists()
+                    || \App\Models\PmPropertyExpenseRequisition::query()->where('pm_maintenance_job_id', $lockedJob->id)->whereIn('status', ['pending', 'approved'])->exists();
+                $reference = 'MNT-'.$lockedJob->id;
+                $alreadyPaid = PmAccountingEntry::query()->where('source_key', 'maintenance_payment')->where('category', PmAccountingEntry::CATEGORY_LIABILITY)->where('entry_type', PmAccountingEntry::TYPE_DEBIT)->where('reference', $reference)->exists();
+                if ($hasApPayable || $alreadyPaid) {
+                    return;
+                }
+                $amount = (float) ($lockedJob->quote_amount ?? 0);
+                $propertyId = optional(optional($lockedJob->request)->unit)->property_id;
+                PmAccountingEntry::query()->create([
+                    'entry_date' => $entryDate, 'property_id' => $propertyId, 'recorded_by_user_id' => $request->user()->id,
+                    'account_name' => 'Accounts Payable', 'category' => PmAccountingEntry::CATEGORY_LIABILITY,
+                    'entry_type' => PmAccountingEntry::TYPE_DEBIT, 'amount' => $amount, 'reference' => $reference,
+                    'description' => $description, 'source_key' => 'maintenance_payment',
+                ]);
+                PmAccountingEntry::query()->create([
+                    'entry_date' => $entryDate, 'property_id' => $propertyId, 'recorded_by_user_id' => $request->user()->id,
+                    'account_name' => 'Cash / Bank', 'category' => PmAccountingEntry::CATEGORY_ASSET,
+                    'entry_type' => PmAccountingEntry::TYPE_CREDIT, 'amount' => $amount, 'reference' => $reference,
+                    'description' => $description, 'source_key' => 'maintenance_payment',
+                ]);
+                $property = $propertyId ? Property::query()->find((int) $propertyId) : null;
+                if ($property) {
+                    LandlordLedger::postPropertyExpenseShares($property, $amount, $description, 'maintenance_vendor_payment', (int) $lockedJob->id, \Illuminate\Support\Carbon::parse($entryDate), (int) $request->user()->id);
+                }
+            });
         }
 
         return back()->with('success', 'Settled '.count($eligible).' outstanding vendor job payment(s).');

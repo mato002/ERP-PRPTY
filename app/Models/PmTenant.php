@@ -238,6 +238,11 @@ class PmTenant extends Model
         return $this->hasMany(PmPayment::class, 'pm_tenant_id');
     }
 
+    public function collectionContacts(): HasMany
+    {
+        return $this->hasMany(PmTenantCollectionContact::class, 'pm_tenant_id');
+    }
+
     public function depositRefunds(): HasMany
     {
         return $this->hasMany(PmTenantDepositRefund::class, 'tenant_id');

@@ -352,7 +352,19 @@ class PropertyHrEmployeesController extends Controller
 
     public function me(Request $request): RedirectResponse
     {
-        $employee = Employee::query()->where('user_id', $request->user()->id)->firstOrFail();
+        $employee = Employee::query()->where('user_id', $request->user()->id)->first();
+
+        // HR is also the entry point used by administrators who may not have an
+        // employee record of their own. Avoid a 404 (which Turbo renders as an
+        // empty workspace) and take HR managers to the employee directory.
+        if (! $employee && $this->canManageHr($request)) {
+            return redirect()
+                ->route('property.hr.employees.index')
+                ->with('status', 'Your account is not linked to an employee profile.');
+        }
+
+        abort_if(! $employee, 404, 'Your account is not linked to an employee profile.');
+
         return redirect()->route('property.hr.employees.show', ['employee' => $employee->id, 'tab' => 'leave']);
     }
 

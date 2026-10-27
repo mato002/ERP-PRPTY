@@ -80,19 +80,66 @@ class PmMaintenanceWebController extends Controller
         ];
 
         $canManageRequests = (bool) $request->user()?->hasPmPermission('maintenance.manage');
-        $rows = $requests->getCollection()->map(function (PmMaintenanceRequest $r) use ($canManageRequests) {
+        $hrWorkflow = app(PropertyHrWorkflowService::class);
+        $staffByProperty = [];
+        foreach ($requests->getCollection() as $requestRow) {
+            $propertyId = (int) ($requestRow->property_id ?: $requestRow->unit?->property_id ?: 0);
+            if ($propertyId > 0 && ! array_key_exists($propertyId, $staffByProperty)) {
+                $staffByProperty[$propertyId] = $hrWorkflow
+                    ->usersHolding($hrWorkflow->assignedEmployees($propertyId), 'maintenance.resolve')
+                    ->map(fn ($staff) => ['id' => (int) $staff->id, 'name' => (string) $staff->name])
+                    ->all();
+            }
+        }
+        $rows = $requests->getCollection()->map(function (PmMaintenanceRequest $r) use ($canManageRequests, $staffByProperty) {
             $actionsBody = '<a href="'.route('property.maintenance.requests.show', $r).'" data-turbo-frame="property-main" data-turbo-prefetch="false" class="block px-3 py-2 text-xs text-blue-700 hover:bg-blue-50">View</a>'
                 .'<a href="'.route('property.maintenance.requests.edit', $r).'" data-turbo-frame="property-main" data-turbo-prefetch="false" class="block px-3 py-2 text-xs text-slate-700 hover:bg-slate-50">Edit</a>';
-            if (! in_array($r->status, ['done', 'closed'], true)) {
+            $propertyId = (int) ($r->property_id ?: $r->unit?->property_id ?: 0);
+            $staffOptions = $staffByProperty[$propertyId] ?? [];
+            if ($canManageRequests) {
+                $staffPayload = json_encode($staffOptions, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_HEX_AMP);
+                $actionsBody .= '<button type="button" data-property-modal-open="showAssignStaff" data-assign-url="'.e(route('property.maintenance.requests.assignee', $r)).'" data-assign-label="'.e('#'.$r->id.' · '.$r->locationLabel()).'" data-staff-options="'.e($staffPayload ?: '[]').'" data-assigned-user-id="'.(int) ($r->assigned_user_id ?? 0).'" class="block w-full border-t border-slate-100 px-3 py-2 text-left text-xs font-medium text-indigo-700 hover:bg-indigo-50">'.($r->assigned_user_id ? 'Change staff assignment' : 'Assign staff').'</button>';
+            }
+
+            $activeJob = $r->jobs->sortByDesc('id')->first(fn (PmMaintenanceJob $job) => in_array($job->status, ['quoted', 'approved', 'in_progress'], true));
+            $vendorJob = ($activeJob && $activeJob->vendor)
+                ? $activeJob
+                : $r->jobs->sortByDesc('id')->first(fn (PmMaintenanceJob $job) => $job->vendor !== null);
+            if ($activeJob) {
+                $actionsBody .= '<a href="'.route('property.maintenance.jobs.edit', $activeJob).'" data-turbo-frame="property-main" class="block border-t border-slate-100 px-3 py-2 text-xs font-medium text-indigo-700 hover:bg-indigo-50">Open job #'.$activeJob->id.'</a>';
+            } elseif ($canManageRequests && ! in_array($r->status, ['done', 'closed'], true)) {
+                $actionsBody .= '<form method="POST" action="'.route('property.maintenance.requests.create_job', $r).'" data-row-ignore-click>'.csrf_field().
+                    '<button type="submit" class="block w-full border-t border-slate-100 px-3 py-2 text-left text-xs font-medium text-indigo-700 hover:bg-indigo-50">Create job</button></form>';
+            }
+
+            if ($canManageRequests && ! in_array($r->status, ['done', 'closed'], true)) {
+                $selectedUrgency = (string) $r->urgency;
+                $urgencyOptions = '';
+                foreach (['normal' => 'Normal', 'urgent' => 'Urgent', 'emergency' => 'Emergency'] as $value => $label) {
+                    $selected = $selectedUrgency === $value ? ' selected' : '';
+                    $urgencyOptions .= '<option value="'.$value.'"'.$selected.'>'.$label.'</option>';
+                }
+                $actionsBody .= '<form method="POST" action="'.route('property.maintenance.requests.urgency', $r).'" class="border-t border-slate-100 p-2" data-row-ignore-click>'.csrf_field().
+                    '<label class="mb-1 block text-[10px] font-semibold uppercase text-slate-500">Priority</label>'.
+                    '<select name="urgency" class="mb-1 w-full rounded border border-slate-300 px-2 py-1 text-xs">'.$urgencyOptions.'</select>'.
+                    '<button type="submit" class="w-full rounded bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800 hover:bg-amber-100">Update priority</button></form>';
+            }
+            if ($canManageRequests && ! in_array($r->status, ['done', 'closed'], true)) {
                 $actionsBody .=
                     '<form method="POST" action="'.route('property.maintenance.requests.status', ['requestItem' => $r]).'" data-turbo-frame="property-main" class="block">'.csrf_field().
                     '<input type="hidden" name="status" value="in_progress" />'.
                     '<button type="submit" class="block w-full px-3 py-2 text-left text-xs text-slate-700 hover:bg-slate-50">Triage</button>'.
                     '</form>'.
-                    '<form method="POST" action="'.route('property.maintenance.requests.status', ['requestItem' => $r]).'" data-turbo-frame="property-main" class="block">'.csrf_field().
+                    '<form method="POST" action="'.route('property.maintenance.requests.status', ['requestItem' => $r]).'" data-turbo-frame="property-main" class="border-t border-slate-100 p-2" data-row-ignore-click>'.csrf_field().
                     '<input type="hidden" name="status" value="done" />'.
-                    '<button type="submit" class="block w-full px-3 py-2 text-left text-xs text-emerald-700 hover:bg-emerald-50">Resolve</button>'.
+                    '<label class="mb-1 block text-[10px] font-semibold uppercase text-slate-500">Resolution notes</label>'.
+                    '<textarea name="resolution_notes" rows="2" maxlength="2000" placeholder="What was done?" class="mb-1 w-full rounded border border-slate-300 px-2 py-1 text-xs"></textarea>'.
+                    '<button type="submit" class="block w-full rounded bg-emerald-50 px-2 py-1 text-left text-xs text-emerald-700 hover:bg-emerald-100">Resolve request</button>'.
                     '</form>';
+            } elseif ($canManageRequests) {
+                $actionsBody .= '<form method="POST" action="'.route('property.maintenance.requests.status', ['requestItem' => $r]).'" data-turbo-frame="property-main" data-row-ignore-click>'.csrf_field().
+                    '<input type="hidden" name="status" value="open" />'.
+                    '<button type="submit" class="block w-full border-t border-slate-100 px-3 py-2 text-left text-xs font-medium text-amber-700 hover:bg-amber-50">Reopen request</button></form>';
             }
             if ($canManageRequests) {
                 $actionsBody .=
@@ -120,19 +167,23 @@ class PmMaintenanceWebController extends Controller
                 $r->created_at->format('Y-m-d'),
                 ucfirst($r->urgency),
                 ucfirst(str_replace('_', ' ', $r->status)),
-                $r->assignedUser?->name ?? 'Unassigned',
+                new HtmlString(
+                    '<span class="block"><span class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Staff</span> '.e($r->assignedUser?->name ?? 'Unassigned').'</span>'
+                    .'<span class="mt-1 block"><span class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Vendor</span> '.e($vendorJob?->vendor?->name ?? 'Not assigned').'</span>'
+                ),
                 $actions,
             ];
         })->all();
 
         return property_view('property.agent.maintenance.requests', [
             'stats' => $stats,
-            'columns' => ['ID', 'Unit', 'Category', 'Summary', 'Reported', 'Priority', 'Status', 'Assignee', 'Actions'],
+            'columns' => ['ID', 'Unit', 'Category', 'Summary', 'Reported', 'Priority', 'Status', 'Assigned staff / vendor', 'Actions'],
             'tableRows' => $rows,
             'properties' => Property::query()->orderBy('name')->get(['id', 'name']),
             'unitOptionsUrl' => route('property.maintenance.unit_options', absolute: false),
             'maintenanceEnabled' => $maintenanceEnabled,
             'workflowAutoAssignTickets' => $workflowAutoAssignTickets,
+            'canManageRequests' => $canManageRequests,
             'filters' => [...$filters, 'per_page' => $perPage],
             'requestPager' => $requests,
         ]);
@@ -282,11 +333,16 @@ class PmMaintenanceWebController extends Controller
     {
         $data = $request->validate([
             'status' => ['required', 'in:open,in_progress,done,closed'],
+            'resolution_notes' => ['nullable', 'string', 'max:2000'],
         ]);
 
         $oldStatus = (string) $requestItem->status;
         $requestItem->update([
             'status' => $data['status'],
+            'resolution_notes' => $data['status'] === 'done' || $data['status'] === 'closed'
+                ? ($data['resolution_notes'] ?? $requestItem->resolution_notes)
+                : $requestItem->resolution_notes,
+            'resolved_at' => in_array($data['status'], ['done', 'closed'], true) ? now() : null,
         ]);
         $newStatus = (string) $data['status'];
         if ($oldStatus !== $newStatus) {
@@ -303,6 +359,77 @@ class PmMaintenanceWebController extends Controller
         }
 
         return back()->with('success', 'Request status updated.');
+    }
+
+    public function assignRequest(Request $request, PmMaintenanceRequest $requestItem): RedirectResponse
+    {
+        $data = $request->validate([
+            'assigned_user_id' => ['nullable', 'integer', 'exists:users,id'],
+        ]);
+        $propertyId = (int) ($requestItem->property_id ?: $requestItem->unit?->property_id ?: 0);
+        $eligibleIds = app(PropertyHrWorkflowService::class)
+            ->usersHolding(app(PropertyHrWorkflowService::class)->assignedEmployees($propertyId), 'maintenance.resolve')
+            ->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $assigneeId = (int) ($data['assigned_user_id'] ?? 0);
+        if ($assigneeId > 0 && ! in_array($assigneeId, $eligibleIds, true)) {
+            throw ValidationException::withMessages(['assigned_user_id' => 'Choose an active staff member assigned to this property with maintenance resolve access.']);
+        }
+
+        $previousAssigneeId = (int) ($requestItem->assigned_user_id ?? 0);
+        $requestItem->update(['assigned_user_id' => $assigneeId > 0 ? $assigneeId : null]);
+        if ($assigneeId > 0 && $assigneeId !== $previousAssigneeId && Schema::hasTable('pm_message_logs')) {
+            $assignee = \App\Models\User::query()->find($assigneeId);
+            if ($assignee) {
+                PmMessageLog::query()->create([
+                    'user_id' => $assigneeId,
+                    'channel' => 'system',
+                    'to_address' => (string) ($assignee->email ?: 'user:'.$assigneeId),
+                    'subject' => 'Maintenance request #'.$requestItem->id.' assigned',
+                    'body' => 'You have been assigned maintenance request #'.$requestItem->id.' at '.$requestItem->locationLabel().'.',
+                    'delivery_status' => 'sent',
+                    'sent_at' => now(),
+                ]);
+            }
+        }
+
+        return back()->with('success', $assigneeId > 0 ? 'Maintenance request assigned.' : 'Maintenance request unassigned.');
+    }
+
+    public function updateRequestUrgency(Request $request, PmMaintenanceRequest $requestItem): RedirectResponse
+    {
+        $data = $request->validate(['urgency' => ['required', 'in:normal,urgent,emergency']]);
+        $requestItem->update(['urgency' => $data['urgency']]);
+
+        return back()->with('success', 'Maintenance request priority updated to '.ucfirst($data['urgency']).'.');
+    }
+
+    public function createJobFromRequest(PmMaintenanceRequest $requestItem): RedirectResponse
+    {
+        [$job, $created] = \Illuminate\Support\Facades\DB::transaction(function () use ($requestItem): array {
+            $lockedRequest = PmMaintenanceRequest::query()->lockForUpdate()->findOrFail($requestItem->id);
+            abort_if(in_array($lockedRequest->status, ['done', 'closed'], true), 422, 'Reopen the request before creating a new job.');
+
+            $existingJob = $lockedRequest->jobs()
+                ->whereIn('status', ['quoted', 'approved', 'in_progress'])
+                ->orderByDesc('id')
+                ->first();
+            if ($existingJob) {
+                return [$existingJob, false];
+            }
+
+            return [$lockedRequest->jobs()->create([
+                'status' => 'quoted',
+                'notes' => 'Created from maintenance request #'.$lockedRequest->id,
+            ]), true];
+        });
+
+        if (! $created) {
+            return redirect()->route('property.maintenance.jobs.edit', $job)
+                ->with('status', 'An active job already exists for this request.');
+        }
+
+        return redirect()->route('property.maintenance.jobs.edit', $job)
+            ->with('success', 'Job created from request #'.$requestItem->id.'. Assign a vendor and add the quote.');
     }
 
     public function showRequest(PmMaintenanceRequest $requestItem): View
@@ -551,7 +678,10 @@ class PmMaintenanceWebController extends Controller
             'quote_amount' => ['nullable', 'numeric', 'min:0'],
             'status' => ['required', 'in:quoted,approved,in_progress,done,cancelled'],
             'notes' => ['nullable', 'string', 'max:2000'],
+            'recoverable' => ['nullable', 'boolean'],
         ]);
+        $data['recoverable'] = $request->boolean('recoverable');
+        $this->assertRecoverableRequestHasTenant((int) $data['pm_maintenance_request_id'], $data['recoverable']);
 
         $decision = app(PropertyHrWorkflowService::class)->decideMaintenanceApproval(
             null,
@@ -571,6 +701,7 @@ class PmMaintenanceWebController extends Controller
         PropertyAccountingPostingService::postMaintenanceExpense($job, $request->user());
         if ($data['status'] === 'done') {
             app(PropertyHrWorkflowService::class)->logMaintenanceClosed($job, $request->user());
+            app(\App\Services\Property\MaintenanceTenantRecoveryService::class)->issueForCompletedJob($job, $request->user());
         }
 
         return back()->with('success', $decision['notice'] ?? 'Job saved.');
@@ -595,7 +726,13 @@ class PmMaintenanceWebController extends Controller
             'quote_amount' => ['nullable', 'numeric', 'min:0'],
             'status' => ['required', 'in:quoted,approved,in_progress,done,cancelled'],
             'notes' => ['nullable', 'string', 'max:2000'],
+            'recoverable' => ['nullable', 'boolean'],
         ]);
+        $data['recoverable'] = $request->boolean('recoverable');
+        $this->assertRecoverableRequestHasTenant((int) $data['pm_maintenance_request_id'], $data['recoverable']);
+        if ($job->tenant_charge_invoice_id && $data['status'] !== 'done') {
+            throw \Illuminate\Validation\ValidationException::withMessages(['status' => 'This job has an issued tenant recovery invoice. Issue a credit note before changing its completion status.']);
+        }
 
         $decision = app(PropertyHrWorkflowService::class)->decideMaintenanceApproval(
             $job,
@@ -614,6 +751,7 @@ class PmMaintenanceWebController extends Controller
 
         if ($status === 'done') {
             PropertyAccountingPostingService::postMaintenanceExpense($job, $request->user());
+            app(\App\Services\Property\MaintenanceTenantRecoveryService::class)->issueForCompletedJob($job, $request->user());
             if ($oldStatus !== 'done') {
                 app(PropertyHrWorkflowService::class)->logMaintenanceClosed($job, $request->user());
             }
@@ -643,6 +781,7 @@ class PmMaintenanceWebController extends Controller
 
     public function destroyJob(PmMaintenanceJob $job): RedirectResponse
     {
+        abort_if($job->tenant_charge_invoice_id, 422, 'This job has an issued tenant recovery invoice and cannot be deleted.');
         $job->delete();
 
         return back()->with('success', 'Job deleted.');
@@ -653,6 +792,9 @@ class PmMaintenanceWebController extends Controller
         $data = $request->validate([
             'status' => ['required', 'in:quoted,approved,in_progress,done,cancelled'],
         ]);
+        if ($job->tenant_charge_invoice_id && $data['status'] !== 'done') {
+            throw \Illuminate\Validation\ValidationException::withMessages(['status' => 'This job has an issued tenant recovery invoice. Issue a credit note before changing its completion status.']);
+        }
 
         $decision = app(PropertyHrWorkflowService::class)->decideMaintenanceApproval(
             $job,
@@ -670,6 +812,7 @@ class PmMaintenanceWebController extends Controller
 
         if ($status === 'done') {
             PropertyAccountingPostingService::postMaintenanceExpense($job, $request->user());
+            app(\App\Services\Property\MaintenanceTenantRecoveryService::class)->issueForCompletedJob($job, $request->user());
             if ($oldStatus !== 'done') {
                 app(PropertyHrWorkflowService::class)->logMaintenanceClosed($job, $request->user());
             }
@@ -777,9 +920,23 @@ class PmMaintenanceWebController extends Controller
         ]);
     }
 
+    private function assertRecoverableRequestHasTenant(int $requestId, bool $recoverable): void
+    {
+        if (! $recoverable) {
+            return;
+        }
+
+        $request = PmMaintenanceRequest::query()->with(['pmTenant', 'unit'])->findOrFail($requestId);
+        if (! $request->pm_tenant_id || ! $request->unit) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'recoverable' => 'Select a maintenance request linked to both a tenant and a unit before enabling tenant recovery.',
+            ]);
+        }
+    }
+
     private function requestsQuery(array $filters): Builder
     {
-        $with = ['unit.property', 'reportedBy'];
+        $with = ['unit.property', 'reportedBy', 'jobs.vendor'];
         if (\Illuminate\Support\Facades\Schema::hasColumn('pm_maintenance_requests', 'property_id')) {
             $with[] = 'property';
         }

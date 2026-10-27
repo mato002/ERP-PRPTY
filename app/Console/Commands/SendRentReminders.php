@@ -99,7 +99,7 @@ class SendRentReminders extends Command
             $tenantId = (int) ($inv->pm_tenant_id ?? 0);
             $invoiceNo = (string) $inv->invoice_no;
 
-            $messageContext = $eligibility->buildRentReminderContext($inv, $stage, $agentContacts);
+            $messageContext = $eligibility->buildRentReminderContext($inv, $stage, $agentContacts, $todayCarbon);
 
             $staffSubject = $stageService->staffSubjectLine([
                 'internal_stage' => $internalStage,

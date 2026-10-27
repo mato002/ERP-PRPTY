@@ -12,6 +12,8 @@
             && old('return_to') === 'tenant_show',
         'showHubMaintenanceForm' => $errors->hasAny(['property_id','property_unit_id','category','urgency','description'])
             && old('return_to') === 'tenant_show',
+        'showCollectionContactForm' => $errors->hasAny(['contact_method','outcome','contacted_at','promised_payment_date','notes'])
+            && old('return_to') === 'tenant_show',
         'showHubDepositRefundForm' => $errors->hasAny(['refunded_at','amount','bank_name','bank_branch','bank_account_name','bank_account_number'])
             && old('refund_form') === 'deposit',
         'showHubCreditApplyForm' => $errors->hasAny(['pm_invoice_id','amount','notes'])
@@ -59,6 +61,57 @@
                 'return_tab' => 'leases',
             ], false),
         ])
+        <x-property.modal
+            show="showCollectionContactForm"
+            close="showCollectionContactForm = false"
+            name="tenant-collection-contact"
+            title="Log collection contact"
+            max-width="xl"
+        >
+            <form method="post" action="{{ route('property.tenants.collection_contacts.store', $tenant, false) }}" class="space-y-4" x-data="{ outcome: @js(old('outcome', 'reached')) }">
+                @csrf
+                <input type="hidden" name="return_to" value="tenant_show" />
+                <div class="grid gap-3 sm:grid-cols-2">
+                    <div>
+                        <label class="block text-xs font-semibold uppercase text-slate-500">Contact method</label>
+                        <select name="contact_method" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                            @foreach (['call' => 'Phone call', 'sms' => 'SMS', 'email' => 'Email', 'in_person' => 'In person'] as $value => $label)
+                                <option value="{{ $value }}" @selected(old('contact_method', 'call') === $value)>{{ $label }}</option>
+                            @endforeach
+                        </select>
+                        @error('contact_method')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold uppercase text-slate-500">Outcome</label>
+                        <select name="outcome" x-model="outcome" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                            @foreach (['reached' => 'Reached tenant', 'no_answer' => 'No answer', 'promise_to_pay' => 'Promise to pay', 'callback_requested' => 'Callback requested', 'dispute' => 'Disputes balance', 'refused' => 'Refused to pay', 'other' => 'Other'] as $value => $label)
+                                <option value="{{ $value }}" @selected(old('outcome', 'reached') === $value)>{{ $label }}</option>
+                            @endforeach
+                        </select>
+                        @error('outcome')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold uppercase text-slate-500">Contacted at</label>
+                        <input type="datetime-local" name="contacted_at" required value="{{ old('contacted_at', now()->format('Y-m-d\\TH:i')) }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                        @error('contacted_at')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
+                    </div>
+                    <div x-show="outcome === 'promise_to_pay'" x-cloak>
+                        <label class="block text-xs font-semibold uppercase text-slate-500">Promised payment date</label>
+                        <input type="date" name="promised_payment_date" :required="outcome === 'promise_to_pay'" value="{{ old('promised_payment_date') }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                        @error('promised_payment_date')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase text-slate-500">Notes</label>
+                    <textarea name="notes" rows="4" required maxlength="3000" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="Discussion, amount promised, callback details…">{{ old('notes') }}</textarea>
+                    @error('notes')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
+                </div>
+                <div class="flex justify-end gap-2">
+                    <button type="button" @click="showCollectionContactForm = false" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700">Cancel</button>
+                    <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">Save contact log</button>
+                </div>
+            </form>
+        </x-property.modal>
     </x-slot>
 
     @include('property.agent.tenants.partials.hub')

@@ -68,6 +68,16 @@ class PropertyCommunicationTemplateService
         if ($template && trim((string) $template->body) !== '') {
             $rendered = $this->renderTemplateBody((string) $template->body, $this->templateVariables($context));
             if (! $this->isLegacyRentSmsTemplate($rendered)) {
+                $accountBalance = (string) ($context['account_balance'] ?? $context['balance'] ?? '0.00');
+                if (! str_contains(strtolower($rendered), 'account balance') && ! str_contains($rendered, $accountBalance)) {
+                    $rendered = rtrim($rendered)."\n\nConsolidated account balance: KES "
+                        .$accountBalance;
+                }
+                $paymentPrompt = trim((string) ($context['payment_prompt'] ?? ''));
+                if ($paymentPrompt !== '' && ! str_contains(strtolower($rendered), 'paybill')) {
+                    $rendered = rtrim($rendered)."\n\n".$paymentPrompt;
+                }
+
                 return $rendered;
             }
         }
@@ -207,6 +217,12 @@ class PropertyCommunicationTemplateService
             'property_unit' => (string) ($context['unit_name'] ?? ''),
             'balance' => (string) ($context['balance'] ?? ''),
             'balance_due' => (string) ($context['balance_due'] ?? $context['balance'] ?? ''),
+            'account_balance' => (string) ($context['account_balance'] ?? $context['balance_due'] ?? $context['balance'] ?? ''),
+            'invoice_balance' => (string) ($context['invoice_balance'] ?? $context['balance'] ?? ''),
+            'account_invoice_count' => (string) ($context['account_invoice_count'] ?? ''),
+            'tenant_account_number' => (string) ($context['tenant_account_number'] ?? ''),
+            'mpesa_paybill' => (string) ($context['mpesa_paybill'] ?? ''),
+            'payment_prompt' => (string) ($context['payment_prompt'] ?? ''),
             'invoice_amount' => (string) ($context['invoice_amount'] ?? ''),
             'amount_paid' => (string) ($context['amount_paid'] ?? ''),
             'amount' => (string) ($context['amount'] ?? $context['balance'] ?? ''),
@@ -234,8 +250,8 @@ class PropertyCommunicationTemplateService
     public function defaultTemplateDefinitions(): array
     {
         $sampleStage = $this->stages->stageDefinition('D+7') ?? [];
-        $smsVars = '{system_name}, {tenant}, {status_message}, {invoice_no}, {invoice_number}, {unit_name}, {balance}, {agent_phone}, {contact_phone}';
-        $smsBody = "{system_name}\n\nDear {tenant},\n\n{status_message}\n\nInvoice: {invoice_no}\nUnit: {unit_name}\nBalance: KES {balance}\n\nFor assistance, call {agent_phone}.";
+        $smsVars = '{system_name}, {tenant}, {status_message}, {invoice_no}, {invoice_number}, {unit_name}, {balance}, {account_balance}, {invoice_balance}, {tenant_account_number}, {mpesa_paybill}, {payment_prompt}, {agent_phone}, {contact_phone}';
+        $smsBody = "{system_name}\n\nDear {tenant},\n\n{status_message}\n\nInvoice: {invoice_no}\nUnit: {unit_name}\nConsolidated account balance: KES {account_balance}\n{payment_prompt}\n\nFor assistance, call {agent_phone}.";
 
         return [
             [
@@ -251,8 +267,8 @@ class PropertyCommunicationTemplateService
                 'channel' => 'email',
                 'category' => 'rent_reminder',
                 'subject' => (string) ($sampleStage['email_subject'] ?? 'Rent reminder'),
-                'body' => "{system_name}\n\nDear {tenant},\n\n{status_message}\n\nInvoice: {invoice_no}\nUnit: {unit_name}\nBalance due: KES {balance}\nDue date: {due_date}\n\n{agent_contact}\n\nIf you have already paid, please ignore this message.",
-                'supported_variables' => ['system_name', 'tenant', 'status_message', 'invoice_no', 'unit_name', 'balance', 'due_date', 'agent_contact', 'agent_name', 'agent_phone', 'agent_email'],
+                'body' => "{system_name}\n\nDear {tenant},\n\n{status_message}\n\nInvoice: {invoice_no}\nUnit: {unit_name}\nConsolidated account balance: KES {account_balance}\n{payment_prompt}\nDue date: {due_date}\n\n{agent_contact}\n\nIf you have already paid, please ignore this message.",
+                'supported_variables' => ['system_name', 'tenant', 'status_message', 'invoice_no', 'unit_name', 'balance', 'account_balance', 'invoice_balance', 'tenant_account_number', 'mpesa_paybill', 'payment_prompt', 'due_date', 'agent_contact', 'agent_name', 'agent_phone', 'agent_email'],
             ],
             [
                 'name' => 'Utility reminder — SMS',
@@ -330,7 +346,11 @@ class PropertyCommunicationTemplateService
             '',
             'Invoice: '.(string) ($context['invoice_no'] ?? $context['invoice_number'] ?? ''),
             'Unit: '.(string) ($context['unit_name'] ?? ''),
-            'Balance: KES '.(string) ($context['balance'] ?? '0.00'),
+            'Consolidated account balance: KES '.(string) ($context['account_balance'] ?? $context['balance'] ?? '0.00'),
+            ...((string) ($context['invoice_balance'] ?? '') !== '' && (string) ($context['invoice_balance'] ?? '') !== (string) ($context['account_balance'] ?? $context['balance'] ?? '')
+                ? ['This invoice: KES '.(string) $context['invoice_balance']]
+                : []),
+            ...((string) ($context['payment_prompt'] ?? '') !== '' ? [(string) $context['payment_prompt']] : []),
             '',
             $this->agentContacts->formatSmsPhoneLine($agent),
         ];
@@ -357,11 +377,18 @@ class PropertyCommunicationTemplateService
             '',
             'Invoice: '.(string) ($context['invoice_no'] ?? $context['invoice_number'] ?? ''),
             'Unit: '.(string) ($context['unit_name'] ?? ''),
-            'Balance due: KES '.(string) ($context['balance'] ?? '0.00'),
+            'Consolidated account balance: KES '.(string) ($context['account_balance'] ?? $context['balance'] ?? '0.00'),
+            ...((string) ($context['invoice_balance'] ?? '') !== '' && (string) ($context['invoice_balance'] ?? '') !== (string) ($context['account_balance'] ?? $context['balance'] ?? '')
+                ? ['This invoice: KES '.(string) $context['invoice_balance']]
+                : []),
         ];
 
         if (! empty($context['due_date'])) {
             $bodyLines[] = 'Due date: '.(string) $context['due_date'];
+        }
+
+        if ((string) ($context['payment_prompt'] ?? '') !== '') {
+            $bodyLines[] = (string) $context['payment_prompt'];
         }
 
         $bodyLines[] = '';

@@ -234,6 +234,10 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::post('/tenants', [PmTenantDirectoryController::class, 'store'])->middleware('property.permission:tenants.manage')->name('tenants.store');
     Route::post('/tenants/create-json', [PmTenantDirectoryController::class, 'storeJson'])->middleware('property.permission:tenants.manage')->name('tenants.store_json');
     Route::get('/tenants/{tenant}', [PmTenantDirectoryController::class, 'show'])->whereNumber('tenant')->name('tenants.show');
+    Route::post('/tenants/{tenant}/collection-contacts', [PmTenantDirectoryController::class, 'storeCollectionContact'])
+        ->whereNumber('tenant')
+        ->middleware('property.permission:communications.manage')
+        ->name('tenants.collection_contacts.store');
     Route::get('/tenants/{tenant}/statement', [PmTenantDirectoryController::class, 'statement'])->whereNumber('tenant')->name('tenants.statement');
     Route::post('/tenants/{tenant}/repair-allocations', [PmTenantDirectoryController::class, 'repairAllocations'])
         ->whereNumber('tenant')
@@ -443,6 +447,9 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::put('/maintenance/requests/{requestItem}', [PmMaintenanceWebController::class, 'updateRequest'])->middleware('property.permission:maintenance.manage')->name('maintenance.requests.update');
     Route::delete('/maintenance/requests/{requestItem}', [PmMaintenanceWebController::class, 'destroyRequest'])->middleware('property.permission:maintenance.manage')->name('maintenance.requests.destroy');
     Route::post('/maintenance/requests/{requestItem}/status', [PmMaintenanceWebController::class, 'updateRequestStatus'])->middleware('property.permission:maintenance.manage')->name('maintenance.requests.status');
+    Route::post('/maintenance/requests/{requestItem}/assignee', [PmMaintenanceWebController::class, 'assignRequest'])->middleware('property.permission:maintenance.manage')->name('maintenance.requests.assignee');
+    Route::post('/maintenance/requests/{requestItem}/create-job', [PmMaintenanceWebController::class, 'createJobFromRequest'])->middleware('property.permission:maintenance.manage')->name('maintenance.requests.create_job');
+    Route::post('/maintenance/requests/{requestItem}/urgency', [PmMaintenanceWebController::class, 'updateRequestUrgency'])->middleware('property.permission:maintenance.manage')->name('maintenance.requests.urgency');
     Route::get('/maintenance/jobs', [PmMaintenanceWebController::class, 'jobs'])->name('maintenance.jobs');
     Route::get('/maintenance/jobs/export', [PmMaintenanceWebController::class, 'jobsExport'])->name('maintenance.jobs.export');
     Route::post('/maintenance/jobs', [PmMaintenanceWebController::class, 'storeJob'])->middleware('property.permission:maintenance.manage')->name('maintenance.jobs.store');

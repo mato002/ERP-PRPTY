@@ -57,6 +57,14 @@
             </div>
 
             <div>
+                <label class="inline-flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
+                    <input type="checkbox" name="recoverable" value="1" @checked(old('recoverable', $job->recoverable)) class="rounded border-slate-300" />
+                    Bill this maintenance cost to the tenant when the job is completed
+                </label>
+                @error('recoverable')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+            </div>
+
+            <div>
                 <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Notes</label>
                 <textarea name="notes" rows="3" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">{{ old('notes', $job->notes) }}</textarea>
             </div>

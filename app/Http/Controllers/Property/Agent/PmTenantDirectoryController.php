@@ -1430,6 +1430,11 @@ class PmTenantDirectoryController extends Controller
             ->orderByDesc('created_at')
             ->limit(25)
             ->get();
+        $recentCollectionContacts = $tenant->collectionContacts()
+            ->with('createdBy:id,name')
+            ->orderByDesc('contacted_at')
+            ->limit(20)
+            ->get();
 
         $utilityReadings = $this->tenantUtilityReadings($tenant, $unitIds);
 
@@ -1448,6 +1453,13 @@ class PmTenantDirectoryController extends Controller
             ['label' => 'Edit tenant', 'route' => 'property.tenants.edit', 'params' => ['tenant' => $tenant->id], 'icon' => 'fa-pen-to-square', 'tone' => 'muted'],
             ['label' => 'Full statement', 'route' => 'property.tenants.statement', 'params' => ['tenant' => $tenant->id], 'icon' => 'fa-file-lines'],
         ];
+        if ($request->user()?->hasPmPermission('communications.manage')) {
+            array_splice($quickActions, 6, 0, [[
+                'label' => 'Log collection call',
+                'modal' => 'showCollectionContactForm',
+                'icon' => 'fa-phone-volume',
+            ]]);
+        }
 
         return property_view('property.agent.tenants.show', [
             'tenant' => $tenant,
@@ -1474,6 +1486,7 @@ class PmTenantDirectoryController extends Controller
             'recentPayments' => $recentPayments,
             'recentRegisterReceipts' => $recentRegisterReceipts,
             'recentNotices' => $recentNotices,
+            'recentCollectionContacts' => $recentCollectionContacts,
             'utilityReadings' => $utilityReadings,
             'standingExtras' => $standingExtras,
             'utilityCharges' => $utilityCharges,
@@ -1483,6 +1496,32 @@ class PmTenantDirectoryController extends Controller
             'alerts' => $alerts,
             'quickActions' => $quickActions,
         ]);
+    }
+
+    public function storeCollectionContact(Request $request, PmTenant $tenant): RedirectResponse
+    {
+        $data = $request->validate([
+            'contact_method' => ['required', Rule::in(['call', 'sms', 'email', 'in_person'])],
+            'outcome' => ['required', Rule::in(['reached', 'no_answer', 'promise_to_pay', 'callback_requested', 'dispute', 'refused', 'other'])],
+            'contacted_at' => ['required', 'date'],
+            'promised_payment_date' => ['nullable', 'date'],
+            'notes' => ['required', 'string', 'max:3000'],
+        ]);
+
+        if ($data['outcome'] === 'promise_to_pay' && empty($data['promised_payment_date'])) {
+            throw ValidationException::withMessages([
+                'promised_payment_date' => 'Enter the promised payment date for a promise to pay.',
+            ]);
+        }
+
+        $tenant->collectionContacts()->create([
+            ...$data,
+            'created_by_user_id' => $request->user()?->id,
+        ]);
+
+        return redirect()
+            ->route('property.tenants.show', ['tenant' => $tenant->id, 'tab' => 'overview'])
+            ->with('success', 'Collection contact logged.');
     }
 
     public function statement(Request $request, PmTenant $tenant): View|\Symfony\Component\HttpFoundation\StreamedResponse|\Illuminate\Http\Response

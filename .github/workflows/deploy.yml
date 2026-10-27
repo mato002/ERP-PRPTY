@@ -63,6 +63,19 @@ jobs:
             **/mobile/**
             **/tmp/**
             **/output/**
+            **/*.zip
+            **/*.7z
+            **/*.rar
+            **/*.tar
+            **/*.tar.gz
+            **/*.tgz
+            **/*.bz2
+            **/*.xz
+            **/*.sql
+            **/*.sql.gz
+            **/*.bak
+            **/*.backup
+            **/*.dump
             **/.env
             **/.env.*
             **/auth.json

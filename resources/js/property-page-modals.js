@@ -35,7 +35,11 @@ function handlePropertyPageModalOpen(event) {
         return;
     }
 
-    const host = button.closest('[data-property-page-modals]');
+    // Property row action menus are portaled to <body> to escape table overflow,
+    // so their buttons no longer have the page modal host as an ancestor.
+    const host = button.closest('[data-property-page-modals]')
+        || document.querySelector('#property-main [data-property-page-modals]')
+        || document.querySelector('[data-property-page-modals]');
     if (!(host instanceof HTMLElement)) {
         return;
     }
@@ -46,6 +50,24 @@ function handlePropertyPageModalOpen(event) {
     }
 
     openPropertyPageModal(host, key);
+
+    if (key === 'showAssignStaff' && window.Alpine?.$data) {
+        try {
+            const data = window.Alpine.$data(host);
+            const staff = JSON.parse(button.dataset.staffOptions || '[]');
+            data.assignStaffAction = button.dataset.assignUrl || '';
+            data.assignStaffLabel = button.dataset.assignLabel || '';
+            data.assignableStaff = Array.isArray(staff) ? staff : [];
+            data.assignedStaffId = button.dataset.assignedUserId || '';
+            if (!data.assignableStaff.some((person) => String(person.id) === String(data.assignedStaffId))) {
+                data.assignedStaffId = '';
+            }
+        } catch {
+            // Keep the modal usable with its empty state if row data is malformed.
+        }
+        // The modal has a higher interaction priority than the row action menu.
+        window.closeAllPropertyDropdowns?.();
+    }
 }
 
 /** Capture-phase opener — registered before property-modal-manager backdrop guard. */

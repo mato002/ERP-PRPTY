@@ -58,6 +58,10 @@
                     <input name="vendor_invoice_no" value="{{ old('vendor_invoice_no') }}" maxlength="191" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
                     @error('vendor_invoice_no')<span class="mt-1 block text-red-600">{{ $message }}</span>@enderror
                 </label>
+                <label class="text-xs font-medium text-slate-600">Maintenance job (optional)
+                    <select name="pm_maintenance_job_id" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"><option value="">Not linked to a maintenance job</option>@foreach ($maintenanceJobs as $job)<option value="{{ $job->id }}" @selected((string) old('pm_maintenance_job_id') === (string) $job->id)>#{{ $job->id }} · {{ $job->vendor?->name }} · {{ $job->request?->locationLabel() }}</option>@endforeach</select>
+                    @error('pm_maintenance_job_id')<span class="mt-1 block text-red-600">{{ $message }}</span>@enderror
+                </label>
                 <label class="text-xs font-medium text-slate-600">Attachment (optional, max 10 MB)
                     <input type="file" name="attachment" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
                     @error('attachment')<span class="mt-1 block text-red-600">{{ $message }}</span>@enderror
