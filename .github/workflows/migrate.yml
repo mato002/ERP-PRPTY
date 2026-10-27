@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: none
 
 concurrency:
   group: namecheap-deploy-refs/heads/main
@@ -15,9 +15,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - name: Check out source
-        uses: actions/checkout@v4
-
       - name: Check required secrets
         env:
           DEPLOY_MIGRATION_TOKEN: ${{ secrets.DEPLOY_MIGRATION_TOKEN }}
@@ -26,37 +23,6 @@ jobs:
           set -eu
           test -n "$DEPLOY_MIGRATION_TOKEN" || { echo "::error::Add DEPLOY_MIGRATION_TOKEN to repository Actions secrets."; exit 1; }
           test -n "$DEPLOY_SITE_URL" || { echo "::error::Add DEPLOY_SITE_URL to repository Actions secrets (for example https://property.updrivehub.com)."; exit 1; }
-
-      - name: Upload migration files over FTPS
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.6
-        with:
-          server: ${{ secrets.FTP_SERVER }}
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          protocol: ftps
-          port: 21
-          local-dir: ./database/migrations/
-          server-dir: ./database/migrations/
-          state-name: .ftp-deploy-migrations-state.json
-          dangerous-clean-slate: false
-
-      - name: Stage protected migration runner
-        run: |
-          mkdir -p .migration-runner-upload
-          cp .github/deploy-migrations.php .migration-runner-upload/deploy.php
-
-      - name: Upload protected migration runner to public directory
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.6
-        with:
-          server: ${{ secrets.FTP_SERVER }}
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          protocol: ftps
-          port: 21
-          local-dir: ./.migration-runner-upload/
-          server-dir: ./public/migration-runner/
-          state-name: .ftp-deploy-migration-runner-state.json
-          dangerous-clean-slate: false
 
       - name: Trigger one authenticated migration run
         env:

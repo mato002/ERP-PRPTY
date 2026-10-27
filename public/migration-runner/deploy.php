@@ -10,7 +10,7 @@ if (strtoupper($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
     exit("POST required.\n");
 }
 
-$root = dirname(__DIR__);
+$root = dirname(__DIR__, 2);
 $envFile = $root.'/.env';
 $expected = '';
 foreach (is_readable($envFile) ? (file($envFile, FILE_IGNORE_NEW_LINES) ?: []) : [] as $line) {
