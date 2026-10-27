@@ -54,6 +54,19 @@ jobs:
           restore-keys: |
             ftp-deploy-state-${{ github.ref_name }}-
 
+      - name: Seed FTP sync state from the last successful deployment
+        if: ${{ hashFiles('.ftp-deploy-sync-state.json') != '' }}
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          set -eu
+          curl --fail-with-body --silent --show-error --ftp-ssl-reqd --ftp-pasv \
+            --user "$FTP_USERNAME:$FTP_PASSWORD" \
+            --upload-file .ftp-deploy-sync-state.json \
+            "ftp://$FTP_SERVER/.ftp-deploy-sync-state.json"
+
       - name: Upload Laravel application over FTP
         uses: SamKirkland/FTP-Deploy-Action@v4.3.6
         with:
@@ -70,13 +83,21 @@ jobs:
             **/.git*/**
             **/.github/**
             **/node_modules/**
-            **/storage/**
-            **/tests/**
-            **/android/**
-            **/mobile/**
             **/tmp/**
             **/output/**
+            **/docs/**
+            **/deploy/**
+            **/tools/**
+            **/scripts/**
+            **/storage/**
+            **/android/**
+            **/mobile/**
+            **/tests/**
+            **/*.pdf
+            **/*.xls
+            **/*.xlsx
             **/*.zip
+            **/*.phar
             **/*.7z
             **/*.rar
             **/*.tar
