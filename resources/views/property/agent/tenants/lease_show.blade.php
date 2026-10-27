@@ -32,6 +32,7 @@
 >
     <x-slot name="actions">
         @include('property.agent.partials.hub_quick_actions', ['actions' => $quickActions ?? []])
+        <a href="{{ route('property.leases.rent_terms', $lease, false) }}" data-turbo-frame="property-main" class="inline-flex items-center rounded-lg border border-indigo-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-indigo-700">Rent terms & parties</a>
         @if ($isTerminated)
             <form method="post" action="{{ route('property.leases.restore', $lease, false) }}" class="inline" data-swal-confirm="Restore this lease to active?">
                 @csrf

@@ -9,6 +9,10 @@ use App\Models\LeaseDepositLine;
 use App\Models\PmFinanceAuditLog;
 use App\Models\PmInvoice;
 use App\Models\PmLease;
+use App\Models\PmLeaseAmendment;
+use App\Models\PmLeaseRentTerm;
+use App\Models\PmTenantMoveoutCase;
+use App\Models\PmLeaseDepositDeduction;
 use App\Models\PmActivityLog;
 use App\Models\PmPayment;
 use App\Models\PmTenant;
@@ -2075,6 +2079,222 @@ SQL;
             'rentHistory' => $rentHistory,
             'quickActions' => $quickActions,
         ]);
+    }
+
+    public function rentTerms(PmLease $lease): View
+    {
+        $lease->load(['pmTenant:id,name', 'units:id,label,property_id', 'units.property:id,name', 'rentTerms', 'amendments', 'parties.tenant:id,name,phone', 'moveoutCases', 'depositDeductions.depositLine', 'depositLines']);
+        $tenants = PmTenant::query()->orderBy('name')->get(['id', 'name', 'phone']);
+        return view('property.agent.tenants.lease_rent_terms', compact('lease', 'tenants'));
+    }
+
+    public function storeRentTerm(Request $request, PmLease $lease): RedirectResponse
+    {
+        $data = $request->validate([
+            'effective_from' => ['required', 'date'],
+            'effective_to' => ['nullable', 'date', 'after_or_equal:effective_from'],
+            'monthly_rent' => ['required', 'numeric', 'min:0'],
+            'discount_amount' => ['nullable', 'numeric', 'min:0'],
+            'discount_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'escalation_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'escalation_interval_months' => ['nullable', 'integer', 'min:1', 'max:120'],
+            'label' => ['nullable', 'string', 'max:120'],
+            'reason' => ['required', 'string', 'max:2000'],
+        ]);
+        $date = \Illuminate\Support\Carbon::parse($data['effective_from'])->toDateString();
+        abort_if(PmLeaseRentTerm::query()->where('pm_lease_id', $lease->id)->whereDate('effective_from', $date)->exists(), 422, 'A rent term already starts on this date.');
+
+        $term = DB::transaction(function () use ($lease, $data): PmLeaseRentTerm {
+            $term = $lease->rentTerms()->create([
+                'effective_from' => $data['effective_from'],
+                'effective_to' => $data['effective_to'] ?? null,
+                'monthly_rent' => round((float) $data['monthly_rent'], 2),
+                'discount_amount' => round((float) ($data['discount_amount'] ?? 0), 2),
+                'discount_percent' => round((float) ($data['discount_percent'] ?? 0), 3),
+                'escalation_percent' => $data['escalation_percent'] ?? null,
+                'escalation_interval_months' => $data['escalation_interval_months'] ?? null,
+                'label' => $data['label'] ?? null,
+                'notes' => $data['reason'],
+                'created_by' => auth()->id(),
+            ]);
+            PmLeaseAmendment::query()->create([
+                'pm_lease_id' => $lease->id,
+                'rent_term_id' => $term->id,
+                'effective_date' => $term->effective_from,
+                'amendment_type' => (float) $term->discount_amount > 0 || (float) $term->discount_percent > 0 ? 'concession' : 'rent_revision',
+                'before_data' => ['monthly_rent' => (float) $lease->monthly_rent],
+                'after_data' => $term->only(['monthly_rent', 'discount_amount', 'discount_percent', 'effective_from', 'effective_to']),
+                'reason' => $data['reason'],
+                'created_by' => auth()->id(),
+            ]);
+            // A permanent base-rent increase creates a deposit top-up request
+            // for percentage-of-rent deposit definitions, without rewriting the
+            // original deposit line or its payment history.
+            if (! $term->effective_to && (float) $term->discount_amount === 0.0 && (float) $term->discount_percent === 0.0
+                && (float) $term->monthly_rent > (float) $lease->monthly_rent && Schema::hasTable('lease_deposit_lines')) {
+                $lease->loadMissing(['units.property', 'depositLines.definition']);
+                $propertyId = (int) ($lease->units->first()?->property_id ?? 0);
+                $definitions = $propertyId > 0 ? DepositDefinition::query()->where('property_id', $propertyId)->where('is_active', true)->where('amount_mode', DepositDefinition::MODE_PERCENT_RENT)->get() : collect();
+                foreach ($definitions as $definition) {
+                    $required = round((float) $term->monthly_rent * (float) $definition->amount_value / 100, 2);
+                    $existing = (float) $lease->depositLines->where('deposit_definition_id', $definition->id)->sum('expected_amount');
+                    $topUp = round(max(0.0, $required - $existing), 2);
+                    if ($topUp <= 0.009) continue;
+                    $lease->depositLines()->create([
+                        'deposit_definition_id' => $definition->id,
+                        'deposit_key' => $definition->deposit_key,
+                        'label' => 'Rent increase top-up · '.$definition->label,
+                        'expected_amount' => $topUp,
+                        'paid_amount' => 0,
+                        'balance_amount' => $topUp,
+                        'is_refundable' => $definition->is_refundable,
+                        'refund_status' => 'not_refunded',
+                        'meta' => ['source' => 'rent_increase_top_up', 'effective_from' => $term->effective_from->toDateString(), 'required_total' => $required],
+                    ]);
+                }
+            }
+            return $term;
+        });
+
+        return redirect()->route('property.leases.rent_terms', $lease)->with('success', 'Rent term saved. Issued invoices remain unchanged; use the rent supplement or credit note workflow to adjust billed periods. Percentage-based deposit top-ups are added as outstanding deposit requests.');
+    }
+
+    public function storeLeaseParty(Request $request, PmLease $lease): RedirectResponse
+    {
+        $data = $request->validate([
+            'pm_tenant_id' => ['required', 'exists:pm_tenants,id'],
+            'role' => ['required', 'in:tenant,roommate,corporate,guarantor'],
+            'payment_share_percent' => ['required', 'numeric', 'min:0', 'max:100'],
+            'is_primary_payer' => ['nullable', 'boolean'],
+            'effective_from' => ['nullable', 'date'],
+            'effective_to' => ['nullable', 'date', 'after_or_equal:effective_from'],
+        ]);
+        DB::transaction(function () use ($lease, $data): void {
+            if (! $lease->parties()->exists()) {
+                $lease->parties()->create([
+                    'pm_tenant_id' => $lease->pm_tenant_id,
+                    'role' => 'tenant',
+                    'payment_share_percent' => 100,
+                    'is_primary_payer' => true,
+                    'effective_from' => $lease->start_date?->toDateString(),
+                ]);
+            }
+            $primary = (bool) ($data['is_primary_payer'] ?? false);
+            if ($primary) {
+                $lease->parties()->update(['is_primary_payer' => false]);
+            }
+            $party = $lease->parties()->updateOrCreate(
+                ['pm_tenant_id' => $data['pm_tenant_id']],
+                [
+                    'role' => $data['role'],
+                    'payment_share_percent' => $data['payment_share_percent'],
+                    'is_primary_payer' => $primary,
+                    'effective_from' => $data['effective_from'] ?? null,
+                    'effective_to' => $data['effective_to'] ?? null,
+                ],
+            );
+            if ($primary) {
+                $lease->update(['pm_tenant_id' => $party->pm_tenant_id]);
+            }
+        });
+        return redirect()->route('property.leases.rent_terms', $lease)->with('success', 'Lease party saved. Payments from listed parties can now be applied to the lease invoices.');
+    }
+
+    public function storeMoveoutCase(Request $request, PmLease $lease): RedirectResponse
+    {
+        $data = $request->validate([
+            'notice_received_on' => ['nullable', 'date'],
+            'vacate_on' => ['required', 'date', 'after_or_equal:notice_received_on'],
+            'property_unit_id' => ['nullable', 'integer'],
+            'final_water_reading' => ['nullable', 'numeric', 'min:0'],
+            'final_electricity_reading' => ['nullable', 'numeric', 'min:0'],
+            'checkout_notes' => ['nullable', 'string', 'max:3000'],
+        ]);
+        $unitId = (int) ($data['property_unit_id'] ?? 0) ?: (int) $lease->units()->value('property_units.id');
+        if ($unitId && ! $lease->units()->where('property_units.id', $unitId)->exists()) {
+            throw ValidationException::withMessages(['property_unit_id' => 'The selected unit is not linked to this lease.']);
+        }
+        $case = DB::transaction(function () use ($request, $lease, $data, $unitId): PmTenantMoveoutCase {
+            $case = PmTenantMoveoutCase::query()->create([
+                'pm_lease_id' => $lease->id,
+                'pm_tenant_id' => $lease->pm_tenant_id,
+                'property_unit_id' => $unitId ?: null,
+                'notice_received_on' => $data['notice_received_on'] ?? null,
+                'vacate_on' => $data['vacate_on'],
+                'status' => 'open',
+                'checklist' => ['keys_returned' => false, 'inspection_complete' => false, 'utilities_finalized' => false, 'account_reconciled' => false],
+                'final_meter_readings' => array_filter([
+                    'water' => $data['final_water_reading'] ?? null,
+                    'electricity' => $data['final_electricity_reading'] ?? null,
+                    'notes' => $data['checkout_notes'] ?? null,
+                ], fn ($value) => $value !== null && $value !== ''),
+                'created_by' => $request->user()?->id,
+            ]);
+            if (! $lease->end_date || $lease->end_date->gt($case->vacate_on)) {
+                $lease->update(['end_date' => $case->vacate_on]);
+            }
+            return $case;
+        });
+        return redirect()->route('property.leases.rent_terms', $lease)->with('success', 'Move-out case opened. Rent billing is limited through the vacate date; complete checkout and deposit clearance separately.');
+    }
+
+    public function updateMoveoutChecklist(Request $request, PmLease $lease, PmTenantMoveoutCase $case): RedirectResponse
+    {
+        abort_unless((int) $case->pm_lease_id === (int) $lease->id, 404);
+        abort_if($case->status === 'completed', 422, 'This move-out case is already complete.');
+        $data = $request->validate([
+            'keys_returned' => ['nullable', 'boolean'],
+            'inspection_complete' => ['nullable', 'boolean'],
+            'utilities_finalized' => ['nullable', 'boolean'],
+            'account_reconciled' => ['nullable', 'boolean'],
+        ]);
+        $checklist = array_merge(
+            ['keys_returned' => false, 'inspection_complete' => false, 'utilities_finalized' => false, 'account_reconciled' => false],
+            (array) $case->checklist,
+            array_map(fn ($value) => (bool) $value, $data),
+        );
+        $complete = ! in_array(false, $checklist, true);
+        $case->update([
+            'checklist' => $checklist,
+            'status' => $complete ? 'completed' : 'checkout',
+            'completed_at' => $complete ? now() : null,
+        ]);
+        return redirect()->route('property.leases.rent_terms', $lease)->with('success', $complete ? 'Move-out checklist complete.' : 'Move-out checklist updated.');
+    }
+
+    public function storeDepositDeduction(Request $request, PmLease $lease): RedirectResponse
+    {
+        $data = $request->validate([
+            'lease_deposit_line_id' => ['required', 'integer'],
+            'amount' => ['required', 'numeric', 'min:0.01'],
+            'category' => ['required', 'in:rent_arrears,utilities,damage,cleaning,other'],
+            'description' => ['required', 'string', 'max:255'],
+            'incurred_on' => ['nullable', 'date'],
+        ]);
+        $line = LeaseDepositLine::query()->where('pm_lease_id', $lease->id)->whereKey($data['lease_deposit_line_id'])->firstOrFail();
+        $alreadyClaimed = (float) PmLeaseDepositDeduction::query()->where('lease_deposit_line_id', $line->id)->whereIn('status', ['draft', 'approved'])->sum('amount');
+        if ((float) $data['amount'] + $alreadyClaimed > (float) $line->paid_amount + 0.009) {
+            throw ValidationException::withMessages(['amount' => 'Deductions cannot exceed the paid amount for this deposit line.']);
+        }
+        PmLeaseDepositDeduction::query()->create([
+            'lease_deposit_line_id' => $line->id,
+            'pm_lease_id' => $lease->id,
+            'amount' => round((float) $data['amount'], 2),
+            'category' => $data['category'],
+            'description' => $data['description'],
+            'incurred_on' => $data['incurred_on'] ?? null,
+            'status' => 'draft',
+            'created_by' => $request->user()?->id,
+        ]);
+        return redirect()->route('property.leases.rent_terms', $lease)->with('success', 'Deposit deduction added as a draft for review.');
+    }
+
+    public function approveDepositDeduction(PmLease $lease, PmLeaseDepositDeduction $deduction): RedirectResponse
+    {
+        abort_unless((int) $deduction->pm_lease_id === (int) $lease->id, 404);
+        abort_unless($deduction->status === 'draft', 422, 'Only draft deductions can be approved.');
+        $deduction->update(['status' => 'approved']);
+        return redirect()->route('property.leases.rent_terms', $lease)->with('success', 'Deposit deduction approved.');
     }
 
     public function edit(Request $request, PmLease $lease): View

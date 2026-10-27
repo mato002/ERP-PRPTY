@@ -77,6 +77,9 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::post('/revenue/uninvoiced-leases/generate-supplements', [RevenueController::class, 'generateRentSupplements'])
         ->middleware('property.permission:invoices.manage')
         ->name('revenue.uninvoiced_leases.generate_supplements');
+    Route::post('/revenue/uninvoiced-leases/generate-credits', [RevenueController::class, 'generateRentCredits'])
+        ->middleware('property.permission:invoices.manage')
+        ->name('revenue.uninvoiced_leases.generate_credits');
     Route::get('/revenue/arrears', [RevenueController::class, 'arrears'])->name('revenue.arrears');
     Route::get('/revenue/arrears/tenant/{tenant}', [RevenueController::class, 'arrearsTenant'])
         ->whereNumber('tenant')
@@ -250,6 +253,13 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::post('/leases/bulk', [PmLeaseWebController::class, 'bulk'])->middleware('property.permission:leases.manage')->name('leases.bulk');
     Route::post('/leases/bulk', [PmLeaseWebController::class, 'bulk'])->middleware('property.permission:leases.manage')->name('leases.bulk');
     Route::get('/leases/{lease}', [PmLeaseWebController::class, 'show'])->name('leases.show');
+    Route::get('/leases/{lease}/rent-terms', [PmLeaseWebController::class, 'rentTerms'])->name('leases.rent_terms');
+    Route::post('/leases/{lease}/rent-terms', [PmLeaseWebController::class, 'storeRentTerm'])->middleware('property.permission:leases.manage')->name('leases.rent_terms.store');
+    Route::post('/leases/{lease}/parties', [PmLeaseWebController::class, 'storeLeaseParty'])->middleware('property.permission:leases.manage')->name('leases.parties.store');
+    Route::post('/leases/{lease}/moveout', [PmLeaseWebController::class, 'storeMoveoutCase'])->middleware('property.permission:tenants.manage')->name('leases.moveout.store');
+    Route::post('/leases/{lease}/moveout/{case}/checklist', [PmLeaseWebController::class, 'updateMoveoutChecklist'])->middleware('property.permission:tenants.manage')->name('leases.moveout.checklist');
+    Route::post('/leases/{lease}/deposit-deductions', [PmLeaseWebController::class, 'storeDepositDeduction'])->middleware('property.permission:tenants.manage')->name('leases.deposit_deductions.store');
+    Route::post('/leases/{lease}/deposit-deductions/{deduction}/approve', [PmLeaseWebController::class, 'approveDepositDeduction'])->middleware('property.permission:tenants.manage')->name('leases.deposit_deductions.approve');
     Route::get('/leases/{lease}/edit', [PmLeaseWebController::class, 'edit'])->name('leases.edit');
     Route::put('/leases/{lease}', [PmLeaseWebController::class, 'update'])->middleware('property.permission:leases.manage')->name('leases.update');
     Route::post('/leases/{lease}/terminate', [PmLeaseWebController::class, 'terminate'])->middleware('property.permission:leases.manage')->name('leases.terminate');

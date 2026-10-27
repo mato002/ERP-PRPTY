@@ -20,6 +20,8 @@ final class RentInvoiceGenerator
 
     public const REASON_UNDERBILLED = 'underbilled';
 
+    public const REASON_OVERBILLED = 'overbilled';
+
     public const REASON_NO_UNIT = 'no_unit';
 
     public const REASON_ZERO_RENT = 'zero_rent';
@@ -187,7 +189,11 @@ final class RentInvoiceGenerator
                 continue;
             }
 
-            $perUnitAmount = (float) $lease->monthly_rent;
+            $perUnitAmount = app(LeaseRentScheduleService::class)->amountForBillingMonth(
+                $lease,
+                $period['period_start'],
+                $period['period_end'],
+            );
             if ($units->count() > 1) {
                 $perUnitAmount = round($perUnitAmount / $units->count(), 2);
             }
@@ -210,6 +216,9 @@ final class RentInvoiceGenerator
                     $reason = self::REASON_ALREADY;
                 } elseif ($invoiced > self::AMOUNT_EPSILON) {
                     $reason = self::REASON_UNDERBILLED;
+                }
+                if ($invoiced > ($perUnitAmount + self::AMOUNT_EPSILON)) {
+                    $reason = self::REASON_OVERBILLED;
                 }
 
                 $rows[] = $this->rowFromLease(
@@ -293,6 +302,28 @@ final class RentInvoiceGenerator
             }
         }
 
+        return ['created' => $created, 'skipped' => $skipped, 'errors' => $errors];
+    }
+
+    /** Issue linked credit notes where billed rent exceeds effective terms. */
+    public function generateRentCredits(?string $ym = null, ?array $keys = null, ?User $actor = null): array
+    {
+        $period = $this->resolveBillingMonth($ym);
+        $rows = collect($this->reportRows($period['ym']))->filter(fn (array $r) => $r['reason'] === self::REASON_OVERBILLED);
+        if ($keys !== null) {
+            $keySet = array_fill_keys($keys, true);
+            $rows = $rows->filter(fn (array $r) => isset($keySet[$r['key']]));
+        }
+        $created = $skipped = 0;
+        $errors = [];
+        foreach ($rows as $row) {
+            try {
+                $issued = $this->createRentCreditForRow($row, $period, $actor);
+                $issued > 0 ? $created += $issued : $skipped++;
+            } catch (\Throwable $e) {
+                $errors[] = ($row['tenant_name'] ?? 'Tenant').': '.$e->getMessage();
+            }
+        }
         return ['created' => $created, 'skipped' => $skipped, 'errors' => $errors];
     }
 
@@ -508,6 +539,7 @@ final class RentInvoiceGenerator
 
         $billAmount = match ($reason) {
             self::REASON_UNDERBILLED => round(max(0.0, $expected - $invoiced), 2),
+            self::REASON_OVERBILLED => round(max(0.0, $invoiced - $expected), 2),
             self::REASON_MISSING => $expected,
             default => $expected,
         };
@@ -534,7 +566,70 @@ final class RentInvoiceGenerator
             'reason_label' => $this->reasonLabel($reason),
             'can_generate' => $reason === self::REASON_MISSING && $unitId !== null,
             'can_generate_supplement' => $reason === self::REASON_UNDERBILLED && $unitId !== null,
+            'can_generate_credit' => $reason === self::REASON_OVERBILLED && $unitId !== null,
         ];
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     * @param array<string, mixed> $period
+     */
+    private function createRentCreditForRow(array $row, array $period, ?User $actor): int
+    {
+        if (empty($row['unit_id']) || $row['reason'] !== self::REASON_OVERBILLED) {
+            return 0;
+        }
+        $lease = PmLease::query()->with('units.property')->find($row['lease_id']);
+        $unit = PropertyUnit::query()->with('property')->find($row['unit_id']);
+        if (! $lease || ! $unit || (int) $lease->pm_tenant_id !== (int) $row['tenant_id']) {
+            return 0;
+        }
+        $bounds = $this->issueDateMonthBounds($period['ym'].'-01');
+        $anchors = $this->rentChargeQueryForBillingMonth((int) $lease->id, (int) $unit->id, (string) $period['ym'], $bounds)
+            ->orderByDesc('id')->get();
+        $remaining = round((float) $row['bill_amount'], 2);
+        $issued = 0;
+        foreach ($anchors as $anchor) {
+            if ($remaining <= self::AMOUNT_EPSILON) break;
+            $credited = abs((float) PmInvoice::query()->where('invoice_kind', PmInvoice::KIND_CREDIT_NOTE)
+                ->where('original_invoice_id', $anchor->id)->where('status', '!=', PmInvoice::STATUS_CANCELLED)->sum('amount'));
+            $available = round(max(0.0, (float) $anchor->amount - $credited), 2);
+            $credit = round(min($remaining, $available), 2);
+            if ($credit <= self::AMOUNT_EPSILON) continue;
+            $note = DB::transaction(function () use ($anchor, $credit, $period, $actor): PmInvoice {
+                $amount = -abs($credit);
+                $note = PmInvoice::query()->create([
+                    'pm_lease_id' => $anchor->pm_lease_id,
+                    'property_unit_id' => $anchor->property_unit_id,
+                    'pm_tenant_id' => $anchor->pm_tenant_id,
+                    'agent_user_id' => $anchor->agent_user_id,
+                    'created_by_user_id' => $actor?->id,
+                    'invoice_no' => PmInvoice::nextInvoiceNumber(),
+                    'issue_date' => now()->toDateString(),
+                    'due_date' => now()->toDateString(),
+                    'amount' => $amount,
+                    'subtotal_amount' => $amount,
+                    'total_amount' => $amount,
+                    'amount_paid' => 0,
+                    'status' => PmInvoice::STATUS_SENT,
+                    'sent_at' => now(),
+                    'invoice_type' => PmInvoice::TYPE_RENT,
+                    'invoice_kind' => PmInvoice::KIND_CREDIT_NOTE,
+                    'original_invoice_id' => $anchor->id,
+                    'billing_period' => $period['ym'],
+                    'description' => 'Rent adjustment credit · '.$period['ym'].' · effective lease terms',
+                ]);
+                PmInvoiceEvent::record((int) $anchor->id, PmInvoiceEvent::EVENT_CREDIT_NOTE_ISSUED, $actor?->id,
+                    'Rent adjustment credit '.$note->invoice_no.' issued for KES '.number_format($credit, 2),
+                    ['credit_note_id' => (int) $note->id, 'billing_period' => $period['ym'], 'source' => 'lease_rent_schedule']);
+                PmInvoiceEvent::record((int) $note->id, PmInvoiceEvent::EVENT_ISSUED, $actor?->id, 'Rent adjustment credit issued from effective lease terms.');
+                return $note;
+            });
+            app(\App\Services\Property\PropertyReversalFinalizeService::class)->issueCreditMemo($note, $actor);
+            $remaining = round($remaining - $credit, 2);
+            $issued++;
+        }
+        return $issued;
     }
 
     public function reasonLabel(string $reason): string
@@ -543,6 +638,7 @@ final class RentInvoiceGenerator
             self::REASON_MISSING => 'Not invoiced',
             self::REASON_ALREADY => 'Already invoiced',
             self::REASON_UNDERBILLED => 'Rent increase due',
+            self::REASON_OVERBILLED => 'Rent credit due',
             self::REASON_NO_UNIT => 'No unit on lease',
             self::REASON_ZERO_RENT => 'Zero rent',
             default => ucfirst(str_replace('_', ' ', $reason)),

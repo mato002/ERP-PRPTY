@@ -28,6 +28,7 @@
             :options="[
                 ['value' => 'missing', 'label' => 'Not invoiced only'],
                 ['value' => 'underbilled', 'label' => 'Rent increase due'],
+                ['value' => 'overbilled', 'label' => 'Rent credit due'],
                 ['value' => 'all', 'label' => 'All active'],
                 ['value' => 'blocked', 'label' => 'Blocked (no unit / zero rent)'],
                 ['value' => 'invoiced', 'label' => 'Already invoiced'],

@@ -742,6 +742,7 @@ class PropertyAccountingPostingService
         $firstInvoice = optional($payment->allocations->first())->invoice;
         $propertyId = optional($firstInvoice?->unit)->property_id;
         $agentUserId = optional(optional($firstInvoice?->unit)->property)->agent_user_id;
+        $beneficiaryTenantId = (int) ($firstInvoice?->pm_tenant_id ?? $payment->pm_tenant_id);
         $reference = $payment->external_ref ?: ('PAY-'.$payment->id);
         $entryDate = $payment->paid_at?->toDateString() ?? now()->toDateString();
 
@@ -780,24 +781,25 @@ class PropertyAccountingPostingService
                     continue;
                 }
                 $code = self::receivableAccountCodeForInvoice($invoice);
-                $arByAccount[$code] = ($arByAccount[$code] ?? 0.0) + (float) $allocation->amount;
+                $tenantId = (int) ($invoice->pm_tenant_id ?? $beneficiaryTenantId);
+                $arByAccount[$code][$tenantId] = ($arByAccount[$code][$tenantId] ?? 0.0) + (float) $allocation->amount;
             }
             if ($arByAccount === []) {
-                $arByAccount[self::ACC_AR] = $arSettled;
+                $arByAccount[self::ACC_AR][$beneficiaryTenantId] = $arSettled;
             }
-            foreach ($arByAccount as $accountCode => $amount) {
-                if ($amount <= 0) {
-                    continue;
+            foreach ($arByAccount as $accountCode => $tenantAmounts) {
+                foreach ($tenantAmounts as $tenantId => $amount) {
+                    if ($amount <= 0) continue;
+                    $lines[] = [
+                        'account_id' => $journal->accountIdByCode($accountCode),
+                        'debit' => 0,
+                        'credit' => round($amount, 2),
+                        'reference' => $reference,
+                        'property_id' => $propertyId,
+                        'tenant_id' => $tenantId,
+                        'agent_user_id' => $agentUserId,
+                    ];
                 }
-                $lines[] = [
-                    'account_id' => $journal->accountIdByCode($accountCode),
-                    'debit' => 0,
-                    'credit' => round($amount, 2),
-                    'reference' => $reference,
-                    'property_id' => $propertyId,
-                    'tenant_id' => $payment->pm_tenant_id,
-                    'agent_user_id' => $agentUserId,
-                ];
             }
         }
 
@@ -820,7 +822,7 @@ class PropertyAccountingPostingService
                 'credit' => 0,
                 'reference' => $reference,
                 'property_id' => $propertyId,
-                'tenant_id' => $payment->pm_tenant_id,
+                'tenant_id' => $beneficiaryTenantId,
                 'agent_user_id' => $agentUserId,
             ];
             $lines[] = [
@@ -829,7 +831,7 @@ class PropertyAccountingPostingService
                 'credit' => $landlordNet,
                 'reference' => $reference,
                 'property_id' => $propertyId,
-                'tenant_id' => $payment->pm_tenant_id,
+                'tenant_id' => $beneficiaryTenantId,
                 'agent_user_id' => $agentUserId,
             ];
             $lines[] = [
@@ -838,7 +840,7 @@ class PropertyAccountingPostingService
                 'credit' => $commission,
                 'reference' => $reference,
                 'property_id' => $propertyId,
-                'tenant_id' => $payment->pm_tenant_id,
+                'tenant_id' => $beneficiaryTenantId,
                 'agent_user_id' => $agentUserId,
             ];
         }

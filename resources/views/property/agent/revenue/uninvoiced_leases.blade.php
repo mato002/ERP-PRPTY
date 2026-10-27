@@ -47,6 +47,12 @@
                     Bill all increases ({{ $underbilledCount ?? 0 }})
                 </button>
             </form>
+            <form method="post" action="{{ route('property.revenue.uninvoiced_leases.generate_credits', absolute: false) }}" data-turbo-frame="property-main" class="flex flex-wrap items-center gap-2">
+                @csrf
+                <input type="hidden" name="month" value="{{ $month }}" />
+                <input type="hidden" name="generate_all" value="1" />
+                <button type="submit" class="rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700" @disabled(($overbilledCount ?? 0) === 0)>Issue all rent credits ({{ $overbilledCount ?? 0 }})</button>
+            </form>
         @endif
     </x-slot>
 
@@ -57,7 +63,7 @@
                 This report compares <span class="font-medium">active leases</span> to rent invoices issued in
                 <span class="font-medium">{{ $month }}</span>.
                 Rows marked <span class="font-medium">Not invoiced</span> can be billed from here.
-                After a lease rent increase, use filter <span class="font-medium">Rent increase due</span> to issue supplement invoices for the difference.
+                Use <span class="font-medium">Rent increase due</span> for debit supplements and <span class="font-medium">Rent credit due</span> for dated rent reductions. Review each credit before issuing it.
             </p>
             @if (! ($automationOn ?? false))
                 <p class="mt-2 text-xs text-amber-800 rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-2">

@@ -81,8 +81,17 @@ class PropertyPaymentSettlementService
             $targetInvoiceId = (int) data_get($payment->meta, 'invoice_id', 0);
             if ($targetInvoiceId > 0) {
                 $targetInvoice = PmInvoice::query()
-                    ->where('pm_tenant_id', $payment->pm_tenant_id)
                     ->whereKey($targetInvoiceId)
+                    ->where(function (Builder $q) use ($payment): void {
+                        $q->where('pm_tenant_id', $payment->pm_tenant_id)
+                            ->orWhereExists(function ($party) use ($payment): void {
+                                $party->selectRaw('1')->from('pm_lease_parties as lp')
+                                    ->whereColumn('lp.pm_lease_id', 'pm_invoices.pm_lease_id')
+                                    ->where('lp.pm_tenant_id', $payment->pm_tenant_id)
+                                    ->where(fn ($active) => $active->whereNull('lp.effective_from')->orWhereDate('lp.effective_from', '<=', $payment->paid_at?->toDateString() ?? now()->toDateString()))
+                                    ->where(fn ($active) => $active->whereNull('lp.effective_to')->orWhereDate('lp.effective_to', '>=', $payment->paid_at?->toDateString() ?? now()->toDateString()));
+                            });
+                    })
                     ->first();
                 if ($targetInvoice) {
                     $remaining = $this->allocatePaymentToSpecificInvoice($payment, $targetInvoice);
@@ -470,7 +479,15 @@ class PropertyPaymentSettlementService
         if ((string) $payment->status !== PmPayment::STATUS_COMPLETED) {
             throw new RuntimeException('Only completed payments can be allocated to an invoice.');
         }
-        if ((int) $payment->pm_tenant_id !== (int) $invoice->pm_tenant_id) {
+        $sameTenant = (int) $payment->pm_tenant_id === (int) $invoice->pm_tenant_id;
+        $paidOn = $payment->paid_at?->toDateString() ?? now()->toDateString();
+        $isLeaseParty = ! $sameTenant && $invoice->pm_lease_id && \App\Models\PmLeaseParty::query()
+            ->where('pm_lease_id', $invoice->pm_lease_id)
+            ->where('pm_tenant_id', $payment->pm_tenant_id)
+            ->where(fn ($q) => $q->whereNull('effective_from')->orWhereDate('effective_from', '<=', $paidOn))
+            ->where(fn ($q) => $q->whereNull('effective_to')->orWhereDate('effective_to', '>=', $paidOn))
+            ->exists();
+        if (! $sameTenant && ! $isLeaseParty) {
             throw new RuntimeException('Payment and invoice must belong to the same tenant.');
         }
         if ((string) $invoice->status === PmInvoice::STATUS_CANCELLED) {
@@ -777,7 +794,19 @@ class PropertyPaymentSettlementService
     ): Builder {
         return PmInvoice::query()
             ->openBillable()
-            ->where('pm_tenant_id', $payment->pm_tenant_id)
+            ->where(function (Builder $q) use ($payment): void {
+                $q->where('pm_tenant_id', $payment->pm_tenant_id)
+                    ->orWhereExists(function ($party) use ($payment): void {
+                        $party->selectRaw('1')->from('pm_lease_parties as lp')
+                            ->whereColumn('lp.pm_lease_id', 'pm_invoices.pm_lease_id')
+                            ->where('lp.pm_tenant_id', $payment->pm_tenant_id)
+                            ->where(function ($active): void {
+                                $active->whereNull('lp.effective_from')->orWhereDate('lp.effective_from', '<=', $payment->paid_at?->toDateString() ?? now()->toDateString());
+                            })->where(function ($active): void {
+                                $active->whereNull('lp.effective_to')->orWhereDate('lp.effective_to', '>=', $payment->paid_at?->toDateString() ?? now()->toDateString());
+                            });
+                    });
+            })
             ->when($invoiceType !== null, fn (Builder $q) => $q->where('invoice_type', $invoiceType))
             ->when($excludeInvoiceId !== null, fn (Builder $q) => $q->where('id', '!=', $excludeInvoiceId))
             ->orderBy('due_date')

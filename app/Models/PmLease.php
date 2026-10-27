@@ -115,6 +115,31 @@ class PmLease extends Model
         return $this->hasMany(PmLeaseCarryForwardLine::class, 'pm_lease_id');
     }
 
+    public function rentTerms(): HasMany
+    {
+        return $this->hasMany(PmLeaseRentTerm::class, 'pm_lease_id')->orderBy('effective_from')->orderBy('id');
+    }
+
+    public function amendments(): HasMany
+    {
+        return $this->hasMany(PmLeaseAmendment::class, 'pm_lease_id')->orderByDesc('effective_date')->orderByDesc('id');
+    }
+
+    public function parties(): HasMany
+    {
+        return $this->hasMany(PmLeaseParty::class, 'pm_lease_id');
+    }
+
+    public function moveoutCases(): HasMany
+    {
+        return $this->hasMany(PmTenantMoveoutCase::class, 'pm_lease_id');
+    }
+
+    public function depositDeductions(): HasMany
+    {
+        return $this->hasMany(PmLeaseDepositDeduction::class, 'pm_lease_id');
+    }
+
     public function isActive(): bool
     {
         return $this->status === self::STATUS_ACTIVE;

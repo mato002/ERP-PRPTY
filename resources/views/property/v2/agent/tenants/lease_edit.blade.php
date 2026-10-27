@@ -72,13 +72,13 @@
                 item.label = this.arrearsTypeLabels[item.type] ?? '';
             }
         }"
-        class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-5 shadow-sm space-y-3 max-w-3xl"
+        class="w-full max-w-none rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-4 sm:p-5 shadow-sm space-y-3"
     >
         @csrf
         @method('PUT')
         <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Lease details</h3>
-        <div class="grid gap-3 sm:grid-cols-2">
-            <div class="sm:col-span-2">
+        <div class="grid gap-x-4 gap-y-3 md:grid-cols-3">
+            <div class="md:col-span-3">
                 @php
                     $tenantSelectOptions = collect($tenants)->map(function ($t) use ($lease) {
                         return [
@@ -99,36 +99,55 @@
                 />
                 @error('pm_tenant_id')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
             </div>
+            <div class="md:col-span-3 grid gap-3 md:grid-cols-2">
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Property</label>
+                    <select id="lease-property-select" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
+                        <option value="">All properties</option>
+                        @foreach (($vacantProperties ?? []) as $property)
+                            <option value="{{ $property->id }}" @selected($selectedPropertyId !== '' && (string) $property->id === (string) $selectedPropertyId)>{{ $property->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Unit</label>
+                    <select id="lease-unit-select" name="property_unit_ids[]" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
+                        <option value="">Select unit...</option>
+                        @foreach ($units as $u)
+                            <option value="{{ $u->id }}" data-property-id="{{ $u->property_id }}" data-rent="{{ (float) ($u->rent_amount ?? 0) }}" @selected((string) collect(old('property_unit_ids', $lease->units->pluck('id')->all()))->first() === (string) $u->id)>{{ $u->property->name }} / {{ $u->label }}</option>
+                        @endforeach
+                    </select>
+                    @error('property_unit_ids')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                    @error('property_unit_ids.*')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                </div>
+            </div>
             <div>
                 <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Start</label>
                 <input type="date" name="start_date" value="{{ old('start_date', $lease->start_date->format('Y-m-d')) }}" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
                 @error('start_date')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
             </div>
             <div>
-                <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">End</label>
+                <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">End <span class="font-normal text-slate-400">(optional)</span></label>
                 <input type="date" name="end_date" value="{{ old('end_date', optional($lease->end_date)->format('Y-m-d')) }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
                 @error('end_date')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
-                <p class="mt-1 text-xs text-slate-500">Optional for open-ended leases.</p>
             </div>
             <div>
-                <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Rent due day override</label>
-                <input type="number" name="rent_due_day" value="{{ old('rent_due_day', $lease->rent_due_day) }}" min="1" max="31" class="mt-1 w-full sm:max-w-xs rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="Blank = property / system default" />
-                <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">If blank, the system uses the property default. If property default is blank, it uses system default ({{ app(\App\Services\Property\RentDueDayResolver::class)->systemDefaultDueDay() }}). Move-in date does not set rent due day.</p>
+                <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Rent due day <span class="font-normal text-slate-400">(optional)</span></label>
+                <input type="number" name="rent_due_day" value="{{ old('rent_due_day', $lease->rent_due_day) }}" min="1" max="31" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="Property default" />
                 @error('rent_due_day')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
             </div>
             <div>
                 <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Monthly rent</label>
                 <input id="lease-monthly-rent" type="number" name="monthly_rent" value="{{ old('monthly_rent', $lease->monthly_rent) }}" step="0.01" min="0" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
-                <p class="mt-1 text-xs text-slate-500">Auto-fills from selected unit rent.</p>
                 @error('monthly_rent')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
             </div>
             <div>
-                <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Rent deposit</label>
+                <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Rent deposit <span class="font-normal text-slate-400">(optional)</span></label>
                 <input id="lease-rent-deposit" type="number" name="deposit_amount" value="{{ old('deposit_amount', $lease->deposit_amount) }}" step="0.01" min="0" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
                 <p id="rent-deposit-meta" class="mt-1 text-xs text-slate-500">—</p>
                 @error('deposit_amount')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
             </div>
-            @include('property.agent.tenants.partials.lease_register_fields', ['lease' => $lease])
+            @include('property.agent.tenants.partials.lease_register_fields', ['lease' => $lease, 'registerGridSpan' => 'md:col-span-3'])
             <div>
                 <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Status</label>
                 <select name="status" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
@@ -139,33 +158,12 @@
                 </select>
                 @error('status')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
             </div>
-            <div class="sm:col-span-2">
+            <div class="md:col-span-3">
                 <button type="button" id="open-optional-fields-edit-modal" class="inline-flex items-center gap-2 rounded-lg border border-emerald-700 bg-emerald-600 px-3 py-2 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:border-emerald-300 disabled:bg-emerald-400/90 disabled:text-white/95 disabled:shadow-none dark:border-emerald-600 dark:bg-emerald-600 dark:hover:bg-emerald-500 dark:disabled:bg-emerald-800/80" disabled>
                     <i class="fa-solid fa-clipboard-list" aria-hidden="true"></i>
                     Utilities, deposits &amp; terms
                 </button>
             </div>
-        </div>
-        <div>
-            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Property (with vacant/linked units)</label>
-            <select id="lease-property-select" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
-                <option value="">All properties</option>
-                @foreach (($vacantProperties ?? []) as $property)
-                    <option value="{{ $property->id }}" @selected($selectedPropertyId !== '' && (string) $property->id === (string) $selectedPropertyId)>{{ $property->name }}</option>
-                @endforeach
-            </select>
-        </div>
-        <div>
-            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Unit</label>
-            <select id="lease-unit-select" name="property_unit_ids[]" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
-                <option value="">Select unit...</option>
-                @foreach ($units as $u)
-                    <option value="{{ $u->id }}" data-property-id="{{ $u->property_id }}" data-rent="{{ (float) ($u->rent_amount ?? 0) }}" @selected((string) collect(old('property_unit_ids', $lease->units->pluck('id')->all()))->first() === (string) $u->id)>{{ $u->property->name }} / {{ $u->label }}</option>
-                @endforeach
-            </select>
-            <p class="mt-1 text-xs text-slate-500">A tenant can only be assigned one unit.</p>
-            @error('property_unit_ids')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
-            @error('property_unit_ids.*')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
         </div>
         @php
             $showCarryForwardInline = $openOpeningArrearsModal

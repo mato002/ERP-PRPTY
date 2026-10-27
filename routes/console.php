@@ -59,6 +59,7 @@ scheduleAutomation('finance:reconcile --scope=tenant_credit_gl --audit --alert',
 scheduleAutomation('finance:reconcile --scope=penalties_gl --audit --alert', oneServer: true, overlapMinutes: 45)->dailyAt('01:25');
 scheduleAutomation('finance:reconcile --scope=all --audit', oneServer: true, overlapMinutes: 90)->dailyAt('02:00');
 scheduleAutomation('rent:generate-invoices', oneServer: true, overlapMinutes: 90)->dailyAt('00:15');
+scheduleAutomation('leases:apply-rent-escalations', oneServer: true, overlapMinutes: 30)->dailyAt('00:12');
 scheduleAutomation('utility:materialize-attached-charges', oneServer: true, overlapMinutes: 90)->dailyAt('00:22');
 // Rent reminders: daily stage evaluation (D-3, D-1, due today, overdue buckets) per invoice due_date.
 scheduleAutomation('rent:send-reminders', oneServer: true, overlapMinutes: 120)->dailyAt('08:00');
