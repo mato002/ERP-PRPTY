@@ -38,6 +38,12 @@ try {
     $kernel = $app->make(Illuminate\Contracts\Console\Kernel::class);
     $kernel->bootstrap();
 
+    $existingFrameworkTables = array_values(array_filter(
+        ['users', 'password_reset_tokens', 'sessions', 'migrations'],
+        static fn (string $table): bool => Illuminate\Support\Facades\Schema::hasTable($table),
+    ));
+    echo 'Existing framework tables: '.($existingFrameworkTables === [] ? 'none' : implode(', ', $existingFrameworkTables))."\n\n";
+
     $migrateCode = $kernel->call('migrate', [
         '--force' => true,
         '--no-ansi' => true,
@@ -59,6 +65,10 @@ try {
     }
 } catch (Illuminate\Database\QueryException $exception) {
     http_response_code(500);
+    $migrationOutput = isset($kernel) ? trim($kernel->output()) : '';
+    if ($migrationOutput !== '') {
+        echo "Migration output before failure:\n{$migrationOutput}\n";
+    }
     $sqlState = (string) $exception->getCode();
     $driverMessage = (string) ($exception->errorInfo[2] ?? 'No database driver detail was provided.');
     $driverMessage = substr(preg_replace('/\s+/', ' ', $driverMessage) ?? '', 0, 500);
