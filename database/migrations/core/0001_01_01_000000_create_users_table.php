@@ -12,8 +12,18 @@ return new class extends Migration
      */
     public function up(): void
     {
+        $isMysql = in_array(Schema::getConnection()->getDriverName(), ['mysql', 'mariadb'], true);
+
+        if ($isMysql && Schema::hasTable('users')) {
+            DB::statement('ALTER TABLE `users` ENGINE=InnoDB');
+        }
+
         if (! Schema::hasTable('users')) {
-            Schema::create('users', function (Blueprint $table) {
+            Schema::create('users', function (Blueprint $table) use ($isMysql) {
+                if ($isMysql) {
+                    $table->engine = 'InnoDB';
+                }
+
                 $table->id();
                 $table->string('name');
                 $table->string('email')->unique();
@@ -25,7 +35,11 @@ return new class extends Migration
         }
 
         if (! Schema::hasTable('password_reset_tokens')) {
-            Schema::create('password_reset_tokens', function (Blueprint $table) {
+            Schema::create('password_reset_tokens', function (Blueprint $table) use ($isMysql) {
+                if ($isMysql) {
+                    $table->engine = 'InnoDB';
+                }
+
                 $table->string('email')->primary();
                 $table->string('token');
                 $table->timestamp('created_at')->nullable();
@@ -33,7 +47,11 @@ return new class extends Migration
         }
 
         if (! Schema::hasTable('sessions')) {
-            Schema::create('sessions', function (Blueprint $table) {
+            Schema::create('sessions', function (Blueprint $table) use ($isMysql) {
+                if ($isMysql) {
+                    $table->engine = 'InnoDB';
+                }
+
                 $table->string('id')->primary();
                 $table->foreignId('user_id')->nullable()->index();
                 $table->string('ip_address', 45)->nullable();
@@ -43,7 +61,7 @@ return new class extends Migration
             });
         }
 
-        if (in_array(Schema::getConnection()->getDriverName(), ['mysql', 'mariadb'], true)) {
+        if ($isMysql) {
             foreach (['users', 'password_reset_tokens', 'sessions', 'migrations'] as $table) {
                 if (Schema::hasTable($table)) {
                     DB::statement("ALTER TABLE `{$table}` ENGINE=InnoDB");

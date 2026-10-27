@@ -38,6 +38,14 @@ try {
     $kernel = $app->make(Illuminate\Contracts\Console\Kernel::class);
     $kernel->bootstrap();
 
+    $defaultConnection = (string) config('database.default');
+    $connectionConfig = 'database.connections.'.$defaultConnection;
+    if (in_array((string) config($connectionConfig.'.driver'), ['mysql', 'mariadb'], true)) {
+        config([$connectionConfig.'.engine' => 'InnoDB']);
+        Illuminate\Support\Facades\DB::purge($defaultConnection);
+        echo "MySQL migration engine: InnoDB\n";
+    }
+
     $existingFrameworkTables = array_values(array_filter(
         ['users', 'password_reset_tokens', 'sessions', 'migrations'],
         static fn (string $table): bool => Illuminate\Support\Facades\Schema::hasTable($table),
