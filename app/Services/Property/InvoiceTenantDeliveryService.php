@@ -55,14 +55,16 @@ class InvoiceTenantDeliveryService
         $shareToken = $invoice->ensureShareToken();
         $publicUrl = URL::to(route('property.invoices.public.show', ['token' => $shareToken], false));
 
-        $defaultMessage = sprintf(
-            'Hello %s, your invoice %s for KES %s is due %s. View / pay: %s',
-            $tenant?->name ?? 'Tenant',
-            $invoice->invoice_no,
-            number_format((float) $invoice->amount - (float) $invoice->amount_paid, 2),
-            optional($invoice->due_date)->format('Y-m-d') ?? '',
-            $publicUrl,
-        );
+        $companyName = trim((string) (\App\Support\Property\PropertyWorkspaceBranding::get('company_name', config('app.name')) ?? config('app.name')));
+        $templateValues = [
+            'tenant_name' => (string) ($tenant?->name ?? 'Tenant'),
+            'invoice_number' => (string) $invoice->invoice_no,
+            'amount_due' => number_format((float) $invoice->amount - (float) $invoice->amount_paid, 2),
+            'due_date' => optional($invoice->due_date)->format('Y-m-d') ?? '',
+            'view_url' => $publicUrl,
+            'company_name' => $companyName,
+        ];
+        $defaultMessage = app(ScheduledMessageTemplateService::class)->render('invoice_delivery', 'body', $templateValues);
         $body = trim((string) ($options['message'] ?? '')) !== '' ? (string) $options['message'] : $defaultMessage;
 
         $emailedCount = 0;
@@ -70,7 +72,7 @@ class InvoiceTenantDeliveryService
         $errors = [];
 
         if (in_array($channel, ['email', 'both'], true)) {
-            $emailResult = $this->sendEmail($invoice, $actor, $body, (string) ($options['override_email'] ?? ''), $skipIfDelivered);
+            $emailResult = $this->sendEmail($invoice, $actor, $body, (string) ($options['override_email'] ?? ''), $skipIfDelivered, $templateValues);
             $emailedCount += $emailResult['sent'];
             $errors = array_merge($errors, $emailResult['errors']);
         }
@@ -139,7 +141,7 @@ class InvoiceTenantDeliveryService
     /**
      * @return array{sent: int, errors: list<string>}
      */
-    private function sendEmail(PmInvoice $invoice, ?User $actor, string $body, string $overrideEmail, bool $skipIfDelivered = false): array
+    private function sendEmail(PmInvoice $invoice, ?User $actor, string $body, string $overrideEmail, bool $skipIfDelivered = false, array $templateValues = []): array
     {
         $tenantId = (int) ($invoice->pm_tenant_id ?? 0);
         if (! $this->tenantAllowsChannel($tenantId, 'email')) {
@@ -157,9 +159,10 @@ class InvoiceTenantDeliveryService
 
         try {
             $pdf = $this->pdf->buildBinary($invoice);
-            Mail::raw($body, function ($m) use ($emailTo, $invoice, $pdf) {
+            $subject = app(ScheduledMessageTemplateService::class)->render('invoice_delivery', 'subject', $templateValues);
+            Mail::raw($body, function ($m) use ($emailTo, $subject, $invoice, $pdf) {
                 $m->to($emailTo)
-                    ->subject('Invoice '.$invoice->invoice_no)
+                    ->subject($subject !== '' ? $subject : 'Invoice '.$invoice->invoice_no)
                     ->attachData($pdf, 'invoice-'.$invoice->invoice_no.'.pdf', [
                         'mime' => 'application/pdf',
                     ]);
@@ -168,7 +171,7 @@ class InvoiceTenantDeliveryService
                 'user_id' => $actor?->id,
                 'channel' => 'email',
                 'to_address' => $emailTo,
-                'subject' => 'Invoice '.$invoice->invoice_no,
+                'subject' => $subject !== '' ? $subject : 'Invoice '.$invoice->invoice_no,
                 'body' => $body,
                 'delivery_status' => 'sent',
                 'sent_at' => now(),

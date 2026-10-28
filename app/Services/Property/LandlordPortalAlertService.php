@@ -25,7 +25,11 @@ final class LandlordPortalAlertService
         $profile = PmLandlordPortalProfile::forUser($user);
         $prefs = $this->notificationPrefs($user);
         $lines = array_map(static fn (array $n) => '• '.$n['title'].': '.$n['body'], $items);
-        $body = "Portfolio update\n\n".implode("\n", $lines);
+        $companyName = trim((string) (\App\Support\Property\PropertyWorkspaceBranding::get('company_name', config('app.name')) ?? config('app.name')));
+        $templates = app(ScheduledMessageTemplateService::class);
+        $templateValues = ['company_name' => $companyName, 'updates' => implode("\n", $lines)];
+        $body = $templates->render('landlord_alert', 'body', $templateValues);
+        $subject = $templates->render('landlord_alert', 'subject', $templateValues);
 
         $sent = ['email' => 0, 'sms' => 0];
 
@@ -33,8 +37,8 @@ final class LandlordPortalAlertService
             $email = trim((string) ($user->email ?? ''));
             if ($email !== '') {
                 try {
-                    Mail::raw($body, function ($m) use ($email) {
-                        $m->to($email)->subject('Landlord portal update');
+                    Mail::raw($body, function ($m) use ($email, $subject) {
+                        $m->to($email)->subject($subject !== '' ? $subject : 'Landlord portal update');
                     });
                     $sent['email'] = 1;
                 } catch (\Throwable $e) {

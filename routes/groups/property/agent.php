@@ -641,6 +641,7 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::post('/communications/schedules', [PropertyCommunicationsWebController::class, 'updateSchedule'])->middleware('property.permission:communications.manage')->name('communications.schedules.update');
     Route::get('/communications/rent-templates', [PropertyCommunicationsWebController::class, 'rentTemplates'])->name('communications.rent_templates');
     Route::post('/communications/rent-templates', [PropertyCommunicationsWebController::class, 'saveRentTemplateMessages'])->middleware('property.permission:communications.manage')->name('communications.rent_templates.store');
+    Route::post('/communications/scheduled-templates', [PropertyCommunicationsWebController::class, 'saveScheduledMessageTemplates'])->middleware('property.permission:communications.manage')->name('communications.scheduled_templates.store');
     Route::post('/communications/rent-templates/preview', [PropertyCommunicationsWebController::class, 'previewRentTemplatesJson'])->name('communications.rent_templates.preview');
     Route::patch('/communications/rent-templates/toggle-stage', [PropertyCommunicationsWebController::class, 'toggleRentTemplateStage'])->middleware('property.permission:communications.manage')->name('communications.rent_templates.toggle_stage');
     Route::get('/communications/conversations', [PropertyCommunicationsWebController::class, 'conversationsPage'])->middleware('property.permission:communications.manage')->name('communications.conversations');

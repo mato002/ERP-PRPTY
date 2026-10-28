@@ -294,21 +294,15 @@ class PropertyPaymentReceiptNotifier
         $brand = trim((string) (\App\Support\Property\PropertyWorkspaceBranding::get('company_name', config('app.name')) ?? config('app.name')));
         $forWhat = $this->allocationSummary($payment);
 
-        $parts = [
-            $brand.': payment of KES '.$amount.' received',
-        ];
-        if ($forWhat !== '') {
-            $parts[] = 'For '.$forWhat;
-        }
-        if ($ref !== '') {
-            $parts[] = 'Ref '.$ref;
-        }
-        if ($account !== '') {
-            $parts[] = 'Ac/No '.$account;
-        }
-        $parts[] = $paidAt.'. Thank you.';
-
-        return implode('. ', $parts);
+        return app(ScheduledMessageTemplateService::class)->render('payment_receipt', 'body', [
+            'tenant_name' => (string) ($tenant->name ?? 'Tenant'),
+            'amount' => $amount,
+            'allocation_summary' => $forWhat !== '' ? 'For '.$forWhat.'.' : '',
+            'payment_reference' => $ref !== '' ? $ref : '—',
+            'account_number' => $account !== '' ? $account : '—',
+            'paid_at' => $paidAt,
+            'company_name' => $brand,
+        ]);
     }
 
     private function allocationSummary(PmPayment $payment): string
@@ -424,7 +418,17 @@ class PropertyPaymentReceiptNotifier
         }
 
         try {
-            $subject = 'Payment receipt — KES '.number_format((float) $payment->amount, 2);
+            $brand = trim((string) (\App\Support\Property\PropertyWorkspaceBranding::get('company_name', config('app.name')) ?? config('app.name')));
+            $subject = app(ScheduledMessageTemplateService::class)->render('payment_receipt', 'subject', [
+                'tenant_name' => (string) ($tenant->name ?? 'Tenant'),
+                'amount' => number_format((float) $payment->amount, 2),
+                'allocation_summary' => $this->allocationSummary($payment),
+                'payment_reference' => trim((string) ($payment->external_ref ?? '')),
+                'account_number' => trim((string) ($tenant->account_number ?? '')),
+                'paid_at' => $payment->paid_at?->format('d M Y H:i') ?? now()->format('d M Y H:i'),
+                'company_name' => $brand,
+            ]);
+            $subject = $subject !== '' ? $subject : 'Payment receipt — KES '.number_format((float) $payment->amount, 2);
             Mail::raw($body, function ($message) use ($email, $subject) {
                 $message->to($email)->subject($subject);
             });

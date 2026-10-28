@@ -1200,8 +1200,25 @@ class PropertyCommunicationsWebController extends Controller
             'preview' => $preview,
             'costPerSms' => $bulk->costPerSms(),
             'currency' => $bulk->currency(),
+            'scheduledTemplateDefinitions' => $templateService->definitions(),
+            'scheduledTemplates' => $templateService->all(),
             'canManageCommunications' => $this->canManageCommunications($request),
         ]);
+    }
+
+    public function saveScheduledMessageTemplates(Request $request): RedirectResponse
+    {
+        $service = app(\App\Services\Property\ScheduledMessageTemplateService::class);
+        $rules = ['templates' => ['required', 'array']];
+        foreach ($service->definitions() as $key => $_definition) {
+            $rules['templates.'.$key.'.subject'] = ['required', 'string', 'max:255'];
+            $rules['templates.'.$key.'.body'] = ['required', 'string', 'max:5000'];
+        }
+
+        $data = $request->validate($rules);
+        $service->save((array) $data['templates']);
+
+        return back()->with('success', __('Scheduled message templates saved.'));
     }
 
     public function saveRentTemplateMessages(Request $request): RedirectResponse
