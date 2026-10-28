@@ -10,7 +10,7 @@
                     @php $active = $tabIsActive($tab); @endphp
                     <a
                         href="{{ \App\Support\Property\PropertyWorkspaceTabs::tabUrl($tab) }}"
-                        data-turbo-frame="property-main"
+                        @if (in_array(($tab['key'] ?? ''), ['templates', 'rent_templates'], true) && ($workspaceKey ?? '') === 'communications') data-turbo="false" @else data-turbo-frame="property-main" @endif
                         data-turbo-prefetch="false"
                         data-property-nav="{{ implode('|', $tab['active'] ?? []) }}"
                         data-property-workspace-tab="{{ $tab['key'] ?? '' }}"

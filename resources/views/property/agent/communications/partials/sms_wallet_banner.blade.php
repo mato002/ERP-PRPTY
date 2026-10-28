@@ -26,6 +26,26 @@
             }
         }"
     >
+        @if ($compact)
+            <div class="flex items-center justify-between gap-3 py-2">
+                <div class="flex items-baseline gap-2">
+                    <span class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">SMS balance</span>
+                    <span class="text-lg font-semibold text-slate-900 dark:text-white">
+                        <span x-text="Number(wallet.balance || 0).toFixed(2)"></span>
+                        <span class="text-sm font-medium text-slate-500" x-text="wallet.currency || 'KES'"></span>
+                    </span>
+                </div>
+                <button
+                    type="button"
+                    class="rounded-md border border-slate-200 px-2 py-1 text-[10px] font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700/50"
+                    :disabled="refreshing"
+                    @click="refreshWallet()"
+                >
+                    <span x-show="!refreshing">Refresh</span>
+                    <span x-show="refreshing">…</span>
+                </button>
+            </div>
+        @else
         <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-gray-800/80">
             <div class="flex items-start justify-between gap-2">
                 <p class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">SMS Balance</p>
@@ -90,5 +110,6 @@
             <p class="mt-1 text-xs text-emerald-700 dark:text-emerald-300" x-show="wallet.provider_ok" x-text="(wallet.provider_label || 'Provider') + ' API reachable'"></p>
         </div>
         @endunless
+        @endif
     </div>
 @endif

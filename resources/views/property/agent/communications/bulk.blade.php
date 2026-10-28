@@ -1,13 +1,11 @@
 <x-property.workspace :compact-list="false"
     title="Bulk messaging"
-    subtitle="Send bulk SMS or bulk email using the property communications provider and wallet."
     back-route="property.communications.index"
     :stats="$stats"
     :columns="$columns"
     :table-rows="$tableRows"
     :table-row-filters="$tableRowFilters"
     empty-title="No bulk jobs logged"
-    empty-hint="Describe the segment and message plan below."
 >
     <x-slot name="above">
         <div class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-4 shadow-sm">
@@ -235,8 +233,11 @@ document.addEventListener('DOMContentLoaded', function () {
             if (propertyId) {
                 url += "&property_id=" + encodeURIComponent(propertyId);
             }
-            const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
-            const json = await res.json();
+            const res = await fetch(url, { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
+            const json = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                throw new Error(json.error || json.message || `Server returned HTTP ${res.status}`);
+            }
             if (!json.ok) {
                 await showAlert(json.error || 'Failed to load tenant recipients.', 'Unable to load recipients', 'error');
                 return;
@@ -245,7 +246,7 @@ document.addEventListener('DOMContentLoaded', function () {
             renderTenantOptions();
         } catch (e) {
             console.error(e);
-            await showAlert('Failed to load tenant recipients.', 'Unable to load recipients', 'error');
+            await showAlert(e?.message || 'Failed to load tenant recipients.', 'Unable to load recipients', 'error');
         } finally {
             hint && (hint.textContent = 'Done', setTimeout(() => hint.classList.add('hidden'), 800));
         }
@@ -277,8 +278,11 @@ document.addEventListener('DOMContentLoaded', function () {
             hint && (hint.classList.remove('hidden'), hint.textContent = 'Loading…');
             const channel = channelEl ? channelEl.value : 'sms';
             const url = "{{ route('property.communications.recipients') }}?type=" + encodeURIComponent(type) + "&channel=" + encodeURIComponent(channel);
-            const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
-            const json = await res.json();
+            const res = await fetch(url, { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
+            const json = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                throw new Error(json.error || json.message || `Server returned HTTP ${res.status}`);
+            }
             if (!json.ok) {
                 await showAlert(json.error || 'Failed to load recipients.', 'Unable to load recipients', 'error');
                 return;
@@ -291,7 +295,7 @@ document.addEventListener('DOMContentLoaded', function () {
             appendRecipients(list);
         } catch (e) {
             console.error(e);
-            await showAlert('Failed to load recipients. Check your connection.', 'Unable to load recipients', 'error');
+            await showAlert(e?.message || 'Failed to load recipients. Check your connection.', 'Unable to load recipients', 'error');
         } finally {
             hint && (hint.textContent = 'Done', setTimeout(() => hint.classList.add('hidden'), 800));
         }

@@ -4,13 +4,11 @@
 @endphp
 <x-property.workspace
     :title="$pageTitle ?? 'SMS / email'"
-    :subtitle="$pageSubtitle ?? 'Outbound SMS and email delivery log (tenant and staff sends). System alerts such as logins are on Notifications.'"
     back-route="property.communications.index"
     :stats="$stats"
     :columns="[]"
     :show-search="false"
     empty-title="No messages logged"
-    empty-hint="Send a test SMS/email below to confirm provider and SMTP setup."
 >
     @if ($canManage)
         <x-slot name="pageModalsAttributes" x-data="{!! \Illuminate\Support\Js::from([
@@ -102,10 +100,6 @@
             </x-property.modal>
         </x-slot>
     @endif
-
-    <x-slot name="tabs">
-        @include('property.agent.communications.partials.communications_manage_bar', ['manageContext' => 'messages'])
-    </x-slot>
 
     @if (! $canManage)
         <x-slot name="secondary">

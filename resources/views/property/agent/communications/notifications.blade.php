@@ -1,6 +1,5 @@
 <x-property.workspace
     title="Notifications"
-    subtitle="System alerts (logins, security events, and internal activity). Outbound SMS and email are on SMS / email."
     back-route="property.dashboard"
     :legacy-toolbar="false"
     :show-search="false"
@@ -8,17 +7,6 @@
     empty-title="No notifications yet"
     empty-hint="New alerts will appear here automatically."
 >
-    <x-slot name="tabs">
-        @include('property.agent.communications.partials.communications_manage_bar', ['manageContext' => 'notifications'])
-
-        <div class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-4 shadow-sm">
-            <div class="flex flex-wrap items-center gap-2">
-                <a href="{{ route('property.notifications', absolute: false) }}" data-turbo-frame="property-main" class="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/50">Refresh</a>
-                <a href="{{ route('property.communications.messages', absolute: false) }}" data-turbo-frame="property-main" class="rounded-lg border border-indigo-300 px-3 py-1.5 text-xs font-medium text-indigo-700 hover:bg-indigo-50">Open communications logs</a>
-            </div>
-        </div>
-    </x-slot>
-
     <x-slot name="toolbar">
         @include('property.agent.partials.filter_toolbars.notifications', [
             'filters' => $filters ?? [],

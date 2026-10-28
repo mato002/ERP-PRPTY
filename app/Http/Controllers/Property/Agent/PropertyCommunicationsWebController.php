@@ -18,6 +18,7 @@ use App\Models\User;
 use App\Services\BulkSmsService;
 use App\Services\Property\PropertyCommunicationService;
 use App\Services\Property\PropertyCommunicationTemplateService;
+use App\Services\Property\ScheduledMessageTemplateService;
 use App\Services\Property\RentReminderEligibilityService;
 use App\Services\Property\SmsHealthService;
 use App\Services\Property\PropertySmsResendService;
@@ -823,10 +824,6 @@ class PropertyCommunicationsWebController extends Controller
                     $b->where('property_units.property_id', $propertyId);
                 });
             }
-            $recipients = $channel === 'email'
-                ? $q->whereNotNull('email')->pluck('email')->filter()->map(static fn ($e) => trim((string) $e))->filter()->unique()->values()->all()
-                : $q->whereNotNull('phone')->pluck('phone')->filter()->map($normalize)->filter()->unique()->values()->all();
-
             if ($detailed) {
                 $tenantRows = $q->with([
                     'leases' => fn ($lq) => $lq->where('status', 'active')->with(['units:id,property_id']),
@@ -859,6 +856,15 @@ class PropertyCommunicationsWebController extends Controller
                     ->values()
                     ->all();
 
+                // The detailed selector already fetched the contact rows. Derive
+                // the flat recipient list from those rows instead of running a
+                // second full tenant/active-lease query for the same request.
+                $recipients = collect($tenantItems)
+                    ->pluck('recipient')
+                    ->unique()
+                    ->values()
+                    ->all();
+
                 return response([
                     'ok' => true,
                     'type' => $type,
@@ -869,6 +875,10 @@ class PropertyCommunicationsWebController extends Controller
                     'phones' => $channel === 'sms' ? array_values($recipients) : [],
                 ]);
             }
+
+            $recipients = $channel === 'email'
+                ? $q->whereNotNull('email')->pluck('email')->filter()->map(static fn ($e) => trim((string) $e))->filter()->unique()->values()->all()
+                : $q->whereNotNull('phone')->pluck('phone')->filter()->map($normalize)->filter()->unique()->values()->all();
         } elseif ($type === 'staff') {
             $staffQuery = Employee::query();
             $recipients = $channel === 'email'
@@ -1107,9 +1117,24 @@ class PropertyCommunicationsWebController extends Controller
             ->all();
     }
 
-    public function templates(): View
+    public function templates(Request $request): View
     {
-        $templates = PmMessageTemplate::query()->orderBy('name')->get();
+        $scheduledTemplateService = app(ScheduledMessageTemplateService::class);
+        $scheduledTemplateService->ensureBuiltIns();
+        $scheduledTemplateDefinitions = $scheduledTemplateService->definitions();
+        $canManageCommunications = $this->canManageCommunications($request);
+        $automationCategories = array_merge(
+            array_map(static fn (string $key) => 'scheduled_'.$key, array_keys($scheduledTemplateDefinitions)),
+            ['rent_reminder'],
+        );
+        $templates = PmMessageTemplate::query()
+            ->where(static function ($query) use ($automationCategories): void {
+                $query->whereNotIn('category', $automationCategories)
+                    ->orWhereNull('category')
+                    ->orWhere('is_active', true);
+            })
+            ->orderBy('name')
+            ->get();
 
         $stats = [
             ['label' => 'Templates', 'value' => (string) $templates->count(), 'hint' => ''],
@@ -1117,19 +1142,34 @@ class PropertyCommunicationsWebController extends Controller
             ['label' => 'Email', 'value' => (string) $templates->where('channel', 'email')->count(), 'hint' => ''],
         ];
 
-        $rows = $templates->map(fn (PmMessageTemplate $t) => [
-            $t->name,
-            strtoupper($t->channel),
-            $t->subject ?? '—',
-            Str::limit($t->body, 60),
-            $t->updated_at->format('Y-m-d'),
-        ])->all();
+        $rows = $templates->map(function (PmMessageTemplate $t) use ($scheduledTemplateService, $scheduledTemplateDefinitions, $canManageCommunications): array {
+            $purpose = match (true) {
+                $scheduledTemplateService->isBuiltIn($t) => $scheduledTemplateService->purposeLabel($t),
+                (string) $t->category === 'rent_reminder' => 'Rent reminder SMS',
+                default => strtoupper((string) $t->channel).' · '.ucwords(str_replace('_', ' ', (string) $t->category)),
+            };
+
+            return [
+                $t->name,
+                $purpose,
+                $t->subject ?? '—',
+                Str::limit($t->body, 60),
+                $t->updated_at?->format('Y-m-d') ?? '—',
+                new HtmlString(view('property.agent.communications.partials.template_actions', [
+                    'template' => $t,
+                    'scheduledTemplateDefinitions' => $scheduledTemplateDefinitions,
+                    'canManageCommunications' => $canManageCommunications,
+                ])->render()),
+            ];
+        })->all();
 
         return property_view('property.agent.communications.templates', [
             'stats' => $stats,
-            'columns' => ['Name', 'Channel', 'Subject', 'Body preview', 'Updated'],
+            'columns' => ['Name', 'Automated use / type', 'Subject', 'Body preview', 'Updated', 'Actions'],
             'tableRows' => $rows,
             'messageTemplates' => $templates,
+            'scheduledTemplateDefinitions' => $scheduledTemplateDefinitions,
+            'canManageCommunications' => $canManageCommunications,
         ]);
     }
 
@@ -1137,24 +1177,77 @@ class PropertyCommunicationsWebController extends Controller
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:128'],
-            'channel' => ['required', 'in:sms,email,whatsapp,system'],
-            'category' => ['nullable', 'string', 'max:64'],
+            'automation' => ['required', 'in:manual,invoice_delivery,payment_receipt,landlord_alert,rent_reminder'],
+            'channel' => ['required_if:automation,manual', 'nullable', 'in:sms,email'],
             'subject' => ['nullable', 'string', 'max:255'],
-            'body' => ['required', 'string', 'max:20000'],
+            'body' => ['required', 'string', $request->input('automation') === 'manual' ? 'max:20000' : 'max:5000'],
         ]);
 
+        $automation = (string) $data['automation'];
+        $channel = $automation === 'manual'
+            ? (string) $data['channel']
+            : ($automation === 'rent_reminder' ? 'sms' : 'system');
+        $category = match ($automation) {
+            'invoice_delivery', 'payment_receipt', 'landlord_alert' => 'scheduled_'.$automation,
+            'rent_reminder' => 'rent_reminder',
+            default => 'general_notice',
+        };
+
+        if ($automation !== 'manual') {
+            PmMessageTemplate::query()
+                ->where('category', $category)
+                ->where('channel', $channel)
+                ->update(['is_active' => false]);
+        }
+
         PmMessageTemplate::query()->create([
-            ...$data,
-            'category' => $data['category'] ?? 'general_notice',
+            'name' => trim((string) $data['name']),
+            'channel' => $channel,
+            'category' => $category,
+            'subject' => $data['subject'] ?? null,
+            'body' => trim((string) $data['body']),
             'template_version' => 1,
             'is_active' => true,
         ]);
 
-        return back()->with('success', __('Template saved.'));
+        $message = $automation === 'manual'
+            ? __('Template saved. Select it when composing a message.')
+            : __('Template saved and selected for the :automation automation. Its send schedule is controlled in System Setup → Workflows.', [
+                'automation' => match ($automation) {
+                    'invoice_delivery' => 'invoice delivery',
+                    'payment_receipt' => 'payment receipts',
+                    'landlord_alert' => 'landlord alerts',
+                    default => 'rent reminders',
+                },
+            ]);
+
+        return back()->with('success', $message);
+    }
+
+    public function updateTemplate(Request $request, PmMessageTemplate $template): RedirectResponse
+    {
+        if (app(ScheduledMessageTemplateService::class)->isBuiltIn($template)) {
+            return back()->withErrors(['template' => __('Automated templates must be edited using their scheduled-message fields.')]);
+        }
+
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:128'],
+            'channel' => ['required', 'in:sms,email,whatsapp,system'],
+            'subject' => ['nullable', 'string', 'max:255'],
+            'body' => ['required', 'string', 'max:20000'],
+        ]);
+
+        $template->update($data);
+
+        return back()->with('success', __('Template updated.'));
     }
 
     public function destroyTemplate(PmMessageTemplate $template): RedirectResponse
     {
+        if (app(ScheduledMessageTemplateService::class)->isBuiltIn($template)) {
+            return back()->withErrors(['template' => __('Automated templates cannot be deleted because scheduled workflows use them.')]);
+        }
+
         $template->delete();
 
         return back()->with('success', __('Template deleted.'));
@@ -1162,6 +1255,10 @@ class PropertyCommunicationsWebController extends Controller
 
     public function toggleTemplate(PmMessageTemplate $template): RedirectResponse
     {
+        if (app(ScheduledMessageTemplateService::class)->isBuiltIn($template)) {
+            return back()->withErrors(['template' => __('Automated template availability is controlled by its workflow settings.')]);
+        }
+
         $template->update(['is_active' => ! $template->is_active]);
 
         return back()->with('success', $template->is_active ? __('Template enabled.') : __('Template disabled.'));
@@ -1200,17 +1297,20 @@ class PropertyCommunicationsWebController extends Controller
             'preview' => $preview,
             'costPerSms' => $bulk->costPerSms(),
             'currency' => $bulk->currency(),
-            'scheduledTemplateDefinitions' => $templateService->definitions(),
-            'scheduledTemplates' => $templateService->all(),
             'canManageCommunications' => $this->canManageCommunications($request),
         ]);
     }
 
     public function saveScheduledMessageTemplates(Request $request): RedirectResponse
     {
-        $service = app(\App\Services\Property\ScheduledMessageTemplateService::class);
-        $rules = ['templates' => ['required', 'array']];
+        $service = app(ScheduledMessageTemplateService::class);
+        $templates = (array) $request->input('templates', []);
+        $rules = ['templates' => ['required', 'array', 'min:1']];
         foreach ($service->definitions() as $key => $_definition) {
+            if (! array_key_exists($key, $templates)) {
+                continue;
+            }
+
             $rules['templates.'.$key.'.subject'] = ['required', 'string', 'max:255'];
             $rules['templates.'.$key.'.body'] = ['required', 'string', 'max:5000'];
         }
@@ -2106,7 +2206,6 @@ class PropertyCommunicationsWebController extends Controller
         return [
             'config' => $config,
             'can_topup' => ($config['enabled'] ?? false) && $this->canManageCommunications($request),
-            'recent' => $bulk->recentProviderTopups(6),
             'default_phone' => $this->defaultTopupPhone($request),
         ];
     }

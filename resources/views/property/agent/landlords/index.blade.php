@@ -139,29 +139,6 @@
             ])
         @endif
 
-        <div class="property-compact-panel rounded-xl sm:rounded-2xl border border-indigo-200 bg-gradient-to-br from-indigo-50 to-white dark:from-indigo-950/30 dark:to-gray-900/40 dark:border-indigo-900/40 p-4 sm:p-5 shadow-sm w-full min-w-0">
-            <p class="text-base sm:text-lg font-semibold text-slate-900 dark:text-white">Landlord command center</p>
-            <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">Track each landlord's portfolio share, money position, and your commission.</p>
-            <div class="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:flex lg:flex-wrap gap-2">
-                <a href="{{ route('property.properties.list', absolute: false) }}#link-landlord-form" data-turbo-frame="property-main" class="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-blue-600 px-3 py-2.5 text-sm font-medium text-white hover:bg-blue-700">
-                    Link landlord to property
-                    <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
-                </a>
-                <a href="{{ route('property.properties.list', absolute: false) }}" data-turbo-frame="property-main" class="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-gray-900 dark:text-slate-200">
-                    Properties
-                    <i class="fa-solid fa-building" aria-hidden="true"></i>
-                </a>
-                <a href="{{ route('property.financials.owner_balances', absolute: false, parameters: ['month' => $monthValue, 'fy' => $fyValue]) }}" data-turbo-frame="property-main" class="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-gray-900 dark:text-slate-200">
-                    Owner balances
-                    <i class="fa-solid fa-wallet" aria-hidden="true"></i>
-                </a>
-                <a href="{{ route('property.financials.commission', absolute: false, parameters: ['month' => $monthValue, 'fy' => $fyValue]) }}" data-turbo-frame="property-main" class="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-gray-900 dark:text-slate-200">
-                    Commission report
-                    <i class="fa-solid fa-chart-line" aria-hidden="true"></i>
-                </a>
-            </div>
-            <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">Period: <span class="font-semibold">{{ $periodLabel }}</span> · Default commission: <span class="font-semibold">{{ number_format((float) ($commissionDefaultPct ?? $commissionPct ?? 0), 2) }}%</span> (property overrides apply)</p>
-        </div>
     </x-slot>
 
     @if (session()->has('next_steps') && ($ns = session('next_steps')) && is_array($ns))

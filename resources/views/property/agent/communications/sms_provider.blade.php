@@ -32,17 +32,13 @@
             @foreach ($periodLinks as $key => $label)
                 <a href="{{ route('property.communications.sms_provider', ['period' => $key], false) }}" data-turbo-frame="property-main" class="rounded-lg px-3 py-1.5 text-xs font-semibold {{ $period === $key ? 'bg-emerald-700 text-white' : 'border border-slate-300 text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700/50' }}">{{ $label }}</a>
             @endforeach
-            <a href="{{ route('property.communications.messages', absolute: false) }}" data-turbo-frame="property-main" class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700/50">SMS / email log</a>
         </div>
 
         @include('property.agent.communications.partials.sms_wallet_banner', ['compact' => true])
 
         @if (($smsDriver ?? 'pradytec') !== 'africastalking')
             @include('property.agent.communications.partials.sms_topup_card')
-            <div class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 px-4 py-3 shadow-sm">
-                <p class="text-xs font-medium text-slate-500">Webhook</p>
-                <code class="mt-1 block break-all text-[11px] text-slate-800 dark:text-slate-100">{{ $webhookUrl ?? url('/webhooks/property/communications/pradytec') }}</code>
-            </div>
+            <p class="break-all text-[11px] text-slate-500 dark:text-slate-400">Webhook: <code>{{ $webhookUrl ?? url('/webhooks/property/communications/pradytec') }}</code></p>
         @endif
     </x-slot>
 

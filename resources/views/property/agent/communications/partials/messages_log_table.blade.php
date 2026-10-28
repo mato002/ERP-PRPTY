@@ -19,10 +19,6 @@
         @error('bulk_action')
             <span class="text-xs text-rose-600">{{ $message }}</span>
         @enderror
-        <p class="ml-auto text-xs text-slate-500 dark:text-slate-400 max-w-lg text-right">
-            <strong>Resend</strong> appears on failed SMS (invoice not yet delivered) and failed <strong>staff login</strong> emails.
-            SENT rows show <strong>Delivered</strong>; resolved failures show <strong>Already sent</strong> or <strong>Resolved</strong>.
-        </p>
     </div>
     @else
         <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-900/40 text-xs text-slate-500 dark:text-slate-400">

@@ -2,6 +2,7 @@
 
 namespace App\Services\Property;
 
+use App\Models\PmMessageTemplate;
 use App\Models\PropertyPortalSetting;
 
 final class ScheduledMessageTemplateService
@@ -37,11 +38,13 @@ final class ScheduledMessageTemplateService
     /** @return array<string, array{subject:string,body:string}> */
     public function all(): array
     {
+        $this->ensureBuiltIns();
         $templates = [];
         foreach ($this->definitions() as $key => $definition) {
+            $template = $this->template($key);
             $templates[$key] = [
-                'subject' => (string) PropertyPortalSetting::getGlobalValue($this->settingKey($key, 'subject'), $definition['subject']),
-                'body' => (string) PropertyPortalSetting::getGlobalValue($this->settingKey($key, 'body'), $definition['body']),
+                'subject' => (string) ($template?->subject ?? $definition['subject']),
+                'body' => (string) ($template?->body ?? $definition['body']),
             ];
         }
 
@@ -56,7 +59,8 @@ final class ScheduledMessageTemplateService
             return '';
         }
 
-        $template = (string) PropertyPortalSetting::getGlobalValue($this->settingKey($key, $part), $definition[$part]);
+        $this->ensureBuiltIns();
+        $template = (string) ($this->template($key)?->{$part} ?? $definition[$part]);
         $replace = [];
         foreach ($definition['placeholders'] as $placeholder) {
             $replace['{'.$placeholder.'}'] = (string) ($values[$placeholder] ?? '');
@@ -67,13 +71,72 @@ final class ScheduledMessageTemplateService
 
     public function save(array $templates): void
     {
-        foreach ($this->definitions() as $key => $definition) {
+        $this->ensureBuiltIns();
+        foreach ($this->definitions() as $key => $_definition) {
+            if (! isset($templates[$key]) || ! is_array($templates[$key])) {
+                continue;
+            }
+
+            $updates = [];
             foreach (['subject', 'body'] as $part) {
-                if (isset($templates[$key][$part])) {
-                    PropertyPortalSetting::setGlobalValue($this->settingKey($key, $part), trim((string) $templates[$key][$part]));
+                if (array_key_exists($part, $templates[$key])) {
+                    $updates[$part] = trim((string) $templates[$key][$part]);
                 }
             }
+
+            if ($updates !== []) {
+                $this->template($key)?->update($updates);
+            }
         }
+    }
+
+    /** Ensure built-in automated templates are represented in the shared message-template table. */
+    public function ensureBuiltIns(): void
+    {
+        foreach ($this->definitions() as $key => $definition) {
+            if ($this->template($key)) {
+                continue;
+            }
+
+            PmMessageTemplate::query()->create([
+                'name' => 'Automated: '.$definition['label'],
+                'channel' => 'system',
+                'category' => $this->category($key),
+                // Preserve any previously customized settings as the initial table values.
+                'subject' => (string) PropertyPortalSetting::getGlobalValue($this->settingKey($key, 'subject'), $definition['subject']),
+                'body' => (string) PropertyPortalSetting::getGlobalValue($this->settingKey($key, 'body'), $definition['body']),
+                'template_version' => 1,
+                'is_active' => true,
+            ]);
+        }
+    }
+
+    public function isBuiltIn(PmMessageTemplate $template): bool
+    {
+        return str_starts_with((string) $template->category, 'scheduled_');
+    }
+
+    public function purposeLabel(PmMessageTemplate $template): string
+    {
+        $key = substr((string) $template->category, strlen('scheduled_'));
+        $definition = $this->definitions()[$key] ?? null;
+
+        return $definition ? $definition['label'] : ucwords(str_replace('_', ' ', (string) $template->category));
+    }
+
+    private function template(string $key): ?PmMessageTemplate
+    {
+        return PmMessageTemplate::query()
+            ->where('category', $this->category($key))
+            ->where('channel', 'system')
+            ->where('is_active', true)
+            ->orderByDesc('id')
+            ->first();
+    }
+
+    private function category(string $key): string
+    {
+        return 'scheduled_'.$key;
     }
 
     private function settingKey(string $key, string $part): string

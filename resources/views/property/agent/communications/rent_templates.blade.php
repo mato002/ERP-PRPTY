@@ -1,6 +1,6 @@
 <x-property.workspace :compact-list="false"
-    title="Scheduled message templates"
-    subtitle="Manage messages for rent reminders, invoice delivery, payment receipts, and landlord alerts. Internal workflow codes stay in staff logs only."
+    title="Rent reminder stages"
+    subtitle="Edit rent reminder wording by due-date stage, preview messages across channels, and review SMS cost estimates."
     back-route="property.communications.index"
     :stats="$stats"
     :columns="$columns"
@@ -13,34 +13,6 @@
         @php
             $canManage = (bool) ($canManageCommunications ?? false);
         @endphp
-
-        @if ($canManage && !empty($scheduledTemplateDefinitions))
-            <form method="post" action="{{ route('property.communications.scheduled_templates.store', absolute: false) }}" class="mb-5 space-y-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-5 shadow-sm">
-                @csrf
-                <div>
-                    <h2 class="text-base font-semibold text-slate-900 dark:text-white">Templates for scheduled messages</h2>
-                    <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Edit the messages sent by invoice delivery, payment receipts, and landlord alerts. Use the listed placeholders as needed.</p>
-                </div>
-                <div class="grid gap-4 xl:grid-cols-3">
-                    @foreach ($scheduledTemplateDefinitions as $key => $definition)
-                        <section class="space-y-3 rounded-xl border border-slate-200 dark:border-slate-700 p-4">
-                            <div>
-                                <h3 class="text-sm font-semibold text-slate-900 dark:text-white">{{ $definition['label'] }}</h3>
-                                <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ $definition['description'] }}</p>
-                                <p class="mt-2 text-[11px] text-slate-500 dark:text-slate-400">Placeholders: @foreach ($definition['placeholders'] as $placeholder)<code class="mr-1">{{ '{'.$placeholder.'}' }}</code>@endforeach</p>
-                            </div>
-                            <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">Subject
-                                <input name="templates[{{ $key }}][subject]" value="{{ old('templates.'.$key.'.subject', $scheduledTemplates[$key]['subject'] ?? $definition['subject']) }}" required maxlength="255" class="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm">
-                            </label>
-                            <label class="block text-xs font-medium text-slate-700 dark:text-slate-300">Message
-                                <textarea name="templates[{{ $key }}][body]" rows="5" required maxlength="5000" class="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm">{{ old('templates.'.$key.'.body', $scheduledTemplates[$key]['body'] ?? $definition['body']) }}</textarea>
-                            </label>
-                        </section>
-                    @endforeach
-                </div>
-                <button type="submit" class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">Save scheduled templates</button>
-            </form>
-        @endif
 
         <div class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-4 shadow-sm">
             <p class="text-sm font-semibold text-slate-900 dark:text-white">Template structure</p>
