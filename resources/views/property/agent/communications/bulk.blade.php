@@ -61,6 +61,7 @@
             $showBulkFormByDefault = $errors->hasAny(['channel','category','segment_label','recipients','subject','message','schedule_at']);
         @endphp
         <div x-data="{ showBulkForm: @js($showBulkFormByDefault) }">
+        @if ($canManageCommunications ?? false)
         <button type="button" @click="showBulkForm = true" class="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">
             <i class="fa-solid fa-bullhorn" aria-hidden="true"></i>
             <span>Send bulk message</span>
@@ -172,6 +173,11 @@
             <button type="submit" class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">Send / schedule</button>
         </form>
         </x-property.modal>
+        @else
+        <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">
+            You can view bulk message history, but sending requires the <strong>Manage communications</strong> permission. Ask your workspace administrator to grant it.
+        </div>
+        @endif
         </div>
     </x-slot>
 </x-property.workspace>

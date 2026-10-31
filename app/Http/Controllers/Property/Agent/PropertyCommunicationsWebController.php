@@ -1420,6 +1420,7 @@ class PropertyCommunicationsWebController extends Controller
             'filters' => $filters,
             'propertyOptions' => Property::query()->orderBy('name')->get(['id', 'name']),
             'composeTemplates' => $this->composeTemplates(),
+            'canManageCommunications' => $request->user()->hasPmPermission('communications.manage'),
         ]);
     }
 
