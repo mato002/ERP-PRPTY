@@ -6,7 +6,7 @@
         <h1 class="text-2xl font-black tracking-tight text-slate-900">Platform control</h1>
         <p class="mt-1 text-sm text-slate-600 max-w-3xl">
             Use this console for <span class="font-semibold text-slate-800">access, users, subscriptions, and governance</span>.
-            Property operations and payment ledgers are managed in the Property workspace.
+            Property operations and rent ledgers are managed in the Property workspace. Platform subscription revenue and company expenses are in Financial overview.
         </p>
     </div>
 
@@ -86,6 +86,10 @@
                     <a href="{{ route('superadmin.console.subscriptions') }}" class="group flex flex-col items-center justify-center p-4 rounded-xl border-2 border-slate-100 bg-slate-50 hover:bg-indigo-50 hover:border-indigo-200 hover:text-indigo-700 transition">
                         <svg class="h-8 w-8 text-slate-400 group-hover:text-indigo-500 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"></path></svg>
                         <span class="text-sm font-bold text-center">Subscriptions</span>
+                    </a>
+                    <a href="{{ route('superadmin.financials') }}" class="group flex flex-col items-center justify-center p-4 rounded-xl border-2 border-slate-100 bg-slate-50 hover:bg-emerald-50 hover:border-emerald-200 hover:text-emerald-700 transition">
+                        <svg class="h-8 w-8 text-slate-400 group-hover:text-emerald-500 mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3v18h18M7 14l4-4 4 4 6-7" /></svg>
+                        <span class="text-sm font-bold text-center">Financial overview</span>
                     </a>
                     <a href="{{ route('superadmin.access_approvals') }}" class="col-span-2 group flex flex-col items-center justify-center p-4 rounded-xl border-2 border-slate-100 bg-slate-50 hover:bg-slate-100 hover:border-slate-300 transition">
                         <svg class="h-7 w-7 text-slate-400 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6M7 4h10a2 2 0 012 2v12a2 2 0 01-2 2H7a2 2 0 01-2-2V6a2 2 0 012-2z"></path></svg>

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\SuperAdmin;
 
 use App\Http\Controllers\Controller;
 use App\Models\AgentSubscription;
+use App\Models\AccountingCompanyExpense;
 use App\Models\PmPermission;
 use App\Models\PmPortalAction;
 use App\Models\PmRole;
@@ -48,6 +49,96 @@ class SuperAdminConsoleController extends Controller
             : collect();
 
         return view('superadmin.console.dashboard', compact('stats', 'recentActivities'));
+    }
+
+    public function financialOverview(Request $request): View
+    {
+        $validated = $request->validate([
+            'from' => ['nullable', 'date'],
+            'to' => ['nullable', 'date', 'after_or_equal:from'],
+        ]);
+        $periodStart = \Illuminate\Support\Carbon::parse($validated['from'] ?? now()->startOfMonth()->toDateString())->startOfDay();
+        $periodEnd = \Illuminate\Support\Carbon::parse($validated['to'] ?? now()->toDateString())->endOfDay();
+        $chartStart = $periodEnd->copy()->subMonths(5)->startOfMonth();
+        $income = collect();
+
+        if (Schema::hasTable('subscription_payments')) {
+            $income = $income->concat(DB::table('subscription_payments')
+                ->where('status', 'succeeded')->where('currency', 'KES')->whereNotNull('paid_at')
+                ->whereBetween('paid_at', [$chartStart, $periodEnd])
+                ->get(['amount_ksh as amount', 'provider', 'paid_at', 'metadata'])
+                ->map(fn ($row) => (object) ['amount' => (float) $row->amount, 'method' => $row->provider, 'paid_at' => \Illuminate\Support\Carbon::parse($row->paid_at), 'source' => 'Recorded subscription payment']));
+        }
+        if (Schema::hasTable('agent_subscription_checkouts')) {
+            $income = $income->concat(DB::table('agent_subscription_checkouts')
+                ->where('status', 'paid')->whereNotNull('paid_at')
+                ->whereBetween('paid_at', [$chartStart, $periodEnd])
+                ->get(['amount', 'payment_method', 'paid_at'])
+                ->map(fn ($row) => (object) ['amount' => (float) $row->amount, 'method' => $row->payment_method ?: 'online', 'paid_at' => \Illuminate\Support\Carbon::parse($row->paid_at), 'source' => 'Online subscription checkout']));
+        }
+
+        $periodIncome = $income->filter(fn ($row) => $row->paid_at->between($periodStart, $periodEnd))->values();
+        $expensesAvailable = Schema::hasTable('accounting_company_expenses');
+        $periodExpenses = $expensesAvailable
+            ? AccountingCompanyExpense::query()->where('currency', 'KES')->whereBetween('expense_date', [$periodStart->toDateString(), $periodEnd->toDateString()])->get()
+            : collect();
+        $revenueTotal = round((float) $periodIncome->sum('amount'), 2);
+        $expenseTotal = round((float) $periodExpenses->sum(fn ($expense) => (float) $expense->amount), 2);
+
+        $months = collect(range(0, 5))->map(function (int $offset) use ($chartStart, $income, $periodEnd, $expensesAvailable): array {
+            $month = $chartStart->copy()->addMonths($offset);
+            $monthEnd = $month->copy()->endOfMonth()->min($periodEnd);
+            $revenue = $income->filter(fn ($row) => $row->paid_at->between($month, $monthEnd))->sum('amount');
+            $expenses = $expensesAvailable
+                ? (float) AccountingCompanyExpense::query()->where('currency', 'KES')->whereBetween('expense_date', [$month->toDateString(), $monthEnd->toDateString()])->sum('amount')
+                : 0.0;
+            return ['label' => $month->format('M Y'), 'revenue' => (float) $revenue, 'expenses' => $expenses, 'net' => $expensesAvailable ? (float) $revenue - $expenses : null];
+        });
+
+        $recentIncome = $periodIncome->sortByDesc(fn ($row) => $row->paid_at->timestamp)->take(10)->values();
+        $recentExpenses = $expensesAvailable
+            ? AccountingCompanyExpense::query()->where('currency', 'KES')->whereBetween('expense_date', [$periodStart->toDateString(), $periodEnd->toDateString()])->latest('expense_date')->latest('id')->limit(10)->get()
+            : collect();
+
+        return view('superadmin.console.financial_overview', [
+            'periodStart' => $periodStart,
+            'periodEnd' => $periodEnd,
+            'revenueTotal' => $revenueTotal,
+            'expenseTotal' => $expenseTotal,
+            'netTotal' => $expensesAvailable ? round($revenueTotal - $expenseTotal, 2) : null,
+            'incomeCount' => $periodIncome->count(),
+            'expenseCount' => $periodExpenses->count(),
+            'incomeByMethod' => $periodIncome->groupBy('method')->map(fn ($rows) => (float) $rows->sum('amount'))->sortDesc(),
+            'months' => $months,
+            'recentIncome' => $recentIncome,
+            'recentExpenses' => $recentExpenses,
+            'expensesAvailable' => $expensesAvailable,
+        ]);
+    }
+
+    public function storePlatformExpense(Request $request): RedirectResponse
+    {
+        if (! Schema::hasTable('accounting_company_expenses')) {
+            return back()->withErrors(['expense' => 'Company expense records are unavailable. Apply the accounting migrations first.'])->withInput();
+        }
+
+        $data = $request->validate([
+            'title' => ['required', 'string', 'max:255'],
+            'category' => ['nullable', 'string', 'max:120'],
+            'amount' => ['required', 'numeric', 'gt:0', 'max:999999999'],
+            'expense_date' => ['required', 'date'],
+            'payment_method' => ['required', Rule::in(['cash', 'mpesa', 'bank', 'card', 'other'])],
+            'reference' => ['nullable', 'string', 'max:120'],
+            'notes' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        AccountingCompanyExpense::query()->create($data + [
+            'currency' => 'KES',
+            'recorded_by' => auth()->id(),
+        ]);
+
+        return redirect()->route('superadmin.financials', ['from' => $request->input('from'), 'to' => $request->input('to')])
+            ->with('success', 'Platform expense recorded.');
     }
 
     public function accessApprovals(Request $request)

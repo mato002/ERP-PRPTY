@@ -9,6 +9,8 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware('superadmin')->prefix('superadmin')->name('superadmin.')->group(function () {
     Route::get('/', [SuperAdminConsoleController::class, 'dashboard'])->name('dashboard');
+    Route::get('/financials', [SuperAdminConsoleController::class, 'financialOverview'])->name('financials');
+    Route::post('/financials/expenses', [SuperAdminConsoleController::class, 'storePlatformExpense'])->name('financials.expenses.store');
     Route::get('/access-approvals', [SuperAdminConsoleController::class, 'accessApprovals'])->name('access_approvals');
     Route::patch('/access-approvals/{access}', [SuperAdminConsoleController::class, 'updateAccessApproval'])->name('access_approvals.update');
     Route::post('/access-approvals/bulk', [SuperAdminConsoleController::class, 'bulkAccessApprovals'])->name('access_approvals.bulk');
