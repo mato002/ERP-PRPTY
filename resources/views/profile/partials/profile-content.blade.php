@@ -57,14 +57,24 @@
                     @endif
                 </div>
 
-                <div class="grid gap-4 px-5 py-5 sm:grid-cols-2 lg:grid-cols-4 sm:px-6">
+                <div class="grid gap-4 px-5 py-5 sm:grid-cols-2 lg:grid-cols-5 sm:px-6">
                     <div>
                         <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Current plan</p>
                         <p class="mt-1 text-sm font-semibold text-slate-900">{{ $currentSubscription?->subscriptionPackage?->name ?? ($latestCheckout?->package?->name ?? 'Not subscribed') }}</p>
                     </div>
                     <div>
-                        <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Portfolio units</p>
-                        <p class="mt-1 text-sm font-semibold text-slate-900">{{ $subscriptionCheckout?->units_count ?? ($latestCheckout?->units_count ?? '—') }}</p>
+                        <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Units in use</p>
+                        <p class="mt-1 text-sm font-semibold text-slate-900">{{ $unitCapacity['used'] ?? '—' }}</p>
+                    </div>
+                    <div>
+                        <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Paid capacity</p>
+                        <p class="mt-1 text-sm font-semibold text-slate-900">
+                            @if (($unitCapacity['allowed'] ?? null) !== null)
+                                {{ $unitCapacity['allowed'] }} total · {{ max(0, (int) $unitCapacity['allowed'] - (int) ($unitCapacity['used'] ?? 0)) }} available
+                            @else
+                                —
+                            @endif
+                        </p>
                     </div>
                     <div>
                         <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Access through</p>
@@ -85,6 +95,44 @@
                 </div>
                 @if ($subscriptionIsCurrent)
                     <div class="border-t border-slate-100 bg-slate-50 px-5 py-3 text-xs text-slate-600 sm:px-6">Renewals are paid manually. If you renew before the access-through date, the next plan starts when your current plan ends.</div>
+                @endif
+            </section>
+
+            <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm" aria-labelledby="profile-billing-history-heading">
+                <div class="border-b border-slate-100 px-5 py-4 sm:px-6">
+                    <h2 id="profile-billing-history-heading" class="text-lg font-bold text-[#0f2744]">Subscription billing history</h2>
+                    <p class="mt-1 text-sm text-slate-500">Confirmed subscription payments and downloadable receipts.</p>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-slate-200 text-sm">
+                        <thead class="bg-slate-50 text-left text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                            <tr>
+                                <th class="px-5 py-3">Date</th>
+                                <th class="px-5 py-3">Receipt / reference</th>
+                                <th class="px-5 py-3">Method</th>
+                                <th class="px-5 py-3 text-right">Amount</th>
+                                <th class="px-5 py-3 text-right">Receipt</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            @forelse ($billingHistory as $payment)
+                                <tr>
+                                    <td class="whitespace-nowrap px-5 py-3 text-slate-700">{{ $payment->paid_at ? \Carbon\Carbon::parse($payment->paid_at)->format('M j, Y') : '—' }}</td>
+                                    <td class="px-5 py-3 font-medium text-slate-900">{{ $payment->receipt_number ?: ($payment->payment_reference ?: '—') }}</td>
+                                    <td class="px-5 py-3 capitalize text-slate-600">{{ str_replace('_', ' ', (string) $payment->payment_method) }}</td>
+                                    <td class="whitespace-nowrap px-5 py-3 text-right font-semibold text-slate-900">{{ $payment->currency ?? 'KES' }} {{ number_format((float) $payment->amount, 2) }}</td>
+                                    <td class="whitespace-nowrap px-5 py-3 text-right">
+                                        <a href="{{ route('profile.billing.receipt', ['source' => $payment->source, 'id' => $payment->source_id]) }}" class="font-semibold text-emerald-700 hover:underline">Download PDF</a>
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr><td colspan="5" class="px-5 py-8 text-center text-sm text-slate-500">No confirmed subscription payments yet.</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+                @if ($billingHistory->hasPages())
+                    <div class="border-t border-slate-100 px-5 py-3 sm:px-6">{{ $billingHistory->links() }}</div>
                 @endif
             </section>
         @endif

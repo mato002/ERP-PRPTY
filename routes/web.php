@@ -252,6 +252,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
 Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::get('/profile/billing-receipts/{source}/{id}', [ProfileController::class, 'subscriptionReceipt'])
+        ->whereIn('source', ['invoice', 'checkout'])
+        ->whereNumber('id')
+        ->name('profile.billing.receipt');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile/devices/others', [ProfileController::class, 'removeOtherDevices'])->name('profile.devices.others.destroy');
     Route::delete('/profile/devices/{sessionId}', [ProfileController::class, 'removeDevice'])->name('profile.devices.destroy');

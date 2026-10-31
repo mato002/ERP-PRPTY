@@ -63,10 +63,8 @@ class CheckAgentSubscription
         }
 
         // Add subscription data to request for potential use in controllers
-        $request->merge([
-            'active_subscription' => $activeSubscription,
-            'subscription_package' => $activeSubscription->subscriptionPackage
-        ]);
+        $request->attributes->set('active_subscription', $activeSubscription);
+        $request->attributes->set('subscription_package', $activeSubscription->subscriptionPackage);
 
         return $next($request);
     }
