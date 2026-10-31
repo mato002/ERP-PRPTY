@@ -91,6 +91,17 @@
   body:not([data-property-nav-mode]) {
     overflow-y: auto;
   }
+  /* Super Admin uses an app shell: keep browser-level scrolling locked so only
+     the central content pane scrolls, while the header, sidebar and footer stay put. */
+  html.superadmin-document {
+    height: 100%;
+    overflow: hidden !important;
+  }
+  body.superadmin-shell {
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden !important;
+  }
   body[data-property-nav-mode] {
     overflow: hidden;
   }

@@ -3,7 +3,7 @@
     $displayName = strtolower($companyName) === 'laravel' ? 'Property Management System' : $companyName;
 @endphp
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="superadmin-document">
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -21,7 +21,7 @@
             }
         </style>
     </head>
-    <body class="h-screen min-h-0 overflow-hidden bg-[#f4f7fb] text-slate-900 antialiased">
+    <body class="superadmin-shell h-screen min-h-0 overflow-hidden bg-[#f4f7fb] text-slate-900 antialiased">
         <div
             class="h-full min-h-0 flex overflow-hidden"
             x-data="{
