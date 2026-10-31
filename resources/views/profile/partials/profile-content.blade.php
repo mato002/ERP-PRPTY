@@ -28,8 +28,8 @@
                     ? \Illuminate\Support\Facades\URL::signedRoute('platform.checkout.status', ['checkout' => $latestCheckout->id])
                     : null;
                 $renewalUrl = route('subscription.required', array_filter([
-                    'package_id' => $currentSubscription?->subscription_package_id,
-                    'units' => $subscriptionCheckout?->units_count,
+                    'package_id' => $currentSubscription?->subscription_package_id ?? $latestCheckout?->subscription_package_id,
+                    'units' => max(1, (int) ($unitCapacity['allowed'] ?? $subscriptionCheckout?->units_count ?? $latestCheckout?->units_count ?? $unitCapacity['used'] ?? 1)),
                     'billing_term' => $subscriptionCheckout?->billing_term,
                 ], fn ($value) => $value !== null));
             @endphp
@@ -51,9 +51,9 @@
                         <p class="mt-1 text-sm text-slate-500">Plan access, renewal date, and payment status.</p>
                     </div>
                     @if ($latestCheckout && in_array($latestCheckout->status, ['pending', 'initiating', 'failed'], true) && $subscriptionCheckoutUrl)
-                        <a href="{{ $subscriptionCheckoutUrl }}" class="inline-flex items-center justify-center rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800">{{ in_array($latestCheckout->status, ['pending', 'initiating'], true) ? 'Continue payment' : 'Retry payment' }}</a>
+                        <a href="{{ $subscriptionCheckoutUrl }}" data-turbo-frame="_top" class="inline-flex items-center justify-center rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800">{{ in_array($latestCheckout->status, ['pending', 'initiating'], true) ? 'Continue payment' : 'Retry payment' }}</a>
                     @else
-                        <a href="{{ $renewalUrl }}" class="inline-flex items-center justify-center rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800">{{ $subscriptionIsCurrent ? 'Renew or change plan' : 'Choose a plan' }}</a>
+                        <a href="{{ $renewalUrl }}" data-turbo-frame="_top" class="inline-flex items-center justify-center rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800">{{ $subscriptionIsCurrent ? 'Renew or change plan' : 'Choose a plan' }}</a>
                     @endif
                 </div>
 
@@ -122,7 +122,7 @@
                                     <td class="px-5 py-3 capitalize text-slate-600">{{ str_replace('_', ' ', (string) $payment->payment_method) }}</td>
                                     <td class="whitespace-nowrap px-5 py-3 text-right font-semibold text-slate-900">{{ $payment->currency ?? 'KES' }} {{ number_format((float) $payment->amount, 2) }}</td>
                                     <td class="whitespace-nowrap px-5 py-3 text-right">
-                                        <a href="{{ route('profile.billing.receipt', ['source' => $payment->source, 'id' => $payment->source_id]) }}" class="font-semibold text-emerald-700 hover:underline">Download PDF</a>
+                                        <a href="{{ route('profile.billing.receipt', ['source' => $payment->source, 'id' => $payment->source_id]) }}" data-turbo-frame="_top" class="font-semibold text-emerald-700 hover:underline">Download PDF</a>
                                     </td>
                                 </tr>
                             @empty
