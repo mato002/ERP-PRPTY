@@ -193,7 +193,7 @@ Route::post('/webhooks/property/payments/bank/{provider}', [PropertyPaymentWebho
     ->withoutMiddleware([PreventRequestForgery::class])
     ->name('webhooks.property.payments.bank_callback');
 
-Route::middleware(['auth', 'verified'])->group(function () {
+Route::middleware(['auth', 'auth.session', 'verified'])->group(function () {
     Route::get('/dashboard', function () {
         $user = auth()->user();
         $system = request()->session()->get('active_system');
@@ -253,7 +253,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
 });
 
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', 'auth.session'])->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::get('/profile/billing-receipts/{source}/{id}', [ProfileController::class, 'subscriptionReceipt'])
         ->whereIn('source', ['invoice', 'checkout'])

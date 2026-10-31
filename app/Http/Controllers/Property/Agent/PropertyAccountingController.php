@@ -4069,8 +4069,10 @@ class PropertyAccountingController extends Controller
     public function landlordPayouts(Request $request): View
     {
         $status = strtolower(trim($request->string('status')->toString()));
+        $landlordId = (int) $request->integer('landlord_id');
         $rows = PmLandlordPayout::query()
             ->with(['items.property', 'items.landlord'])
+            ->when($landlordId > 0, fn ($q) => $q->whereHas('items', fn ($items) => $items->where('landlord_id', $landlordId)))
             ->when(in_array($status, ['draft', 'approved', 'paid', 'pending'], true), function ($q) use ($status) {
                 if ($status === 'pending') {
                     return $q->where('payout_status', 'pending');
@@ -4084,7 +4086,7 @@ class PropertyAccountingController extends Controller
 
         return property_view('property.agent.accounting.payables_landlord_payouts', [
             'rows' => $rows,
-            'filters' => compact('status'),
+            'filters' => compact('status', 'landlordId'),
             'b2cConfigured' => app(MpesaDarajaService::class)->isB2cConfigured(),
         ]);
     }

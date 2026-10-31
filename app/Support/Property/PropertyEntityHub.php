@@ -20,6 +20,7 @@ final class PropertyEntityHub
         ['key' => 'ledger', 'label' => 'Ledger'],
         ['key' => 'statement', 'label' => 'Statement'],
         ['key' => 'portal', 'label' => 'Portal'],
+        ['key' => 'activity', 'label' => 'Activity & messages'],
     ];
 
     public const TENANT_TABS = [

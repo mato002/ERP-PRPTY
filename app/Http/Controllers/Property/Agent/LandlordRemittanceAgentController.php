@@ -17,8 +17,10 @@ class LandlordRemittanceAgentController extends Controller
     {
         $status = trim((string) $request->query('status', ''));
         $q = trim((string) $request->query('q', ''));
+        $landlordId = (int) $request->integer('landlord_id');
         $query = PmLandlordRemittanceRequest::query()
             ->with(['user'])
+            ->when($landlordId > 0, fn ($query) => $query->where('user_id', $landlordId))
             ->orderByDesc('id');
 
         if (in_array($status, ['pending', 'acknowledged', 'paid', 'cancelled'], true)) {
@@ -64,7 +66,7 @@ class LandlordRemittanceAgentController extends Controller
 
         return property_view('property.agent.accounting.landlord_remittances', [
             'rows' => $query->paginate(\App\Support\ListPageSize::resolve(request()->input('per_page'), 100))->withQueryString(),
-            'filters' => ['status' => $status, 'q' => $q],
+            'filters' => ['status' => $status, 'q' => $q, 'landlord_id' => $landlordId],
         ]);
     }
 

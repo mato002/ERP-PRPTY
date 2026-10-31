@@ -43,6 +43,10 @@
             <div class="flex flex-col sm:flex-row sm:justify-between gap-0.5"><dt class="text-slate-500">KRA PIN</dt><dd class="text-slate-900 dark:text-white">{{ $landlordProfileCard?->kra_pin ?: '—' }}</dd></div>
             <div class="flex flex-col sm:flex-row sm:justify-between gap-0.5"><dt class="text-slate-500">Address</dt><dd class="text-slate-900 dark:text-white">{{ $landlordProfileCard?->address_line ?: '—' }}</dd></div>
             <div class="flex flex-col sm:flex-row sm:justify-between gap-0.5"><dt class="text-slate-500">Location</dt><dd class="text-slate-900 dark:text-white">{{ $landlordProfileCard?->location ?: '—' }}</dd></div>
+            <div class="flex flex-col sm:flex-row sm:justify-between gap-0.5"><dt class="text-slate-500">Bank / branch</dt><dd class="text-slate-900 dark:text-white">{{ $landlordProfileCard?->bank_name ?: '—' }}{{ $landlordProfileCard?->bank_branch ? ' · '.$landlordProfileCard->bank_branch : '' }}</dd></div>
+            <div class="flex flex-col sm:flex-row sm:justify-between gap-0.5"><dt class="text-slate-500">Account name</dt><dd class="text-slate-900 dark:text-white">{{ $landlordProfileCard?->bank_account_name ?: '—' }}</dd></div>
+            <div class="flex flex-col sm:flex-row sm:justify-between gap-0.5"><dt class="text-slate-500">Account number</dt><dd class="text-slate-900 dark:text-white">{{ $landlordProfileCard?->bank_account ?: '—' }}</dd></div>
+            <div class="flex flex-col sm:flex-row sm:justify-between gap-0.5"><dt class="text-slate-500">M-Pesa payout</dt><dd class="text-slate-900 dark:text-white"><x-phone-link :value="$landlordProfileCard?->mpesa_phone" /></dd></div>
             <div class="flex flex-col sm:flex-row sm:justify-between gap-0.5"><dt class="text-slate-500">Ownership total</dt><dd class="text-slate-900 dark:text-white tabular-nums">{{ number_format((float) ($totals['ownership_sum'] ?? 0), 2) }}%</dd></div>
         </dl>
     </div>

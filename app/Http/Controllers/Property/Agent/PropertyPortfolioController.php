@@ -10,6 +10,7 @@ use App\Models\PmFieldOfficer;
 use App\Models\PmLandlordLedgerEntry;
 use App\Models\PmLandlordPortalProfile;
 use App\Models\PmLandlordDocument;
+use App\Models\PmFinanceAuditLog;
 use App\Models\PmLease;
 use App\Models\PmInvoice;
 use App\Models\PmMaintenanceRequest;
@@ -1249,6 +1250,10 @@ class PropertyPortfolioController extends Controller
         }
 
         $property->landlords()->detach($data['user_id']);
+        PmFinanceAuditLog::record('landlord_property_unlinked', 'landlord', (int) $data['user_id'], [
+            'actor_user_id' => (int) $request->user()->id,
+            'summary' => 'Landlord unlinked from property '.$property->name.' (#'.$property->id.').',
+        ]);
 
         if ($property->isOffboarding()) {
             app(\App\Services\Property\PropertyOffboardingService::class)
@@ -1294,6 +1299,11 @@ class PropertyPortfolioController extends Controller
             ['ownership_percent' => $newPct],
             $this->agreedPayPivotFromRequest($data),
         ));
+        PmFinanceAuditLog::record('landlord_ownership_updated', 'landlord', (int) $data['user_id'], [
+            'actor_user_id' => (int) $request->user()->id,
+            'payload' => ['property_id' => (int) $property->id, 'ownership_percent' => $newPct],
+            'summary' => 'Ownership share updated for '.$property->name.' to '.number_format($newPct, 2).'%.',
+        ]);
 
         return $this->landlordLinkActionRedirect($request, $property)
             ->with('success', __('Ownership % updated.'));
@@ -3199,6 +3209,10 @@ class PropertyPortfolioController extends Controller
         }
         $delivery = $onboarding->deliverCredentials($landlord->fresh(), $plainPassword, $agentUserId);
         $credentials = $this->stashLandlordPortalCredentials($landlord->fresh(), $plainPassword, $delivery);
+        PmFinanceAuditLog::record('landlord_portal_login_reset', 'landlord', (int) $landlord->id, [
+            'actor_user_id' => (int) $request->user()->id,
+            'summary' => 'Landlord portal password reset; '.$delivery['summary'],
+        ]);
 
         return redirect()
             ->route('property.landlords.show', $landlord)
@@ -3276,6 +3290,10 @@ class PropertyPortfolioController extends Controller
         $landlord->update($updates);
 
         app(LandlordPortalOnboardingService::class)->syncLandlordProfile($landlord, $data);
+        PmFinanceAuditLog::record('landlord_profile_updated', 'landlord', (int) $landlord->id, [
+            'actor_user_id' => (int) $request->user()->id,
+            'summary' => 'Landlord contact, registration, tax, address, payout, or portal profile details updated.',
+        ]);
 
         return $this->redirectOrPropertyFormModalSuccess(
             $request,
@@ -3291,6 +3309,10 @@ class PropertyPortfolioController extends Controller
         $this->ensureLandlordVisibleForActor($request->user(), $landlord);
         $request->validate($this->landlordDocumentUploadRules(true));
         $this->persistLandlordDocumentFromRequest($request, $landlord);
+        PmFinanceAuditLog::record('landlord_document_uploaded', 'landlord', (int) $landlord->id, [
+            'actor_user_id' => (int) $request->user()->id,
+            'summary' => 'Landlord document uploaded: '.trim((string) $request->input('document_name', 'Document')),
+        ]);
 
         return redirect()
             ->route('property.landlords.show', [
@@ -3325,6 +3347,10 @@ class PropertyPortfolioController extends Controller
             Storage::disk('local')->delete($document->path);
         }
         $document->delete();
+        PmFinanceAuditLog::record('landlord_document_deleted', 'landlord', (int) $landlord->id, [
+            'actor_user_id' => (int) $request->user()->id,
+            'summary' => 'Landlord document deleted: '.$document->name,
+        ]);
 
         return redirect()
             ->route('property.landlords.show', ['landlord' => $landlord->id, 'tab' => 'files'])
@@ -5838,6 +5864,11 @@ class PropertyPortfolioController extends Controller
                 ['ownership_percent' => $pct],
                 $this->agreedPayPivotFromRequest($data),
             ),
+        ]);
+        PmFinanceAuditLog::record('landlord_property_linked', 'landlord', (int) $data['user_id'], [
+            'actor_user_id' => (int) $request->user()->id,
+            'payload' => ['property_id' => (int) $property->id, 'ownership_percent' => $pct],
+            'summary' => 'Landlord linked to property '.$property->name.' (#'.$property->id.') at '.number_format($pct, 2).'%.',
         ]);
 
         $hubPropertyRedirect = \App\Support\Property\PropertyHubRedirect::toShow(

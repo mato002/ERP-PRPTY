@@ -32,6 +32,13 @@
                 <label class="block text-sm font-medium text-slate-700 dark:text-slate-300">Reference note (optional)</label>
                 <input type="text" name="reference_note" value="{{ old('reference_note') }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
             </div>
+            @if ((int) session('auth.password_confirmed_at', 0) < now()->subMinutes(5)->timestamp)
+                <div class="rounded-xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950/30">
+                    <label for="withdraw-current-password" class="block text-sm font-semibold text-amber-950 dark:text-amber-100">Confirm your password to submit this remittance</label>
+                    <input id="withdraw-current-password" type="password" name="current_password" required autocomplete="current-password" class="mt-2 w-full rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm dark:border-amber-700 dark:bg-gray-900" />
+                    @error('current_password')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+                </div>
+            @endif
             <button type="submit" class="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700">Submit instruction</button>
         </form>
 

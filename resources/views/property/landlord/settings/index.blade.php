@@ -18,6 +18,13 @@
                 <div><label class="block text-xs text-slate-500 mb-1">Account name</label><input name="bank_account_name" value="{{ old('bank_account_name', $profile->bank_account_name) }}" class="w-full rounded-lg border px-3 py-2 text-sm" /></div>
                 <div><label class="block text-xs text-slate-500 mb-1">Bank account</label><input name="bank_account" value="{{ old('bank_account', $profile->bank_account) }}" class="w-full rounded-lg border px-3 py-2 text-sm" /></div>
             </div>
+            @if ((int) session('auth.password_confirmed_at', 0) < now()->subMinutes(5)->timestamp)
+                <div class="rounded-xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950/30">
+                    <label for="profile-current-password" class="block text-sm font-semibold text-amber-950 dark:text-amber-100">Confirm your password to save account or payout details</label>
+                    <input id="profile-current-password" type="password" name="current_password" required autocomplete="current-password" class="mt-2 w-full rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm dark:border-amber-700 dark:bg-gray-900" />
+                    @error('current_password')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+                </div>
+            @endif
             <div class="flex flex-wrap gap-4 text-sm">
                 <label class="inline-flex items-center gap-2"><input type="checkbox" name="notify_email" value="1" @checked(old('notify_email', $profile->notify_email)) /> Email delivery</label>
                 <label class="inline-flex items-center gap-2"><input type="checkbox" name="notify_sms" value="1" @checked(old('notify_sms', $profile->notify_sms)) /> SMS delivery</label>
@@ -54,6 +61,13 @@
                 <input type="checkbox" name="auto_withdraw_enabled" value="1" class="mt-1 rounded border-slate-300" @checked(old('auto_withdraw_enabled', $payoutPrefs['auto_withdraw_enabled'] ?? false)) />
                 <span>Enable monthly remittance reminder (instruction only — no auto payment)</span>
             </label>
+            @if ((int) session('auth.password_confirmed_at', 0) < now()->subMinutes(5)->timestamp)
+                <div class="rounded-xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950/30">
+                    <label for="prefs-current-password" class="block text-sm font-semibold text-amber-950 dark:text-amber-100">Confirm your password to change payout preferences</label>
+                    <input id="prefs-current-password" type="password" name="current_password" required autocomplete="current-password" class="mt-2 w-full rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm dark:border-amber-700 dark:bg-gray-900" />
+                    @error('current_password')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+                </div>
+            @endif
             <button type="submit" class="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-medium text-white">Save payout preferences</button>
         </form>
 

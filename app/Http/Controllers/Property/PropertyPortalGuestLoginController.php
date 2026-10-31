@@ -138,6 +138,19 @@ class PropertyPortalGuestLoginController extends Controller
 
         $request->session()->regenerate();
         $request->session()->put('active_system', 'property');
+        if ($user->mfa_enabled_at) {
+            $remember = $request->boolean('remember');
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+            $request->session()->put([
+                'mfa_pending_user_id' => (int) $user->id,
+                'mfa_pending_remember' => $remember,
+                'mfa_pending_destination' => route($successRoute, absolute: false),
+            ]);
+            return redirect()->route('security.mfa.challenge');
+        }
+
         app(LoginActivityLogger::class)->log(
             (int) $user->id,
             'sent',

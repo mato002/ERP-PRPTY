@@ -46,8 +46,8 @@ class AuthenticatedSessionController extends Controller
         $user = $request->user();
         app(LoginActivityLogger::class)->log(
             (int) $user->id,
-            'sent',
-            'Staff login successful',
+            $user->mfa_enabled_at ? 'pending' : 'sent',
+            $user->mfa_enabled_at ? 'Staff credentials accepted; MFA pending' : 'Staff login successful',
             (string) $user->email,
             [
                 'portal' => 'staff',
@@ -73,6 +73,10 @@ class AuthenticatedSessionController extends Controller
                     'ip' => (string) $request->ip(),
                 ]
             );
+            Auth::guard('web')->logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
             return redirect()->route('login')
                 ->withErrors([
                     'module' => 'Your account is not approved for Property access yet.',
@@ -80,8 +84,25 @@ class AuthenticatedSessionController extends Controller
                 ->withInput($request->only('email'));
         }
 
+        // Hold MFA-protected sign-ins outside the authenticated session until the
+        // second factor has been verified.
+        if ($user->mfa_enabled_at) {
+            $remember = $request->boolean('remember');
+            Auth::guard('web')->logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+            $request->session()->put([
+                'mfa_pending_user_id' => (int) $user->id,
+                'mfa_pending_remember' => $remember,
+                'mfa_pending_destination' => route('dashboard', absolute: false),
+            ]);
+
+            return redirect()->route('security.mfa.challenge');
+        }
+
         $request->session()->regenerate();
         $request->session()->forget('active_system');
+        $request->session()->forget('mfa_pending_user_id');
 
         if (count($approvedModules) === 1) {
             StaffModuleRedirect::rememberModule($request, $approvedModules[0]);

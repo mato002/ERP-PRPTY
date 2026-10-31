@@ -49,9 +49,9 @@ Route::middleware(['property.portal:landlord'])->prefix('property/landlord')->na
     Route::get('/portfolio', [LandlordPortalController::class, 'portfolio'])->name('portfolio');
     Route::get('/earnings', [LandlordPortalController::class, 'earnings'])->name('earnings.index');
     Route::get('/earnings/withdraw', [LandlordPortalController::class, 'withdraw'])->name('earnings.withdraw');
-    Route::post('/earnings/withdraw', [LandlordPortalController::class, 'withdrawStore'])->name('earnings.withdraw.store');
+    Route::post('/earnings/withdraw', [LandlordPortalController::class, 'withdrawStore'])->middleware('password.fresh')->name('earnings.withdraw.store');
     Route::get('/earnings/settings', [LandlordPortalController::class, 'payoutSettings'])->name('earnings.settings');
-    Route::post('/earnings/settings', [LandlordPortalController::class, 'savePayoutSettings'])->name('earnings.settings.store');
+    Route::post('/earnings/settings', [LandlordPortalController::class, 'savePayoutSettings'])->middleware('password.fresh')->name('earnings.settings.store');
     Route::get('/earnings/remittances', [LandlordPortalWorkspaceController::class, 'remittances'])->name('earnings.remittances');
     Route::get('/earnings/remittances/{remittance}/proof', [LandlordPortalWorkspaceController::class, 'downloadRemittanceProof'])->whereNumber('remittance')->name('earnings.remittances.proof');
     Route::get('/earnings/history', [LandlordPortalController::class, 'history'])->name('earnings.history');
@@ -75,7 +75,7 @@ Route::middleware(['property.portal:landlord'])->prefix('property/landlord')->na
     Route::post('/reports/owner-statement/acknowledge', [LandlordPortalWorkspaceController::class, 'acknowledgeStatement'])->name('reports.owner_statement.acknowledge');
     Route::get('/vacancies', [LandlordPortalWorkspaceController::class, 'vacancies'])->name('vacancies');
     Route::get('/settings', [LandlordPortalWorkspaceController::class, 'settings'])->name('settings.index');
-    Route::post('/settings', [LandlordPortalWorkspaceController::class, 'saveSettings'])->name('settings.store');
+    Route::post('/settings', [LandlordPortalWorkspaceController::class, 'saveSettings'])->middleware('password.fresh')->name('settings.store');
     Route::post('/settings/password', [LandlordPortalWorkspaceController::class, 'updatePassword'])->name('settings.password');
     Route::post('/contact-agency', [LandlordPortalWorkspaceController::class, 'contactAgency'])->name('contact_agency');
     Route::get('/maintenance/jobs/{job}', [LandlordPortalWorkspaceController::class, 'maintenanceShow'])->whereNumber('job')->name('maintenance.jobs.show');

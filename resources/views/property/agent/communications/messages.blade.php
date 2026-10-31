@@ -1,6 +1,6 @@
 @php
     $canManage = (bool) ($canManageCommunications ?? false);
-    $showMessageFormByDefault = $errors->hasAny(['channel', 'to_address', 'subject', 'body']);
+    $showMessageFormByDefault = $errors->hasAny(['channel', 'to_address', 'subject', 'body']) || filled($composeToAddress ?? null);
 @endphp
 <x-property.workspace
     :title="$pageTitle ?? 'SMS / email'"
@@ -54,7 +54,7 @@
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Phone number(s)</label>
-                    <input type="text" name="to_address" value="{{ old('to_address') }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="0712345678 or 254712345678 (comma or newline separated)" />
+                    <input type="text" name="to_address" value="{{ old('to_address', $composeToAddress ?? '') }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="0712345678 or 254712345678 (comma or newline separated)" />
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">SMS message</label>
@@ -82,7 +82,7 @@
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Email address(es)</label>
-                    <input type="text" name="to_address" value="{{ old('to_address') }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="name@example.com (comma or newline separated)" />
+                    <input type="text" name="to_address" value="{{ old('to_address', $composeToAddress ?? '') }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="name@example.com (comma or newline separated)" />
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Subject</label>

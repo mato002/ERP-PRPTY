@@ -730,6 +730,8 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_super_admin' => 'boolean',
+            'mfa_enabled_at' => 'datetime',
+            'mfa_recovery_codes' => 'array',
         ];
     }
 

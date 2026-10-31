@@ -11,6 +11,8 @@ use App\Http\Middleware\CheckAgentSubscription;
 use App\Http\Middleware\EnsurePropertyUnitCapacity;
 use App\Http\Middleware\EnsureSubscriptionPackageFeature;
 use App\Http\Middleware\EnsureSuperAdmin;
+use App\Http\Middleware\EnforceSuperAdminMfa;
+use App\Http\Middleware\RequireFreshPassword;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -28,6 +30,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->prependToGroup('web', ConfigureViteHotRequests::class);
+        $middleware->appendToGroup('web', EnforceSuperAdminMfa::class);
         $middleware->alias([
             'property.system' => EnsureActivePropertySystem::class,
             'property.portal' => EnsurePropertyPortalRole::class,
@@ -39,6 +42,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'property.unit_capacity' => EnsurePropertyUnitCapacity::class,
             'module.access' => EnsureModuleAccess::class,
             'superadmin' => EnsureSuperAdmin::class,
+            'password.fresh' => RequireFreshPassword::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

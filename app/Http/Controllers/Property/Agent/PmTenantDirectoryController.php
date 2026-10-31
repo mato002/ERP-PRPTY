@@ -469,26 +469,23 @@ class PmTenantDirectoryController extends Controller
                 (int) $t->overdue_invoices_count > 0 ? 'balance:'.TenantDirectoryBalanceFilter::OVERDUE : '',
             ]);
 
-            $actions = new HtmlString(
-                '<div class="relative inline-block text-left">'.
-                '<details>'.
-                '<summary class="list-none cursor-pointer rounded border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">Actions <span class="text-slate-400">▼</span></summary>'.
-                '<div class="absolute right-0 z-30 mt-1 w-40 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg">'.
-                '<a href="'.route('property.tenants.show', $t).'" class="block px-3 py-2 text-xs text-indigo-700 hover:bg-indigo-50">View</a>'.
-                '<a href="'.route('property.tenants.edit', $t).'" class="block px-3 py-2 text-xs text-indigo-700 hover:bg-indigo-50">Edit</a>'.
-                '<a href="'.route('property.tenants.leases').'" class="block px-3 py-2 text-xs text-slate-700 hover:bg-slate-50">Leases</a>'.
-                '<a href="'.route('property.tenants.notices').'" class="block px-3 py-2 text-xs text-slate-700 hover:bg-slate-50">Notices</a>'.
-                '<form method="POST" action="'.route('property.tenants.destroy', $t).'" onsubmit="return confirm(\''.$deleteConfirm.'\')">'.
-                csrf_field().
-                method_field('DELETE').
-                '<button type="submit" class="block w-full px-3 py-2 text-left text-xs text-rose-700 hover:bg-rose-50">Delete</button>'.
-                '</form>'.
-                '</div>'.
-                '</details>'.
-                '</div>'
+            $selectTenant = new HtmlString(
+                '<label class="inline-flex items-center justify-center" data-row-ignore-click>'.
+                '<input type="radio" name="tenant_action_target" value="'.(int) $t->id.'"'.
+                ' data-tenant-action-select'.
+                ' data-view-url="'.e(route('property.tenants.show', $t)).'"'.
+                ' data-edit-url="'.e(route('property.tenants.edit', $t)).'"'.
+                ' data-leases-url="'.e(route('property.tenants.leases')).'"'.
+                ' data-notices-url="'.e(route('property.tenants.notices')).'"'.
+                ' data-delete-url="'.e(route('property.tenants.destroy', $t)).'"'.
+                ' data-delete-confirm="'.$deleteConfirm.'"'.
+                ' class="h-4 w-4 border-slate-300 text-indigo-600 focus:ring-indigo-500"'.
+                ' aria-label="Select '.e($t->name).' for actions">'.
+                '</label>'
             );
 
             return [
+                $selectTenant,
                 new HtmlString('<a href="'.route('property.tenants.show', $t).'" class="font-medium text-slate-800 hover:text-indigo-700 hover:underline">'.$t->name.'</a>'),
                 $t->account_number ?? '—',
                 PhoneLink::html($t->phone),
@@ -504,7 +501,6 @@ class PmTenantDirectoryController extends Controller
                 (string) $t->leases_count,
                 TenantProfileStatus::badge($t),
                 ucfirst($t->risk_level),
-                $actions,
             ];
         })->all();
 
@@ -536,7 +532,7 @@ class PmTenantDirectoryController extends Controller
             'properties' => $cascade->properties(),
             'units' => $cascade->unitsForProperty($propertyId, 250, $unitId),
             'tenantPager' => $tenants,
-            'columns' => ['Tenant', 'Ac/No', 'Phone', 'Email', 'Unit', 'A/c balance', 'Rent', 'Charges', 'Lease start', 'Lease end', 'Leases', 'Status', 'Risk', 'Actions'],
+            'columns' => ['Select', 'Tenant', 'Ac/No', 'Phone', 'Email', 'Unit', 'A/c balance', 'Rent', 'Charges', 'Lease start', 'Lease end', 'Leases', 'Status', 'Risk'],
             'tableRows' => $rows,
             'tableRowFilters' => $rowFilters,
         ];

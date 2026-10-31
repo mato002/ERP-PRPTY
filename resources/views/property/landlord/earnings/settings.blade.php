@@ -29,6 +29,13 @@
                 <input type="checkbox" name="auto_withdraw_enabled" value="1" class="mt-1 rounded border-slate-300" @checked(old('auto_withdraw_enabled', $payoutPrefs['auto_withdraw_enabled'] ?? false)) />
                 <span>Enable auto-withdraw schedule</span>
             </label>
+            @if ((int) session('auth.password_confirmed_at', 0) < now()->subMinutes(5)->timestamp)
+                <div class="rounded-xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950/30">
+                    <label for="payout-current-password" class="block text-sm font-semibold text-amber-950 dark:text-amber-100">Confirm your password to change payout details</label>
+                    <input id="payout-current-password" type="password" name="current_password" required autocomplete="current-password" class="mt-2 w-full rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm dark:border-amber-700 dark:bg-gray-900" />
+                    @error('current_password')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+                </div>
+            @endif
             <button type="submit" class="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700">Save settings</button>
         </form>
         <a href="{{ route('property.landlord.earnings.index') }}" class="inline-block mt-4 text-sm font-medium text-emerald-700 dark:text-emerald-400 hover:underline">← Back to earnings</a>

@@ -293,6 +293,7 @@ class PropertyCommunicationsWebController extends Controller
             'pageSubtitle' => $pageSubtitle,
             'channelLocked' => $channelLocked,
             'defaultComposeChannel' => $channelLocked ? $channel : 'email',
+            'composeToAddress' => trim((string) $request->query('to', '')),
             'stats' => $stats,
             'logs' => $logs,
             'resendActions' => $resendActions,
@@ -2226,7 +2227,8 @@ class PropertyCommunicationsWebController extends Controller
         return old('channel') !== null
             || old('body') !== null
             || old('to_address') !== null
-            || old('subject') !== null;
+            || old('subject') !== null
+            || trim((string) $request->query('to', '')) !== '';
     }
 
     /**

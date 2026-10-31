@@ -144,5 +144,6 @@
         @includeWhen($activeTab === 'ledger', 'property.agent.landlords.partials.tab-ledger')
         @includeWhen($activeTab === 'statement', 'property.agent.landlords.partials.tab-statement')
         @includeWhen($activeTab === 'portal', 'property.agent.landlords.partials.tab-portal')
+        @includeWhen($activeTab === 'activity', 'property.agent.landlords.partials.tab-activity')
     </div>
 </x-property.workspace>
