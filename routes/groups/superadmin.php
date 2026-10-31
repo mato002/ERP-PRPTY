@@ -37,6 +37,7 @@ Route::middleware('superadmin')->prefix('superadmin')->name('superadmin.')->grou
 
     Route::get('/subscriptions', [SuperAdminConsoleController::class, 'agentSubscriptions'])->name('console.subscriptions');
     Route::post('/subscriptions', [SuperAdminConsoleController::class, 'storeAgentSubscription'])->name('console.subscriptions.store');
+    Route::post('/subscriptions/cash-payments', [SuperAdminConsoleController::class, 'recordCashSubscriptionPayment'])->name('console.subscriptions.cash.store');
     Route::post('/subscriptions/bulk', [SuperAdminConsoleController::class, 'bulkAgentSubscriptions'])->name('console.subscriptions.bulk');
     Route::delete('/subscriptions/{subscription}', [SuperAdminConsoleController::class, 'deleteAgentSubscription'])->name('console.subscriptions.delete');
 

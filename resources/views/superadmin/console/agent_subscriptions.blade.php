@@ -3,8 +3,38 @@
 
 @section('content')
     <div class="mb-6">
-        <h1 class="text-2xl font-black tracking-tight text-slate-900">Agent Subscriptions</h1>
-        <p class="mt-1 text-sm text-slate-600">Manage agent subscriptions and payment records.</p>
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div><h1 class="text-2xl font-black tracking-tight text-slate-900">Agent Subscriptions</h1><p class="mt-1 text-sm text-slate-600">Manage agent subscriptions and payment records.</p></div>
+            @if($tablesReady && $cashPaymentTablesReady)
+                <div x-data="{ cashModalOpen: @js($errors->any()) }" @keydown.escape.window="cashModalOpen = false">
+                    <button type="button" @click="cashModalOpen = true" class="rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-800">Record cash payment</button>
+                    <div x-show="cashModalOpen" x-cloak class="fixed inset-0 z-[7100] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="cash-payment-title">
+                        <button type="button" class="absolute inset-0 bg-slate-950/60" aria-label="Close dialog" @click="cashModalOpen = false"></button>
+                        <div class="relative max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
+                            <div class="mb-5 flex items-start justify-between gap-4"><div><h2 id="cash-payment-title" class="text-lg font-bold text-slate-900">Record subscription cash payment</h2><p class="mt-1 text-sm text-slate-500">This records a paid invoice, activates the subscription period, and stores a pricing snapshot.</p></div><button type="button" @click="cashModalOpen = false" class="rounded-lg px-3 py-2 text-slate-500 hover:bg-slate-100" aria-label="Close">✕</button></div>
+                            @if($errors->any())<div class="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700" role="alert">{{ $errors->first() }}</div>@endif
+                            <form action="{{ route('superadmin.console.subscriptions.cash.store') }}" method="POST" class="space-y-4" id="cash-subscription-form">
+                                @csrf
+                                <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                                    <div><label class="mb-1 block text-sm font-medium text-slate-700">Agent</label><select name="user_id" required class="w-full rounded-lg border border-slate-300 px-3 py-2"><option value="">Select agent</option>@foreach($agents as $agent)<option value="{{ $agent->id }}" @selected(old('user_id') == $agent->id)>{{ $agent->name }} ({{ $agent->email }})</option>@endforeach</select></div>
+                                    <div><label class="mb-1 block text-sm font-medium text-slate-700">Package</label><select name="subscription_package_id" id="cash-package" required class="w-full rounded-lg border border-slate-300 px-3 py-2"><option value="">Select package</option>@foreach($cashPackages as $cashPackage)<option value="{{ $cashPackage->id }}" data-name="{{ $cashPackage->name }}" data-included="{{ $cashPackage->included_units ?? $cashPackage->max_units ?? 1 }}" data-monthly="{{ $cashPackage->monthly_price_ksh }}" data-annual="{{ $cashPackage->annual_price_ksh ?? '' }}" data-extra="{{ $cashPackage->extra_unit_price_ksh ?? 0 }}" @selected(old('subscription_package_id') == $cashPackage->id)>{{ $cashPackage->name }} (includes {{ $cashPackage->included_units ?? $cashPackage->max_units ?? 1 }})</option>@endforeach</select></div>
+                                    <div><label class="mb-1 block text-sm font-medium text-slate-700">Managed units, vacant and occupied</label><input type="number" name="units_count" id="cash-units" min="1" value="{{ old('units_count', 1) }}" required class="w-full rounded-lg border border-slate-300 px-3 py-2"></div>
+                                    <div><label class="mb-1 block text-sm font-medium text-slate-700">Billing term</label><select name="billing_term" id="cash-term" required class="w-full rounded-lg border border-slate-300 px-3 py-2"><option value="monthly" @selected(old('billing_term') !== 'annual')>Monthly</option><option value="annual" @selected(old('billing_term') === 'annual')>Annual · two months free</option></select></div>
+                                    <div><label class="mb-1 block text-sm font-medium text-slate-700">Cash received (KSh)</label><input type="number" name="amount_ksh" id="cash-amount" min="0.01" step="0.01" value="{{ old('amount_ksh') }}" required class="w-full rounded-lg border border-slate-300 px-3 py-2"><small id="cash-quote" class="mt-1 block text-slate-500">Select a package to calculate the expected amount.</small></div>
+                                    <div><label class="mb-1 block text-sm font-medium text-slate-700">Payment date</label><input type="date" name="paid_at" value="{{ old('paid_at', now()->toDateString()) }}" required class="w-full rounded-lg border border-slate-300 px-3 py-2"></div>
+                                    <div><label class="mb-1 block text-sm font-medium text-slate-700">Receipt / reference (optional)</label><input type="text" name="payment_reference" value="{{ old('payment_reference') }}" maxlength="120" placeholder="Cash receipt number" class="w-full rounded-lg border border-slate-300 px-3 py-2"></div>
+                                    <div class="flex items-center"><label class="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" name="onboarding" value="1" id="cash-onboarding" @checked(old('onboarding')) class="rounded border-slate-300"> Include one-time KSh 5,000 onboarding</label></div>
+                                </div>
+                                <div><label class="mb-1 block text-sm font-medium text-slate-700">Notes</label><textarea name="notes" rows="2" maxlength="2000" class="w-full rounded-lg border border-slate-300 px-3 py-2">{{ old('notes') }}</textarea></div>
+                                <div class="flex justify-end"><button type="submit" class="rounded-xl bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white hover:bg-emerald-800">Record payment and activate</button></div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            @elseif($tablesReady)
+                <p class="text-sm text-amber-700">Cash recording becomes available after billing migrations are applied.</p>
+            @endif
+        </div>
     </div>
 
     @if (!$tablesReady)
@@ -355,4 +385,39 @@
             @endif
         </div>
     @endif
+
+    @if($cashPaymentTablesReady)
+        <section class="mt-8 overflow-hidden rounded-2xl bg-white shadow-sm" aria-labelledby="cash-payment-history-title">
+            <div class="border-b border-slate-200 px-6 py-4"><h2 id="cash-payment-history-title" class="text-lg font-bold text-slate-900">Recent cash subscription payments</h2><p class="mt-1 text-sm text-slate-500">Latest 30 manually recorded cash receipts.</p></div>
+            @if($cashPayments->isEmpty())
+                <p class="px-6 py-8 text-sm text-slate-500">No cash subscription payments recorded yet.</p>
+            @else
+                <div class="overflow-x-auto"><table class="min-w-[760px] w-full"><thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500"><tr><th class="px-6 py-3">Agent</th><th class="px-6 py-3">Invoice</th><th class="px-6 py-3">Reference</th><th class="px-6 py-3">Paid at</th><th class="px-6 py-3 text-right">Amount</th></tr></thead><tbody class="divide-y divide-slate-100">@foreach($cashPayments as $cashPayment)<tr><td class="px-6 py-4"><div class="font-semibold text-slate-900">{{ $cashPayment->agent_name }}</div><div class="text-sm text-slate-500">{{ $cashPayment->agent_email }}</div></td><td class="px-6 py-4 text-sm text-slate-700">{{ $cashPayment->invoice_number }}</td><td class="px-6 py-4 text-sm text-slate-700">{{ $cashPayment->provider_reference }}</td><td class="px-6 py-4 text-sm text-slate-700">{{ $cashPayment->paid_at ? \Illuminate\Support\Carbon::parse($cashPayment->paid_at)->format('M j, Y') : '—' }}</td><td class="px-6 py-4 text-right font-semibold text-slate-900">KSh {{ number_format((float) $cashPayment->amount_ksh, 2) }}</td></tr>@endforeach</tbody></table></div>
+            @endif
+        </section>
+    @endif
+
+    <script>
+    (() => {
+        const packageSelect = document.getElementById('cash-package'), units = document.getElementById('cash-units'), term = document.getElementById('cash-term'), onboarding = document.getElementById('cash-onboarding'), amount = document.getElementById('cash-amount'), message = document.getElementById('cash-quote');
+        if (!packageSelect || !units || !term || !amount) return;
+        const refresh = () => {
+            const option = packageSelect.selectedOptions[0];
+            const count = Math.max(1, Number.parseInt(units.value || '1', 10));
+            const included = Number(option?.dataset.included || 0);
+            const base = Number(option?.dataset.monthly || 0);
+            const extraUnits = Math.max(0, count - included);
+            const extraRate = Number(option?.dataset.extra || 0);
+            const isAnnual = term.value === 'annual';
+            const annualBase = option?.dataset.annual;
+            const annualUnavailable = isAnnual && annualBase === '';
+            const total = (isAnnual ? Number(annualBase || 0) + extraUnits * extraRate * 10 : base + extraUnits * extraRate) + (onboarding?.checked ? 5000 : 0);
+            amount.value = annualUnavailable ? '' : total.toFixed(2);
+            message.textContent = annualUnavailable ? 'Annual price is negotiated. Record monthly cash or agree the annual quote first.' : `Expected cash: KSh ${total.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} · ${extraUnits} extra units${onboarding?.checked ? ' · includes one-time onboarding' : ''}.`;
+            amount.readOnly = !annualUnavailable;
+        };
+        [packageSelect, units, term, onboarding].filter(Boolean).forEach(el => { el.addEventListener('input', refresh); el.addEventListener('change', refresh); });
+        refresh();
+    })();
+    </script>
 @endsection

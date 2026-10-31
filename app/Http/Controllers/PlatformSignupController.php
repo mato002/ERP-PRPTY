@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Models\UserModuleAccess;
 use App\Services\Payments\PaystackSubscriptionService;
 use App\Support\Property\PropertyWorkspaceBranding;
+use App\Services\Subscriptions\HybridPricing;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -42,12 +43,14 @@ class PlatformSignupController extends Controller
             'package_id' => ['required', 'integer', 'exists:subscription_packages,id'],
             'billing_term' => ['required', 'in:monthly,annual'],
             'units' => ['required', 'integer', 'min:1'],
+            'onboarding' => ['nullable', 'boolean'],
         ]);
         $package = SubscriptionPackage::query()->active()->findOrFail($data['package_id']);
-        if ((int) $data['units'] < (int) $package->min_units || ($package->max_units !== null && (int) $data['units'] > (int) $package->max_units)) {
-            throw ValidationException::withMessages(['units' => 'Choose a package whose unit capacity matches your portfolio.']);
+        if ($data['billing_term'] === 'annual' && $package->annual_price_ksh === null) {
+            throw ValidationException::withMessages(['billing_term' => 'Annual pricing for this package is negotiated. Contact the platform team for a quote.']);
         }
-        $amount = (float) ($data['billing_term'] === 'annual' ? $package->annual_price_ksh : $package->monthly_price_ksh);
+        $quote = app(HybridPricing::class)->quote($package, (int) $data['units'], $data['billing_term'], (bool) ($data['onboarding'] ?? false));
+        $amount = $quote['first_payment'];
         if ($amount <= 0) {
             throw ValidationException::withMessages(['package_id' => 'This package does not have a valid price for the selected billing term.']);
         }
@@ -79,17 +82,18 @@ class PlatformSignupController extends Controller
             'billing_term' => $data['billing_term'], 'payment_method' => 'paystack',
             'amount' => $amount, 'units_count' => (int) $data['units'],
             'status' => 'initiating',
+            'meta' => ['pricing_snapshot' => $quote + ['package_name' => $package->name, 'package_id' => $package->id, 'billing_term' => $data['billing_term'], 'quoted_at' => now()->toIso8601String()]],
         ]);
         $result = $paystack->initialize($checkout);
         if (! $result['ok'] || ! $result['reference'] || ! $result['url']) {
-            $checkout->update(['status' => 'failed', 'meta' => ['initialization_error' => $result['message'], 'gateway' => $result['body']]]);
+            $checkout->update(['status' => 'failed', 'meta' => ['initialization_error' => $result['message'], 'gateway' => $result['body'], 'pricing_snapshot' => $checkout->meta['pricing_snapshot'] ?? null]]);
             Auth::login($user);
             return redirect(URL::signedRoute('platform.checkout.status', ['checkout' => $checkout->id]))
                 ->with('error', 'We could not start Paystack checkout. Please try again or contact support.');
         }
         $checkout->update([
             'status' => 'pending', 'paystack_reference' => $result['reference'],
-            'meta' => ['authorization_url' => $result['url'], 'access_code' => $result['access_code']],
+            'meta' => ['authorization_url' => $result['url'], 'access_code' => $result['access_code'], 'pricing_snapshot' => $quote + ['package_name' => $package->name, 'package_id' => $package->id, 'billing_term' => $data['billing_term'], 'quoted_at' => now()->toIso8601String()]],
         ]);
         Auth::login($user);
 
@@ -126,16 +130,18 @@ class PlatformSignupController extends Controller
             'package_id' => ['required', 'integer', 'exists:subscription_packages,id'],
             'billing_term' => ['required', 'in:monthly,annual'],
             'units' => ['required', 'integer', 'min:1'],
+            'onboarding' => ['nullable', 'boolean'],
         ]);
         $package = SubscriptionPackage::query()->active()->findOrFail($data['package_id']);
-        if ((int) $data['units'] < (int) $package->min_units || ($package->max_units !== null && (int) $data['units'] > (int) $package->max_units)) {
-            throw ValidationException::withMessages(['units' => 'Choose a package whose unit capacity matches your portfolio.']);
+        if ($data['billing_term'] === 'annual' && $package->annual_price_ksh === null) {
+            throw ValidationException::withMessages(['billing_term' => 'Annual pricing for this package is negotiated. Contact the platform team for a quote.']);
         }
         if (! $paystack->isConfigured()) {
             throw ValidationException::withMessages(['payment' => 'Paystack checkout is not configured yet. Please contact the platform team.']);
         }
 
-        $amount = (float) ($data['billing_term'] === 'annual' ? $package->annual_price_ksh : $package->monthly_price_ksh);
+        $quote = app(HybridPricing::class)->quote($package, (int) $data['units'], $data['billing_term'], (bool) ($data['onboarding'] ?? false));
+        $amount = $quote['first_payment'];
         if ($amount <= 0) {
             throw ValidationException::withMessages(['package_id' => 'This package does not have a valid price for the selected billing term.']);
         }
@@ -148,10 +154,11 @@ class PlatformSignupController extends Controller
             'amount' => $amount,
             'units_count' => (int) $data['units'],
             'status' => 'initiating',
+            'meta' => ['pricing_snapshot' => $quote + ['package_name' => $package->name, 'package_id' => $package->id, 'billing_term' => $data['billing_term'], 'quoted_at' => now()->toIso8601String()]],
         ]);
         $result = $paystack->initialize($checkout);
         if (! $result['ok'] || ! $result['reference'] || ! $result['url']) {
-            $checkout->update(['status' => 'failed', 'meta' => ['initialization_error' => $result['message'], 'gateway' => $result['body']]]);
+            $checkout->update(['status' => 'failed', 'meta' => ['initialization_error' => $result['message'], 'gateway' => $result['body'], 'pricing_snapshot' => $checkout->meta['pricing_snapshot'] ?? null]]);
 
             return redirect(URL::signedRoute('platform.checkout.status', ['checkout' => $checkout->id]))
                 ->with('error', 'We could not start Paystack checkout. Please retry or contact support.');
@@ -160,7 +167,7 @@ class PlatformSignupController extends Controller
         $checkout->update([
             'status' => 'pending',
             'paystack_reference' => $result['reference'],
-            'meta' => ['authorization_url' => $result['url'], 'access_code' => $result['access_code']],
+            'meta' => ['authorization_url' => $result['url'], 'access_code' => $result['access_code'], 'pricing_snapshot' => $quote + ['package_name' => $package->name, 'package_id' => $package->id, 'billing_term' => $data['billing_term'], 'quoted_at' => now()->toIso8601String()]],
         ]);
 
         return redirect(URL::signedRoute('platform.checkout.status', ['checkout' => $checkout->id]));
@@ -177,7 +184,7 @@ class PlatformSignupController extends Controller
         if (! $result['ok'] || ! $result['reference'] || ! $result['url']) {
             return back()->with('error', 'Paystack checkout could not be started. Check your payment configuration and retry.');
         }
-        $checkout->update(['status' => 'pending', 'payment_method' => 'paystack', 'paystack_reference' => $result['reference'], 'meta' => ['authorization_url' => $result['url'], 'access_code' => $result['access_code']]]);
+        $checkout->update(['status' => 'pending', 'payment_method' => 'paystack', 'paystack_reference' => $result['reference'], 'meta' => ['authorization_url' => $result['url'], 'access_code' => $result['access_code'], 'pricing_snapshot' => $checkout->meta['pricing_snapshot'] ?? null]]);
         return redirect(URL::signedRoute('platform.checkout.status', ['checkout' => $checkout->id]));
     }
 

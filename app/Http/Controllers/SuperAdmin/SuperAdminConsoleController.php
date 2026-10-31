@@ -14,6 +14,7 @@ use App\Models\SubscriptionPackage;
 use App\Models\UnassignedPayment;
 use App\Models\User;
 use App\Models\UserModuleAccess;
+use App\Services\Subscriptions\HybridPricing;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -390,7 +391,9 @@ class SuperAdminConsoleController extends Controller
             'unlimited_units' => ['required', 'boolean'],
             'max_units' => ['exclude_if:unlimited_units,1', 'required', 'integer', 'min:1'],
             'monthly_price_ksh' => ['required', 'numeric', 'min:0'],
-            'annual_price_ksh' => ['required', 'numeric', 'min:0'],
+            'annual_price_ksh' => ['nullable', 'numeric', 'min:0'],
+            'included_units' => ['required', 'integer', 'min:1'],
+            'extra_unit_price_ksh' => ['required', 'numeric', 'min:0'],
             'is_active' => ['required', 'boolean'],
             'features' => ['nullable', 'array'],
         ]);
@@ -425,7 +428,9 @@ class SuperAdminConsoleController extends Controller
             'unlimited_units' => ['required', 'boolean'],
             'max_units' => ['exclude_if:unlimited_units,1', 'required', 'integer', 'min:1'],
             'monthly_price_ksh' => ['required', 'numeric', 'min:0'],
-            'annual_price_ksh' => ['required', 'numeric', 'min:0'],
+            'annual_price_ksh' => ['nullable', 'numeric', 'min:0'],
+            'included_units' => ['required', 'integer', 'min:1'],
+            'extra_unit_price_ksh' => ['required', 'numeric', 'min:0'],
             'is_active' => ['required', 'boolean'],
             'features' => ['nullable', 'array'],
         ]);
@@ -514,6 +519,18 @@ class SuperAdminConsoleController extends Controller
         $packages = Schema::hasTable('subscription_packages')
             ? SubscriptionPackage::active()->ordered()->pluck('name', 'id')
             : collect();
+        $cashPackages = Schema::hasTable('subscription_packages')
+            ? SubscriptionPackage::active()->ordered()->get(['id', 'name', 'included_units', 'max_units', 'monthly_price_ksh', 'annual_price_ksh', 'extra_unit_price_ksh'])
+            : collect();
+        $cashPayments = Schema::hasTable('subscription_payments') && Schema::hasTable('subscription_invoices')
+            ? DB::table('subscription_payments as payments')
+                ->join('subscription_invoices as invoices', 'invoices.id', '=', 'payments.subscription_invoice_id')
+                ->join('users', 'users.id', '=', 'payments.user_id')
+                ->where('payments.provider', 'cash')
+                ->orderByDesc('payments.paid_at')
+                ->limit(30)
+                ->get(['payments.id', 'payments.amount_ksh', 'payments.provider_reference', 'payments.paid_at', 'users.name as agent_name', 'users.email as agent_email', 'invoices.invoice_number', 'invoices.items_snapshot'])
+            : collect();
         
         $agents = Schema::hasTable('users')
             ? User::where('property_portal_role', 'agent')->orderBy('name')->get(['id', 'name', 'email'])
@@ -522,13 +539,117 @@ class SuperAdminConsoleController extends Controller
         return view('superadmin.console.agent_subscriptions', [
             'items' => $items,
             'packages' => $packages,
+            'cashPackages' => $cashPackages,
             'agents' => $agents,
             'q' => $q,
             'status' => $status,
             'package' => $package,
             'perPage' => $perPage,
             'tablesReady' => Schema::hasTable('agent_subscriptions'),
+            'cashPayments' => $cashPayments,
+            'cashPaymentTablesReady' => Schema::hasTable('subscription_invoices') && Schema::hasTable('subscription_payments') && Schema::hasTable('subscription_usage') && Schema::hasTable('subscription_events'),
         ]);
+    }
+
+    public function recordCashSubscriptionPayment(Request $request, HybridPricing $pricing): RedirectResponse
+    {
+        $tables = ['agent_subscriptions', 'subscription_packages', 'subscription_invoices', 'subscription_payments', 'subscription_usage', 'subscription_events'];
+        foreach ($tables as $table) {
+            if (! Schema::hasTable($table)) {
+                return back()->withErrors(['cash_payment' => 'Billing tables are not ready. Apply the subscription billing migration before recording cash payments.']);
+            }
+        }
+
+        $data = $request->validate([
+            'user_id' => ['required', 'integer', 'exists:users,id'],
+            'subscription_package_id' => ['required', 'integer', 'exists:subscription_packages,id'],
+            'units_count' => ['required', 'integer', 'min:1'],
+            'billing_term' => ['required', Rule::in(['monthly', 'annual'])],
+            'onboarding' => ['nullable', 'boolean'],
+            'amount_ksh' => ['required', 'numeric', 'min:0.01'],
+            'paid_at' => ['required', 'date'],
+            'payment_reference' => ['nullable', 'string', 'max:120', Rule::unique('subscription_payments', 'provider_reference')],
+            'notes' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        $agent = User::query()->whereKey($data['user_id'])->where('property_portal_role', 'agent')->firstOrFail();
+        $package = SubscriptionPackage::query()->active()->findOrFail($data['subscription_package_id']);
+        if ($data['billing_term'] === 'annual' && $package->annual_price_ksh === null) {
+            return back()->withErrors(['billing_term' => 'Annual pricing for this package is negotiated; enter the monthly term or agree an annual quote first.'])->withInput();
+        }
+
+        $quote = $pricing->quote($package, (int) $data['units_count'], $data['billing_term'], (bool) ($data['onboarding'] ?? false));
+        if (round((float) $data['amount_ksh'] * 100) !== round($quote['first_payment'] * 100)) {
+            return back()->withErrors(['amount_ksh' => 'Cash amount must match the current quote of KSh '.number_format($quote['first_payment'], 2).'.'])->withInput();
+        }
+
+        DB::transaction(function () use ($agent, $package, $data, $quote): void {
+            $paidAt = \Illuminate\Support\Carbon::parse($data['paid_at'])->startOfDay();
+            $start = $paidAt->copy();
+            $existing = AgentSubscription::query()->forUser($agent->id)->where('status', AgentSubscription::STATUS_ACTIVE)
+                ->where(function ($query) use ($start): void { $query->whereNull('ends_at')->orWhereDate('ends_at', '>=', $start->toDateString()); })
+                ->orderByDesc('ends_at')->first();
+            if ($existing?->ends_at && $existing->ends_at->gte($start)) {
+                $start = $existing->ends_at->copy()->addDay()->startOfDay();
+            }
+            $periodEnd = $data['billing_term'] === 'annual'
+                ? $start->copy()->addYear()->subDay()
+                : $start->copy()->addMonth()->subDay();
+            $amount = round((float) $data['amount_ksh'], 2);
+            $reference = trim((string) ($data['payment_reference'] ?? ''));
+            if ($reference === '') $reference = 'CASH-'.now()->format('Ymd').'-'.strtoupper(\Illuminate\Support\Str::random(8));
+            $now = now();
+
+            $subscription = AgentSubscription::query()->create([
+                'user_id' => $agent->id,
+                'subscription_package_id' => $package->id,
+                'status' => AgentSubscription::STATUS_ACTIVE,
+                'starts_at' => $start->toDateString(),
+                'ends_at' => $periodEnd->toDateString(),
+                'price_paid' => $amount,
+                'payment_method' => 'cash',
+                'payment_reference' => $reference,
+                'notes' => trim('Cash subscription payment. '.(string) ($data['notes'] ?? '')),
+            ]);
+
+            $items = [
+                ['description' => $package->name.' subscription ('.$data['billing_term'].')', 'quantity' => 1, 'unit_price_ksh' => $quote['base_monthly'] * ($data['billing_term'] === 'annual' ? 10 : 1), 'amount_ksh' => $data['billing_term'] === 'annual' ? (float) $package->annual_price_ksh : $quote['base_monthly']],
+                ['description' => 'Additional units', 'quantity' => $quote['extra_units'], 'unit_price_ksh' => (float) $package->extra_unit_price_ksh * ($data['billing_term'] === 'annual' ? 10 : 1), 'amount_ksh' => $quote['extra_monthly'] * ($data['billing_term'] === 'annual' ? 10 : 1)],
+            ];
+            if ($quote['onboarding'] > 0) $items[] = ['description' => 'One-time onboarding', 'quantity' => 1, 'unit_price_ksh' => $quote['onboarding'], 'amount_ksh' => $quote['onboarding']];
+            $snapshot = ['package_name' => $package->name, 'package_id' => $package->id, 'units' => $quote['units'], 'included_units' => $quote['included_units'], 'extra_units' => $quote['extra_units'], 'billing_term' => $data['billing_term'], 'items' => $items, 'total_ksh' => $amount, 'currency' => 'KES', 'recorded_method' => 'cash', 'recorded_by' => auth()->id(), 'notes' => $data['notes'] ?? null];
+
+            $invoiceId = DB::table('subscription_invoices')->insertGetId([
+                'user_id' => $agent->id,
+                'agent_subscription_id' => $subscription->id,
+                'invoice_number' => 'CASH-'.now()->format('Ymd').'-'.strtoupper(\Illuminate\Support\Str::random(8)),
+                'status' => 'paid', 'currency' => 'KES',
+                'period_start' => $start->toDateString(), 'period_end' => $periodEnd->toDateString(),
+                'due_at' => $paidAt->toDateString(), 'subtotal_ksh' => $amount, 'total_ksh' => $amount,
+                'items_snapshot' => json_encode($snapshot), 'issued_at' => $now, 'paid_at' => $paidAt,
+                'created_at' => $now, 'updated_at' => $now,
+            ]);
+
+            DB::table('subscription_payments')->insert([
+                'subscription_invoice_id' => $invoiceId, 'user_id' => $agent->id,
+                'provider' => 'cash', 'provider_reference' => $reference,
+                'amount_ksh' => $amount, 'currency' => 'KES', 'status' => 'succeeded',
+                'metadata' => json_encode(['recorded_by' => auth()->id(), 'notes' => $data['notes'] ?? null]),
+                'paid_at' => $paidAt, 'created_at' => $now, 'updated_at' => $now,
+            ]);
+
+            DB::table('subscription_usage')->updateOrInsert(
+                ['agent_subscription_id' => $subscription->id, 'metric' => 'rentable_units', 'period_start' => $start->toDateString(), 'period_end' => $periodEnd->toDateString()],
+                ['quantity' => (int) $data['units_count'], 'metadata' => json_encode(['occupied_and_vacant_billable' => true]), 'created_at' => $now, 'updated_at' => $now]
+            );
+            DB::table('subscription_events')->insert([
+                'user_id' => $agent->id, 'agent_subscription_id' => $subscription->id,
+                'event_type' => 'cash_payment_recorded', 'payload' => json_encode(['invoice_id' => $invoiceId, 'payment_reference' => $reference, 'amount_ksh' => $amount, 'recorded_by' => auth()->id()]),
+                'occurred_at' => $now, 'created_at' => $now, 'updated_at' => $now,
+            ]);
+        });
+
+        return redirect()->route('superadmin.console.subscriptions')->with('success', 'Cash payment recorded and subscription activated.');
     }
 
     public function storeAgentSubscription(Request $request): RedirectResponse

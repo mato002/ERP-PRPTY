@@ -12,8 +12,10 @@ class SubscriptionPackage extends Model
         'description',
         'min_units',
         'max_units',
+        'included_units',
         'monthly_price_ksh',
         'annual_price_ksh',
+        'extra_unit_price_ksh',
         'is_active',
         'sort_order',
         'features',
@@ -24,6 +26,7 @@ class SubscriptionPackage extends Model
         return [
             'monthly_price_ksh' => 'decimal:2',
             'annual_price_ksh' => 'decimal:2',
+            'extra_unit_price_ksh' => 'decimal:2',
             'is_active' => 'boolean',
             'features' => 'array',
         ];
