@@ -17,7 +17,7 @@
         @endphp
 <x-property.workspace
     title="Unit status"
-    subtitle="Occupied, vacant, notice — linked to leases and rent roll. Add listing description here, then manage photos, main image, and publish under Listings → Vacant units."
+    subtitle="Occupancy and availability across your properties."
     back-route="property.properties.index"
     :stats="$stats"
     :columns="$columns"
@@ -26,7 +26,6 @@
     :show-search="false"
     :legacy-toolbar="false"
     empty-title="No units"
-    empty-hint="Add units per property; vacant units can be attached when creating a lease."
 >
     <x-slot name="pageModalsAttributes" x-data="{!! \Illuminate\Support\Js::from(['showUnitCreateForms' => $unitCreateFormHasErrors]) !!}" ></x-slot>
 
@@ -343,29 +342,6 @@
         </div>
             </div>
         </x-property.modal>
-    </x-slot>
-
-    <x-slot name="secondary">
-        <div class="space-y-4">
-        <div class="rounded-2xl border border-indigo-200 bg-gradient-to-br from-indigo-50 to-white p-5 shadow-sm max-w-3xl">
-            <p class="text-lg font-semibold text-slate-900">Setup flow: Units → Tenants → Rent</p>
-            <p class="mt-1 text-sm text-slate-600">Add units (doors) here. Then allocate a vacant unit to a tenant using a Lease, then bill rent using an Invoice.</p>
-            <div class="mt-3 flex flex-wrap gap-2">
-                <a href="{{ route('property.tenants.directory', absolute: false) }}" data-turbo-frame="property-main" class="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
-                    Add tenant
-                    <i class="fa-solid fa-users" aria-hidden="true"></i>
-                </a>
-                <a href="{{ route('property.tenants.leases', absolute: false) }}" data-turbo-frame="property-main" class="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700">
-                    Allocate unit (Lease)
-                    <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
-                </a>
-                <a href="{{ route('property.listings.vacant', absolute: false) }}" data-turbo-frame="property-main" class="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
-                    Publish vacancy
-                    <i class="fa-solid fa-bullhorn" aria-hidden="true"></i>
-                </a>
-            </div>
-        </div>
-        </div>
     </x-slot>
 
 <x-slot name="toolbar">
