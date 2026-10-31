@@ -42,7 +42,7 @@ class SubscriptionPackage extends Model
         return 'KSH ' . number_format($this->monthly_price_ksh, 2);
     }
 
-    public function getFormattedAnnualPriceAttribute(): string
+    public function getFormattedAnnualPriceAttribute(): ?string
     {
         return $this->annual_price_ksh ? 'KSH ' . number_format($this->annual_price_ksh, 2) : null;
     }
