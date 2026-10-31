@@ -16,21 +16,26 @@
             <h2 id="pulse-heading" class="text-xs font-black uppercase tracking-[0.16em] text-slate-500">At a glance</h2>
             <span class="text-xs text-slate-400">Updated {{ now()->format('H:i') }}</span>
         </div>
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
             <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <p class="text-sm font-semibold text-slate-500">Active subscriptions</p>
                 <p class="mt-2 text-3xl font-black text-slate-900">{{ number_format($stats['active_subscriptions']) }}</p>
                 <p class="mt-1 text-xs text-slate-500">{{ number_format($stats['agents']) }} agent accounts total</p>
             </article>
             <article class="rounded-2xl border border-emerald-100 bg-emerald-50/70 p-5 shadow-sm">
-                <p class="text-sm font-semibold text-emerald-800">Collected this month</p>
-                <p class="mt-2 text-3xl font-black text-emerald-950">KSh {{ number_format($stats['collected_this_month'], 2) }}</p>
-                <p class="mt-1 text-xs text-emerald-800/75">Verified subscription checkouts and capacity top-ups</p>
+                <p class="text-sm font-semibold text-emerald-800">Estimated monthly recurring</p>
+                <p class="mt-2 text-3xl font-black text-emerald-950">KSh {{ number_format($stats['mrr_estimate'], 2) }}</p>
+                <p class="mt-1 text-xs text-emerald-800/75">About KSh {{ number_format($stats['arr_estimate'], 2) }} annualized</p>
             </article>
             <article class="rounded-2xl border border-indigo-100 bg-indigo-50/70 p-5 shadow-sm">
-                <p class="text-sm font-semibold text-indigo-800">New agents this month</p>
-                <p class="mt-2 text-3xl font-black text-indigo-950">{{ number_format($stats['new_agents_month']) }}</p>
-                <p class="mt-1 text-xs text-indigo-800/75">Across {{ number_format($stats['users']) }} platform accounts</p>
+                <p class="text-sm font-semibold text-indigo-800">Collected this month</p>
+                <p class="mt-2 text-3xl font-black text-indigo-950">KSh {{ number_format($stats['collected_this_month'], 2) }}</p>
+                <p class="mt-1 text-xs text-indigo-800/75">Recorded subscription receipts and verified top-ups</p>
+            </article>
+            <article class="rounded-2xl border border-sky-100 bg-sky-50/70 p-5 shadow-sm">
+                <p class="text-sm font-semibold text-sky-800">New agents this month</p>
+                <p class="mt-2 text-3xl font-black text-sky-950">{{ number_format($stats['new_agents_month']) }}</p>
+                <p class="mt-1 text-xs text-sky-800/75">Across {{ number_format($stats['users']) }} platform accounts</p>
             </article>
             <article class="rounded-2xl border border-amber-100 bg-amber-50/80 p-5 shadow-sm">
                 <p class="text-sm font-semibold text-amber-900">Renewals due in 30 days</p>
@@ -46,7 +51,7 @@
                 <h2 id="attention-heading" class="text-lg font-black text-slate-900">Needs attention</h2>
                 <p class="mt-1 text-sm text-slate-500">Resolve access requests, payment follow-ups and subscription coverage.</p>
             </div>
-            <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600">{{ $stats['pending_access'] + $stats['pending_checkouts'] + $stats['failed_checkouts'] + $stats['agents_without_active_plan'] }} open items</span>
+            <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600">{{ $stats['pending_access'] + $stats['pending_checkouts'] + $stats['failed_checkouts'] + $stats['agents_without_active_plan'] + $stats['capacity_overruns'] + $stats['expiring_soon'] }} open items</span>
         </div>
         <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
             <a href="{{ route('superadmin.access_approvals') }}" class="rounded-xl border border-slate-200 p-4 transition hover:border-amber-300 hover:bg-amber-50/60">
@@ -62,6 +67,34 @@
                 <p class="text-xs font-bold uppercase tracking-wide text-slate-500">Renewals due soon</p><p class="mt-2 text-2xl font-black text-slate-900">{{ number_format($stats['expiring_soon']) }}</p><p class="mt-1 text-xs text-slate-500">See affected subscriptions →</p>
             </a>
         </div>
+        @if ($stalePendingCheckouts->isNotEmpty() || $recentFailedCheckouts->isNotEmpty() || $subscriptionMetrics['capacity_overruns'] !== [])
+            <div class="mt-5 grid grid-cols-1 gap-4 xl:grid-cols-3">
+                @if ($stalePendingCheckouts->isNotEmpty())
+                    <div class="rounded-xl border border-amber-200 bg-amber-50/70 p-4">
+                        <h3 class="text-sm font-black text-amber-950">Payments pending over 24 hours</h3>
+                        @foreach ($stalePendingCheckouts as $checkout)
+                            <div class="mt-3 border-t border-amber-200/70 pt-3 text-xs"><p class="font-bold text-amber-950">{{ $checkout->user?->name ?? 'Agent account' }} · KSh {{ number_format((float) $checkout->amount, 2) }}</p><p class="mt-1 text-amber-900/75">{{ $checkout->package?->name ?? 'Capacity top-up' }} · started {{ $checkout->created_at?->diffForHumans() }} · {{ ucfirst($checkout->status) }}</p></div>
+                        @endforeach
+                    </div>
+                @endif
+                @if ($recentFailedCheckouts->isNotEmpty())
+                    <div class="rounded-xl border border-rose-200 bg-rose-50/70 p-4">
+                        <h3 class="text-sm font-black text-rose-950">Failed payments · last 30 days</h3>
+                        @foreach ($recentFailedCheckouts as $checkout)
+                            <div class="mt-3 border-t border-rose-200/70 pt-3 text-xs"><p class="font-bold text-rose-950">{{ $checkout->user?->name ?? 'Agent account' }} · KSh {{ number_format((float) $checkout->amount, 2) }}</p><p class="mt-1 text-rose-900/75">{{ $checkout->package?->name ?? 'Capacity top-up' }} · {{ $checkout->updated_at?->diffForHumans() }}</p></div>
+                        @endforeach
+                    </div>
+                @endif
+                @if ($subscriptionMetrics['capacity_overruns'] !== [])
+                    <div class="rounded-xl border border-orange-200 bg-orange-50/70 p-4">
+                        <h3 class="text-sm font-black text-orange-950">Units above paid allowance</h3>
+                        @foreach (array_slice($subscriptionMetrics['capacity_overruns'], 0, 6) as $overrun)
+                            <div class="mt-3 border-t border-orange-200/70 pt-3 text-xs"><p class="font-bold text-orange-950">{{ $overrun['name'] }} · {{ $overrun['package'] }}</p><p class="mt-1 text-orange-900/75">{{ number_format($overrun['units']) }} managed / {{ number_format($overrun['allowance']) }} paid · {{ number_format($overrun['units'] - $overrun['allowance']) }} over</p></div>
+                        @endforeach
+                    </div>
+                @endif
+            </div>
+        @endif
     </section>
 
     <div class="mb-7 grid grid-cols-1 gap-5 xl:grid-cols-5">
@@ -71,7 +104,7 @@
                 <a href="{{ route('superadmin.financials') }}" class="text-sm font-bold text-emerald-700 hover:underline">Revenue details →</a>
             </div>
             <div class="relative mt-5 h-64"><canvas data-superadmin-chart="collections" data-chart-labels="{{ json_encode($revenueTrend->pluck('label')->values()) }}" data-chart-values="{{ json_encode($revenueTrend->pluck('amount')->values()) }}" aria-label="Line chart of subscription collections over six months" role="img"></canvas></div>
-            <p class="mt-3 text-xs text-slate-400">This is recorded cash received, not recurring revenue run-rate or audited profit.</p>
+            <p class="mt-3 text-xs text-slate-400">Cash received is separate from estimated recurring run-rate. The run-rate uses active plans, paid unit allowance and current package prices; it excludes one-time onboarding and optional usage charges.</p>
         </section>
 
         <section aria-labelledby="mix-heading" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 xl:col-span-2">

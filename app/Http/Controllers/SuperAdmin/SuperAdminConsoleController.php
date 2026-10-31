@@ -46,12 +46,14 @@ class SuperAdminConsoleController extends Controller
                 ? (int) UserModuleAccess::query()->where('status', UserModuleAccess::STATUS_PENDING)->count()
                 : 0,
         ];
-        $activeSubscriptions = Schema::hasTable('agent_subscriptions')
-            ? AgentSubscription::query()->with(['user:id,name,email', 'subscriptionPackage:id,name'])->active()->latest('ends_at')->get()
-            : collect();
+        $subscriptionMetrics = $this->subscriptionMetrics();
+        $activeSubscriptions = $subscriptionMetrics['active_subscriptions'];
         $activeAgentIds = $activeSubscriptions->pluck('user_id')->unique();
         $stats['active_subscriptions'] = $activeSubscriptions->count();
         $stats['agents_without_active_plan'] = max(0, $stats['agents'] - $activeAgentIds->count());
+        $stats['mrr_estimate'] = $subscriptionMetrics['mrr'];
+        $stats['arr_estimate'] = $subscriptionMetrics['arr'];
+        $stats['capacity_overruns'] = count($subscriptionMetrics['capacity_overruns']);
         $stats['new_agents_month'] = (clone $agentsQuery)->where('created_at', '>=', now()->startOfMonth())->count();
         $stats['expiring_soon'] = $activeSubscriptions->filter(fn ($subscription) => $subscription->ends_at && $subscription->ends_at->between(today(), today()->addDays(30)))->count();
 
@@ -59,19 +61,26 @@ class SuperAdminConsoleController extends Controller
         $paidCheckouts = $paymentsAvailable
             ? AgentSubscriptionCheckout::query()->with(['user:id,name,email', 'package:id,name'])->where('status', 'paid')->whereNotNull('paid_at')
             : collect();
-        $stats['collected_this_month'] = $paymentsAvailable
-            ? (float) (clone $paidCheckouts)->whereBetween('paid_at', [now()->startOfMonth(), now()->endOfMonth()])->sum('amount')
-            : 0.0;
-        $stats['pending_checkouts'] = $paymentsAvailable ? AgentSubscriptionCheckout::query()->where('status', 'pending')->count() : 0;
-        $stats['failed_checkouts'] = $paymentsAvailable ? AgentSubscriptionCheckout::query()->where('status', 'failed')->count() : 0;
+        $stats['collected_this_month'] = $this->collectedPlatformRevenueBetween(now()->startOfMonth(), now()->endOfMonth());
+        $stats['pending_checkouts'] = $paymentsAvailable ? AgentSubscriptionCheckout::query()->whereIn('status', ['pending', 'initiating'])->count() : 0;
+        $stats['failed_checkouts'] = $paymentsAvailable ? AgentSubscriptionCheckout::query()->where('status', 'failed')->where('updated_at', '>=', now()->subDays(30))->count() : 0;
         $recentPayments = $paymentsAvailable
             ? (clone $paidCheckouts)->latest('paid_at')->limit(8)->get()
             : collect();
-        $revenueTrend = collect(range(5, 0))->map(function (int $monthsAgo) use ($paymentsAvailable): array {
+        $stalePendingCheckouts = $paymentsAvailable
+            ? AgentSubscriptionCheckout::query()->with(['user:id,name,email', 'package:id,name'])
+                ->whereIn('status', ['pending', 'initiating'])
+                ->where('created_at', '<=', now()->subHours(24))
+                ->oldest('created_at')->limit(6)->get()
+            : collect();
+        $recentFailedCheckouts = $paymentsAvailable
+            ? AgentSubscriptionCheckout::query()->with(['user:id,name,email', 'package:id,name'])
+                ->where('status', 'failed')->where('updated_at', '>=', now()->subDays(30))
+                ->latest('updated_at')->limit(6)->get()
+            : collect();
+        $revenueTrend = collect(range(5, 0))->map(function (int $monthsAgo): array {
             $month = now()->startOfMonth()->subMonths($monthsAgo);
-            $amount = $paymentsAvailable
-                ? (float) AgentSubscriptionCheckout::query()->where('status', 'paid')->whereBetween('paid_at', [$month, $month->copy()->endOfMonth()])->sum('amount')
-                : 0.0;
+            $amount = $this->collectedPlatformRevenueBetween($month, $month->copy()->endOfMonth());
             return ['label' => $month->format('M'), 'amount' => $amount];
         });
         $agentGrowth = collect(range(5, 0))->map(function (int $monthsAgo): array {
@@ -90,7 +99,81 @@ class SuperAdminConsoleController extends Controller
             ? PmPortalAction::query()->with('user:id,name,email')->latest('id')->limit(5)->get() 
             : collect();
 
-        return view('superadmin.console.dashboard', compact('stats', 'recentActivities', 'recentPayments', 'revenueTrend', 'agentGrowth', 'planDistribution', 'expiringSubscriptions'));
+        return view('superadmin.console.dashboard', compact('stats', 'recentActivities', 'recentPayments', 'revenueTrend', 'agentGrowth', 'planDistribution', 'expiringSubscriptions', 'stalePendingCheckouts', 'recentFailedCheckouts', 'subscriptionMetrics'));
+    }
+
+    private function collectedPlatformRevenueBetween(\Illuminate\Support\Carbon $from, \Illuminate\Support\Carbon $to): float
+    {
+        $total = 0.0;
+        if (Schema::hasTable('agent_subscription_checkouts')) {
+            $total += (float) AgentSubscriptionCheckout::query()->where('status', 'paid')->whereNotNull('paid_at')->whereBetween('paid_at', [$from, $to])->sum('amount');
+        }
+        if (Schema::hasTable('subscription_payments')) {
+            $total += (float) DB::table('subscription_payments')->where('status', 'succeeded')->where('currency', 'KES')->whereNotNull('paid_at')->whereBetween('paid_at', [$from, $to])->sum('amount_ksh');
+        }
+
+        return round($total, 2);
+    }
+
+    /** @return array{active_subscriptions: \Illuminate\Support\Collection, mrr: float, arr: float, capacity_overruns: array<int, array{user_id:int,name:string,email:string,units:int,allowance:int,package:string}>} */
+    private function subscriptionMetrics(): array
+    {
+        if (! Schema::hasTable('agent_subscriptions') || ! Schema::hasTable('subscription_packages')) {
+            return ['active_subscriptions' => collect(), 'mrr' => 0.0, 'arr' => 0.0, 'capacity_overruns' => []];
+        }
+
+        $active = AgentSubscription::query()->with([
+            'user:id,name,email',
+            'subscriptionPackage:id,name,included_units,max_units,monthly_price_ksh,annual_price_ksh,extra_unit_price_ksh',
+        ])->active()->latest('ends_at')->get();
+        $ids = $active->pluck('id')->map(static fn ($id): int => (int) $id)->all();
+        $usageBySubscription = Schema::hasTable('subscription_usage') && $ids !== []
+            ? DB::table('subscription_usage')->whereIn('agent_subscription_id', $ids)->where('metric', 'rentable_units')->orderByDesc('period_end')->get()->unique('agent_subscription_id')->keyBy('agent_subscription_id')
+            : collect();
+        $unitCounts = collect();
+        if ($active->isNotEmpty() && Schema::hasTable('properties') && Schema::hasTable('property_units') && Schema::hasColumn('properties', 'agent_user_id')) {
+            $unitCounts = DB::table('properties')->join('property_units', 'property_units.property_id', '=', 'properties.id')
+                ->whereIn('properties.agent_user_id', $active->pluck('user_id')->unique()->all())
+                ->groupBy('properties.agent_user_id')->select('properties.agent_user_id', DB::raw('COUNT(property_units.id) as units_count'))
+                ->pluck('units_count', 'agent_user_id');
+        }
+
+        $mrr = 0.0;
+        $capacityOverruns = [];
+        foreach ($active as $subscription) {
+            $package = $subscription->subscriptionPackage;
+            if (! $package) continue;
+            $included = (int) ($package->included_units ?? $package->max_units ?? 0);
+            $usage = $usageBySubscription->get((int) $subscription->id);
+            $allowance = $usage ? (int) $usage->quantity : $included;
+            $extraUnits = max(0, $allowance - $included);
+            $isAnnual = $subscription->starts_at && $subscription->ends_at
+                && $subscription->starts_at->diffInDays($subscription->ends_at) >= 300;
+            $baseMonthly = $isAnnual
+                ? (float) ($package->annual_price_ksh ?? ((float) $package->monthly_price_ksh * 10)) / 12
+                : (float) $package->monthly_price_ksh;
+            $extraMonthly = $extraUnits * (float) ($package->extra_unit_price_ksh ?? 0) * ($isAnnual ? 10 / 12 : 1);
+            $mrr += $baseMonthly + $extraMonthly;
+
+            $actualUnits = (int) ($unitCounts[(int) $subscription->user_id] ?? 0);
+            if ($actualUnits > $allowance) {
+                $capacityOverruns[] = [
+                    'user_id' => (int) $subscription->user_id,
+                    'name' => (string) ($subscription->user?->name ?? 'Agent account'),
+                    'email' => (string) ($subscription->user?->email ?? ''),
+                    'units' => $actualUnits,
+                    'allowance' => $allowance,
+                    'package' => (string) $package->name,
+                ];
+            }
+        }
+
+        return [
+            'active_subscriptions' => $active,
+            'mrr' => round($mrr, 2),
+            'arr' => round($mrr * 12, 2),
+            'capacity_overruns' => $capacityOverruns,
+        ];
     }
 
     public function financialOverview(Request $request): View
@@ -101,6 +184,7 @@ class SuperAdminConsoleController extends Controller
         ]);
         $periodStart = \Illuminate\Support\Carbon::parse($validated['from'] ?? now()->startOfMonth()->toDateString())->startOfDay();
         $periodEnd = \Illuminate\Support\Carbon::parse($validated['to'] ?? now()->toDateString())->endOfDay();
+        $subscriptionMetrics = $this->subscriptionMetrics();
         $chartStart = $periodEnd->copy()->subMonths(5)->startOfMonth();
         $income = collect();
 
@@ -155,6 +239,7 @@ class SuperAdminConsoleController extends Controller
             'recentIncome' => $recentIncome,
             'recentExpenses' => $recentExpenses,
             'expensesAvailable' => $expensesAvailable,
+            'subscriptionMetrics' => $subscriptionMetrics,
         ]);
     }
 

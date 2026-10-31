@@ -25,6 +25,19 @@
         <article class="rounded-2xl border border-slate-200 border-l-4 border-l-amber-400 bg-white p-5 shadow-sm"><p class="text-sm font-semibold text-slate-500">Payment methods</p><p class="mt-2 text-2xl font-black text-slate-900">{{ number_format($incomeByMethod->count()) }}</p><p class="mt-1 text-xs text-slate-500">Methods with revenue this period</p></article>
     </div>
 
+    <section class="mb-7 rounded-2xl border border-indigo-100 bg-indigo-50/40 p-5 shadow-sm" aria-labelledby="run-rate-heading">
+        <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
+            <div><h2 id="run-rate-heading" class="text-lg font-black text-slate-900">Recurring revenue run-rate</h2><p class="mt-1 text-sm text-slate-600">Estimated from active plan prices and each agent’s paid unit allowance.</p></div>
+            <a href="{{ route('superadmin.console.subscriptions') }}" data-turbo-frame="_top" class="text-sm font-bold text-indigo-700 hover:underline">Review active subscriptions →</a>
+        </div>
+        <div class="grid gap-4 sm:grid-cols-3">
+            <article class="rounded-xl border border-white bg-white p-4"><p class="text-xs font-bold uppercase tracking-wide text-slate-500">Estimated MRR</p><p class="mt-2 text-2xl font-black text-slate-900">KSh {{ number_format($subscriptionMetrics['mrr'], 2) }}</p><p class="mt-1 text-xs text-slate-500">Normalized monthly equivalent</p></article>
+            <article class="rounded-xl border border-white bg-white p-4"><p class="text-xs font-bold uppercase tracking-wide text-slate-500">Estimated ARR</p><p class="mt-2 text-2xl font-black text-slate-900">KSh {{ number_format($subscriptionMetrics['arr'], 2) }}</p><p class="mt-1 text-xs text-slate-500">MRR × 12; not cash already received</p></article>
+            <article class="rounded-xl border border-white bg-white p-4"><p class="text-xs font-bold uppercase tracking-wide text-slate-500">Above paid capacity</p><p class="mt-2 text-2xl font-black {{ count($subscriptionMetrics['capacity_overruns']) ? 'text-rose-700' : 'text-slate-900' }}">{{ number_format(count($subscriptionMetrics['capacity_overruns'])) }}</p><p class="mt-1 text-xs text-slate-500">Active accounts with more units than allowance</p></article>
+        </div>
+        <p class="mt-3 text-xs leading-relaxed text-slate-500">MRR/ARR are estimates using today’s package prices, observed billing period, and paid capacity. Annual discounts are spread over 12 months. One-time onboarding and optional usage are excluded; custom or manually negotiated rates may differ.</p>
+    </section>
+
     <div class="grid gap-6 xl:grid-cols-3">
         <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm xl:col-span-2">
             <div class="mb-5"><h2 class="text-lg font-black text-slate-900">Revenue and expenses</h2><p class="text-sm text-slate-500">Monthly totals for the six months ending {{ $periodEnd->format('M Y') }} · KSh</p></div>
