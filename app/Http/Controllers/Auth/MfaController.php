@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\Auth\AuthenticatorMfaService;
 use App\Services\Property\LoginActivityLogger;
+use chillerlan\QRCode\QRCode;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -79,10 +80,13 @@ class MfaController extends Controller
             }
         }
 
+        $provisioningUri = $secret ? $mfa->provisioningUri($user, $secret) : null;
+
         return view('auth.mfa-setup', [
             'user' => $user,
             'secret' => $secret,
-            'provisioningUri' => $secret ? $mfa->provisioningUri($user, $secret) : null,
+            'provisioningUri' => $provisioningUri,
+            'provisioningQrCode' => $provisioningUri ? (new QRCode())->render($provisioningUri) : null,
             'enabled' => $enabled,
         ]);
     }

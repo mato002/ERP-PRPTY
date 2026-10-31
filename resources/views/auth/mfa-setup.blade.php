@@ -21,10 +21,16 @@
         </div>
     @else
         <ol class="mb-5 list-decimal space-y-2 pl-5 text-sm text-slate-700">
-            <li>Add a new authenticator account and enter the setup key below.</li>
+            <li>Scan the QR code with your authenticator app, or enter the setup key below.</li>
             <li>Enter the current 6-digit code to confirm setup.</li>
             <li>Save the recovery codes somewhere private.</li>
         </ol>
+        @if ($provisioningQrCode)
+            <div class="mb-5 flex flex-col items-center rounded-xl border border-slate-200 bg-white p-4 text-center">
+                <img src="{{ $provisioningQrCode }}" alt="Authenticator setup QR code" width="220" height="220" class="h-56 w-56 max-w-full" />
+                <p class="mt-2 text-xs text-slate-500">Scan this code from your authenticator app’s add-account screen.</p>
+            </div>
+        @endif
         <div class="mb-5 break-all rounded-xl border border-slate-200 bg-slate-50 p-4">
             <p class="text-xs font-bold uppercase tracking-wide text-slate-500">Setup key</p>
             <code class="mt-2 block text-lg font-bold tracking-wider text-slate-900">{{ $secret }}</code>
