@@ -23,12 +23,12 @@
     <section class="pricing-estimator" style="margin-top:42px" aria-labelledby="addons-heading">
         <h2 id="addons-heading">Optional services</h2>
         <div class="pricing-grid" style="margin-top:16px">
-            <article class="plan-card"><h2>Setup &amp; onboarding</h2><p>KSh 5,000–15,000 once. The estimator uses KSh 5,000 as its starting quote.</p></article>
-            <article class="plan-card"><h2>Data migration</h2><p>KSh 3,000–20,000 depending on the records and source format.</p></article>
-            <article class="plan-card"><h2>Custom domain</h2><p>KSh 1,500 configuration once, plus domain registration cost.</p></article>
-            <article class="plan-card"><h2>Additional staff</h2><p>KSh 200 per user/month.</p></article>
-            <article class="plan-card"><h2>Messages &amp; email</h2><p>SMS and bulk email are usage based. Bundles or actual consumption apply; no unlimited messaging.</p></article>
-            <article class="plan-card"><h2>Other services</h2><p>Custom reports from KSh 2,000, dedicated support from KSh 5,000/month. Integrations and development are quoted separately.</p></article>
+            <article class="plan-card"><h2>Setup &amp; onboarding</h2><p>KSh 5,000 once when selected at checkout. The same amount is used in the signup quote.</p></article>
+            <article class="plan-card"><h2>Data migration</h2><p>Not included in the subscription or checkout total. Contact the team to scope an import before work starts.</p></article>
+            <article class="plan-card"><h2>Custom domain</h2><p>Ask the team for a setup quote. Domain registration, if needed, is separate.</p></article>
+            <article class="plan-card"><h2>Additional staff</h2><p>Staff access is managed in the workspace. Contact the team for any separately quoted onboarding or setup needs.</p></article>
+            <article class="plan-card"><h2>Messages &amp; email</h2><p>SMS and bulk email are usage based. They are not included in the subscription estimate.</p></article>
+            <article class="plan-card"><h2>Other services</h2><p>Integrations, custom reporting and development are scoped separately. Request a written quote before authorizing extra work.</p></article>
         </div>
     </section>
     <section class="pricing-estimator estimator" aria-labelledby="estimator-heading">
@@ -46,7 +46,15 @@
             <div class="estimate-line"><span>First payment</span><strong class="estimate-total" id="estimate-first">—</strong></div>
         </div>
         <button type="button" class="button" id="copy-estimate" style="margin-top:16px">Copy quotation</button><span id="copy-estimate-status" role="status" style="margin-left:10px;font-size:13px"></span>
-        <p class="pricing-foot">Annual billing is ten monthly-equivalent payments upfront. SMS, email, taxes and other optional services are excluded. Unit counts are recalculated at the next billing cycle; package upgrades can take effect immediately.</p>
+        <p class="pricing-foot">Annual billing uses the package’s listed annual price. SMS, email, taxes and separately scoped services are excluded. The first payment includes the selected billing term and, if selected, KSh 5,000 one-time onboarding. No free-trial period is offered through self-service signup; subscription access follows payment confirmation.</p>
+    </section>
+    <section class="pricing-estimator" style="margin-top:42px" aria-labelledby="pricing-answers">
+        <h2 id="pricing-answers">Before you subscribe</h2>
+        <div class="pricing-grid" style="margin-top:16px">
+            <article class="plan-card"><h2>What counts as a unit?</h2><p>Every rentable unit in the managed portfolio counts, whether currently vacant or occupied.</p></article>
+            <article class="plan-card"><h2>What happens after payment?</h2><p>Checkout is confirmed by the payment provider; the subscription is activated after confirmation.</p></article>
+            <article class="plan-card"><h2>Can I see the workflow first?</h2><p>Yes. Request a product walkthrough with your unit count and the work your team wants to improve.</p><a href="{{ route('public.contact', ['intent' => 'platform_demo']) }}" class="button outline">Book a product demo</a></article>
+        </div>
     </section>
 </main>
 <script>

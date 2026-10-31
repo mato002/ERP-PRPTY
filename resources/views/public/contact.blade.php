@@ -15,6 +15,7 @@
         'viewing' => 'Schedule a viewing',
         'landlord' => 'Landlord inquiry',
         'callback' => 'Request a callback',
+        'platform_demo' => 'Book a Property ERP demo',
         default => 'Get in touch',
     };
 @endphp
@@ -26,7 +27,7 @@
     <x-public.page-hero
         :eyebrow="$brandName"
         :title="$intentLabel"
-        subtitle="Our property team responds within 24 hours. Reach us by form, phone, or WhatsApp."
+        subtitle="{{ $intent === 'platform_demo' ? 'Tell us about your portfolio and the workflows you want to see. Our team will follow up to arrange a walkthrough.' : 'Our property team responds within 24 hours. Reach us by form, phone, or WhatsApp.' }}"
     >
         <x-slot:background>
             <img src="https://images.unsplash.com/photo-1560518883-ce09059eeffa?auto=format&fit=crop&w=2200&q=80" alt="Modern property" class="w-full h-full object-cover">
@@ -96,7 +97,7 @@
                         </div>
                         <div>
                             <label class="block text-xs font-bold text-gray-700 mb-1">Message</label>
-                            <textarea name="message" rows="4" class="w-full rounded-xl border-gray-200 text-sm focus:border-emerald-500 focus:ring-emerald-500" placeholder="Tell us about your preferred location, budget, or viewing times..." required></textarea>
+                            <textarea name="message" rows="4" class="w-full rounded-xl border-gray-200 text-sm focus:border-emerald-500 focus:ring-emerald-500" placeholder="{{ $intent === 'platform_demo' ? 'How many units do you manage, and what would you like us to demonstrate?' : 'Tell us about your preferred location, budget, or viewing times...' }}" required></textarea>
                         </div>
                         <button type="submit" class="public-btn public-btn-primary w-full !py-3.5 !rounded-xl">
                             Send message
