@@ -18,14 +18,20 @@
                 <label class="flex items-center gap-2 text-sm font-semibold text-slate-700"><input type="radio" name="scope" value="all_agents" @checked(($settings['scope'] ?? 'all_agents') === 'all_agents') data-mobile-scope> All agents</label>
                 <label class="flex items-center gap-2 text-sm font-semibold text-slate-700"><input type="radio" name="scope" value="selected_agents" @checked(($settings['scope'] ?? 'all_agents') === 'selected_agents') data-mobile-scope> Selected agents</label>
             </div>
-            <div class="mt-4 {{ ($settings['scope'] ?? 'all_agents') === 'selected_agents' ? '' : 'hidden' }}" data-mobile-agent-picker>
-                <label for="mobile-agent-ids" class="mb-2 block text-sm font-semibold text-slate-700">Agents covered by these settings</label>
-                <select id="mobile-agent-ids" name="agent_ids[]" multiple size="6" class="w-full rounded-xl border border-slate-300 bg-white p-2 text-sm">
-                    @foreach ($agents as $agent)
-                        <option value="{{ $agent->id }}" @selected(in_array((int) $agent->id, $settings['agent_ids'] ?? [], true))>{{ $agent->name }} — {{ $agent->email }}</option>
-                    @endforeach
-                </select>
-                <p class="mt-1 text-xs text-slate-500">Use Ctrl (Windows) or Command (Mac) to select multiple agents. No selection means the settings apply to no one.</p>
+            <div class="mt-4" data-mobile-agent-picker @if (($settings['scope'] ?? 'all_agents') !== 'selected_agents') hidden @endif>
+                <p class="mb-2 text-sm font-semibold text-slate-700">Agents covered by these settings</p>
+                <input id="mobile-agent-search" type="search" placeholder="Search agents by name or email…" class="mb-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm" data-mobile-agent-search>
+                <div class="max-h-64 space-y-1 overflow-y-auto rounded-xl border border-slate-200 bg-white p-2" aria-label="Select agents">
+                    @forelse ($agents as $agent)
+                        <label class="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-emerald-50" data-mobile-agent-row data-agent-search="{{ strtolower($agent->name.' '.$agent->email) }}">
+                            <input type="checkbox" name="agent_ids[]" value="{{ $agent->id }}" @checked(in_array((int) $agent->id, $settings['agent_ids'] ?? [], true)) class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" data-mobile-agent-checkbox>
+                            <span><span class="font-semibold">{{ $agent->name }}</span><span class="ml-2 text-slate-500">{{ $agent->email }}</span></span>
+                        </label>
+                    @empty
+                        <p class="px-3 py-4 text-sm text-slate-500">No agent accounts found.</p>
+                    @endforelse
+                </div>
+                <p class="mt-1 text-xs text-slate-500" data-mobile-agent-count>Select the agents who should receive these mobile navigation settings. No selection means no agents.</p>
             </div>
         </section>
         @foreach ($workspaces as $workspace)
@@ -77,12 +83,24 @@
     </form>
     <script>
         (() => {
-            const form = document.currentScript?.previousElementSibling;
+            const form = document.querySelector('form[action="{{ route('superadmin.mobile_navigation.update') }}"]');
             if (!form) return;
             const picker = form.querySelector('[data-mobile-agent-picker]');
-            form.querySelectorAll('[data-mobile-scope]').forEach((radio) => {
-                radio.addEventListener('change', () => picker?.classList.toggle('hidden', radio.value !== 'selected_agents'));
+            const search = form.querySelector('[data-mobile-agent-search]');
+            const rows = [...form.querySelectorAll('[data-mobile-agent-row]')];
+            const count = form.querySelector('[data-mobile-agent-count]');
+            const updateCount = () => {
+                if (count) count.textContent = `${form.querySelectorAll('[data-mobile-agent-checkbox]:checked').length} agent(s) selected. No selection means no agents.`;
+            };
+            form.addEventListener('change', (event) => {
+                if (event.target.matches('[data-mobile-scope]') && picker) picker.hidden = event.target.value !== 'selected_agents';
+                if (event.target.matches('[data-mobile-agent-checkbox]')) updateCount();
             });
+            search?.addEventListener('input', () => {
+                const query = search.value.trim().toLowerCase();
+                rows.forEach((row) => { row.hidden = !row.dataset.agentSearch.includes(query); });
+            });
+            updateCount();
         })();
     </script>
 @endsection
