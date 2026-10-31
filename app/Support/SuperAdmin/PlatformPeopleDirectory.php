@@ -88,7 +88,7 @@ class PlatformPeopleDirectory
      */
     public function companyOptions(): Collection
     {
-        return Cache::remember('superadmin.people.company_options.v1', now()->addSeconds(45), function (): Collection {
+        $options = Cache::remember('superadmin.people.company_options.v2', now()->addSeconds(45), function (): array {
             $agents = User::query()
                 ->where('property_portal_role', 'agent')
                 ->orderBy('name')
@@ -96,15 +96,17 @@ class PlatformPeopleDirectory
 
             $names = $this->companyNames($agents->pluck('id'));
 
-            return $agents->map(function (User $agent) use ($names) {
+            return $agents->map(function (User $agent) use ($names): array {
                 $company = trim((string) ($names[(int) $agent->id] ?? ''));
                 $label = $company !== '' && strcasecmp($company, (string) $agent->name) !== 0
                     ? $company.' · '.$agent->name
                     : ($company !== '' ? $company : (string) $agent->name);
 
                 return ['id' => (int) $agent->id, 'label' => $label];
-            })->values();
+            })->values()->all();
         });
+
+        return collect($options);
     }
 
     /**
