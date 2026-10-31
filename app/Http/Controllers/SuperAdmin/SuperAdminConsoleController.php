@@ -4,6 +4,7 @@ namespace App\Http\Controllers\SuperAdmin;
 
 use App\Http\Controllers\Controller;
 use App\Models\AgentSubscription;
+use App\Models\AgentSubscriptionCheckout;
 use App\Models\AccountingCompanyExpense;
 use App\Models\PmPermission;
 use App\Models\PmPortalAction;
@@ -33,9 +34,10 @@ class SuperAdminConsoleController extends Controller
 {
     public function dashboard(): View
     {
+        $agentsQuery = User::query()->where('property_portal_role', 'agent');
         $stats = [
             'users' => (int) User::query()->count(),
-            'agents' => (int) User::query()->where('property_portal_role', 'agent')->count(),
+            'agents' => (int) (clone $agentsQuery)->count(),
             'properties' => Schema::hasTable('properties') ? (int) Property::query()->count() : 0,
             'units' => Schema::hasTable('property_units') ? (int) PropertyUnit::query()->count() : 0,
             'tenants' => Schema::hasTable('pm_tenants') ? (int) PmTenant::query()->count() : 0,
@@ -44,11 +46,43 @@ class SuperAdminConsoleController extends Controller
                 ? (int) UserModuleAccess::query()->where('status', UserModuleAccess::STATUS_PENDING)->count()
                 : 0,
         ];
+        $activeSubscriptions = Schema::hasTable('agent_subscriptions')
+            ? AgentSubscription::query()->with(['user:id,name,email', 'subscriptionPackage:id,name'])->active()->latest('ends_at')->get()
+            : collect();
+        $activeAgentIds = $activeSubscriptions->pluck('user_id')->unique();
+        $stats['active_subscriptions'] = $activeSubscriptions->count();
+        $stats['agents_without_active_plan'] = max(0, $stats['agents'] - $activeAgentIds->count());
+        $stats['new_agents_month'] = (clone $agentsQuery)->where('created_at', '>=', now()->startOfMonth())->count();
+        $stats['expiring_soon'] = $activeSubscriptions->filter(fn ($subscription) => $subscription->ends_at && $subscription->ends_at->between(today(), today()->addDays(30)))->count();
+
+        $paymentsAvailable = Schema::hasTable('agent_subscription_checkouts');
+        $paidCheckouts = $paymentsAvailable
+            ? AgentSubscriptionCheckout::query()->with(['user:id,name,email', 'package:id,name'])->where('status', 'paid')->whereNotNull('paid_at')
+            : collect();
+        $stats['collected_this_month'] = $paymentsAvailable
+            ? (float) (clone $paidCheckouts)->whereBetween('paid_at', [now()->startOfMonth(), now()->endOfMonth()])->sum('amount')
+            : 0.0;
+        $stats['pending_checkouts'] = $paymentsAvailable ? AgentSubscriptionCheckout::query()->where('status', 'pending')->count() : 0;
+        $stats['failed_checkouts'] = $paymentsAvailable ? AgentSubscriptionCheckout::query()->where('status', 'failed')->count() : 0;
+        $recentPayments = $paymentsAvailable
+            ? (clone $paidCheckouts)->latest('paid_at')->limit(8)->get()
+            : collect();
+        $revenueTrend = collect(range(5, 0))->map(function (int $monthsAgo) use ($paymentsAvailable): array {
+            $month = now()->startOfMonth()->subMonths($monthsAgo);
+            $amount = $paymentsAvailable
+                ? (float) AgentSubscriptionCheckout::query()->where('status', 'paid')->whereBetween('paid_at', [$month, $month->copy()->endOfMonth()])->sum('amount')
+                : 0.0;
+            return ['label' => $month->format('M'), 'amount' => $amount];
+        });
+        $trendMax = max(1.0, (float) $revenueTrend->max('amount'));
+        $planDistribution = $activeSubscriptions->groupBy(fn ($subscription) => $subscription->subscriptionPackage?->name ?: 'Unassigned')
+            ->map(fn ($subscriptions, $name) => ['name' => $name, 'count' => $subscriptions->count()])->sortByDesc('count')->values();
+        $expiringSubscriptions = $activeSubscriptions->filter(fn ($subscription) => $subscription->ends_at && $subscription->ends_at->between(today(), today()->addDays(30)))->sortBy('ends_at')->take(6)->values();
         $recentActivities = Schema::hasTable('pm_portal_actions') 
             ? PmPortalAction::query()->with('user:id,name,email')->latest('id')->limit(5)->get() 
             : collect();
 
-        return view('superadmin.console.dashboard', compact('stats', 'recentActivities'));
+        return view('superadmin.console.dashboard', compact('stats', 'recentActivities', 'recentPayments', 'revenueTrend', 'trendMax', 'planDistribution', 'expiringSubscriptions'));
     }
 
     public function financialOverview(Request $request): View
