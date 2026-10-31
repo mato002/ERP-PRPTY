@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
 
 /**
@@ -87,21 +88,23 @@ class PlatformPeopleDirectory
      */
     public function companyOptions(): Collection
     {
-        $agents = User::query()
-            ->where('property_portal_role', 'agent')
-            ->orderBy('name')
-            ->get(['id', 'name']);
+        return Cache::remember('superadmin.people.company_options.v1', now()->addSeconds(45), function (): Collection {
+            $agents = User::query()
+                ->where('property_portal_role', 'agent')
+                ->orderBy('name')
+                ->get(['id', 'name']);
 
-        $names = $this->companyNames($agents->pluck('id'));
+            $names = $this->companyNames($agents->pluck('id'));
 
-        return $agents->map(function (User $agent) use ($names) {
-            $company = trim((string) ($names[(int) $agent->id] ?? ''));
-            $label = $company !== '' && strcasecmp($company, (string) $agent->name) !== 0
-                ? $company.' · '.$agent->name
-                : ($company !== '' ? $company : (string) $agent->name);
+            return $agents->map(function (User $agent) use ($names) {
+                $company = trim((string) ($names[(int) $agent->id] ?? ''));
+                $label = $company !== '' && strcasecmp($company, (string) $agent->name) !== 0
+                    ? $company.' · '.$agent->name
+                    : ($company !== '' ? $company : (string) $agent->name);
 
-            return ['id' => (int) $agent->id, 'label' => $label];
-        })->values();
+                return ['id' => (int) $agent->id, 'label' => $label];
+            })->values();
+        });
     }
 
     /**
@@ -109,15 +112,17 @@ class PlatformPeopleDirectory
      */
     public function counts(): array
     {
-        $base = User::query();
+        return Cache::remember('superadmin.people.counts.v1', now()->addSeconds(20), function (): array {
+            $base = User::query();
 
-        return [
-            'platform' => (clone $base)->where('is_super_admin', true)->count(),
-            'agent' => (clone $base)->where('is_super_admin', false)->where('property_portal_role', 'agent')->count(),
-            'employee' => $this->countWhereCategory('employee'),
-            'landlord' => (clone $base)->where('is_super_admin', false)->where('property_portal_role', 'landlord')->count(),
-            'tenant' => (clone $base)->where('is_super_admin', false)->where('property_portal_role', 'tenant')->count(),
-        ];
+            return [
+                'platform' => (clone $base)->where('is_super_admin', true)->count(),
+                'agent' => (clone $base)->where('is_super_admin', false)->where('property_portal_role', 'agent')->count(),
+                'employee' => $this->countWhereCategory('employee'),
+                'landlord' => (clone $base)->where('is_super_admin', false)->where('property_portal_role', 'landlord')->count(),
+                'tenant' => (clone $base)->where('is_super_admin', false)->where('property_portal_role', 'tenant')->count(),
+            ];
+        });
     }
 
     private function constrainCategory(Builder $query, string $category): void

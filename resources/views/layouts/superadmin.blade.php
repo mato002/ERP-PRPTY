@@ -454,6 +454,9 @@
 
                 {{-- Content --}}
                 <main class="flex-1 min-w-0 min-h-0 overflow-y-auto overflow-x-auto overscroll-x-contain px-4 sm:px-6 lg:px-8 py-7 bg-[#f4f7fb]">
+                    <div id="superadmin-frame-loading" class="mb-4 hidden items-center gap-2 rounded-xl border border-indigo-100 bg-white px-4 py-3 text-sm font-semibold text-indigo-800 shadow-sm" role="status" aria-live="polite">
+                        <span class="h-2 w-2 animate-pulse rounded-full bg-indigo-600"></span> Loading page…
+                    </div>
                     <turbo-frame id="superadmin-main" class="block min-h-full">
                         <x-swal-flash />
                         @yield('content')

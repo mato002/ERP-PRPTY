@@ -51,6 +51,26 @@ document.addEventListener('DOMContentLoaded', refreshSuperAdminCharts);
 document.addEventListener('turbo:load', refreshSuperAdminCharts);
 document.addEventListener('turbo:frame-load', refreshSuperAdminCharts);
 
+function setSuperAdminFrameLoading(isLoading) {
+    const indicator = document.getElementById('superadmin-frame-loading');
+    if (!indicator) return;
+    indicator.classList.toggle('hidden', !isLoading);
+    indicator.classList.toggle('flex', isLoading);
+}
+
+document.addEventListener('turbo:before-fetch-request', (event) => {
+    const target = event.target;
+    if (target instanceof HTMLElement && (target.matches('turbo-frame#superadmin-main') || target.closest('#superadmin-main'))) {
+        setSuperAdminFrameLoading(true);
+    }
+});
+document.addEventListener('turbo:frame-load', (event) => {
+    if (event.target instanceof HTMLElement && event.target.id === 'superadmin-main') setSuperAdminFrameLoading(false);
+});
+document.addEventListener('turbo:frame-missing', (event) => {
+    if (event.target instanceof HTMLElement && event.target.id === 'superadmin-main') setSuperAdminFrameLoading(false);
+});
+
 /** Sidebar accordion groups: survives Turbo navigations (sessionStorage). */
 function persistedSidebarAccordion(storageKey) {
     return (groupName, routeDefaultOpen) => ({

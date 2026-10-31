@@ -32,6 +32,7 @@ class SuperAdminUserController extends Controller
         $directory = app(PlatformPeopleDirectory::class);
 
         $userQuery = User::query()
+            ->select(['id', 'name', 'email', 'is_super_admin', 'property_portal_role', 'created_at'])
             ->when($q !== '', fn ($query) => $query->where(function ($qq) use ($q) {
                 $qq->where('name', 'like', "%{$q}%")
                     ->orWhere('email', 'like', "%{$q}%");
@@ -51,6 +52,7 @@ class SuperAdminUserController extends Controller
         $export = strtolower((string) $request->query('export', ''));
         if (in_array($export, ['csv', 'xls', 'pdf', 'word'], true)) {
             $exportQuery = User::query()
+                ->select(['id', 'name', 'email', 'is_super_admin', 'property_portal_role', 'created_at'])
                 ->when($q !== '', fn ($query) => $query->where(function ($qq) use ($q) {
                     $qq->where('name', 'like', "%{$q}%")
                         ->orWhere('email', 'like', "%{$q}%");
