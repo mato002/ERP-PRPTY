@@ -19,6 +19,7 @@ test-lead-out.txt
 /node_modules
 /public/build
 /public/hot
+/storage/framework/vite.hot
 /public/storage
 /storage/*.key
 /storage/pail
