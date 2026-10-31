@@ -70,28 +70,14 @@
                 <div><h2 id="revenue-heading" class="text-lg font-black text-slate-900">Subscription collections</h2><p class="mt-1 text-sm text-slate-500">Verified checkout amounts over the last six months, including capacity add-ons.</p></div>
                 <a href="{{ route('superadmin.financials') }}" class="text-sm font-bold text-emerald-700 hover:underline">Revenue details →</a>
             </div>
-            <div class="mt-7 grid h-48 grid-cols-6 items-end gap-3 border-b border-slate-100 pb-2 sm:gap-5">
-                @foreach ($revenueTrend as $month)
-                    @php($barHeight = $month['amount'] > 0 ? max(8, (int) round(($month['amount'] / $trendMax) * 100)) : 2)
-                    <div class="flex h-full flex-col items-center justify-end gap-2" title="{{ $month['label'] }}: KSh {{ number_format($month['amount'], 2) }}">
-                        <span class="max-w-full truncate text-[10px] font-semibold text-slate-500">{{ $month['amount'] > 0 ? number_format($month['amount'] / 1000, 1).'k' : '—' }}</span>
-                        <div class="w-full max-w-12 rounded-t-lg bg-emerald-500" style="height: {{ $barHeight }}%"></div>
-                        <span class="text-xs font-semibold text-slate-500">{{ $month['label'] }}</span>
-                    </div>
-                @endforeach
-            </div>
+            <div class="relative mt-5 h-64"><canvas data-superadmin-chart="collections" data-chart-labels="{{ json_encode($revenueTrend->pluck('label')->values()) }}" data-chart-values="{{ json_encode($revenueTrend->pluck('amount')->values()) }}" aria-label="Line chart of subscription collections over six months" role="img"></canvas></div>
             <p class="mt-3 text-xs text-slate-400">This is recorded cash received, not recurring revenue run-rate or audited profit.</p>
         </section>
 
         <section aria-labelledby="mix-heading" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 xl:col-span-2">
             <div class="flex items-start justify-between gap-3"><div><h2 id="mix-heading" class="text-lg font-black text-slate-900">Plan mix</h2><p class="mt-1 text-sm text-slate-500">Current active subscriptions by package.</p></div><a href="{{ route('superadmin.console.packages') }}" class="text-sm font-bold text-emerald-700 hover:underline">Manage plans →</a></div>
             @if ($planDistribution->isNotEmpty())
-                <div class="mt-5 space-y-4">
-                    @foreach ($planDistribution as $plan)
-                        @php($share = $stats['active_subscriptions'] > 0 ? (int) round(($plan['count'] / $stats['active_subscriptions']) * 100) : 0)
-                        <div><div class="mb-1 flex justify-between gap-3 text-sm"><span class="font-semibold text-slate-700">{{ $plan['name'] }}</span><span class="text-slate-500">{{ $plan['count'] }} · {{ $share }}%</span></div><div class="h-2 overflow-hidden rounded-full bg-slate-100"><div class="h-full rounded-full bg-indigo-500" style="width: {{ $share }}%"></div></div></div>
-                    @endforeach
-                </div>
+                <div class="relative mx-auto mt-4 h-56 max-w-xs"><canvas data-superadmin-chart="plans" data-chart-labels="{{ json_encode($planDistribution->pluck('name')->values()) }}" data-chart-values="{{ json_encode($planDistribution->pluck('count')->values()) }}" aria-label="Doughnut chart of active subscriptions by plan" role="img"></canvas></div>
             @else
                 <div class="mt-6 rounded-xl bg-slate-50 px-4 py-8 text-center"><p class="text-sm font-semibold text-slate-700">No active subscriptions yet</p><p class="mt-1 text-xs text-slate-500">Plan mix appears after agents are activated.</p></div>
             @endif
@@ -101,6 +87,11 @@
             </div>
         </section>
     </div>
+
+    <section aria-labelledby="growth-heading" class="mb-7 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+        <div><h2 id="growth-heading" class="text-lg font-black text-slate-900">Agent sign-ups</h2><p class="mt-1 text-sm text-slate-500">New agent accounts created each month over the last six months.</p></div>
+        <div class="relative mt-5 h-56"><canvas data-superadmin-chart="growth" data-chart-labels="{{ json_encode($agentGrowth->pluck('label')->values()) }}" data-chart-values="{{ json_encode($agentGrowth->pluck('agents')->values()) }}" aria-label="Bar chart of new agent sign-ups over six months" role="img"></canvas></div>
+    </section>
 
     <div class="grid grid-cols-1 gap-5 xl:grid-cols-2">
         <section aria-labelledby="renewals-heading" class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">

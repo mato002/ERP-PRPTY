@@ -74,6 +74,14 @@ class SuperAdminConsoleController extends Controller
                 : 0.0;
             return ['label' => $month->format('M'), 'amount' => $amount];
         });
+        $agentGrowth = collect(range(5, 0))->map(function (int $monthsAgo): array {
+            $month = now()->startOfMonth()->subMonths($monthsAgo);
+            return [
+                'label' => $month->format('M'),
+                'agents' => (int) User::query()->where('property_portal_role', 'agent')
+                    ->whereBetween('created_at', [$month, $month->copy()->endOfMonth()])->count(),
+            ];
+        });
         $trendMax = max(1.0, (float) $revenueTrend->max('amount'));
         $planDistribution = $activeSubscriptions->groupBy(fn ($subscription) => $subscription->subscriptionPackage?->name ?: 'Unassigned')
             ->map(fn ($subscriptions, $name) => ['name' => $name, 'count' => $subscriptions->count()])->sortByDesc('count')->values();
@@ -82,7 +90,7 @@ class SuperAdminConsoleController extends Controller
             ? PmPortalAction::query()->with('user:id,name,email')->latest('id')->limit(5)->get() 
             : collect();
 
-        return view('superadmin.console.dashboard', compact('stats', 'recentActivities', 'recentPayments', 'revenueTrend', 'trendMax', 'planDistribution', 'expiringSubscriptions'));
+        return view('superadmin.console.dashboard', compact('stats', 'recentActivities', 'recentPayments', 'revenueTrend', 'agentGrowth', 'planDistribution', 'expiringSubscriptions'));
     }
 
     public function financialOverview(Request $request): View

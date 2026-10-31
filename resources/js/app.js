@@ -1,6 +1,7 @@
 import './bootstrap';
 import './swal-init';
 import './superadmin-auto-filter';
+import { initSuperAdminDashboardCharts } from './superadmin-dashboard';
 import './property-auto-filter';
 import './property-filter-cascade';
 import './property-flash-lifecycle';
@@ -45,6 +46,10 @@ import { propertyModalState } from './property-modal-manager';
 window.Alpine = Alpine;
 Chart.register(...registerables);
 window.Chart = Chart;
+const refreshSuperAdminCharts = () => initSuperAdminDashboardCharts(Chart);
+document.addEventListener('DOMContentLoaded', refreshSuperAdminCharts);
+document.addEventListener('turbo:load', refreshSuperAdminCharts);
+document.addEventListener('turbo:frame-load', refreshSuperAdminCharts);
 
 /** Sidebar accordion groups: survives Turbo navigations (sessionStorage). */
 function persistedSidebarAccordion(storageKey) {
