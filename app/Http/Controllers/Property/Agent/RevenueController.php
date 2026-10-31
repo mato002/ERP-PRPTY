@@ -733,7 +733,7 @@ class RevenueController extends Controller
                 ->whereIn('pm_tenant_id', $summaryTenantIds)
                 ->whereNotNull('follow_up_at')
                 ->whereNull('follow_up_completed_at')
-                ->whereDate('follow_up_at', '<=', $todayStr)
+                ->whereDate('follow_up_at', '<=', $today->copy()->addDays(7)->toDateString())
                 ->orderBy('follow_up_at')
                 ->limit(30)
                 ->get();
