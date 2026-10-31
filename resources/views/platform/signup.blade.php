@@ -52,7 +52,7 @@
     <div class="signup-heading">
         <span class="eyebrow">Agent onboarding</span>
         <h1>Create your workspace</h1>
-        <p class="lead">Set up your property business, choose a portfolio plan, and continue to secure checkout. Your complete Property module is included in every package.</p>
+        <p class="lead">Set up your property business, choose paid unit capacity, and continue to secure checkout. Higher packages unlock additional tools for growing property teams.</p>
     </div>
 
     @if (session('error'))

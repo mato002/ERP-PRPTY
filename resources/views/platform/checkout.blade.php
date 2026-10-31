@@ -18,19 +18,35 @@
 
 <main class="wrap checkout-wrap">
     <section class="form-card center checkout-card" aria-live="polite">
+        @php($activationResult = data_get($checkout->meta, 'activation_result'))
+        @php($activationIssue = data_get($checkout->meta, 'activation_issue'))
         <div class="eyebrow">{{ $checkout->package->name }} · {{ ucfirst($checkout->billing_term) }}</div>
 
         @if ($checkoutStatus === 'paid')
             <div class="checkout-status-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 12 4 4L19 6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-            <h1>Workspace active</h1>
             <p class="checkout-amount">Payment received: <strong>KES {{ number_format((float) $checkout->amount) }}</strong></p>
-            <div class="notice">Your subscription is active and your Property workspace is ready.</div>
-            <a class="button checkout-action" href="{{ route('property.dashboard') }}">Open Property ERP</a>
+            @if($activationIssue)
+                <h1>Payment received · action needed</h1>
+                <div class="notice error">{{ $activationIssue }}</div>
+                <a class="button checkout-action" href="{{ route('property.dashboard') }}">Open Property ERP</a>
+            @elseif($activationResult === 'capacity_topup')
+                <h1>Unit capacity increased</h1>
+                <div class="notice">Your paid allowance is now {{ number_format((int) data_get($checkout->meta, 'unit_capacity_topup.new_allowance')) }} managed units. The change is active now.</div>
+                <a class="button checkout-action" href="{{ route('property.dashboard') }}">Open Property ERP</a>
+            @elseif($activationResult === 'scheduled_renewal')
+                <h1>Plan upgrade scheduled</h1>
+                <div class="notice">Payment is confirmed. Your new {{ $checkout->package->name }} plan starts on {{ data_get($checkout->meta, 'activation_starts_at') }} after your current subscription period ends.</div>
+                <a class="button checkout-action" href="{{ route('property.dashboard') }}">Open Property ERP</a>
+            @else
+                <h1>Workspace active</h1>
+                <div class="notice">Your subscription is active and your Property workspace is ready.</div>
+                <a class="button checkout-action" href="{{ route('property.dashboard') }}">Open Property ERP</a>
+            @endif
         @elseif ($checkoutStatus === 'pending')
             <div class="checkout-status-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
             <h1>Complete your payment</h1>
             <p class="checkout-amount">Amount due: <strong>KES {{ number_format((float) $checkout->amount) }}</strong></p>
-            <div class="checkout-info">Paystack checkout opens securely in a window over this page. Choose card or M-Pesa there. Your subscription activates after Paystack confirms the payment.</div>
+            <div class="checkout-info">Paystack checkout opens securely in a window over this page. Choose card or M-Pesa there. @if(data_get($checkout->meta, 'purchase_type') === 'unit_capacity_topup')Your paid unit allowance increases immediately after payment confirmation.@else Your subscription activates after Paystack confirms the payment.@endif</div>
 
             @if ($accessCode)
                 <button type="button" id="open-paystack-checkout" class="button checkout-action">Continue to secure checkout</button>

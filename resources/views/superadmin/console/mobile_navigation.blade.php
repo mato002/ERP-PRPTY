@@ -4,13 +4,30 @@
     <div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
             <h1 class="text-2xl font-black tracking-tight text-slate-900">Mobile navigation</h1>
-            <p class="mt-1 max-w-3xl text-sm text-slate-600">Choose which workspaces and sections appear in agent phone navigation. These settings apply to all agent workspaces and do not change desktop menus or user permissions.</p>
+            <p class="mt-1 max-w-3xl text-sm text-slate-600">Choose which workspaces and sections appear in agent phone navigation. This only changes phone menus; it does not change desktop menus or user permissions.</p>
         </div>
         <a href="{{ route('superadmin.agent_workspaces') }}" class="text-sm font-semibold text-emerald-700 hover:underline">Agent workspaces</a>
     </div>
 
     <form method="post" action="{{ route('superadmin.mobile_navigation.update') }}" class="space-y-4">
         @csrf
+        <section class="rounded-2xl border border-amber-200 bg-amber-50 p-5">
+            <h2 class="font-bold text-slate-900">Who does this apply to?</h2>
+            <p class="mt-1 text-sm text-slate-600">Super Administrators are not affected. Choose all agents or select specific agent accounts.</p>
+            <div class="mt-4 flex flex-col gap-3 sm:flex-row">
+                <label class="flex items-center gap-2 text-sm font-semibold text-slate-700"><input type="radio" name="scope" value="all_agents" @checked(($settings['scope'] ?? 'all_agents') === 'all_agents') data-mobile-scope> All agents</label>
+                <label class="flex items-center gap-2 text-sm font-semibold text-slate-700"><input type="radio" name="scope" value="selected_agents" @checked(($settings['scope'] ?? 'all_agents') === 'selected_agents') data-mobile-scope> Selected agents</label>
+            </div>
+            <div class="mt-4 {{ ($settings['scope'] ?? 'all_agents') === 'selected_agents' ? '' : 'hidden' }}" data-mobile-agent-picker>
+                <label for="mobile-agent-ids" class="mb-2 block text-sm font-semibold text-slate-700">Agents covered by these settings</label>
+                <select id="mobile-agent-ids" name="agent_ids[]" multiple size="6" class="w-full rounded-xl border border-slate-300 bg-white p-2 text-sm">
+                    @foreach ($agents as $agent)
+                        <option value="{{ $agent->id }}" @selected(in_array((int) $agent->id, $settings['agent_ids'] ?? [], true))>{{ $agent->name }} — {{ $agent->email }}</option>
+                    @endforeach
+                </select>
+                <p class="mt-1 text-xs text-slate-500">Use Ctrl (Windows) or Command (Mac) to select multiple agents. No selection means the settings apply to no one.</p>
+            </div>
+        </section>
         @foreach ($workspaces as $workspace)
             @php
                 $workspaceKey = (string) ($workspace['key'] ?? '');
@@ -58,4 +75,14 @@
             <button type="submit" class="rounded-xl bg-emerald-700 px-5 py-3 text-sm font-bold text-white shadow-sm hover:bg-emerald-800">Save mobile navigation</button>
         </div>
     </form>
+    <script>
+        (() => {
+            const form = document.currentScript?.previousElementSibling;
+            if (!form) return;
+            const picker = form.querySelector('[data-mobile-agent-picker]');
+            form.querySelectorAll('[data-mobile-scope]').forEach((radio) => {
+                radio.addEventListener('change', () => picker?.classList.toggle('hidden', radio.value !== 'selected_agents'));
+            });
+        })();
+    </script>
 @endsection

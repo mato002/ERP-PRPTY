@@ -57,7 +57,7 @@
             class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-5 shadow-sm space-y-3 h-fit"
         >
             @csrf
-            @error('unit_capacity')<p class="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{{ $message }}</p>@enderror
+            @error('unit_capacity')<div class="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700"><p>{{ $message }}</p><a class="mt-2 inline-block font-semibold underline" href="{{ route('platform.capacity', ['additional_units' => session('capacity_topup_units', 1)]) }}">Pay for the extra capacity now</a></div>@enderror
             <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Add unit</h3>
             <div class="grid gap-3 sm:grid-cols-2">
                 <div class="sm:col-span-2">
@@ -238,7 +238,7 @@
 
             <form method="post" action="{{ route('property.units.store') }}" class="space-y-4">
                 @csrf
-                @error('unit_capacity')<p class="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{{ $message }}</p>@enderror
+                @error('unit_capacity')<div class="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700"><p>{{ $message }}</p><a class="mt-2 inline-block font-semibold underline" href="{{ route('platform.capacity', ['additional_units' => session('capacity_topup_units', 1)]) }}">Pay for the extra capacity now</a></div>@enderror
                 <input type="hidden" name="mixed_units_mode" value="1" />
                 <div class="max-w-md">
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Property <span class="text-red-600">*</span></label>

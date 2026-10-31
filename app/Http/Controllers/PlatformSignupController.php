@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\AgentSubscriptionCheckout;
+use App\Models\AgentSubscription;
 use App\Models\PropertyPortalSetting;
 use App\Models\SubscriptionPackage;
 use App\Models\User;
@@ -15,6 +16,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -173,6 +175,136 @@ class PlatformSignupController extends Controller
         return redirect(URL::signedRoute('platform.checkout.status', ['checkout' => $checkout->id]));
     }
 
+    public function capacityPage(Request $request): View
+    {
+        $user = $request->user();
+        abort_unless($user && $user->property_portal_role === 'agent', 403);
+        $subscription = AgentSubscription::query()->with('subscriptionPackage')
+            ->active()->forUser((int) $user->id)->orderByDesc('ends_at')->firstOrFail();
+        $allowance = $this->paidUnitAllowance($subscription);
+        $currentUnits = Schema::hasTable('properties') && Schema::hasTable('property_units')
+            ? DB::table('property_units')->join('properties', 'properties.id', '=', 'property_units.property_id')->where('properties.agent_user_id', $user->id)->count()
+            : 0;
+        $billingTerm = $this->subscriptionBillingTerm($subscription);
+        $remainingDays = max(1, now()->startOfDay()->diffInDays($subscription->ends_at->copy()->startOfDay()) + 1);
+        $periodDays = max(1, $subscription->starts_at->copy()->startOfDay()->diffInDays($subscription->ends_at->copy()->startOfDay()) + 1);
+
+        return view('subscription.capacity', [
+            'subscription' => $subscription,
+            'allowance' => $allowance,
+            'currentUnits' => $currentUnits,
+            'billingTerm' => $billingTerm,
+            'remainingDays' => $remainingDays,
+            'periodDays' => $periodDays,
+            'extraUnitRate' => (float) ($subscription->subscriptionPackage?->extra_unit_price_ksh ?? 0),
+        ]);
+    }
+
+    public function checkoutCapacity(Request $request, PaystackSubscriptionService $paystack): RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless($user && $user->property_portal_role === 'agent', 403);
+        $data = $request->validate(['additional_units' => ['required', 'integer', 'min:1', 'max:10000']]);
+        if (! Schema::hasTable('agent_subscription_checkouts') || ! Schema::hasTable('subscription_usage')) {
+            throw ValidationException::withMessages(['additional_units' => 'Billing is not ready for unit top-ups. Contact the platform team.']);
+        }
+        $subscription = AgentSubscription::query()->with('subscriptionPackage')
+            ->active()->forUser((int) $user->id)->orderByDesc('ends_at')->firstOrFail();
+        if (! $paystack->isConfigured()) {
+            throw ValidationException::withMessages(['payment' => 'Paystack checkout is not configured yet. Please contact the platform team.']);
+        }
+        $allowance = $this->paidUnitAllowance($subscription);
+        $package = $subscription->subscriptionPackage;
+        $rate = (float) ($package?->extra_unit_price_ksh ?? 0);
+        if ($rate <= 0) {
+            throw ValidationException::withMessages(['additional_units' => 'Your current package has no additional-unit rate. Contact the platform team to arrange more capacity.']);
+        }
+
+        $periodStart = $subscription->starts_at->copy()->startOfDay();
+        $periodEnd = $subscription->ends_at->copy()->startOfDay();
+        $remainingDays = max(1, now()->startOfDay()->diffInDays($periodEnd) + 1);
+        $periodDays = max(1, $periodStart->diffInDays($periodEnd) + 1);
+        $billingTerm = $this->subscriptionBillingTerm($subscription);
+        $billingFactor = $billingTerm === 'annual' ? 10 : 1;
+        $amount = max(1.0, round($rate * (int) $data['additional_units'] * $billingFactor * $remainingDays / $periodDays, 2));
+        $currentUnits = Schema::hasTable('properties') && Schema::hasTable('property_units')
+            ? DB::table('property_units')->join('properties', 'properties.id', '=', 'property_units.property_id')->where('properties.agent_user_id', $user->id)->count()
+            : 0;
+        $newAllowance = $allowance + (int) $data['additional_units'];
+        $meta = [
+            'purchase_type' => 'unit_capacity_topup',
+            'unit_capacity_topup' => [
+                'subscription_id' => $subscription->id,
+                'previous_allowance' => $allowance,
+                'additional_units' => (int) $data['additional_units'],
+                'new_allowance' => $newAllowance,
+                'current_units_at_purchase' => $currentUnits,
+                'period_start' => $periodStart->toDateString(),
+                'period_end' => $periodEnd->toDateString(),
+                'remaining_days' => $remainingDays,
+                'period_days' => $periodDays,
+                'extra_unit_rate_ksh' => $rate,
+                'billing_factor' => $billingFactor,
+                'quoted_at' => now()->toIso8601String(),
+            ],
+        ];
+        $checkout = AgentSubscriptionCheckout::query()->create([
+            'user_id' => $user->id,
+            'subscription_package_id' => $package->id,
+            'billing_term' => $billingTerm,
+            'payment_method' => 'paystack_unit_topup',
+            'amount' => $amount,
+            'units_count' => $newAllowance,
+            'status' => 'initiating',
+            'meta' => $meta,
+        ]);
+        $result = $paystack->initialize($checkout);
+        if (! $result['ok'] || ! $result['reference'] || ! $result['url']) {
+            $checkout->update(['status' => 'failed', 'meta' => $meta + ['initialization_error' => $result['message'], 'gateway' => $result['body']]]);
+            return redirect(URL::signedRoute('platform.checkout.status', ['checkout' => $checkout->id]))
+                ->with('error', 'We could not start the capacity top-up checkout. Please retry or contact support.');
+        }
+        $checkout->update([
+            'status' => 'pending',
+            'paystack_reference' => $result['reference'],
+            'meta' => $meta + ['authorization_url' => $result['url'], 'access_code' => $result['access_code']],
+        ]);
+
+        return redirect(URL::signedRoute('platform.checkout.status', ['checkout' => $checkout->id]));
+    }
+
+    private function paidUnitAllowance(AgentSubscription $subscription): int
+    {
+        if (Schema::hasTable('subscription_usage')) {
+            $quantity = DB::table('subscription_usage')->where('agent_subscription_id', $subscription->id)
+                ->where('metric', 'rentable_units')->orderByDesc('period_end')->value('quantity');
+            if ($quantity !== null) return (int) $quantity;
+        }
+        if ($subscription->payment_reference && Schema::hasTable('agent_subscription_checkouts')) {
+            $quantity = AgentSubscriptionCheckout::query()->where('user_id', $subscription->user_id)
+                ->where('paystack_reference', $subscription->payment_reference)->where('status', 'paid')->value('units_count');
+            if ($quantity !== null) return (int) $quantity;
+        }
+        return (int) ($subscription->subscriptionPackage?->included_units ?? $subscription->subscriptionPackage?->max_units ?? 0);
+    }
+
+    private function subscriptionBillingTerm(AgentSubscription $subscription): string
+    {
+        if ($subscription->payment_reference && Schema::hasTable('agent_subscription_checkouts')) {
+            $term = AgentSubscriptionCheckout::query()->where('user_id', $subscription->user_id)
+                ->where('paystack_reference', $subscription->payment_reference)->where('status', 'paid')->value('billing_term');
+            if (in_array($term, ['monthly', 'annual'], true)) return $term;
+        }
+        if (Schema::hasTable('subscription_invoices')) {
+            $snapshot = DB::table('subscription_invoices')->where('agent_subscription_id', $subscription->id)
+                ->orderByDesc('id')->value('items_snapshot');
+            $term = is_string($snapshot) ? data_get(json_decode($snapshot, true), 'billing_term') : null;
+            if (in_array($term, ['monthly', 'annual'], true)) return $term;
+        }
+        return $subscription->starts_at && $subscription->ends_at
+            && $subscription->starts_at->diffInDays($subscription->ends_at) > 60 ? 'annual' : 'monthly';
+    }
+
     public function retry(Request $request, AgentSubscriptionCheckout $checkout, PaystackSubscriptionService $paystack): RedirectResponse
     {
         $checkoutStatus = strtolower(trim((string) $checkout->status));
@@ -184,7 +316,15 @@ class PlatformSignupController extends Controller
         if (! $result['ok'] || ! $result['reference'] || ! $result['url']) {
             return back()->with('error', 'Paystack checkout could not be started. Check your payment configuration and retry.');
         }
-        $checkout->update(['status' => 'pending', 'payment_method' => 'paystack', 'paystack_reference' => $result['reference'], 'meta' => ['authorization_url' => $result['url'], 'access_code' => $result['access_code'], 'pricing_snapshot' => $checkout->meta['pricing_snapshot'] ?? null]]);
+        $meta = is_array($checkout->meta) ? $checkout->meta : [];
+        $meta['authorization_url'] = $result['url'];
+        $meta['access_code'] = $result['access_code'];
+        $checkout->update([
+            'status' => 'pending',
+            'payment_method' => ($meta['purchase_type'] ?? null) === 'unit_capacity_topup' ? 'paystack_unit_topup' : 'paystack',
+            'paystack_reference' => $result['reference'],
+            'meta' => $meta,
+        ]);
         return redirect(URL::signedRoute('platform.checkout.status', ['checkout' => $checkout->id]));
     }
 

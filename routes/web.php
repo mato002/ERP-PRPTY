@@ -220,12 +220,19 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('module.switch');
 
     Route::get('/subscription/required', function () {
+        $activeSubscription = auth()->user()?->property_portal_role === 'agent'
+            ? \App\Models\AgentSubscription::query()->with('subscriptionPackage')->active()->forUser((int) auth()->id())->orderByDesc('ends_at')->first()
+            : null;
         return view('subscription.none', [
             'packages' => \App\Models\SubscriptionPackage::query()->active()->ordered()->get(),
+            'activeSubscription' => $activeSubscription,
         ]);
     })->name('subscription.required');
     Route::post('/subscription/checkout', [\App\Http\Controllers\PlatformSignupController::class, 'resume'])
         ->middleware('throttle:5,1')->name('platform.checkout.resume');
+    Route::get('/subscription/capacity', [\App\Http\Controllers\PlatformSignupController::class, 'capacityPage'])->name('platform.capacity');
+    Route::post('/subscription/capacity/checkout', [\App\Http\Controllers\PlatformSignupController::class, 'checkoutCapacity'])
+        ->middleware('throttle:5,1')->name('platform.capacity.checkout');
 
     Route::get('/subscription/expired', function () {
         return view('subscription.expired');

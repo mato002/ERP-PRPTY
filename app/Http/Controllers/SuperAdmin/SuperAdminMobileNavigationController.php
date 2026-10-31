@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\SuperAdmin;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use App\Support\Property\PropertyMobileNavigationSettings;
 use App\Support\Property\PropertyNavigation;
 use App\Support\Property\PropertyWorkspaceTabs;
@@ -24,12 +25,17 @@ class SuperAdminMobileNavigationController extends Controller
         }
         $settings = PropertyMobileNavigationSettings::settings();
 
-        return view('superadmin.console.mobile_navigation', compact('workspaces', 'tabsByWorkspace', 'settings'));
+        $agents = User::query()->where('property_portal_role', 'agent')->orderBy('name')->get(['id', 'name', 'email']);
+
+        return view('superadmin.console.mobile_navigation', compact('workspaces', 'tabsByWorkspace', 'settings', 'agents'));
     }
 
     public function update(Request $request): RedirectResponse
     {
         $data = $request->validate([
+            'scope' => ['required', 'in:all_agents,selected_agents'],
+            'agent_ids' => ['sometimes', 'array'],
+            'agent_ids.*' => ['integer', 'exists:users,id'],
             'hidden_workspaces' => ['sometimes', 'array'],
             'hidden_workspaces.*' => ['string'],
             'hidden_tabs' => ['sometimes', 'array'],
@@ -38,6 +44,8 @@ class SuperAdminMobileNavigationController extends Controller
         ]);
 
         PropertyMobileNavigationSettings::save(
+            $data['scope'],
+            $data['agent_ids'] ?? [],
             $data['hidden_workspaces'] ?? [],
             $data['hidden_tabs'] ?? [],
         );

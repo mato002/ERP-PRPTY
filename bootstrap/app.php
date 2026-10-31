@@ -34,6 +34,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'property.any_permission' => EnsureAnyPropertyPermission::class,
             'property.module' => EnsurePropertyModuleAccess::class,
             'property.subscription' => CheckAgentSubscription::class,
+            'property.package_feature' => EnsureSubscriptionPackageFeature::class,
             'property.unit_capacity' => EnsurePropertyUnitCapacity::class,
             'module.access' => EnsureModuleAccess::class,
             'superadmin' => EnsureSuperAdmin::class,

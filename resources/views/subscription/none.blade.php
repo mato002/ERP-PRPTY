@@ -48,8 +48,9 @@
 <main class="wrap resume-page resume-wrap">
     <header class="resume-intro">
         <span class="eyebrow">Welcome to Property ERP</span>
-        <h1>Choose a plan to open your workspace.</h1>
-        <p class="lead">Your account is ready. Select a unit capacity and billing term to finish setup. Every plan includes the complete Property module.</p>
+            <h1>{{ $activeSubscription ? 'Choose your next package.' : 'Choose a plan to open your workspace.' }}</h1>
+            <p class="lead">{{ $activeSubscription ? 'Your current '.$activeSubscription->subscriptionPackage?->name.' plan remains active until '.($activeSubscription->ends_at?->format('F j, Y') ?? 'its end date').'. A plan purchased here starts after that period ends. For more units right now, purchase an immediate prorated capacity top-up.' : 'Your account is ready. Select a package and paid unit capacity to finish setup. Higher packages include additional tools for growing property teams.' }}</p>
+            @if($activeSubscription)<a class="checkout-secondary" href="{{ route('platform.capacity') }}">Add paid unit capacity now →</a>@endif
     </header>
 
     @if (session('error'))
@@ -66,7 +67,7 @@
             <section class="resume-form-card" aria-labelledby="resume-form-title">
                 <div class="resume-heading">
                     <span class="resume-step" aria-hidden="true">1</span>
-                    <div><h2 id="resume-form-title">Set your plan</h2><p>Match the package to your portfolio.</p></div>
+                    <div><h2 id="resume-form-title">{{ $activeSubscription ? 'Set your next plan' : 'Set your plan' }}</h2><p>Match the package to your portfolio.</p></div>
                 </div>
 
                 <form method="post" action="{{ route('platform.checkout.resume') }}" id="resume-checkout-form">
@@ -118,7 +119,7 @@
                 <div class="resume-line"><span>Billing cycle</span><strong data-resume-billing>Monthly</strong></div>
                 <div class="resume-total"><div><span>Total due today</span><strong data-resume-total>—</strong></div><small data-resume-frequency>Price is based on your selected billing term.</small></div>
                 <ul class="resume-included">
-                    <li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m4 10 4 4 8-8"/></svg>Complete Property module included</li>
+                    <li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m4 10 4 4 8-8"/></svg>Core Property workspace included</li>
                     <li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m4 10 4 4 8-8"/></svg>Card and M-Pesa through Paystack</li>
                 </ul>
             </aside>

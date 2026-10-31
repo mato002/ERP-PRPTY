@@ -601,7 +601,7 @@ final class PropertyNavigation
                 if (($workspace['key'] ?? '') !== $key) {
                     continue;
                 }
-                if (! PropertyMobileNavigationSettings::workspaceVisibleOnMobile($key)) {
+                if (! PropertyMobileNavigationSettings::workspaceVisibleOnMobile($key, $user)) {
                     break;
                 }
                 $nav[] = [
@@ -631,7 +631,7 @@ final class PropertyNavigation
             if ($key === '' || in_array($key, $primaryKeys, true)) {
                 continue;
             }
-            if (! PropertyMobileNavigationSettings::workspaceVisibleOnMobile($key)) {
+            if (! PropertyMobileNavigationSettings::workspaceVisibleOnMobile($key, $user)) {
                 continue;
             }
             $nav[] = [
@@ -645,7 +645,7 @@ final class PropertyNavigation
         }
 
         foreach (['vendors', 'communications', 'financials', 'analytics'] as $hiddenKey) {
-            if (! PropertyMobileNavigationSettings::workspaceVisibleOnMobile($hiddenKey)) {
+            if (! PropertyMobileNavigationSettings::workspaceVisibleOnMobile($hiddenKey, $user)) {
                 continue;
             }
             foreach (self::allAgentWorkspaces($user) as $workspace) {

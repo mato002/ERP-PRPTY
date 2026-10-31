@@ -84,6 +84,56 @@ class PaystackSubscriptionService
         DB::transaction(function () use ($checkout, $data): void {
             $locked = AgentSubscriptionCheckout::query()->lockForUpdate()->find($checkout->id);
             if (! $locked || $locked->status === 'paid') return;
+            $meta = is_array($locked->meta) ? $locked->meta : [];
+            if (($meta['purchase_type'] ?? null) === 'unit_capacity_topup') {
+                $topup = is_array($meta['unit_capacity_topup'] ?? null) ? $meta['unit_capacity_topup'] : [];
+                $subscription = AgentSubscription::query()->active()->forUser($locked->user_id)
+                    ->whereKey((int) ($topup['subscription_id'] ?? 0))->lockForUpdate()->first();
+                $meta['paystack_verified'] = [
+                    'transaction_id' => $data['id'] ?? null,
+                    'channel' => $data['channel'] ?? null,
+                    'paid_at' => $data['paid_at'] ?? null,
+                    'verified_at' => now()->toIso8601String(),
+                ];
+                if (! $subscription || ! DB::getSchemaBuilder()->hasTable('subscription_usage')) {
+                    $meta['activation_issue'] = 'The active subscription period ended before the capacity top-up could be applied. Contact platform support to reconcile this verified payment.';
+                    $locked->update(['status' => 'paid', 'paid_at' => now(), 'meta' => $meta]);
+                    return;
+                }
+
+                $periodStart = $subscription->starts_at->toDateString();
+                $periodEnd = $subscription->ends_at->toDateString();
+                $usageQuery = DB::table('subscription_usage')->where('agent_subscription_id', $subscription->id)
+                    ->where('metric', 'rentable_units')->where('period_start', $periodStart)->where('period_end', $periodEnd);
+                $usage = $usageQuery->lockForUpdate()->first();
+                $previousAllowance = (int) ($usage->quantity ?? $topup['previous_allowance'] ?? 0);
+                $additionalUnits = max(1, (int) ($topup['additional_units'] ?? 0));
+                $newAllowance = $previousAllowance + $additionalUnits;
+                $usageMetadata = is_string($usage->metadata ?? null) ? (json_decode($usage->metadata, true) ?: []) : [];
+                $topupIds = is_array($usageMetadata['capacity_topups'] ?? null) ? $usageMetadata['capacity_topups'] : [];
+                $topupIds[] = $locked->id;
+                DB::table('subscription_usage')->updateOrInsert(
+                    ['agent_subscription_id' => $subscription->id, 'metric' => 'rentable_units', 'period_start' => $periodStart, 'period_end' => $periodEnd],
+                    ['quantity' => $newAllowance, 'metadata' => json_encode(array_merge($usageMetadata, ['occupied_and_vacant_billable' => true, 'capacity_topups' => $topupIds])), 'created_at' => $usage->created_at ?? now(), 'updated_at' => now()],
+                );
+                $meta['activation_result'] = 'capacity_topup';
+                $meta['unit_capacity_topup']['previous_allowance'] = $previousAllowance;
+                $meta['unit_capacity_topup']['new_allowance'] = $newAllowance;
+                if (DB::getSchemaBuilder()->hasTable('subscription_events')) {
+                    DB::table('subscription_events')->insert([
+                        'user_id' => $locked->user_id,
+                        'agent_subscription_id' => $subscription->id,
+                        'event_type' => 'unit_capacity_topup_paid',
+                        'payload' => json_encode(['checkout_id' => $locked->id, 'additional_units' => $additionalUnits, 'previous_allowance' => $previousAllowance, 'new_allowance' => $newAllowance, 'amount_ksh' => (float) $locked->amount]),
+                        'occurred_at' => now(),
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                }
+                $locked->update(['status' => 'paid', 'paid_at' => now(), 'meta' => $meta]);
+                return;
+            }
+
             $package = $locked->package;
             $start = now()->startOfDay();
             $currentSubscription = AgentSubscription::query()
@@ -122,13 +172,16 @@ class PaystackSubscriptionService
                     ],
                 );
             }
-            $meta = is_array($locked->meta) ? $locked->meta : [];
             $meta['paystack_verified'] = [
                 'transaction_id' => $data['id'] ?? null,
                 'channel' => $data['channel'] ?? null,
                 'paid_at' => $data['paid_at'] ?? null,
                 'verified_at' => now()->toIso8601String(),
             ];
+            $meta['activation_result'] = $currentSubscription && $start->gt(now()->startOfDay())
+                ? 'scheduled_renewal'
+                : 'activated';
+            $meta['activation_starts_at'] = $start->toDateString();
             $locked->update(['status' => 'paid', 'paid_at' => now(), 'meta' => $meta]);
         });
 

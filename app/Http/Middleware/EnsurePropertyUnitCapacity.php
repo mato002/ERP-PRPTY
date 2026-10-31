@@ -69,21 +69,31 @@ class EnsurePropertyUnitCapacity
             $allowance,
             $currentUnits,
         );
+        $topupUnits = max(1, $currentUnits + $requestedUnits - $allowance);
         if ($request->expectsJson()) {
-            return response()->json(['message' => $message, 'current_units' => $currentUnits, 'paid_allowance' => $allowance], 422);
+            return response()->json([
+                'message' => $message,
+                'current_units' => $currentUnits,
+                'paid_allowance' => $allowance,
+                'capacity_url' => route('platform.capacity', ['additional_units' => $topupUnits]),
+            ], 422);
         }
 
         if ($request->route()?->getName() === 'property.properties.register_import.store') {
-            return back()->withErrors(['register_file' => $message])->withInput();
+            return back()->withErrors(['register_file' => $message])->with('capacity_topup_units', $topupUnits)->withInput();
         }
 
-        return back()->withErrors(['unit_capacity' => $message])->withInput();
+        return back()->withErrors(['unit_capacity' => $message])->with('capacity_topup_units', $topupUnits)->withInput();
     }
 
     private function requestedUnitCount(Request $request): int
     {
         if ($request->route()?->getName() === 'property.properties.register_import.store' && $request->hasFile('register_file')) {
             try {
+                $cachedDryRun = $request->attributes->get('property_register_import_dry_run');
+                if (is_array($cachedDryRun)) {
+                    return max(0, (int) ($cachedDryRun['units_created'] ?? 0));
+                }
                 $path = $request->file('register_file')->getRealPath();
                 if (is_string($path) && $path !== '') {
                     $result = app(PropertyRegisterImportService::class)->importFromPath($path, (int) $request->user()->id, true);

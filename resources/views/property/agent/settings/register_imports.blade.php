@@ -48,6 +48,9 @@
                     <li>{{ $error }}</li>
                 @endforeach
             </ul>
+            @if (session('capacity_topup_units'))
+                <a class="mt-2 inline-block font-semibold underline" href="{{ route('platform.capacity', ['additional_units' => session('capacity_topup_units')]) }}">Pay for the extra capacity now</a>
+            @endif
         </div>
     @endif
 
