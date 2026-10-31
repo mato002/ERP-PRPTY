@@ -50,4 +50,9 @@ class AccountingJournalLine extends Model
     {
         return $this->belongsTo(AccountingChartAccount::class, 'account_id');
     }
+
+    public function property(): BelongsTo
+    {
+        return $this->belongsTo(Property::class, 'property_id');
+    }
 }

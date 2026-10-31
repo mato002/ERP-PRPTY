@@ -121,19 +121,34 @@ class PropertyCommunicationService
                     continue;
                 }
 
-                $policy = $this->checkRecipientPolicy(
-                    $channel,
-                    (string) ($payload['category'] ?? 'general_notice'),
-                    (string) ($payload['recipient_type'] ?? ''),
-                    (int) ($payload['recipient_id'] ?? 0)
-                );
+                $recipientContext = (array) (($payload['recipient_context_by_address'] ?? [])[$normalized] ?? []);
+                $recipientType = (string) ($recipientContext['type'] ?? $payload['recipient_type'] ?? '');
+                $recipientIds = array_values(array_unique(array_filter(array_map(
+                    'intval',
+                    (array) ($recipientContext['ids'] ?? [$recipientContext['id'] ?? $payload['recipient_id'] ?? 0]),
+                ), static fn (int $id): bool => $id > 0)));
+                $recipientId = (int) ($recipientIds[0] ?? 0);
+                $policy = ['allowed' => true];
+                foreach ($recipientIds as $policyRecipientId) {
+                    $candidatePolicy = $this->checkRecipientPolicy(
+                        $channel,
+                        (string) ($payload['category'] ?? 'general_notice'),
+                        $recipientType,
+                        $policyRecipientId,
+                        (int) ($payload['property_id'] ?? 0),
+                    );
+                    if (! ($candidatePolicy['allowed'] ?? false)) {
+                        $policy = $candidatePolicy;
+                        break;
+                    }
+                }
                 $isBlocked = $policy['allowed'] === false;
 
                 $recipientRows[] = [
                     'message_id' => $message->id,
                     'channel' => $channel,
-                    'recipient_type' => $payload['recipient_type'] ?? null,
-                    'recipient_id' => $payload['recipient_id'] ?? null,
+                    'recipient_type' => $recipientType !== '' ? $recipientType : null,
+                    'recipient_id' => $recipientId > 0 ? $recipientId : null,
                     'to_address' => $normalized,
                     'status' => $isBlocked ? 'cancelled' : ($resolvedSendNow ? 'queued' : 'scheduled'),
                     'is_opted_out' => $isBlocked,
@@ -539,19 +554,34 @@ class PropertyCommunicationService
         $this->queueMessageRecipients($message->fresh(['recipients']), sync: $sync);
     }
 
-    private function checkRecipientPolicy(string $channel, string $category, string $recipientType, int $recipientId): array
+    private function checkRecipientPolicy(string $channel, string $category, string $recipientType, int $recipientId, int $propertyId = 0): array
     {
         if ($recipientType === '' || $recipientId <= 0) {
             return ['allowed' => true];
         }
 
-        $pref = PmMessagePreference::query()
+        $preferenceQuery = static fn (string $preferenceCategory) => PmMessagePreference::query()
             ->where('subject_type', $recipientType)
             ->where('subject_id', $recipientId)
-            ->where('category', $category)
-            ->first();
+            ->where('category', $preferenceCategory);
+        $pref = $propertyId > 0
+            ? $preferenceQuery($category)->where('property_id', $propertyId)->first()
+                ?? $preferenceQuery($category)->whereNull('property_id')->first()
+            : $preferenceQuery($category)->whereNull('property_id')->first()
+                ?? $preferenceQuery($category)->whereNotNull('property_id')->first();
+        if (! $pref && ! in_array($category, ['general_notice', 'rent_reminder', 'marketing', 'promotional'], true)) {
+            $pref = $propertyId > 0
+                ? $preferenceQuery('general_notice')->where('property_id', $propertyId)->first()
+                    ?? $preferenceQuery('general_notice')->whereNull('property_id')->first()
+                : $preferenceQuery('general_notice')->whereNull('property_id')->first()
+                    ?? $preferenceQuery('general_notice')->whereNotNull('property_id')->first();
+        }
 
         if (! $pref) {
+            if (in_array($category, ['marketing', 'promotional'], true)) {
+                return ['allowed' => false, 'reason' => 'Recipient has not opted in to promotional messages.'];
+            }
+
             return ['allowed' => true];
         }
 
@@ -559,11 +589,18 @@ class PropertyCommunicationService
             return ['allowed' => false, 'reason' => 'Recipient opted out of rent reminders.'];
         }
 
+        if (in_array($category, ['marketing', 'promotional'], true) && ! (bool) $pref->allow_promotional_messages) {
+            return ['allowed' => false, 'reason' => 'Recipient has not opted in to promotional messages.'];
+        }
+
         if ($channel === 'sms' && ! $pref->allow_sms) {
             return ['allowed' => false, 'reason' => 'Recipient opted out of SMS.'];
         }
         if ($channel === 'email' && ! $pref->allow_email) {
             return ['allowed' => false, 'reason' => 'Recipient opted out of email.'];
+        }
+        if ($channel === 'whatsapp' && ! $pref->allow_whatsapp) {
+            return ['allowed' => false, 'reason' => 'Recipient opted out of WhatsApp.'];
         }
 
         return ['allowed' => true];

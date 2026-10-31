@@ -20,6 +20,9 @@ class PmMessagePreference extends Model
         'allow_arrears_reminders',
         'preferred_channel',
         'digest_frequency',
+        'recorded_by_user_id',
+        'preference_source',
+        'recorded_at',
     ];
 
     protected function casts(): array
@@ -30,6 +33,7 @@ class PmMessagePreference extends Model
             'allow_whatsapp' => 'boolean',
             'allow_promotional_messages' => 'boolean',
             'allow_arrears_reminders' => 'boolean',
+            'recorded_at' => 'datetime',
         ];
     }
 }

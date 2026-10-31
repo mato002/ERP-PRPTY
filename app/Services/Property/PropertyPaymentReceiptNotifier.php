@@ -458,7 +458,12 @@ class PropertyPaymentReceiptNotifier
         }
 
         try {
-            $pref = PmMessagePreference::query()->where('pm_tenant_id', $tenantId)->first();
+            $pref = PmMessagePreference::query()
+                ->where('subject_type', 'tenant')
+                ->where('subject_id', $tenantId)
+                ->where('category', 'general_notice')
+                ->whereNull('property_id')
+                ->first();
             if (! $pref) {
                 return true;
             }

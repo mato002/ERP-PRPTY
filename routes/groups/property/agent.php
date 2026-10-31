@@ -654,8 +654,11 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::patch('/communications/rent-templates/toggle-stage', [PropertyCommunicationsWebController::class, 'toggleRentTemplateStage'])->middleware('property.permission:communications.manage')->name('communications.rent_templates.toggle_stage');
     Route::get('/communications/conversations', [PropertyCommunicationsWebController::class, 'conversationsPage'])->middleware('property.permission:communications.manage')->name('communications.conversations');
     Route::get('/communications/conversations-data', [PropertyCommunicationsWebController::class, 'conversations'])->middleware('property.permission:communications.manage')->name('communications.conversations.data');
+    Route::post('/communications/conversations/{conversation}/manage', [PropertyCommunicationsWebController::class, 'updateConversation'])->middleware('property.permission:communications.manage')->name('communications.conversations.manage');
     Route::get('/communications/conversations/{conversation}', [PropertyCommunicationsWebController::class, 'showConversation'])->middleware('property.permission:communications.manage')->name('communications.conversations.show');
     Route::post('/communications/conversations/{conversation}/reply', [PropertyCommunicationsWebController::class, 'replyConversation'])->middleware('property.permission:communications.manage')->name('communications.conversations.reply');
+    Route::get('/communications/preferences', [PropertyCommunicationsWebController::class, 'messagePreferences'])->middleware('property.permission:communications.manage')->name('communications.preferences');
+    Route::post('/communications/preferences/{tenant}', [PropertyCommunicationsWebController::class, 'saveMessagePreferences'])->middleware('property.permission:communications.manage')->name('communications.preferences.save');
     Route::get('/communications', fn () => PropertyWorkspaceTabs::redirectToDefaultEntry('communications'))->name('communications.index');
 
     Route::get('/listings/vacant/{property_unit}/publish-panel', [AgentPublicListingController::class, 'publishPanel'])->name('listings.publish-panel');

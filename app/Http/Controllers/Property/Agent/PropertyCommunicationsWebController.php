@@ -7,6 +7,7 @@ use App\Models\Employee;
 use App\Models\MpesaPlatformTransaction;
 use App\Models\PmMessageLog;
 use App\Models\PmMessageRead;
+use App\Models\PmMessagePreference;
 use App\Models\PmMessageTemplate;
 use App\Models\PmCommunicationExport;
 use App\Models\PmConversation;
@@ -15,6 +16,7 @@ use App\Models\PmTenant;
 use App\Models\Property;
 use App\Models\PropertyPortalSetting;
 use App\Models\User;
+use App\Models\Concerns\AgentWorkspaceScope;
 use App\Services\BulkSmsService;
 use App\Services\Property\PropertyCommunicationService;
 use App\Services\Property\PropertyCommunicationTemplateService;
@@ -1457,12 +1459,14 @@ class PropertyCommunicationsWebController extends Controller
         $data = $request->validate([
             'channel' => ['required', 'in:sms,email'],
             'segment_label' => ['required', 'string', 'max:255'],
+            'category' => ['required', 'in:general_notice,promotional'],
             'recipients' => ['required', 'string'],
             'message' => ['required', 'string', 'max:1000'],
             'subject' => ['nullable', 'string', 'max:255'],
             'schedule_at' => ['nullable', 'date', 'after:now'],
             'attachments' => ['nullable', 'array'],
             'attachments.*' => ['file', 'max:10240'],
+            'tenant_recipients' => ['nullable', 'json'],
         ]);
 
         $recipients = $data['channel'] === 'sms'
@@ -1484,6 +1488,53 @@ class PropertyCommunicationsWebController extends Controller
                 ]);
         }
 
+        $tenantRecipientContext = [];
+        $tenantRecipientSelection = json_decode((string) ($data['tenant_recipients'] ?? '{}'), true);
+        if (is_array($tenantRecipientSelection) && $tenantRecipientSelection !== []) {
+            $selectedTenantIds = collect($tenantRecipientSelection)
+                ->flatten()
+                ->map(fn ($id) => (int) $id)
+                ->filter(fn (int $id) => $id > 0)
+                ->unique()
+                ->values();
+            $selectedTenants = PmTenant::query()
+                ->whereIn('id', $selectedTenantIds)
+                ->get(['id', 'phone', 'email'])
+                ->keyBy('id');
+            $allowedAddresses = array_fill_keys($recipients, true);
+            foreach ($tenantRecipientSelection as $address => $tenantIds) {
+                $address = trim((string) $address);
+                if ($address === '' || ! isset($allowedAddresses[$address])) {
+                    continue;
+                }
+                foreach (array_unique(array_map('intval', (array) $tenantIds)) as $tenantId) {
+                    $tenant = $selectedTenants->get($tenantId);
+                    if (! $tenant) {
+                        continue;
+                    }
+                    $expectedAddress = $data['channel'] === 'sms'
+                        ? (app(BulkSmsService::class)->normalizeRecipientList((string) $tenant->phone)[0] ?? '')
+                        : trim((string) $tenant->email);
+                    $matches = $data['channel'] === 'email'
+                        ? strcasecmp($expectedAddress, $address) === 0
+                        : $expectedAddress === $address;
+                    if ($matches) {
+                        $tenantRecipientContext[$address] ??= ['type' => 'tenant', 'ids' => []];
+                        $tenantRecipientContext[$address]['ids'][] = $tenantId;
+                    }
+                }
+            }
+        }
+
+        if ($data['category'] === 'promotional') {
+            $unmatchedRecipients = array_diff($recipients, array_keys($tenantRecipientContext));
+            if ($unmatchedRecipients !== []) {
+                return back()->withInput()->withErrors([
+                    'recipients' => 'Promotional messages can only be sent to tenant contacts selected from the workspace list so recorded opt-in can be checked.',
+                ]);
+            }
+        }
+
         if ($data['channel'] === 'sms') {
             $afford = app(BulkSmsService::class)->canAffordRecipients(count($recipients));
             if (! ($afford['ok'] ?? false)) {
@@ -1496,7 +1547,7 @@ class PropertyCommunicationsWebController extends Controller
         $payload = [
             'created_by_user_id' => (int) $request->user()->id,
             'channel' => $data['channel'],
-            'category' => 'general_notice',
+            'category' => $data['category'],
             'purpose' => 'bulk_message',
             'subject' => $data['channel'] === 'email'
                 ? (trim((string) ($data['subject'] ?? '')) ?: '[Bulk] '.$data['segment_label'])
@@ -1507,19 +1558,30 @@ class PropertyCommunicationsWebController extends Controller
             'is_bulk' => true,
             'batch_name' => $data['segment_label'],
             'attachments' => $request->file('attachments', []),
+            'recipient_context_by_address' => $tenantRecipientContext,
         ];
 
         if (! empty($data['schedule_at'])) {
             $when = Carbon::parse($data['schedule_at']);
             $payload['scheduled_at'] = $when;
-            app(PropertyCommunicationService::class)->schedule($payload, $recipients);
+            $message = app(PropertyCommunicationService::class)->schedule($payload, $recipients);
+            $suppressed = $message->recipients->where('status', 'cancelled')->count();
+            $feedback = 'Bulk message scheduled for '.$when->format('Y-m-d H:i').'.';
+            if ($suppressed > 0) {
+                $feedback .= ' '.$suppressed.' recipient(s) were skipped by saved communication preferences.';
+            }
 
-            return back()->with('success', __('Bulk message scheduled for '.$when->format('Y-m-d H:i').'.'));
+            return back()->with('success', __($feedback));
         }
 
-        app(PropertyCommunicationService::class)->sendNow($payload, $recipients);
+        $message = app(PropertyCommunicationService::class)->sendNow($payload, $recipients);
+        $suppressed = $message->recipients->where('status', 'cancelled')->count();
+        $feedback = 'Bulk message queued for delivery.';
+        if ($suppressed > 0) {
+            $feedback .= ' '.$suppressed.' recipient(s) were skipped by saved communication preferences.';
+        }
 
-        return back()->with('success', __('Bulk message queued for delivery.'));
+        return back()->with('success', __($feedback));
     }
 
     public function conversationsPage(Request $request): View
@@ -1528,20 +1590,187 @@ class PropertyCommunicationsWebController extends Controller
             abort(403, 'You do not have permission to access conversations.');
         }
 
-        $rows = PmConversation::query()
+        $filters = $request->only(['q', 'status', 'assigned', 'channel']);
+        $query = PmConversation::query()
             ->with([
                 'tenant:id,name',
-                'messages' => fn ($q) => $q->orderByDesc('id')->limit(20),
-            ])
+                'messages' => fn ($q) => $q->orderByDesc('id')->limit(5),
+            ]);
+
+        $search = trim((string) ($filters['q'] ?? ''));
+        if ($search !== '') {
+            $query->where(function (Builder $searchQuery) use ($search): void {
+                $searchQuery->where('topic', 'like', '%'.$search.'%')
+                    ->orWhere('category', 'like', '%'.$search.'%')
+                    ->orWhereHas('tenant', fn (Builder $tenantQuery) => $tenantQuery->where('name', 'like', '%'.$search.'%'))
+                    ->orWhereHas('messages', fn (Builder $messageQuery) => $messageQuery->where('body', 'like', '%'.$search.'%'));
+            });
+        }
+
+        if (in_array($filters['status'] ?? 'open', ['open', 'closed'], true)) {
+            $query->where('status', $filters['status'] ?? 'open');
+        }
+        if (($filters['assigned'] ?? 'all') === 'mine') {
+            $query->where('assigned_to_user_id', $request->user()->id);
+        } elseif (($filters['assigned'] ?? '') === 'unassigned') {
+            $query->whereNull('assigned_to_user_id');
+        }
+        if (in_array($filters['channel'] ?? '', ['sms', 'email'], true)) {
+            $channel = $filters['channel'];
+            $query->whereHas('messages', fn (Builder $messageQuery) => $messageQuery->where('channel', $channel));
+        }
+
+        $rows = $query
             ->orderByDesc('last_message_at')
             ->orderByDesc('id')
-            ->limit(200)
-            ->get()
+            ->paginate(25)
+            ->withQueryString();
+
+        $workspaceIds = AgentWorkspaceScope::workspaceOwnerIds();
+        $assigneeIds = Employee::query()
+            ->whereIn('agent_user_id', $workspaceIds !== [] ? $workspaceIds : [(int) $request->user()->id])
+            ->whereIn('employment_status', ['active', 'on_leave', 'onboarding'])
+            ->whereNotNull('user_id')
+            ->pluck('user_id')
+            ->map(fn ($id) => (int) $id)
+            ->push((int) $request->user()->id)
+            ->unique()
             ->values();
+        $assignees = User::query()->whereIn('id', $assigneeIds)->orderBy('name')->get(['id', 'name']);
 
         return property_view('property.agent.communications.conversations', [
             'rows' => $rows,
+            'filters' => $filters,
+            'assignees' => $assignees,
         ]);
+    }
+
+    public function updateConversation(Request $request, PmConversation $conversation): RedirectResponse
+    {
+        if (! $request->user()->hasPmPermission('communications.manage')) {
+            abort(403, 'You do not have permission to manage conversations.');
+        }
+
+        $data = $request->validate([
+            'status' => ['required', 'in:open,closed'],
+            'priority' => ['required', 'in:low,normal,high,urgent'],
+            'assigned_to_user_id' => ['nullable', 'integer', 'exists:users,id'],
+        ]);
+        $workspaceIds = AgentWorkspaceScope::workspaceOwnerIds();
+        $assigneeIds = Employee::query()
+            ->whereIn('agent_user_id', $workspaceIds !== [] ? $workspaceIds : [(int) $request->user()->id])
+            ->whereIn('employment_status', ['active', 'on_leave', 'onboarding'])
+            ->whereNotNull('user_id')
+            ->pluck('user_id')
+            ->map(fn ($id) => (int) $id)
+            ->push((int) $request->user()->id)
+            ->unique();
+
+        $assigneeId = $data['assigned_to_user_id'] !== null ? (int) $data['assigned_to_user_id'] : null;
+        if ($assigneeId !== null && ! $assigneeIds->contains($assigneeId)) {
+            return back()->withErrors(['assigned_to_user_id' => 'Choose an active user from your workspace.']);
+        }
+
+        $conversation->update([
+            'status' => $data['status'],
+            'priority' => $data['priority'],
+            'assigned_to_user_id' => $assigneeId,
+        ]);
+
+        return back()->with('success', 'Conversation updated.');
+    }
+
+    public function messagePreferences(Request $request): View
+    {
+        if (! $request->user()->hasPmPermission('communications.manage')) {
+            abort(403, 'You do not have permission to manage communication preferences.');
+        }
+
+        $search = trim((string) $request->query('q', ''));
+        $tenants = PmTenant::query()
+            ->when($search !== '', fn (Builder $query) => $query->where(function (Builder $searchQuery) use ($search): void {
+                $searchQuery->where('name', 'like', '%'.$search.'%')
+                    ->orWhere('phone', 'like', '%'.$search.'%')
+                    ->orWhere('email', 'like', '%'.$search.'%');
+            }))
+            ->orderBy('name')
+            ->paginate(25)
+            ->withQueryString();
+
+        $preferences = PmMessagePreference::query()
+            ->where('subject_type', 'tenant')
+            ->whereIn('subject_id', $tenants->getCollection()->pluck('id'))
+            ->whereIn('category', ['general_notice', 'rent_reminder', 'marketing'])
+            ->whereNull('property_id')
+            ->get()
+            ->keyBy(fn (PmMessagePreference $preference) => $preference->subject_id.':'.$preference->category);
+
+        return property_view('property.agent.communications.preferences', [
+            'tenants' => $tenants,
+            'preferences' => $preferences,
+            'search' => $search,
+        ]);
+    }
+
+    public function saveMessagePreferences(Request $request, PmTenant $tenant): RedirectResponse
+    {
+        if (! $request->user()->hasPmPermission('communications.manage')) {
+            abort(403, 'You do not have permission to manage communication preferences.');
+        }
+
+        $data = $request->validate([
+            'general_sms' => ['nullable', 'boolean'],
+            'general_email' => ['nullable', 'boolean'],
+            'rent_sms' => ['nullable', 'boolean'],
+            'rent_email' => ['nullable', 'boolean'],
+            'rent_reminders' => ['nullable', 'boolean'],
+            'marketing_opt_in' => ['nullable', 'boolean'],
+        ]);
+        $now = now();
+        $rows = [
+            'general_notice' => [
+                'allow_sms' => $request->boolean('general_sms'),
+                'allow_email' => $request->boolean('general_email'),
+                'allow_arrears_reminders' => true,
+                'allow_promotional_messages' => false,
+            ],
+            'rent_reminder' => [
+                'allow_sms' => $request->boolean('rent_sms'),
+                'allow_email' => $request->boolean('rent_email'),
+                'allow_arrears_reminders' => $request->boolean('rent_reminders'),
+                'allow_promotional_messages' => false,
+            ],
+            'marketing' => [
+                'allow_sms' => $request->boolean('marketing_opt_in'),
+                'allow_email' => $request->boolean('marketing_opt_in'),
+                'allow_arrears_reminders' => true,
+                'allow_promotional_messages' => $request->boolean('marketing_opt_in'),
+            ],
+        ];
+
+        DB::transaction(function () use ($tenant, $rows, $request, $now): void {
+            foreach ($rows as $category => $settings) {
+                $preference = PmMessagePreference::query()
+                    ->where('subject_type', 'tenant')
+                    ->where('subject_id', $tenant->id)
+                    ->where('category', $category)
+                    ->whereNull('property_id')
+                    ->first();
+                $preference ??= new PmMessagePreference([
+                    'subject_type' => 'tenant',
+                    'subject_id' => $tenant->id,
+                    'property_id' => null,
+                    'category' => $category,
+                ]);
+                $preference->fill($settings + [
+                    'recorded_by_user_id' => $request->user()->id,
+                    'preference_source' => 'agent_recorded',
+                    'recorded_at' => $now,
+                ])->save();
+            }
+        });
+
+        return back()->with('success', 'Communication preferences saved for '.$tenant->name.'.');
     }
 
     public function conversations(Request $request): Response

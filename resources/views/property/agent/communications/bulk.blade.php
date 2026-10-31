@@ -58,7 +58,7 @@
         </form>
 
         @php
-            $showBulkFormByDefault = $errors->hasAny(['channel','segment_label','recipients','subject','message','schedule_at']);
+            $showBulkFormByDefault = $errors->hasAny(['channel','category','segment_label','recipients','subject','message','schedule_at']);
         @endphp
         <div x-data="{ showBulkForm: @js($showBulkFormByDefault) }">
         <button type="button" @click="showBulkForm = true" class="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">
@@ -140,8 +140,17 @@
                 <input type="text" name="segment_label" value="{{ old('segment_label') }}" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="e.g. All tenants — Block A" />
             </div>
             <div>
+                <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Message purpose</label>
+                <select name="category" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
+                    <option value="general_notice" @selected(old('category', 'general_notice') === 'general_notice')>Service / property notice</option>
+                    <option value="promotional" @selected(old('category') === 'promotional')>Promotion (requires tenant opt-in)</option>
+                </select>
+                @error('category')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+            </div>
+            <div>
                 <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Recipients</label>
                 <textarea id="pm-recipients" name="recipients" rows="4" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="254712345678, 254723456789">{{ old('recipients') }}</textarea>
+                <input id="pm-tenant-recipients" type="hidden" name="tenant_recipients" value="{{ old('tenant_recipients') }}" />
                 @error('recipients')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
             </div>
             <div id="pm-email-subject-wrap" class="@if(old('channel', 'sms') !== 'email') hidden @endif">
@@ -173,6 +182,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const buttons = document.querySelectorAll('.pm-load-recipients');
     const recipientsEl = document.getElementById('pm-recipients');
+    const tenantRecipientsEl = document.getElementById('pm-tenant-recipients');
     const channelEl = document.getElementById('pm-bulk-channel');
     const subjectWrap = document.getElementById('pm-email-subject-wrap');
     const scheduleHint = document.getElementById('pm-schedule-hint');
@@ -185,6 +195,11 @@ document.addEventListener('DOMContentLoaded', function () {
     const tenantPickEl = document.getElementById('pm-tenant-pick');
     const applyTenantsBtn = document.getElementById('pm-apply-tenants');
     let tenantItems = [];
+    let tenantRecipients = {};
+    try {
+        const savedRecipients = JSON.parse(tenantRecipientsEl?.value || '{}') || {};
+        tenantRecipients = Object.fromEntries(Object.entries(savedRecipients).map(([address, ids]) => [address, (Array.isArray(ids) ? ids : [ids]).map(Number).filter(Number.isFinite)]));
+    } catch (_) { tenantRecipients = {}; }
 
     function normalizeList(arr) {
         const seen = new Set();
@@ -202,6 +217,9 @@ document.addEventListener('DOMContentLoaded', function () {
         const existing = recipientsEl.value ? recipientsEl.value.split(/[\n,;]+/).map(x => x.trim()).filter(Boolean) : [];
         const merged = normalizeList(existing.concat(list));
         recipientsEl.value = merged.join('\n');
+    }
+    function syncTenantRecipients() {
+        if (tenantRecipientsEl) tenantRecipientsEl.value = JSON.stringify(tenantRecipients);
     }
     function updateTenantUi() {
         const propertyMode = tenantScopeEl && tenantScopeEl.value === 'property';
@@ -315,15 +333,32 @@ document.addEventListener('DOMContentLoaded', function () {
         const mode = tenantModeEl ? tenantModeEl.value : 'all';
         let list = [];
         if (mode === 'selected') {
-            list = [...(tenantPickEl?.selectedOptions || [])].map(opt => opt.getAttribute('data-recipient') || '').filter(Boolean);
+            const selected = [...(tenantPickEl?.selectedOptions || [])];
+            list = selected.map(opt => opt.getAttribute('data-recipient') || '').filter(Boolean);
+            selected.forEach(opt => {
+                const address = opt.getAttribute('data-recipient') || '';
+                if (address) {
+                    tenantRecipients[address] ||= [];
+                    if (!tenantRecipients[address].includes(Number(opt.value))) tenantRecipients[address].push(Number(opt.value));
+                }
+            });
         } else {
-            list = [...(tenantPickEl?.options || [])].map(opt => opt.getAttribute('data-recipient') || '').filter(Boolean);
+            const selected = [...(tenantPickEl?.options || [])];
+            list = selected.map(opt => opt.getAttribute('data-recipient') || '').filter(Boolean);
+            selected.forEach(opt => {
+                const address = opt.getAttribute('data-recipient') || '';
+                if (address) {
+                    tenantRecipients[address] ||= [];
+                    if (!tenantRecipients[address].includes(Number(opt.value))) tenantRecipients[address].push(Number(opt.value));
+                }
+            });
         }
         if (list.length === 0) {
             await showAlert('No tenant recipients selected.', 'No selection', 'info');
             return;
         }
         appendRecipients(list);
+        syncTenantRecipients();
     });
     channelEl && channelEl.addEventListener('change', updateBulkChannelUi);
     channelEl && channelEl.addEventListener('change', async () => {

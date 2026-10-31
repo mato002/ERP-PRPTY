@@ -125,6 +125,13 @@ class InvoiceTenantDeliveryService
             ->where('subject_type', 'tenant')
             ->where('subject_id', $tenantId)
             ->where('category', 'invoice')
+            ->whereNull('property_id')
+            ->first();
+        $pref ??= PmMessagePreference::query()
+            ->where('subject_type', 'tenant')
+            ->where('subject_id', $tenantId)
+            ->where('category', 'general_notice')
+            ->whereNull('property_id')
             ->first();
 
         if (! $pref) {

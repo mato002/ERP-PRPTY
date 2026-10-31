@@ -15,6 +15,7 @@
             ['route' => 'property.communications.rent_templates', 'title' => 'Rent templates', 'description' => 'Stage wording, preview, and SMS cost estimate.'],
             ['route' => 'property.communications.schedules', 'title' => 'Schedules', 'description' => 'Turn automatic SMS, email, and billing jobs on or off.'],
             ['route' => 'property.communications.conversations', 'title' => 'Conversations', 'description' => 'Inbound and reply threads.'],
+            ['route' => 'property.communications.preferences', 'title' => 'Recipient preferences', 'description' => 'Manage tenant channel and promotional-message choices.'],
         ]" />
     </x-property.page>
 </x-property-layout>

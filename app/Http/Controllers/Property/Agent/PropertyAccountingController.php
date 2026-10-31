@@ -157,6 +157,7 @@ class PropertyAccountingController extends Controller
     {
         $user = $request->user();
         $agentUserId = (int) $user->id;
+        $workspaceOwnerIds = AgentWorkspaceScope::workspaceOwnerIds() ?: [$agentUserId];
         $filters = [
             'q' => trim((string) $request->query('q', '')),
             'from' => (string) $request->query('from', ''),
@@ -171,8 +172,8 @@ class PropertyAccountingController extends Controller
         $monthEnd = now()->endOfMonth()->toDateString();
 
         $monthBatches = AccountingJournalBatch::query()
-            ->where(function ($q) use ($agentUserId) {
-                $q->whereNull('agent_user_id')->orWhere('agent_user_id', $agentUserId);
+            ->where(function ($q) use ($workspaceOwnerIds) {
+                $q->whereNull('agent_user_id')->orWhereIn('agent_user_id', $workspaceOwnerIds);
             })
             ->whereBetween('date', [$monthStart, $monthEnd]);
 
@@ -184,8 +185,8 @@ class PropertyAccountingController extends Controller
 
         $query = AccountingJournalBatch::query()
             ->with(['createdByUser:id,name'])
-            ->where(function ($q) use ($agentUserId) {
-                $q->whereNull('agent_user_id')->orWhere('agent_user_id', $agentUserId);
+            ->where(function ($q) use ($workspaceOwnerIds) {
+                $q->whereNull('agent_user_id')->orWhereIn('agent_user_id', $workspaceOwnerIds);
             });
 
         if ($filters['from'] !== '') {
@@ -272,12 +273,15 @@ class PropertyAccountingController extends Controller
         ];
 
         $accounts = AccountingChartAccount::query()
-            ->where(function ($q) use ($agentUserId) {
-                $q->whereNull('agent_user_id')->orWhere('agent_user_id', $agentUserId);
+            ->where(function ($q) use ($workspaceOwnerIds) {
+                $q->whereNull('agent_user_id')->orWhereIn('agent_user_id', $workspaceOwnerIds);
             })
             ->where('is_active', true)
             ->orderBy('code')
-            ->get(['id', 'code', 'name']);
+            ->get(['id', 'code', 'name', 'type', 'account_type']);
+
+        $properties = Property::query()->withCount('units')->orderBy('name')
+            ->get(['id', 'name', 'gross_lettable_area', 'net_lettable_area', 'area_unit']);
 
         return property_view('property.agent.accounting.entries', [
             'stats' => [
@@ -290,7 +294,7 @@ class PropertyAccountingController extends Controller
             'columns' => ['Date', 'Reference', 'Description', 'Total Debit', 'Total Credit', 'Source', 'Status', 'Created By', 'Actions'],
             'tableRows' => $rows,
             'paginator' => $paginator,
-            'properties' => Property::query()->orderBy('name')->get(['id', 'name']),
+            'properties' => $properties,
             'accounts' => $accounts,
             'accountMap' => PropertyAccountingPostingService::accountMap(),
             'sourceOptions' => $mappedSources,
@@ -303,9 +307,10 @@ class PropertyAccountingController extends Controller
     public function exportEntriesCsv(Request $request): StreamedResponse
     {
         $agentUserId = (int) $request->user()->id;
+        $workspaceOwnerIds = AgentWorkspaceScope::workspaceOwnerIds() ?: [$agentUserId];
         $query = AccountingJournalBatch::query()
-            ->where(function ($q) use ($agentUserId) {
-                $q->whereNull('agent_user_id')->orWhere('agent_user_id', $agentUserId);
+            ->where(function ($q) use ($workspaceOwnerIds) {
+                $q->whereNull('agent_user_id')->orWhereIn('agent_user_id', $workspaceOwnerIds);
             })
             ->orderByDesc('date')
             ->orderByDesc('id');
@@ -622,26 +627,56 @@ class PropertyAccountingController extends Controller
             'description' => ['required', 'string', 'max:3000'],
             'lines' => ['required', 'array', 'min:2'],
             'lines.*.account_id' => ['required', 'integer', 'exists:accounting_chart_accounts,id'],
+            'lines.*.property_id' => ['nullable', 'integer', 'exists:properties,id'],
             'lines.*.description' => ['nullable', 'string', 'max:500'],
             'lines.*.debit' => ['nullable', 'numeric', 'min:0'],
             'lines.*.credit' => ['nullable', 'numeric', 'min:0'],
         ]);
 
         $agentUserId = (int) $request->user()->id;
-        $lines = collect($data['lines'] ?? [])->map(function (array $line) {
+        $workspaceOwnerIds = AgentWorkspaceScope::workspaceOwnerIds() ?: [$agentUserId];
+        $lines = collect($data['lines'] ?? [])->map(function (array $line) use ($data) {
             return [
                 'account_id' => (int) ($line['account_id'] ?? 0),
+                'property_id' => (int) ($line['property_id'] ?? 0) ?: ((int) ($data['property_id'] ?? 0) ?: null),
                 'description' => trim((string) ($line['description'] ?? '')),
                 'debit' => (float) ($line['debit'] ?? 0),
                 'credit' => (float) ($line['credit'] ?? 0),
             ];
         })->values();
 
+        $propertyIds = $lines->pluck('property_id')
+            ->push((int) ($data['property_id'] ?? 0) ?: null)
+            ->filter(fn ($id) => (int) $id > 0)
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values();
+        if ($propertyIds->isNotEmpty()) {
+            $visiblePropertyIds = Property::query()->whereIn('id', $propertyIds)->pluck('id')->map(fn ($id) => (int) $id);
+            if ($visiblePropertyIds->count() !== $propertyIds->count()) {
+                return back()->withErrors(['property_id' => 'One or more selected properties are outside your workspace.'])->withInput();
+            }
+
+            $propertyOwnerIds = Property::query()->whereIn('id', $propertyIds)
+                ->pluck('agent_user_id')->map(fn ($id) => (int) $id)->filter()->unique()->values();
+            if ($propertyOwnerIds->isNotEmpty()) {
+                if ($propertyOwnerIds->count() !== 1) {
+                    return back()->withErrors(['property_id' => 'Assign all property lines in this journal to one agent workspace.'])->withInput();
+                }
+                $propertyOwnerId = (int) $propertyOwnerIds->first();
+                if (($request->user()->is_super_admin ?? false) !== true && ! in_array($propertyOwnerId, $workspaceOwnerIds, true)) {
+                    return back()->withErrors(['property_id' => 'One or more selected properties are outside your workspace.'])->withInput();
+                }
+                $agentUserId = $propertyOwnerId;
+                $workspaceOwnerIds = [$propertyOwnerId];
+            }
+        }
+
         $accountIds = $lines->pluck('account_id')->all();
         $accounts = AccountingChartAccount::query()
             ->whereIn('id', $accountIds)
-            ->where(function ($q) use ($agentUserId) {
-                $q->whereNull('agent_user_id')->orWhere('agent_user_id', $agentUserId);
+            ->where(function ($q) use ($workspaceOwnerIds) {
+                $q->whereNull('agent_user_id')->orWhereIn('agent_user_id', $workspaceOwnerIds);
             })
             ->get()
             ->keyBy('id');
@@ -654,8 +689,8 @@ class PropertyAccountingController extends Controller
         }
 
         $period = AccountingPeriod::query()
-            ->where(function ($q) use ($agentUserId) {
-                $q->whereNull('agent_user_id')->orWhere('agent_user_id', $agentUserId);
+            ->where(function ($q) use ($workspaceOwnerIds) {
+                $q->whereNull('agent_user_id')->orWhereIn('agent_user_id', $workspaceOwnerIds);
             })
             ->whereDate('start_date', '<=', $data['entry_date'])
             ->whereDate('end_date', '>=', $data['entry_date'])
@@ -717,12 +752,12 @@ class PropertyAccountingController extends Controller
                     'credit' => $line['credit'],
                     'memo' => $line['description'] !== '' ? $line['description'] : (string) $data['description'],
                     'reference' => $reference,
-                    'property_id' => $data['property_id'] ?: null,
+                    'property_id' => $line['property_id'],
                     'agent_user_id' => $agentUserId,
                 ]);
 
                 PmAccountingEntry::query()->create([
-                    'property_id' => $data['property_id'] ?: null,
+                    'property_id' => $line['property_id'],
                     'recorded_by_user_id' => $request->user()->id,
                     'entry_date' => $data['entry_date'],
                     'account_name' => (string) $account->name,
@@ -742,7 +777,8 @@ class PropertyAccountingController extends Controller
     public function reverseEntry(Request $request, int $entry): RedirectResponse
     {
         $batch = AccountingJournalBatch::query()->with('lines')->findOrFail($entry);
-        if ((int) ($batch->agent_user_id ?? 0) !== (int) $request->user()->id) {
+        $workspaceOwnerIds = AgentWorkspaceScope::workspaceOwnerIds() ?: [(int) $request->user()->id];
+        if (! in_array((int) ($batch->agent_user_id ?? 0), $workspaceOwnerIds, true)) {
             abort(403);
         }
         if ($batch->status !== AccountingJournalBatch::STATUS_POSTED) {
@@ -758,8 +794,8 @@ class PropertyAccountingController extends Controller
             return back()->withErrors(['entry' => 'This journal is already reversed.']);
         }
         $period = AccountingPeriod::query()
-            ->where(function ($q) use ($request) {
-                $q->whereNull('agent_user_id')->orWhere('agent_user_id', $request->user()->id);
+            ->where(function ($q) use ($workspaceOwnerIds) {
+                $q->whereNull('agent_user_id')->orWhereIn('agent_user_id', $workspaceOwnerIds);
             })
             ->whereDate('start_date', '<=', now()->toDateString())
             ->whereDate('end_date', '>=', now()->toDateString())
@@ -779,7 +815,7 @@ class PropertyAccountingController extends Controller
                 'event_type' => 'manual_reversal',
                 'source_key' => $newSourceKey,
                 'status' => AccountingJournalBatch::STATUS_POSTED,
-                'agent_user_id' => $request->user()->id,
+                'agent_user_id' => $batch->agent_user_id,
                 'created_by' => $request->user()->id,
                 'posted_by' => $request->user()->id,
                 'reversed_from_batch_id' => $batch->id,
@@ -800,7 +836,7 @@ class PropertyAccountingController extends Controller
                     'tenant_id' => $line->tenant_id,
                     'landlord_id' => $line->landlord_id,
                     'unit_id' => $line->unit_id,
-                    'agent_user_id' => $request->user()->id,
+                    'agent_user_id' => $batch->agent_user_id,
                 ]);
 
                 if ($accountName !== '') {
@@ -928,14 +964,15 @@ class PropertyAccountingController extends Controller
 
     public function showEntry(Request $request, AccountingJournalBatch $batch): View
     {
-        $agentUserId = (int) $request->user()->id;
-        $owned = (int) $batch->agent_user_id === $agentUserId;
+        $workspaceOwnerIds = AgentWorkspaceScope::workspaceOwnerIds() ?: [(int) $request->user()->id];
+        $owned = in_array((int) $batch->agent_user_id, $workspaceOwnerIds, true);
         abort_unless($owned, 403);
 
         $batch->load([
             'createdByUser:id,name',
             'postedByUser:id,name',
             'lines.structuredAccount:id,code,name',
+            'lines.property:id,name',
         ]);
 
         $totalDebit = (float) $batch->lines->sum(fn (AccountingJournalLine $line) => (float) $line->debit);
@@ -2662,8 +2699,8 @@ class PropertyAccountingController extends Controller
 
     public function exportJournalBatch(Request $request, AccountingJournalBatch $batch): StreamedResponse
     {
-        $agentUserId = (int) $request->user()->id;
-        abort_unless((int) $batch->agent_user_id === $agentUserId, 403);
+        $workspaceOwnerIds = AgentWorkspaceScope::workspaceOwnerIds() ?: [(int) $request->user()->id];
+        abort_unless(in_array((int) $batch->agent_user_id, $workspaceOwnerIds, true), 403);
 
         $batch->load(['createdByUser:id,name', 'lines.structuredAccount:id,code,name']);
 

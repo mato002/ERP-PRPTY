@@ -8,10 +8,11 @@
         ['label' => 'Total Debit', 'value' => \App\Services\Property\PropertyMoney::kes((float) $totalDebit), 'hint' => 'Batch total'],
         ['label' => 'Total Credit', 'value' => \App\Services\Property\PropertyMoney::kes((float) $totalCredit), 'hint' => 'Batch total'],
     ]"
-    :columns="['Account', 'Debit', 'Credit', 'Memo', 'Reference']"
+    :columns="['Account', 'Property', 'Debit', 'Credit', 'Memo', 'Reference']"
     :table-rows="$batch->lines->map(function ($line) {
         return [
             (($line->structuredAccount?->code ? $line->structuredAccount->code.' - ' : '').($line->structuredAccount?->name ?? 'Unknown account')),
+            $line->property?->name ?? 'General',
             \App\Services\Property\PropertyMoney::kes((float) $line->debit),
             \App\Services\Property\PropertyMoney::kes((float) $line->credit),
             (string) ($line->memo ?? '—'),

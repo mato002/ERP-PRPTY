@@ -1,7 +1,7 @@
 @php
     $oldLines = old('lines', [
-        ['account_id' => '', 'description' => '', 'debit' => '', 'credit' => ''],
-        ['account_id' => '', 'description' => '', 'debit' => '', 'credit' => ''],
+        ['account_id' => '', 'property_id' => '', 'description' => '', 'debit' => '', 'credit' => ''],
+        ['account_id' => '', 'property_id' => '', 'description' => '', 'debit' => '', 'credit' => ''],
     ]);
     $defaultMap = [
         'accounts_receivable' => 'Accounts Receivable',
@@ -19,7 +19,7 @@
 @endphp
 <x-property.workspace
     title="Journal entry management"
-    subtitle="Controlled double-entry posting with reversal-only correction."
+    subtitle="Controlled double-entry posting, property-level cost allocation, and reversal-only correction."
     back-route="property.accounting.index"
     :stats="$stats"
     :columns="$columns"
@@ -64,7 +64,7 @@
                     <input type="text" name="reference" value="{{ old('reference') }}" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" placeholder="Auto if blank" />
                 </div>
                 <div>
-                    <label class="block text-xs font-medium text-slate-600">Property (optional)</label>
+                    <label class="block text-xs font-medium text-slate-600">Default property (optional)</label>
                     <select name="property_id" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
                         <option value="">General</option>
                         @foreach(($properties ?? collect()) as $property)
@@ -79,11 +79,47 @@
             </div>
 
             @error('lines')<p class="text-xs text-rose-700">{{ $message }}</p>@enderror
+            @error('property_id')<p class="text-xs text-rose-700">{{ $message }}</p>@enderror
+            <p class="text-xs text-slate-500">For a shared expense, leave the default as General and assign each expense debit line to its property. The balancing cash or payable line can stay General.</p>
+            <section class="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 space-y-3" aria-labelledby="shared-expense-allocation-title">
+                <div>
+                    <h4 id="shared-expense-allocation-title" class="text-sm font-semibold text-slate-900">Split a shared expense automatically</h4>
+                    <p class="text-xs text-slate-600">Creates property tagged debit lines. Review the generated amounts, then add the matching cash or payable credit line.</p>
+                </div>
+                <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <label class="text-xs font-medium text-slate-600">Expense account
+                        <select id="shared-split-account" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"><option value="">Select expense account</option>@foreach(($accounts ?? collect())->filter(fn ($acc) => strtolower((string) ($acc->type ?: $acc->account_type)) === 'expense') as $acc)<option value="{{ $acc->id }}">{{ $acc->code }} - {{ $acc->name }}</option>@endforeach</select>
+                    </label>
+                    <label class="text-xs font-medium text-slate-600">Total expense (KES)
+                        <input id="shared-split-total" type="number" min="0.01" step="0.01" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" placeholder="0.00" />
+                    </label>
+                    <label class="text-xs font-medium text-slate-600">Allocation basis
+                        <select id="shared-split-basis" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"><option value="equal">Equal shares</option><option value="units">Unit count</option><option value="area">Floor area</option></select>
+                    </label>
+                    <label class="text-xs font-medium text-slate-600">Line description
+                        <input id="shared-split-description" type="text" maxlength="500" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" placeholder="Shared expense" />
+                    </label>
+                </div>
+                <div class="grid max-h-36 gap-2 overflow-auto sm:grid-cols-2 lg:grid-cols-3">
+                    @foreach(($properties ?? collect()) as $property)
+                        <label class="flex items-center gap-2 rounded-lg border border-emerald-100 bg-white px-3 py-2 text-xs text-slate-700">
+                            <input type="checkbox" class="shared-split-property" value="{{ $property->id }}" />
+                            <span>{{ $property->name }}</span>
+                            <span class="ml-auto text-slate-400">{{ (int) ($property->units_count ?? 0) }} units</span>
+                        </label>
+                    @endforeach
+                </div>
+                <div class="flex flex-wrap items-center gap-3">
+                    <button type="button" id="generate-shared-split" class="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800">Generate debit lines</button>
+                    <p id="shared-split-message" class="text-xs text-slate-600" role="status" aria-live="polite"></p>
+                </div>
+            </section>
             <div class="overflow-auto rounded-xl border border-slate-200">
                 <table class="min-w-full text-sm" id="journal-lines-table">
                     <thead class="bg-slate-50">
                         <tr class="text-left text-slate-600">
                             <th class="px-3 py-2">Account</th>
+                            <th class="px-3 py-2">Property</th>
                             <th class="px-3 py-2">Description</th>
                             <th class="px-3 py-2">Debit</th>
                             <th class="px-3 py-2">Credit</th>
@@ -98,6 +134,14 @@
                                         <option value="">Select account</option>
                                         @foreach(($accounts ?? collect()) as $acc)
                                             <option value="{{ $acc->id }}" @selected((string)($line['account_id'] ?? '') === (string)$acc->id)>{{ $acc->code }} - {{ $acc->name }}</option>
+                                        @endforeach
+                                    </select>
+                                </td>
+                                <td class="px-3 py-2">
+                                    <select name="lines[{{ $i }}][property_id]" class="w-full rounded-lg border border-slate-200 px-2 py-1.5 text-sm">
+                                        <option value="">Use default</option>
+                                        @foreach(($properties ?? collect()) as $property)
+                                            <option value="{{ $property->id }}" @selected((string)($line['property_id'] ?? '') === (string)$property->id)>{{ $property->name }}</option>
                                         @endforeach
                                     </select>
                                 </td>
@@ -253,6 +297,8 @@
             const mappingResetBtn = document.getElementById('mapping-reset-defaults');
             const mappingSelects = document.querySelectorAll('.mapping-select');
             const accountOptionsHtml = @json(($accounts ?? collect())->map(fn ($acc) => '<option value="'.$acc->id.'">'.$acc->code.' - '.e($acc->name).'</option>')->implode(''));
+            const propertyOptionsHtml = @json(($properties ?? collect())->map(fn ($property) => '<option value="'.$property->id.'">'.e($property->name).'</option>')->implode(''));
+            const allocationProperties = @json(($properties ?? collect())->map(fn ($property) => ['id' => (int) $property->id, 'name' => (string) $property->name, 'units' => (int) ($property->units_count ?? 0), 'area' => (float) ($property->net_lettable_area ?: $property->gross_lettable_area ?: 0), 'areaUnit' => (string) ($property->area_unit ?? '')])->values());
 
             const ensureRowHint = (row) => {
                 let hint = row.querySelector('.line-hint');
@@ -371,6 +417,7 @@
                 tr.className = 'border-t border-slate-100';
                 tr.innerHTML = `
                     <td class="px-3 py-2"><select name="lines[${idx}][account_id]" required class="w-full rounded-lg border border-slate-200 px-2 py-1.5 text-sm"><option value="">Select account</option>${accountOptionsHtml}</select></td>
+                    <td class="px-3 py-2"><select name="lines[${idx}][property_id]" class="w-full rounded-lg border border-slate-200 px-2 py-1.5 text-sm"><option value="">Use default</option>${propertyOptionsHtml}</select></td>
                     <td class="px-3 py-2"><input type="text" name="lines[${idx}][description]" class="w-full rounded-lg border border-slate-200 px-2 py-1.5 text-sm" /></td>
                     <td class="px-3 py-2"><input type="number" step="0.01" min="0" name="lines[${idx}][debit]" class="line-debit w-full rounded-lg border border-slate-200 px-2 py-1.5 text-sm text-right" /></td>
                     <td class="px-3 py-2"><input type="number" step="0.01" min="0" name="lines[${idx}][credit]" class="line-credit w-full rounded-lg border border-slate-200 px-2 py-1.5 text-sm text-right" /></td>
@@ -378,11 +425,64 @@
                 `;
                 body.appendChild(tr);
                 computeTotals();
+                return tr;
             };
 
             if (addBtn) {
                 addBtn.addEventListener('click', addLine);
             }
+            document.getElementById('generate-shared-split')?.addEventListener('click', () => {
+                const message = document.getElementById('shared-split-message');
+                const accountId = document.getElementById('shared-split-account')?.value || '';
+                const total = Number(document.getElementById('shared-split-total')?.value || 0);
+                const basis = document.getElementById('shared-split-basis')?.value || 'equal';
+                const description = document.getElementById('shared-split-description')?.value.trim() || 'Shared expense';
+                const selectedIds = Array.from(document.querySelectorAll('.shared-split-property:checked')).map((input) => Number(input.value));
+                const selected = allocationProperties.filter((property) => selectedIds.includes(property.id));
+
+                if (!accountId || !Number.isFinite(total) || total <= 0 || selected.length < 2) {
+                    message.textContent = 'Choose an expense account, enter a positive total, and select at least two properties.';
+                    message.className = 'text-xs text-rose-700';
+                    return;
+                }
+
+                const weights = selected.map((property) => basis === 'units' ? property.units : (basis === 'area' ? property.area : 1));
+                if (basis === 'area' && (selected.some((property) => !property.areaUnit.trim()) || new Set(selected.map((property) => property.areaUnit.trim().toLowerCase())).size !== 1)) {
+                    message.textContent = 'Area splits require every selected property to use the same configured area unit.';
+                    message.className = 'text-xs text-rose-700';
+                    return;
+                }
+                if (weights.some((weight) => !Number.isFinite(weight) || weight <= 0)) {
+                    message.textContent = basis === 'units'
+                        ? 'Every selected property needs at least one unit for a unit count split.'
+                        : 'Every selected property needs net or gross lettable area for an area split.';
+                    message.className = 'text-xs text-rose-700';
+                    return;
+                }
+
+                const totalCents = Math.round(total * 100);
+                const weightTotal = weights.reduce((sum, weight) => sum + weight, 0);
+                const shares = weights.map((weight) => (totalCents * weight) / weightTotal);
+                const cents = shares.map((share) => Math.floor(share));
+                let remainder = totalCents - cents.reduce((sum, amount) => sum + amount, 0);
+                shares.map((share, index) => ({ index, fraction: share - Math.floor(share) }))
+                    .sort((a, b) => b.fraction - a.fraction)
+                    .forEach(({ index }) => { if (remainder > 0) { cents[index] += 1; remainder -= 1; } });
+
+                body.querySelectorAll('tr[data-shared-split="true"]').forEach((row) => row.remove());
+                reindexRows();
+                selected.forEach((property, index) => {
+                    const row = addLine();
+                    row.dataset.sharedSplit = 'true';
+                    row.querySelector('select[name$="[account_id]"]').value = accountId;
+                    row.querySelector('select[name$="[property_id]"]').value = String(property.id);
+                    row.querySelector('input[name$="[description]"]').value = `${description} — ${property.name}`;
+                    row.querySelector('.line-debit').value = (cents[index] / 100).toFixed(2);
+                });
+                message.textContent = `${selected.length} debit lines generated. They total KES ${(totalCents / 100).toFixed(2)}; check them and add the matching credit line.`;
+                message.className = 'text-xs text-emerald-800';
+                computeTotals();
+            });
             body.addEventListener('input', computeTotals);
             body.addEventListener('click', (event) => {
                 const target = event.target;

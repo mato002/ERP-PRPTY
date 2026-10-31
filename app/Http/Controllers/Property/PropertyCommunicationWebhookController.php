@@ -70,8 +70,13 @@ class PropertyCommunicationWebhookController extends Controller
         return response(['ok' => true]);
     }
 
-    public function smsInbound(Request $request): Response
+    public function smsInbound(Request $request, BulkSmsService $bulkSms): Response
     {
+        $signature = $request->header('X-Webhook-Signature');
+        if (! $bulkSms->verifyWebhookSignature($request->getContent(), is_string($signature) ? $signature : null)) {
+            return response(['ok' => false, 'error' => 'Invalid webhook signature'], 401);
+        }
+
         $from = trim((string) ($request->input('from') ?? $request->input('phone') ?? ''));
         $body = trim((string) ($request->input('body') ?? $request->input('message') ?? ''));
         if ($from === '' || $body === '') {
