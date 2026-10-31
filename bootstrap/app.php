@@ -9,6 +9,7 @@ use App\Http\Middleware\EnsurePropertyPortalRole;
 use App\Http\Middleware\EnsureModuleAccess;
 use App\Http\Middleware\CheckAgentSubscription;
 use App\Http\Middleware\EnsurePropertyUnitCapacity;
+use App\Http\Middleware\EnsureSubscriptionPackageFeature;
 use App\Http\Middleware\EnsureSuperAdmin;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
