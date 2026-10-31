@@ -6,6 +6,7 @@ use App\Models\AgentSubscription;
 use App\Models\AgentSubscriptionCheckout;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class PaystackSubscriptionService
@@ -94,7 +95,7 @@ class PaystackSubscriptionService
                 $start = $currentSubscription->ends_at->copy()->addDay()->startOfDay();
             }
             $end = $locked->billing_term === 'annual' ? $start->copy()->addYear()->subDay() : $start->copy()->addMonth()->subDay();
-            AgentSubscription::query()->create([
+            $subscription = AgentSubscription::query()->create([
                 'user_id' => $locked->user_id,
                 'subscription_package_id' => $locked->subscription_package_id,
                 'status' => AgentSubscription::STATUS_ACTIVE,
@@ -105,6 +106,22 @@ class PaystackSubscriptionService
                 'payment_reference' => $locked->paystack_reference,
                 'notes' => ucfirst($locked->billing_term).' '.$package->name.' subscription via Paystack checkout #'.$locked->id,
             ]);
+            if (Schema::hasTable('subscription_usage')) {
+                DB::table('subscription_usage')->updateOrInsert(
+                    [
+                        'agent_subscription_id' => $subscription->id,
+                        'metric' => 'rentable_units',
+                        'period_start' => $start->toDateString(),
+                        'period_end' => $end->toDateString(),
+                    ],
+                    [
+                        'quantity' => (int) $locked->units_count,
+                        'metadata' => json_encode(['occupied_and_vacant_billable' => true, 'checkout_id' => $locked->id]),
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ],
+                );
+            }
             $meta = is_array($locked->meta) ? $locked->meta : [];
             $meta['paystack_verified'] = [
                 'transaction_id' => $data['id'] ?? null,

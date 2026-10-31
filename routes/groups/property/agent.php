@@ -333,7 +333,7 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
         ->middleware('property.permission:properties.manage')
         ->name('properties.register_import.template');
     Route::post('/properties/import/register', [PropertyPortfolioController::class, 'propertyRegisterImportStore'])
-        ->middleware('property.permission:properties.manage')
+        ->middleware(['property.permission:properties.manage', 'property.unit_capacity'])
         ->name('properties.register_import.store');
     Route::post('/properties', [PropertyPortfolioController::class, 'storeProperty'])->middleware('property.permission:properties.manage')->name('properties.store');
     Route::post('/properties/create-json', [PropertyPortfolioController::class, 'storePropertyJson'])->middleware('property.permission:properties.manage')->name('properties.store_json');
