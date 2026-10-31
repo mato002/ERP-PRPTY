@@ -421,6 +421,7 @@
                                     </div>
                                     <a
                                         href="{{ route('profile.edit') }}"
+                                        data-turbo="false"
                                         class="block px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50"
                                         role="menuitem"
                                         @click="saProfileOpen = false"
