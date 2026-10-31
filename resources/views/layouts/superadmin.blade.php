@@ -137,7 +137,7 @@
                         <div class="text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">Subscriptions</div>
                     </div>
                     
-                    <a href="{{ route('superadmin.console.packages') }}" data-turbo-frame="superadmin-main" class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition {{ request()->routeIs('superadmin.console.packages*') ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'text-slate-700 hover:bg-slate-50 border border-transparent' }}">
+                    <a href="{{ route('superadmin.console.packages') }}" data-turbo-frame="_top" class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition {{ request()->routeIs('superadmin.console.packages*') ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'text-slate-700 hover:bg-slate-50 border border-transparent' }}">
                         <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
                         Subscription Packages
                     </a>
@@ -257,7 +257,7 @@
                         <div class="text-xs font-bold text-slate-500 uppercase tracking-widest mb-2">Subscriptions</div>
                     </div>
                     
-                    <a href="{{ route('superadmin.console.packages') }}" data-turbo-frame="superadmin-main" class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition sa-collapse-center {{ request()->routeIs('superadmin.console.packages*') ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900 border border-transparent' }}">
+                    <a href="{{ route('superadmin.console.packages') }}" data-turbo-frame="_top" class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition sa-collapse-center {{ request()->routeIs('superadmin.console.packages*') ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900 border border-transparent' }}">
                         <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
                         <span class="sa-collapse-text">Subscription Packages</span>
                     </a>
