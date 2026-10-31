@@ -15,6 +15,7 @@ use App\Models\UnassignedPayment;
 use App\Models\User;
 use App\Models\UserModuleAccess;
 use App\Services\Subscriptions\HybridPricing;
+use App\Support\Payments\KenyanCommercialBanks;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -526,10 +527,10 @@ class SuperAdminConsoleController extends Controller
             ? DB::table('subscription_payments as payments')
                 ->join('subscription_invoices as invoices', 'invoices.id', '=', 'payments.subscription_invoice_id')
                 ->join('users', 'users.id', '=', 'payments.user_id')
-                ->where('payments.provider', 'cash')
+                ->whereIn('payments.provider', ['cash', 'mpesa_manual', 'bank_transfer'])
                 ->orderByDesc('payments.paid_at')
                 ->limit(30)
-                ->get(['payments.id', 'payments.amount_ksh', 'payments.provider_reference', 'payments.paid_at', 'users.name as agent_name', 'users.email as agent_email', 'invoices.invoice_number', 'invoices.items_snapshot'])
+                ->get(['payments.id', 'payments.amount_ksh', 'payments.provider', 'payments.provider_reference', 'payments.metadata', 'payments.paid_at', 'users.name as agent_name', 'users.email as agent_email', 'invoices.invoice_number', 'invoices.items_snapshot'])
             : collect();
         
         $agents = Schema::hasTable('users')
@@ -551,7 +552,7 @@ class SuperAdminConsoleController extends Controller
         ]);
     }
 
-    public function recordCashSubscriptionPayment(Request $request, HybridPricing $pricing): RedirectResponse
+    public function recordManualSubscriptionPayment(Request $request, HybridPricing $pricing): RedirectResponse
     {
         $tables = ['agent_subscriptions', 'subscription_packages', 'subscription_invoices', 'subscription_payments', 'subscription_usage', 'subscription_events'];
         foreach ($tables as $table) {
@@ -565,10 +566,13 @@ class SuperAdminConsoleController extends Controller
             'subscription_package_id' => ['required', 'integer', 'exists:subscription_packages,id'],
             'units_count' => ['required', 'integer', 'min:1'],
             'billing_term' => ['required', Rule::in(['monthly', 'annual'])],
+            'payment_method' => ['required', Rule::in(['cash', 'mpesa', 'bank_transfer'])],
             'onboarding' => ['nullable', 'boolean'],
             'amount_ksh' => ['required', 'numeric', 'min:0.01'],
             'paid_at' => ['required', 'date'],
-            'payment_reference' => ['nullable', 'string', 'max:120', Rule::unique('subscription_payments', 'provider_reference')],
+            'bank_name' => ['nullable', 'string', 'max:120', Rule::requiredIf($request->input('payment_method') === 'bank_transfer'), Rule::in(array_keys(KenyanCommercialBanks::options()))],
+            'payment_phone' => ['nullable', 'string', 'max:32'],
+            'payment_reference' => ['nullable', 'required_if:payment_method,mpesa,bank_transfer', 'string', 'max:120', Rule::unique('subscription_payments', 'provider_reference')],
             'notes' => ['nullable', 'string', 'max:2000'],
         ]);
 
@@ -580,7 +584,7 @@ class SuperAdminConsoleController extends Controller
 
         $quote = $pricing->quote($package, (int) $data['units_count'], $data['billing_term'], (bool) ($data['onboarding'] ?? false));
         if (round((float) $data['amount_ksh'] * 100) !== round($quote['first_payment'] * 100)) {
-            return back()->withErrors(['amount_ksh' => 'Cash amount must match the current quote of KSh '.number_format($quote['first_payment'], 2).'.'])->withInput();
+            return back()->withErrors(['amount_ksh' => 'Payment amount must match the current quote of KSh '.number_format($quote['first_payment'], 2).'.'])->withInput();
         }
 
         DB::transaction(function () use ($agent, $package, $data, $quote): void {
@@ -598,6 +602,14 @@ class SuperAdminConsoleController extends Controller
             $amount = round((float) $data['amount_ksh'], 2);
             $reference = trim((string) ($data['payment_reference'] ?? ''));
             if ($reference === '') $reference = 'CASH-'.now()->format('Ymd').'-'.strtoupper(\Illuminate\Support\Str::random(8));
+            $bankName = ($data['payment_method'] ?? '') === 'bank_transfer'
+                ? KenyanCommercialBanks::options()[$data['bank_name']]
+                : null;
+            $provider = match ($data['payment_method']) {
+                'mpesa' => 'mpesa_manual',
+                'bank_transfer' => 'bank_transfer',
+                default => 'cash',
+            };
             $now = now();
 
             $subscription = AgentSubscription::query()->create([
@@ -607,9 +619,9 @@ class SuperAdminConsoleController extends Controller
                 'starts_at' => $start->toDateString(),
                 'ends_at' => $periodEnd->toDateString(),
                 'price_paid' => $amount,
-                'payment_method' => 'cash',
+                'payment_method' => $data['payment_method'],
                 'payment_reference' => $reference,
-                'notes' => trim('Cash subscription payment. '.(string) ($data['notes'] ?? '')),
+                'notes' => trim(ucfirst(str_replace('_', ' ', $data['payment_method'])).' subscription payment. '.($bankName ? 'Bank: '.$bankName.'. ' : '').(string) ($data['notes'] ?? '')),
             ]);
 
             $items = [
@@ -617,7 +629,7 @@ class SuperAdminConsoleController extends Controller
                 ['description' => 'Additional units', 'quantity' => $quote['extra_units'], 'unit_price_ksh' => (float) $package->extra_unit_price_ksh * ($data['billing_term'] === 'annual' ? 10 : 1), 'amount_ksh' => $quote['extra_monthly'] * ($data['billing_term'] === 'annual' ? 10 : 1)],
             ];
             if ($quote['onboarding'] > 0) $items[] = ['description' => 'One-time onboarding', 'quantity' => 1, 'unit_price_ksh' => $quote['onboarding'], 'amount_ksh' => $quote['onboarding']];
-            $snapshot = ['package_name' => $package->name, 'package_id' => $package->id, 'units' => $quote['units'], 'included_units' => $quote['included_units'], 'extra_units' => $quote['extra_units'], 'billing_term' => $data['billing_term'], 'items' => $items, 'total_ksh' => $amount, 'currency' => 'KES', 'recorded_method' => 'cash', 'recorded_by' => auth()->id(), 'notes' => $data['notes'] ?? null];
+            $snapshot = ['package_name' => $package->name, 'package_id' => $package->id, 'units' => $quote['units'], 'included_units' => $quote['included_units'], 'extra_units' => $quote['extra_units'], 'billing_term' => $data['billing_term'], 'items' => $items, 'total_ksh' => $amount, 'currency' => 'KES', 'payment_method' => $data['payment_method'], 'bank_name' => $bankName, 'payment_phone' => $data['payment_phone'] ?? null, 'recorded_by' => auth()->id(), 'notes' => $data['notes'] ?? null];
 
             $invoiceId = DB::table('subscription_invoices')->insertGetId([
                 'user_id' => $agent->id,
@@ -632,9 +644,9 @@ class SuperAdminConsoleController extends Controller
 
             DB::table('subscription_payments')->insert([
                 'subscription_invoice_id' => $invoiceId, 'user_id' => $agent->id,
-                'provider' => 'cash', 'provider_reference' => $reference,
+                'provider' => $provider, 'provider_reference' => $reference,
                 'amount_ksh' => $amount, 'currency' => 'KES', 'status' => 'succeeded',
-                'metadata' => json_encode(['recorded_by' => auth()->id(), 'notes' => $data['notes'] ?? null]),
+                'metadata' => json_encode(['recorded_by' => auth()->id(), 'payment_method' => $data['payment_method'], 'bank_code' => $data['bank_name'] ?? null, 'bank_name' => $bankName, 'payer_phone' => $data['payment_phone'] ?? null, 'notes' => $data['notes'] ?? null]),
                 'paid_at' => $paidAt, 'created_at' => $now, 'updated_at' => $now,
             ]);
 
@@ -644,12 +656,12 @@ class SuperAdminConsoleController extends Controller
             );
             DB::table('subscription_events')->insert([
                 'user_id' => $agent->id, 'agent_subscription_id' => $subscription->id,
-                'event_type' => 'cash_payment_recorded', 'payload' => json_encode(['invoice_id' => $invoiceId, 'payment_reference' => $reference, 'amount_ksh' => $amount, 'recorded_by' => auth()->id()]),
+                'event_type' => 'manual_payment_recorded', 'payload' => json_encode(['invoice_id' => $invoiceId, 'payment_method' => $data['payment_method'], 'bank_name' => $bankName, 'payment_reference' => $reference, 'amount_ksh' => $amount, 'recorded_by' => auth()->id()]),
                 'occurred_at' => $now, 'created_at' => $now, 'updated_at' => $now,
             ]);
         });
 
-        return redirect()->route('superadmin.console.subscriptions')->with('success', 'Cash payment recorded and subscription activated.');
+        return redirect()->route('superadmin.console.subscriptions')->with('success', 'Payment recorded and subscription activated.');
     }
 
     public function storeAgentSubscription(Request $request): RedirectResponse
