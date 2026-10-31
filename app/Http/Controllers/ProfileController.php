@@ -46,7 +46,7 @@ class ProfileController extends Controller
                 });
         }
 
-        $activeSystem = 'property';
+        $activeSystem = ($user->is_super_admin ?? false) ? 'superadmin' : 'property';
         $currentSubscription = null;
         $subscriptionCheckout = null;
         $latestCheckout = null;
@@ -82,7 +82,7 @@ class ProfileController extends Controller
             }
         }
 
-        return view('profile.edit', [
+        return view(($user->is_super_admin ?? false) ? 'superadmin.profile' : 'profile.edit', [
             'user' => $user,
             'activeSystem' => $activeSystem,
             'roleLabel' => $this->resolveRoleLabel($user),
