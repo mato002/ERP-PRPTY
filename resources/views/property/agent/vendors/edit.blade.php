@@ -15,7 +15,7 @@
     ]"
     :columns="[]"
 >
-    <form method="post" action="{{ route('property.vendors.update', $vendor) }}" class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-5 shadow-sm space-y-4 max-w-4xl">
+    <form method="post" enctype="multipart/form-data" action="{{ route('property.vendors.update', $vendor) }}" class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-5 shadow-sm space-y-4 max-w-4xl">
         @csrf
         @method('PUT')
         <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Vendor details</h3>
@@ -56,6 +56,27 @@
             <div>
                 <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">ID / Registration no.</label>
                 <input type="text" name="registration_no" value="{{ old('registration_no', $vendor->registration_no) }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Tax PIN</label>
+                <input type="text" name="tax_pin" value="{{ old('tax_pin', $vendor->tax_pin) }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
+                @error('tax_pin')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+            </div>
+            <div class="sm:col-span-2">
+                <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Business address</label>
+                <textarea name="address" rows="2" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">{{ old('address', $vendor->address) }}</textarea>
+                @error('address')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Insurance expiry</label>
+                <input type="date" name="insurance_expires_at" value="{{ old('insurance_expires_at', $vendor->insurance_expires_at?->toDateString()) }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
+                @error('insurance_expires_at')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Insurance certificate (PDF/JPG/PNG, max 10 MB)</label>
+                <input type="file" name="insurance_document" accept=".pdf,.jpg,.jpeg,.png" class="mt-1 w-full text-sm" />
+                @if ($vendor->insurance_document_path)<a class="mt-1 inline-block text-xs font-semibold text-indigo-700 hover:underline" href="{{ route('property.vendors.insurance_document', $vendor, false) }}">View current certificate</a>@endif
+                @error('insurance_document')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
             </div>
         </div>
 

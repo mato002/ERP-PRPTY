@@ -27,12 +27,17 @@ class PmVendor extends Model
         'bank_account_number',
         'creditor_account',
         'default_property_id',
+        'address',
+        'tax_pin',
+        'insurance_expires_at',
+        'insurance_document_path',
     ];
 
     protected function casts(): array
     {
         return [
             'rating' => 'decimal:2',
+            'insurance_expires_at' => 'date',
         ];
     }
 

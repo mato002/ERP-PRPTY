@@ -276,6 +276,59 @@
             </div>
             <button type="submit" class="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Save mapping</button>
         </form>
+        <section class="mt-5 max-w-5xl rounded-2xl border border-emerald-200 bg-white p-5 shadow-sm space-y-4">
+            <div>
+                <h3 class="text-sm font-semibold text-slate-900">Recurring shared expense allocations</h3>
+                <p class="mt-1 text-xs text-slate-500">Save a monthly rule. On its due date, the system posts a balanced journal with the expense split across properties and a general offset credit. Area splits require matching configured units.</p>
+            </div>
+            <form method="post" action="{{ route('property.accounting.expense_allocation_rules.store') }}" class="space-y-3 rounded-xl bg-slate-50 p-3">
+                @csrf
+                <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    <label class="text-xs font-medium text-slate-600">Rule name
+                        <input name="name" required maxlength="120" value="{{ old('name') }}" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" placeholder="Shared security contract" />
+                    </label>
+                    <label class="text-xs font-medium text-slate-600">Expense account
+                        <select name="expense_account_id" required class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"><option value="">Select expense</option>@foreach(($accounts ?? collect())->filter(fn ($acc) => strtolower((string) ($acc->type ?: $acc->account_type)) === 'expense') as $acc)<option value="{{ $acc->id }}" @selected((string) old('expense_account_id') === (string) $acc->id)>{{ $acc->code }} - {{ $acc->name }}</option>@endforeach</select>
+                    </label>
+                    <label class="text-xs font-medium text-slate-600">Offset account
+                        <select name="offset_account_id" required class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"><option value="">Select cash/payable</option>@foreach(($accounts ?? collect()) as $acc)<option value="{{ $acc->id }}" @selected((string) old('offset_account_id') === (string) $acc->id)>{{ $acc->code }} - {{ $acc->name }}</option>@endforeach</select>
+                    </label>
+                    <label class="text-xs font-medium text-slate-600">Total per month (KES)
+                        <input name="amount" type="number" min="0.01" step="0.01" required value="{{ old('amount') }}" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+                    </label>
+                    <label class="text-xs font-medium text-slate-600">Split basis
+                        <select name="basis" required class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"><option value="equal">Equal shares</option><option value="units">Occupied unit count</option><option value="area">Net/gross lettable area</option></select>
+                    </label>
+                    <label class="text-xs font-medium text-slate-600">First posting date
+                        <input name="start_on" type="date" required value="{{ old('start_on', now()->addMonth()->startOfMonth()->format('Y-m-d')) }}" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+                    </label>
+                </div>
+                <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                    @foreach(($properties ?? collect()) as $property)
+                        <label class="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs">
+                            <input type="checkbox" name="property_ids[]" value="{{ $property->id }}" @checked(collect(old('property_ids', []))->contains((string) $property->id)) />
+                            <span>{{ $property->name }}</span>
+                        </label>
+                    @endforeach
+                </div>
+                @foreach(['name', 'expense_account_id', 'offset_account_id', 'amount', 'basis', 'start_on', 'property_ids'] as $field)
+                    @error($field)<p class="text-xs text-rose-700">{{ $message }}</p>@enderror
+                @endforeach
+                <button type="submit" class="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800">Save monthly rule</button>
+            </form>
+            <div class="space-y-2">
+                @forelse(($recurringExpenseRules ?? collect()) as $rule)
+                    <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 px-3 py-2 text-xs">
+                        <span><strong>{{ $rule->name }}</strong> · {{ AppServicesPropertyPropertyMoney::kes((float) $rule->amount) }} / month · {{ ucfirst($rule->basis) }} · next {{ $rule->next_run_on?->format('d M Y') }} · {{ $rule->is_active ? 'Active' : 'Paused' }}</span>
+                        @if($rule->is_active)
+                            <form method="post" action="{{ route('property.accounting.expense_allocation_rules.pause', $rule) }}">@csrf<button type="submit" class="font-semibold text-rose-700">Pause</button></form>
+                        @endif
+                    </div>
+                @empty
+                    <p class="text-xs text-slate-500">No recurring shared expense rules yet.</p>
+                @endforelse
+            </div>
+        </section>
     </x-slot>
 
     @isset($paginator)

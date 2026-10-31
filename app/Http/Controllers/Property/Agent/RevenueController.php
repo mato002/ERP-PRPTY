@@ -527,6 +527,11 @@ class RevenueController extends Controller
         if ($ids->isEmpty()) {
             return back()->withErrors(['bulk' => 'Select at least one invoice.']);
         }
+        if ($action === 'consolidate') {
+            $group = app(\App\Services\Property\InvoiceConsolidationService::class)->create($ids->all(), $request->user());
+            return redirect()->route('property.revenue.invoice_groups.show', $group)
+                ->with('success', 'Consolidated bill '.$group->group_no.' created. Invoice records and unit balances remain separate.');
+        }
         if ($action === 'cancel') {
             $cancelled = 0;
             $skipped = 0;

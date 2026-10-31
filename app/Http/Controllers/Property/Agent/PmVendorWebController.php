@@ -26,6 +26,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Carbon;
 use App\Http\Controllers\Property\Concerns\RespondsWithPropertyFormModal;
 use Illuminate\View\View;
@@ -81,7 +82,7 @@ class PmVendorWebController extends Controller
                 $v->category ?? '—',
                 $v->phone ?? '—',
                 $v->email ?? '—',
-                'On-file',
+                $v->insurance_expires_at?->format('Y-m-d') ?? 'Not recorded',
                 $v->rating !== null ? number_format((float) $v->rating, 1) : '—',
                 ucfirst($v->status),
                 $actions,
@@ -531,6 +532,10 @@ class PmVendorWebController extends Controller
             'status' => ['required', 'in:active,inactive'],
             'rating' => ['nullable', 'numeric', 'between:0,5'],
             'registration_no' => ['nullable', 'string', 'max:100'],
+            'address' => ['nullable', 'string', 'max:2000'],
+            'tax_pin' => ['nullable', 'string', 'max:100'],
+            'insurance_expires_at' => ['nullable', 'date'],
+            'insurance_document' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
             'bank_name' => ['nullable', 'string', 'max:150'],
             'bank_branch_code' => ['nullable', 'string', 'max:80'],
             'bank_account_name' => ['nullable', 'string', 'max:191'],
@@ -571,6 +576,11 @@ class PmVendorWebController extends Controller
         foreach ($data['service_property_ids'] ?? [] as $propertyId) {
             $this->assertDefaultPropertyInWorkspace((int) $propertyId);
         }
+
+        if ($request->hasFile('insurance_document')) {
+            $data['insurance_document_path'] = $request->file('insurance_document')->store('vendor-insurance', 'local');
+        }
+        unset($data['insurance_document']);
 
         $vendor = DB::transaction(function () use ($data, $request): PmVendor {
             $vendorData = collect($data)->except([
@@ -698,6 +708,10 @@ class PmVendorWebController extends Controller
             'status' => ['required', 'in:active,inactive'],
             'rating' => ['nullable', 'numeric', 'between:0,5'],
             'registration_no' => ['nullable', 'string', 'max:100'],
+            'address' => ['nullable', 'string', 'max:2000'],
+            'tax_pin' => ['nullable', 'string', 'max:100'],
+            'insurance_expires_at' => ['nullable', 'date'],
+            'insurance_document' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
             'bank_name' => ['nullable', 'string', 'max:150'],
             'bank_branch_code' => ['nullable', 'string', 'max:80'],
             'bank_account_name' => ['nullable', 'string', 'max:191'],
@@ -752,6 +766,11 @@ class PmVendorWebController extends Controller
             'service_monthly_amount', 'service_monthly_amounts', 'service_starts_on', 'service_billing_day',
         ])->all();
         $vendorData['default_property_id'] = $servicePropertyIds[0] ?? $vendor->default_property_id;
+        $oldInsuranceDocumentPath = $vendor->insurance_document_path;
+        if ($request->hasFile('insurance_document')) {
+            $newDocumentPath = $request->file('insurance_document')->store('vendor-insurance', 'local');
+            $vendorData['insurance_document_path'] = $newDocumentPath;
+        }
 
         DB::transaction(function () use ($vendor, $vendorData, $serviceAgreements, $servicePropertyIds, $serviceData, $data): void {
             $vendor->update($vendorData);
@@ -807,6 +826,10 @@ class PmVendorWebController extends Controller
             }
         });
 
+        if (isset($newDocumentPath) && $oldInsuranceDocumentPath && $oldInsuranceDocumentPath !== $newDocumentPath) {
+            Storage::disk('local')->delete($oldInsuranceDocumentPath);
+        }
+
         return $this->redirectOrPropertyFormModalSuccess(
             $request,
             back()->with('success', 'Vendor updated.'),
@@ -824,6 +847,13 @@ class PmVendorWebController extends Controller
         ]);
 
         return back()->with('success', 'Vendor status updated.');
+    }
+
+    public function downloadInsuranceDocument(PmVendor $vendor)
+    {
+        abort_unless($vendor->insurance_document_path && Storage::disk('local')->exists($vendor->insurance_document_path), 404);
+
+        return Storage::disk('local')->download($vendor->insurance_document_path);
     }
 
     private function assertDefaultPropertyInWorkspace(?int $propertyId): void

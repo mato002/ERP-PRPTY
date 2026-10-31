@@ -7,6 +7,7 @@ use App\Models\PmLandlordRemittanceRequest;
 use App\Support\TabularExport;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -78,18 +79,30 @@ class LandlordRemittanceAgentController extends Controller
     public function markPaid(Request $request, PmLandlordRemittanceRequest $remittance): RedirectResponse
     {
         $data = $request->validate([
-            'paid_reference' => ['nullable', 'string', 'max:120'],
+            'paid_reference' => ['required_without:payment_proof', 'nullable', 'string', 'max:120'],
             'notes' => ['nullable', 'string', 'max:500'],
-            'post_ledger' => ['nullable', 'boolean'],
+            'payment_proof' => ['required_without:paid_reference', 'nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
         ]);
 
-        app(LandlordPortalRemittanceService::class)->markPaid(
-            $remittance,
-            $request->user(),
-            $data['paid_reference'] ?? null,
-            $data['notes'] ?? null,
-            $request->boolean('post_ledger', true),
-        );
+        $proofPath = $request->file('payment_proof')?->store('landlord-remittances/'.$remittance->id, 'local');
+        $proofName = $request->file('payment_proof')?->getClientOriginalName();
+        $proofName = $proofName !== null ? basename(str_replace('\\', '/', $proofName)) : null;
+        try {
+            app(LandlordPortalRemittanceService::class)->markPaid(
+                $remittance,
+                $request->user(),
+                $data['paid_reference'] ?? null,
+                $data['notes'] ?? null,
+                true,
+                $proofPath,
+                $proofName,
+            );
+        } catch (\Throwable $exception) {
+            if ($proofPath) {
+                Storage::disk('local')->delete($proofPath);
+            }
+            throw $exception;
+        }
 
         return back()->with('success', 'Marked as paid (manual remittance recorded).');
     }
@@ -100,5 +113,12 @@ class LandlordRemittanceAgentController extends Controller
         app(LandlordPortalRemittanceService::class)->cancel($remittance, $request->user(), $data['notes'] ?? null);
 
         return back()->with('success', 'Remittance instruction cancelled.');
+    }
+
+    public function downloadProof(Request $request, PmLandlordRemittanceRequest $remittance): \Symfony\Component\HttpFoundation\StreamedResponse
+    {
+        abort_unless($remittance->receipt_path && Storage::disk('local')->exists($remittance->receipt_path), 404);
+
+        return Storage::disk('local')->download($remittance->receipt_path, $remittance->receipt_original_name ?: basename($remittance->receipt_path));
     }
 }

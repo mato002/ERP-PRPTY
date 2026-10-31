@@ -90,23 +90,18 @@
                 <form method="post" action="{{ route('property.tenants.credit.apply', $tenant, false) }}" class="space-y-3" data-turbo-frame="property-main">
                     @csrf
                     <input type="hidden" name="credit_form" value="apply" />
-                    <div>
-                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Invoice</label>
-                        <select id="credit-apply-invoice-select" name="pm_invoice_id" class="{{ $ledgerField }}" required data-property-searchable="true">
-                            @foreach ($openInvoices as $inv)
-                                @php $openBal = max(0, (float) $inv->amount - (float) $inv->amount_paid); @endphp
-                                <option
-                                    value="{{ $inv->id }}"
-                                    data-open-balance="{{ number_format($openBal, 2, '.', '') }}"
-                                    @selected($loop->first || (string) old('pm_invoice_id') === (string) $inv->id)
-                                >{{ $inv->invoice_no }} — due {{ \App\Services\Property\PropertyMoney::kes($openBal) }}</option>
-                            @endforeach
-                        </select>
+                    <p class="text-xs text-slate-500">Enter amounts for one or more invoices. Total is limited to {{ \App\Services\Property\PropertyMoney::kes((float) $balance) }} available credit.</p>
+                    <div class="max-h-64 space-y-2 overflow-auto">
+                        @foreach ($openInvoices as $i => $inv)
+                            @php $openBal = max(0, (float) $inv->amount - (float) $inv->amount_paid); @endphp
+                            <div class="grid grid-cols-[1fr_9rem] items-center gap-2 rounded-lg border border-slate-200 p-2">
+                                <input type="hidden" name="allocations[{{ $i }}][invoice_id]" value="{{ $inv->id }}">
+                                <span class="text-xs">{{ $inv->invoice_no }} — due {{ \App\Services\Property\PropertyMoney::kes($openBal) }}</span>
+                                <input type="number" step="0.01" min="0" max="{{ min((float) $balance, $openBal) }}" name="allocations[{{ $i }}][amount]" value="{{ old('allocations.'.$i.'.amount') }}" class="{{ $ledgerField }}" placeholder="0.00">
+                            </div>
+                        @endforeach
                     </div>
-                    <div>
-                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Amount (KES)</label>
-                        <input id="credit-apply-amount-input" type="number" step="0.01" min="0.01" name="amount" value="{{ old('amount') }}" class="{{ $ledgerField }}" required>
-                    </div>
+                    @error('allocations')<p class="text-xs text-rose-700">{{ $message }}</p>@enderror
                     <div>
                         <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Notes</label>
                         <input type="text" name="notes" value="{{ old('notes') }}" class="{{ $ledgerField }}" maxlength="500">

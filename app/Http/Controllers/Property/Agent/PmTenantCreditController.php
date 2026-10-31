@@ -246,35 +246,76 @@ class PmTenantCreditController extends Controller
     public function apply(Request $request, PmTenant $tenant): RedirectResponse
     {
         $data = $request->validate([
-            'pm_invoice_id' => ['required', 'exists:pm_invoices,id'],
-            'amount' => ['required', 'numeric', 'min:0.01'],
+            'pm_invoice_id' => ['nullable', 'exists:pm_invoices,id'],
+            'amount' => ['nullable', 'numeric', 'min:0.01'],
+            'allocations' => ['nullable', 'array', 'min:1', 'max:40'],
+            'allocations.*.invoice_id' => ['required_with:allocations', 'integer', 'exists:pm_invoices,id'],
+            'allocations.*.amount' => ['nullable', 'numeric', 'min:0.01'],
             'notes' => ['nullable', 'string', 'max:500'],
         ]);
 
-        $invoice = PmInvoice::query()->findOrFail($data['pm_invoice_id']);
+        $allocations = collect($data['allocations'] ?? [])->filter(fn ($row) => is_numeric($row['amount'] ?? null) && (float) $row['amount'] > 0)->values();
+        if ($allocations->isEmpty() && ! empty($data['pm_invoice_id'])) {
+            $allocations = collect([['invoice_id' => $data['pm_invoice_id'], 'amount' => $data['amount'] ?? 0]]);
+        }
+        if ($allocations->isEmpty()) {
+            return back()->withErrors(['allocations' => 'Enter at least one invoice allocation.'])->withInput();
+        }
+
+        $invoiceIds = $allocations->pluck('invoice_id')->map(fn ($id) => (int) $id);
+        if ($invoiceIds->unique()->count() !== $invoiceIds->count()) {
+            return back()->withErrors(['allocations' => 'Each invoice can only appear once.'])->withInput();
+        }
+        $invoices = PmInvoice::query()->where('pm_tenant_id', $tenant->id)->whereIn('id', $invoiceIds)->get()->keyBy('id');
+        if ($invoices->count() !== $invoiceIds->count()) {
+            return back()->withErrors(['allocations' => 'One or more invoices do not belong to this tenant or workspace.'])->withInput();
+        }
+        $creditService = app(TenantCreditService::class);
+        $balance = $creditService->balanceForTenant((int) $tenant->id);
+        $requestedTotal = round((float) $allocations->sum(fn ($row) => (float) $row['amount']), 2);
+        if ($requestedTotal > $balance + 0.0001) {
+            return back()->withErrors(['allocations' => 'Total allocation exceeds available credit of '.PropertyMoney::kes($balance).'.'])->withInput();
+        }
+        foreach ($allocations as $allocation) {
+            $invoice = $invoices->get((int) $allocation['invoice_id']);
+            $invoice->syncAmountPaidFromAllocations();
+            if ((float) $allocation['amount'] > $invoice->balanceFloat() + 0.0001) {
+                return back()->withErrors(['allocations' => 'An allocation exceeds the open balance on invoice '.$invoice->invoice_no.'.'])->withInput();
+            }
+        }
+
         try {
-            app(TenantCreditService::class)->applyToInvoiceManual(
-                (int) $tenant->id,
-                $invoice,
-                (float) $data['amount'],
-                $request->user(),
-                $data['notes'] ?? null,
-            );
+            \Illuminate\Support\Facades\DB::transaction(function () use ($allocations, $invoices, $creditService, $tenant, $request, $data): void {
+                foreach ($allocations as $allocation) {
+                    $applied = $creditService->applyToInvoiceManual(
+                        (int) $tenant->id,
+                        $invoices->get((int) $allocation['invoice_id']),
+                        (float) $allocation['amount'],
+                        $request->user(),
+                        $data['notes'] ?? null,
+                    );
+                    if (abs((float) ($applied['amount'] ?? 0) - (float) $allocation['amount']) > 0.0001) {
+                        throw new RuntimeException('Credit availability changed while applying allocations. Review the balances and try again.');
+                    }
+                }
+            });
         } catch (RuntimeException $e) {
             return back()->withErrors(['amount' => $e->getMessage()])->withInput();
         }
+
+        $invoice = $invoices->get((int) $allocations->first()['invoice_id']);
 
         $hubRedirect = \App\Support\Property\TenantHubRedirect::toShow(
             $request,
             (int) $tenant->id,
             'credit',
-            'Credit applied to invoice '.$invoice->invoice_no.'.'
+            'Credit of '.PropertyMoney::kes($requestedTotal).' applied across '.$allocations->count().' invoice(s).'
         );
         if ($hubRedirect) {
             return $hubRedirect;
         }
 
-        return back()->with('success', 'Credit applied to invoice '.$invoice->invoice_no.'.');
+        return back()->with('success', 'Credit of '.PropertyMoney::kes($requestedTotal).' applied across '.$allocations->count().' invoice(s).');
     }
 
     public function refund(Request $request, PmTenant $tenant): RedirectResponse

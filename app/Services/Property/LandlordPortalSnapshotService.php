@@ -13,6 +13,7 @@ use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 
 final class LandlordPortalSnapshotService
 {
@@ -63,6 +64,7 @@ final class LandlordPortalSnapshotService
                 ->join('property_units as pu', 'pu.id', '=', 'i.property_unit_id')
                 ->whereIn('pu.property_id', $propertyIds)
                 ->where('pay.status', PmPayment::STATUS_COMPLETED)
+                ->where('a.is_reversed', false)
                 ->whereBetween('pay.paid_at', [$periodStart, $periodEnd])
                 ->groupBy('pu.property_id')
                 ->selectRaw('pu.property_id as property_id, COALESCE(SUM(a.amount),0) as total')
@@ -77,6 +79,7 @@ final class LandlordPortalSnapshotService
                 ->join('property_units as pu', 'pu.id', '=', 'i.property_unit_id')
                 ->whereIn('pu.property_id', $propertyIds)
                 ->where('pay.status', PmPayment::STATUS_COMPLETED)
+                ->where('a.is_reversed', false)
                 ->whereBetween('pay.paid_at', [$periodStart, $periodEnd])
                 ->groupBy('pu.property_id')
                 ->selectRaw('pu.property_id as property_id, MAX(pay.paid_at) as last_paid_at')
@@ -110,8 +113,8 @@ final class LandlordPortalSnapshotService
             $ownerShare = $grossCollected * $pct;
             $pendingShare = $grossPending * $pct;
             $commissionPct = $commissionOverrides[$pid] ?? $commissionDefaultPct;
-            $managementFee = $ownerShare * ($commissionPct / 100);
-            $netToOwner = $ownerShare - $managementFee;
+            $managementFee = min($ownerShare, $ownerShare * ($commissionPct / 100));
+            $netToOwner = max(0.0, $ownerShare - $managementFee);
             $unitStats = $unitStatsByProperty[$pid] ?? [
                 'units_total' => 0,
                 'units_occupied' => 0,
@@ -140,31 +143,6 @@ final class LandlordPortalSnapshotService
             ];
         })->values();
 
-        $recentCollections = collect();
-        if ($propertyIds !== []) {
-            $recentCollections = DB::table('pm_payment_allocations as a')
-                ->join('pm_payments as pay', 'pay.id', '=', 'a.pm_payment_id')
-                ->join('pm_invoices as i', 'i.id', '=', 'a.pm_invoice_id')
-                ->join('property_units as pu', 'pu.id', '=', 'i.property_unit_id')
-                ->join('pm_tenants as t', 't.id', '=', 'pay.pm_tenant_id')
-                ->whereIn('pu.property_id', $propertyIds)
-                ->where('pay.status', PmPayment::STATUS_COMPLETED)
-                ->whereBetween('pay.paid_at', [$periodStart, $periodEnd])
-                ->orderByDesc('pay.paid_at')
-                ->limit(25)
-                ->select([
-                    'pay.paid_at',
-                    'pay.amount',
-                    'pay.channel',
-                    'pay.external_ref',
-                    't.name as tenant_name',
-                    'pu.label as unit_label',
-                    'p.name as property_name',
-                ])
-                ->join('properties as p', 'p.id', '=', 'pu.property_id')
-                ->get();
-        }
-
         $totals = [
             'properties' => (int) $propertyBreakdown->count(),
             'owner_share' => (float) $propertyBreakdown->sum('owner_share'),
@@ -192,8 +170,88 @@ final class LandlordPortalSnapshotService
             'periodEnd' => $periodEnd,
             'totals' => $totals,
             'propertyBreakdown' => $propertyBreakdown,
-            'recentCollections' => $recentCollections,
+            'recentCollections' => collect(),
         ];
+    }
+
+    /** @return QueryBuilder<\stdClass> */
+    public function collectionAllocationsQuery(User $landlord, Carbon $periodStart, Carbon $periodEnd): QueryBuilder
+    {
+        return DB::table('pm_payment_allocations as a')
+            ->join('pm_payments as pay', 'pay.id', '=', 'a.pm_payment_id')
+            ->join('pm_invoices as i', 'i.id', '=', 'a.pm_invoice_id')
+            ->join('property_units as pu', 'pu.id', '=', 'i.property_unit_id')
+            ->join('properties as p', 'p.id', '=', 'pu.property_id')
+            ->join('property_landlord as pl', function ($join) use ($landlord): void {
+                $join->on('pl.property_id', '=', 'pu.property_id')
+                    ->where('pl.user_id', '=', $landlord->id);
+            })
+            ->join('pm_tenants as t', 't.id', '=', 'pay.pm_tenant_id')
+            ->where('pay.status', PmPayment::STATUS_COMPLETED)
+            ->where('a.is_reversed', false)
+            ->whereBetween('pay.paid_at', [$periodStart, $periodEnd])
+            ->select([
+                'pay.id as payment_id',
+                'pay.paid_at',
+                'pay.amount as payment_amount',
+                'pay.channel',
+                'pay.external_ref',
+                't.name as tenant_name',
+                'pu.property_id',
+                'p.name as property_name',
+                'pl.ownership_percent',
+            ])
+            ->selectRaw('SUM(a.amount) as allocated_amount')
+            ->selectRaw('GROUP_CONCAT(DISTINCT i.invoice_no ORDER BY i.invoice_no SEPARATOR ", ") as invoice_numbers')
+            ->selectRaw('GROUP_CONCAT(DISTINCT pu.label ORDER BY pu.label SEPARATOR ", ") as unit_labels')
+            ->selectRaw(
+                "COALESCE((SELECT SUM(CASE WHEN le.direction = 'credit' THEN le.amount ELSE -le.amount END) FROM pm_landlord_ledger_entries le WHERE le.user_id = ? AND le.property_id = pu.property_id AND le.occurred_at <= ? AND ((le.reference_type = 'pm_payment' AND le.reference_id = pay.id) OR (le.reference_type = 'pm_payment_reversal' AND le.reference_id = pay.id))), 0) as ledger_net_credit",
+                [$landlord->id, $periodEnd]
+            )
+            ->groupBy('pay.id', 'pay.paid_at', 'pay.amount', 'pay.channel', 'pay.external_ref', 't.name', 'pu.property_id', 'p.name', 'pl.ownership_percent');
+    }
+
+    /** @param array<int, float> $commissionRates */
+    public function decorateCollectionAllocation(object $row, array $commissionRates): object
+    {
+        $allocated = round((float) ($row->allocated_amount ?? 0), 2);
+        $ownershipPercent = (float) ($row->ownership_percent ?? 0);
+        $ownerGross = round($allocated * $ownershipPercent / 100, 2);
+        $commissionPercent = (float) ($commissionRates[(int) $row->property_id] ?? 0);
+        $netToAllOwners = max(0.0, round($allocated - ($allocated * $commissionPercent / 100), 2));
+        $ownerNet = round($netToAllOwners * $ownershipPercent / 100, 2);
+        $managementFee = round(max(0.0, $ownerGross - $ownerNet), 2);
+        $postedCredit = round((float) ($row->ledger_net_credit ?? 0), 2);
+        $difference = round($postedCredit - $ownerNet, 2);
+
+        $row->commission_percent = $commissionPercent;
+        $row->owner_gross_share = $ownerGross;
+        $row->owner_management_fee = $managementFee;
+        $row->expected_owner_net = $ownerNet;
+        $row->ledger_difference = $difference;
+        $row->ledger_match_status = abs($difference) <= 0.02
+            ? 'Reconciled'
+            : ($postedCredit <= 0.009 ? 'No matching ledger credit' : 'Difference: '.number_format($difference, 2));
+
+        return $row;
+    }
+
+    /** @param list<int> $propertyIds
+     *  @return array<int, float>
+     */
+    public function commissionRatesForProperties(array $propertyIds): array
+    {
+        $defaultPct = $this->defaultCommissionPercent();
+        $overrides = $this->commissionOverrides();
+        $rates = [];
+        foreach ($propertyIds as $propertyId) {
+            $id = (int) $propertyId;
+            if ($id > 0) {
+                $rates[$id] = $overrides[$id] ?? $defaultPct;
+            }
+        }
+
+        return $rates;
     }
 
     /**

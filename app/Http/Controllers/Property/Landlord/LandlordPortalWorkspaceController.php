@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Property\Landlord;
 
 use App\Http\Controllers\Controller;
 use App\Models\PmInvoice;
+use App\Models\PmLandlordLedgerEntry;
 use App\Models\PmLandlordPortalProfile;
 use App\Models\PmLandlordRemittanceRequest;
 use App\Models\PmMaintenanceJob;
@@ -18,6 +19,7 @@ use App\Support\TabularExport;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -85,10 +87,56 @@ class LandlordPortalWorkspaceController extends Controller
         }
 
         $user = $request->user();
-        $month = (string) $request->query('month', now()->format('Y-m'));
+        $month = (string) $request->query('month', $request->filled('fy') ? '' : now()->format('Y-m'));
         $fy = (int) $request->query('fy', now()->year);
         $snap = $this->snapshot->buildSnapshot($user, $month, $fy);
         $profile = PmLandlordPortalProfile::forUser($user);
+        $commissionRates = collect($snap['propertyBreakdown'])
+            ->mapWithKeys(fn (array $row) => [(int) $row['property_id'] => (float) $row['commission_percent']])
+            ->all();
+        $collectionRows = $this->snapshot
+            ->collectionAllocationsQuery($user, $snap['periodStart'], $snap['periodEnd'])
+            ->orderByDesc('pay.paid_at')
+            ->orderByDesc('pay.id')
+            ->simplePaginate(25, ['*'], 'collections_page')
+            ->withQueryString();
+        $collectionRows->setCollection($collectionRows->getCollection()->map(
+            fn (object $row) => $this->snapshot->decorateCollectionAllocation($row, $commissionRates)
+        ));
+        $moneyTrail = PmLandlordLedgerEntry::query()
+            ->where('user_id', $user->id)
+            ->whereBetween('occurred_at', [$snap['periodStart'], $snap['periodEnd']])
+            ->with('property:id,name')
+            ->orderByDesc('occurred_at')
+            ->orderByDesc('id')
+            ->limit(250)
+            ->get();
+        $remittanceRequests = PmLandlordRemittanceRequest::query()
+            ->where('user_id', $user->id)
+            ->where(function ($query) use ($snap): void {
+                $query->whereBetween('created_at', [$snap['periodStart'], $snap['periodEnd']])
+                    ->orWhereBetween('paid_at', [$snap['periodStart'], $snap['periodEnd']]);
+            })
+            ->orderByDesc('created_at')
+            ->limit(100)
+            ->get();
+        $periodTotals = PmLandlordLedgerEntry::query()
+            ->where('user_id', $user->id)
+            ->whereBetween('occurred_at', [$snap['periodStart'], $snap['periodEnd']])
+            ->selectRaw(
+                'COALESCE(SUM(CASE WHEN direction = ? THEN amount ELSE 0 END), 0) as credits, COALESCE(SUM(CASE WHEN direction = ? THEN amount ELSE 0 END), 0) as debits',
+                [PmLandlordLedgerEntry::DIRECTION_CREDIT, PmLandlordLedgerEntry::DIRECTION_DEBIT]
+            )
+            ->first();
+        $periodCredits = (float) ($periodTotals->credits ?? 0);
+        $periodDebits = (float) ($periodTotals->debits ?? 0);
+        $openingBalance = (float) (PmLandlordLedgerEntry::query()
+            ->where('user_id', $user->id)
+            ->where('occurred_at', '<', $snap['periodStart'])
+            ->orderByDesc('occurred_at')
+            ->orderByDesc('id')
+            ->value('balance_after') ?? 0);
+        $periodClosingBalance = $openingBalance + $periodCredits - $periodDebits;
 
         return property_view('property.landlord.reports.owner_statement', [
             'snapshot' => $snap,
@@ -96,13 +144,95 @@ class LandlordPortalWorkspaceController extends Controller
             'fy' => $fy,
             'profile' => $profile,
             'ledgerBalance' => \App\Services\Property\PropertyMoney::kes(\App\Services\Property\LandlordLedger::balance($user)),
+            'collectionRows' => $collectionRows,
+            'moneyTrail' => $moneyTrail,
+            'remittanceRequests' => $remittanceRequests,
+            'ledgerReconciliation' => [
+                'opening' => $openingBalance,
+                'credits' => $periodCredits,
+                'debits' => $periodDebits,
+                'closing' => $periodClosingBalance,
+                'current' => \App\Services\Property\LandlordLedger::balance($user),
+            ],
         ]);
+    }
+
+    public function exportOwnerMoneyTrail(Request $request): StreamedResponse
+    {
+        $user = $request->user();
+        $month = (string) $request->query('month', $request->filled('fy') ? '' : now()->format('Y-m'));
+        $fy = (int) $request->query('fy', now()->year);
+        $snapshot = $this->snapshot->buildSnapshot($user, $month, $fy);
+        $commissionRates = collect($snapshot['propertyBreakdown'])
+            ->mapWithKeys(fn (array $row) => [(int) $row['property_id'] => (float) $row['commission_percent']])
+            ->all();
+        $ledgerEntries = PmLandlordLedgerEntry::query()
+            ->where('user_id', $user->id)
+            ->whereBetween('occurred_at', [$snapshot['periodStart'], $snapshot['periodEnd']])
+            ->with('property:id,name')
+            ->orderBy('occurred_at')
+            ->orderBy('id');
+        $collectionQuery = $this->snapshot->collectionAllocationsQuery($user, $snapshot['periodStart'], $snapshot['periodEnd'])
+            ->orderBy('pay.paid_at')
+            ->orderBy('pay.id');
+        $remittances = PmLandlordRemittanceRequest::query()
+            ->where('user_id', $user->id)
+            ->where(function ($query) use ($snapshot): void {
+                $query->whereBetween('created_at', [$snapshot['periodStart'], $snapshot['periodEnd']])
+                    ->orWhereBetween('paid_at', [$snapshot['periodStart'], $snapshot['periodEnd']]);
+            })
+            ->orderBy('created_at');
+
+        return TabularExport::stream(
+            'owner-money-trail-'.$user->id.'-'.($snapshot['monthValue'] ?: 'fy'.$snapshot['fyValue']),
+            ['Date', 'Record type', 'Description / reference', 'Property', 'Debit (KSh)', 'Credit (KSh)', 'Balance (KSh)', 'Gross allocation (KSh)', 'Ownership %', 'Owner gross share (KSh)', 'Management fee (KSh)', 'Expected owner net (KSh)', 'Ledger net credit (KSh)', 'Ledger difference (KSh)', 'Payout request (KSh)', 'Payout status'],
+            function () use ($ledgerEntries, $collectionQuery, $remittances, $commissionRates): iterable {
+                foreach ($ledgerEntries->cursor() as $entry) {
+                    yield [
+                        $entry->occurred_at?->format('Y-m-d H:i'), 'Ledger '.$entry->direction,
+                        $entry->description.($entry->reference_type ? ' · Source '.$entry->reference_type.($entry->reference_id ? ' #'.$entry->reference_id : '') : ''),
+                        $entry->property?->name ?? 'Portfolio',
+                        $entry->direction === PmLandlordLedgerEntry::DIRECTION_DEBIT ? (string) $entry->amount : '',
+                        $entry->direction === PmLandlordLedgerEntry::DIRECTION_CREDIT ? (string) $entry->amount : '',
+                        (string) $entry->balance_after, '', '', '', '', '', '', '', '', '',
+                    ];
+                }
+                foreach ($collectionQuery->cursor() as $collection) {
+                    $collection = $this->snapshot->decorateCollectionAllocation($collection, $commissionRates);
+                    yield [
+                        $collection->paid_at ? \Illuminate\Support\Carbon::parse($collection->paid_at)->format('Y-m-d H:i') : '',
+                        'Rent collection',
+                        trim(($collection->external_ref ?: 'Payment #'.$collection->payment_id).' · Invoice(s) '.$collection->invoice_numbers.' · '.$collection->tenant_name.' · '.ucfirst((string) $collection->channel)),
+                        $collection->property_name.' / '.$collection->unit_labels,
+                        '', '', '',
+                        (string) $collection->allocated_amount,
+                        (string) $collection->ownership_percent,
+                        (string) $collection->owner_gross_share,
+                        (string) $collection->owner_management_fee,
+                        (string) $collection->expected_owner_net,
+                        (string) $collection->ledger_net_credit,
+                        (string) $collection->ledger_difference,
+                        '', $collection->ledger_match_status,
+                    ];
+                }
+                foreach ($remittances->cursor() as $remittance) {
+                    yield [
+                        ($remittance->paid_at ?? $remittance->created_at)?->format('Y-m-d H:i'),
+                        'Payout request',
+                        strtoupper($remittance->destination).' · '.$remittance->destination_detail.($remittance->paid_reference ? ' · Ref '.$remittance->paid_reference : '').($remittance->receipt_path ? ' · Proof: '.($remittance->receipt_original_name ?: 'attached') : '').($remittance->agency_notes ? ' · '.$remittance->agency_notes : ''),
+                        'Portfolio', '', '', '', '', '', '', '', '', '', '',
+                        (string) $remittance->amount, $remittance->statusLabel(),
+                    ];
+                }
+            },
+            TabularExport::FORMAT_CSV,
+        );
     }
 
     public function exportOwnerStatementPdf(Request $request): StreamedResponse
     {
         $user = $request->user();
-        $month = (string) $request->query('month', now()->format('Y-m'));
+        $month = (string) $request->query('month', $request->filled('fy') ? '' : now()->format('Y-m'));
         $fy = (int) $request->query('fy', now()->year);
         $snap = $this->snapshot->buildSnapshot($user, $month, $fy);
 
@@ -294,6 +424,16 @@ class LandlordPortalWorkspaceController extends Controller
             'pendingTotal' => \App\Services\Property\PropertyMoney::kes($remittanceService->pendingRemittanceTotal($user)),
             'available' => \App\Services\Property\PropertyMoney::kes($remittanceService->availableForRequest($user)),
         ]);
+    }
+
+    public function downloadRemittanceProof(Request $request, int $remittance): StreamedResponse
+    {
+        $record = PmLandlordRemittanceRequest::query()
+            ->where('user_id', $request->user()->id)
+            ->findOrFail($remittance);
+        abort_unless($record->receipt_path && Storage::disk('local')->exists($record->receipt_path), 404);
+
+        return Storage::disk('local')->download($record->receipt_path, $record->receipt_original_name ?: basename($record->receipt_path));
     }
 
     /** @return array<string, mixed> */

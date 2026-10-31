@@ -11,6 +11,7 @@ use App\Models\PropertyPortalSetting;
 use App\Models\PmUnitUtilityCharge;
 use App\Models\PmWaterReading;
 use App\Models\PropertyUnit;
+use App\Models\Property;
 use App\Support\Property\PropertyFilterCascadeCatalog;
 use App\Support\Property\UtilityWorkspaceViewData;
 use App\Support\TabularExport;
@@ -511,6 +512,60 @@ class PropertyUtilityChargeController extends Controller
         PmUnitUtilityCharge::query()->create($data);
 
         return back()->with('success', __('Utility charge saved.'));
+    }
+
+    public function storeSharedCharge(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'property_id' => ['required', 'integer', 'exists:properties,id'],
+            'charge_type' => ['required', 'string', 'max:50'],
+            'billing_month' => ['required', 'date_format:Y-m'],
+            'label' => ['required', 'string', 'max:128'],
+            'total_amount' => ['required', 'numeric', 'min:0.01'],
+            'notes' => ['nullable', 'string', 'max:500'],
+        ]);
+        $property = Property::query()->findOrFail((int) $data['property_id']);
+        app(\App\Services\Property\PropertyManagementGuardService::class)->assertCanSetupUtility($property);
+        $chargeType = $this->normalizeChargeType((string) $data['charge_type']);
+        $units = PropertyUnit::query()->where('property_id', $property->id)
+            ->whereHas('leases', fn ($query) => $query->where('status', PmLease::STATUS_ACTIVE))
+            ->orderBy('label')->get(['id']);
+        if ($units->count() < 2) {
+            return back()->withErrors(['property_id' => 'Shared charge allocation requires at least two units with active leases.'])->withInput();
+        }
+        foreach ($units as $unit) {
+            $allowedTypes = $this->allowedUtilityTypesForUnit((int) $unit->id);
+            if ($allowedTypes !== [] && ! in_array($chargeType, $allowedTypes, true)) {
+                return back()->withErrors(['charge_type' => 'The selected charge type is not configured for every occupied unit.'])->withInput();
+            }
+        }
+        $unitIds = $units->pluck('id')->map(fn ($id) => (int) $id);
+        $duplicate = PmUnitUtilityCharge::query()->whereIn('property_unit_id', $unitIds)
+            ->where('billing_month', $data['billing_month'])->where('charge_type', $chargeType)->exists();
+        if ($duplicate) {
+            return back()->withErrors(['billing_month' => 'A charge with this type already exists for at least one occupied unit in the selected month. Resolve those charge lines before creating a shared allocation.'])->withInput();
+        }
+
+        $totalCents = (int) round((float) $data['total_amount'] * 100);
+        $baseCents = intdiv($totalCents, $units->count());
+        $remainder = $totalCents % $units->count();
+        DB::transaction(function () use ($units, $chargeType, $data, $baseCents, $remainder): void {
+            foreach ($units->values() as $index => $unit) {
+                $amount = ($baseCents + ($index < $remainder ? 1 : 0)) / 100;
+                PmUnitUtilityCharge::query()->create([
+                    'property_unit_id' => (int) $unit->id,
+                    'charge_type' => $chargeType,
+                    'billing_month' => $data['billing_month'],
+                    'label' => trim((string) $data['label']),
+                    'amount' => $amount,
+                    'fixed_charge' => $amount,
+                    'notes' => (trim((string) ($data['notes'] ?? '')) !== '' ? trim((string) $data['notes']).' · ' : '').'Shared allocation across '.$units->count().' occupied units',
+                    'is_invoiced' => false,
+                ]);
+            }
+        });
+
+        return back()->with('success', 'Shared charge of '.PropertyMoney::kes((float) $data['total_amount']).' allocated equally across '.$units->count().' occupied units. Generate utility invoices when ready.');
     }
 
     public function generateUtilityInvoices(Request $request, AttachedUtilityChargeService $attachedCharges): RedirectResponse

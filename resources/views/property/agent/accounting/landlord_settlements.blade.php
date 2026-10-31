@@ -235,9 +235,22 @@
                 <input type="hidden" name="landlord_id" value="{{ $s['landlord_id'] }}" />
                 <input type="hidden" name="month" value="{{ $s['period_month'] }}" />
                 <div class="text-sm text-indigo-950">
-                    Create draft payout for <strong>{{ \App\Services\Property\PropertyMoney::kes((float) $s['net_amount_due']) }}</strong>
-                    to {{ $s['landlord_name'] }} ({{ $s['property_name'] }}, {{ $s['period_label'] }}).
+                    <p>Create draft payout for <strong>{{ \App\Services\Property\PropertyMoney::kes((float) $s['net_amount_due']) }}</strong>
+                    to {{ $s['landlord_name'] }} ({{ $s['property_name'] }}, {{ $s['period_label'] }}).</p>
+                    <fieldset class="mt-3 space-y-1">
+                        <legend class="text-xs font-semibold">Select property and landlord settlement lines</legend>
+                        @foreach(($payoutAllocations ?? collect()) as $allocation)
+                            <label class="flex items-center gap-2 text-xs">
+                                <input type="checkbox" name="allocations[{{ $loop->index }}][selected]" value="1" @checked((int) $allocation['property_id'] === (int) $s['property_id'] && (int) $allocation['landlord_id'] === (int) $s['landlord_id']) />
+                                <input type="hidden" name="allocations[{{ $loop->index }}][property_id]" value="{{ $allocation['property_id'] }}" />
+                                <input type="hidden" name="allocations[{{ $loop->index }}][landlord_id]" value="{{ $allocation['landlord_id'] }}" />
+                                <span>{{ $allocation['landlord_name'] }} / {{ $allocation['property_name'] }}</span>
+                            </label>
+                        @endforeach
+                        <span class="block text-[11px] text-indigo-700">One draft payout is created per landlord, with separate property items. Each landlord is paid as a separate recipient.</span>
+                    </fieldset>
                 </div>
+                @error('allocations')<p class="w-full text-xs text-rose-700">{{ $message }}</p>@enderror
                 <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">Create draft payout</button>
             </form>
         @else

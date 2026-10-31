@@ -1,5 +1,5 @@
 @php
-    $showVendorFormByDefault = $errors->hasAny(['name', 'category', 'status', 'phone', 'email', 'rating', 'service_property_ids', 'service_name', 'service_amount_mode', 'service_monthly_amount', 'service_monthly_amounts', 'service_starts_on', 'service_billing_day'])
+    $showVendorFormByDefault = $errors->hasAny(['name', 'category', 'status', 'phone', 'email', 'rating', 'tax_pin', 'insurance_document', 'insurance_expires_at', 'service_property_ids', 'service_name', 'service_amount_mode', 'service_monthly_amount', 'service_monthly_amounts', 'service_starts_on', 'service_billing_day'])
         || collect($errors->keys())->contains(fn ($key) => str_starts_with($key, 'service_monthly_amounts.'));
 @endphp
 <x-property.workspace
@@ -43,7 +43,7 @@
             title="Add vendor"
             max-width="2xl"
         >
-        <form method="post" action="{{ route('property.vendors.store') }}" class="space-y-3">
+        <form method="post" enctype="multipart/form-data" action="{{ route('property.vendors.store') }}" class="space-y-3">
             @csrf
             <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Add vendor</h3>
             <div>
@@ -83,6 +83,26 @@
                 <div>
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">ID / Registration no.</label>
                     <input type="text" name="registration_no" value="{{ old('registration_no') }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Tax PIN</label>
+                    <input type="text" name="tax_pin" value="{{ old('tax_pin') }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
+                    @error('tax_pin')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Insurance expiry</label>
+                    <input type="date" name="insurance_expires_at" value="{{ old('insurance_expires_at') }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
+                    @error('insurance_expires_at')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                </div>
+                <div class="sm:col-span-2">
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Business address</label>
+                    <textarea name="address" rows="2" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">{{ old('address') }}</textarea>
+                    @error('address')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                </div>
+                <div class="sm:col-span-2">
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Insurance certificate (PDF/JPG/PNG, max 10 MB)</label>
+                    <input type="file" name="insurance_document" accept=".pdf,.jpg,.jpeg,.png" class="mt-1 w-full text-sm" />
+                    @error('insurance_document')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                 </div>
                 <div class="sm:col-span-2 rounded-xl border border-indigo-100 bg-indigo-50/70 p-3" x-data="{ pricingMode: @js(old('service_amount_mode', 'shared')), selectedPropertyIds: @js(array_map('strval', old('service_property_ids', []))) }">
                     <h4 class="text-sm font-semibold text-slate-800">Assign properties and service</h4>

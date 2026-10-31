@@ -19,7 +19,7 @@
             <x-property.landlord.kpi-card label="Period" :value="$snapshot['periodLabel']" />
             <x-property.landlord.kpi-card label="Owner share collected" :value="\App\Services\Property\PropertyMoney::kes((float) ($snapshot['totals']['owner_share'] ?? 0))" />
             <x-property.landlord.kpi-card label="Management fees" :value="\App\Services\Property\PropertyMoney::kes((float) ($snapshot['totals']['management_fees'] ?? 0))" />
-            <x-property.landlord.kpi-card label="Net to owner" :value="\App\Services\Property\PropertyMoney::kes((float) ($snapshot['totals']['net_to_owner'] ?? 0))" emphasis />
+            <x-property.landlord.kpi-card label="Net after management fee" :value="\App\Services\Property\PropertyMoney::kes((float) ($snapshot['totals']['net_to_owner'] ?? 0))" emphasis />
             <x-property.landlord.kpi-card label="Pending tenant AR (your share)" :value="\App\Services\Property\PropertyMoney::kes((float) ($snapshot['totals']['pending_share'] ?? 0))" />
             <x-property.landlord.kpi-card label="Ledger balance" :value="$ledgerBalance" />
         </x-property.landlord.kpi-grid>
@@ -51,19 +51,9 @@
             </table>
         </div>
 
-        @if ($snapshot['recentCollections']->isNotEmpty())
-            <h3 class="text-sm font-semibold mb-2">Recent collections</h3>
-            <div class="rounded-2xl border overflow-x-auto mb-4">
-                <table class="min-w-full text-sm">
-                    <thead class="text-xs uppercase text-slate-500 bg-slate-50"><tr><th class="px-3 py-2">Date</th><th class="px-3 py-2">Tenant</th><th class="px-3 py-2">Unit</th><th class="px-3 py-2">Channel</th><th class="px-3 py-2">Amount</th></tr></thead>
-                    <tbody>
-                        @foreach ($snapshot['recentCollections'] as $c)
-                            <tr class="border-t"><td class="px-3 py-2">{{ $c->paid_at ? \Illuminate\Support\Carbon::parse($c->paid_at)->format('Y-m-d') : '—' }}</td><td class="px-3 py-2">{{ $c->tenant_name ?? '—' }}</td><td class="px-3 py-2">{{ $c->property_name ?? '' }} / {{ $c->unit_label ?? '' }}</td><td class="px-3 py-2">{{ ucfirst($c->channel ?? '—') }}</td><td class="px-3 py-2 tabular-nums">{{ \App\Services\Property\PropertyMoney::kes((float) ($c->amount ?? 0)) }}</td></tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            </div>
-        @endif
+        @include('property.landlord.reports.partials.collection_reconciliation', ['collectionRows' => $collectionRows])
+
+        @include('property.landlord.reports.partials.money_trail', ['snapshot' => $snapshot, 'moneyTrail' => $moneyTrail, 'remittanceRequests' => $remittanceRequests, 'ledgerReconciliation' => $ledgerReconciliation, 'month' => $month, 'fy' => $fy])
 
         @if (preg_match('/^\d{4}-\d{2}$/', (string) request('month', $month)))
             <form method="post" action="{{ route('property.landlord.reports.owner_statement.acknowledge') }}" class="rounded-xl border border-dashed border-slate-300 p-4" data-swal-confirm="Acknowledge this statement period?">

@@ -1653,7 +1653,7 @@ class PropertySettingsStoreWebController extends Controller
             'definitions.*.charge_key' => ['required', 'string', 'max:64'],
             'definitions.*.label' => ['required', 'string', 'max:120'],
             'definitions.*.is_required' => ['nullable', 'in:0,1'],
-            'definitions.*.amount_mode' => ['required', Rule::in([ExpenseDefinition::MODE_FLAT_CHARGE, ExpenseDefinition::MODE_RATE_PER_UNIT])],
+            'definitions.*.amount_mode' => ['required', Rule::in([ExpenseDefinition::MODE_FLAT_CHARGE, ExpenseDefinition::MODE_RATE_PER_UNIT, ExpenseDefinition::MODE_SPLIT_TOTAL_PER_OCCUPIED_UNIT])],
             'definitions.*.amount_value' => ['nullable', 'numeric', 'min:0'],
             'definitions.*.ledger_account' => ['nullable', 'string', 'max:120'],
             'definitions.*.sort_order' => ['nullable', 'integer', 'min:0', 'max:9999'],
@@ -1714,6 +1714,7 @@ class PropertySettingsStoreWebController extends Controller
                             'label' => (string) ($row['label'] ?? ''),
                             'rate_per_unit' => $mode === ExpenseDefinition::MODE_RATE_PER_UNIT ? round($amount, 2) : 0.0,
                             'fixed_charge' => $mode === ExpenseDefinition::MODE_RATE_PER_UNIT ? 0.0 : round($amount, 2),
+                            'amount_mode' => $mode,
                             'notes' => '',
                         ];
                     })

@@ -273,12 +273,28 @@
                     @endif
                     @if ($canManage && $invoice->status === 'paid')
                         <details class="rounded-lg border border-slate-200">
-                            <summary class="cursor-pointer list-none px-3 py-2 text-sm font-semibold text-rose-700">Issue credit note…</summary>
+                            <summary class="cursor-pointer list-none px-3 py-2 text-sm font-semibold text-rose-700">Split credit across invoices…</summary>
                             <form method="post" action="{{ route('property.revenue.invoices.credit_note', $invoice) }}" class="space-y-2 p-3">
                                 @csrf
-                                <input type="number" step="0.01" min="0.01" max="{{ (float) $invoice->amount }}" name="amount" placeholder="Amount (KES)" required class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
+                                <p class="text-xs text-slate-500">Enter a credit amount on each paid invoice. Each amount is limited by that invoice’s remaining creditable balance.</p>
+                                <div class="max-h-64 space-y-2 overflow-auto">
+                                    @foreach(($creditNoteInvoices ?? collect()) as $i => $original)
+                                        @php
+                                            $alreadyCredited = abs((float) \App\Models\PmInvoice::query()->where('original_invoice_id', $original->id)->where('invoice_kind', \App\Models\PmInvoice::KIND_CREDIT_NOTE)->sum('amount'));
+                                            $creditable = max(0, (float) $original->amount - $alreadyCredited);
+                                        @endphp
+                                        @if($creditable > 0)
+                                            <label class="grid grid-cols-[1fr_8rem] items-center gap-2 rounded-lg border border-slate-200 p-2 text-xs">
+                                                <span>{{ $original->invoice_no }} — remaining {{ \App\Services\Property\PropertyMoney::kes($creditable) }}</span>
+                                                <input type="hidden" name="allocations[{{ $i }}][invoice_id]" value="{{ $original->id }}">
+                                                <input type="number" step="0.01" min="0" max="{{ $creditable }}" name="allocations[{{ $i }}][amount]" value="{{ old('allocations.'.$i.'.amount') }}" placeholder="0.00" class="w-full rounded-lg border border-slate-200 px-2 py-1.5">
+                                            </label>
+                                        @endif
+                                    @endforeach
+                                </div>
+                                @error('allocations')<p class="text-xs text-rose-700">{{ $message }}</p>@enderror
                                 <input type="text" name="reason" placeholder="Reason" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
-                                <button class="w-full rounded-lg bg-rose-600 text-white px-3 py-2 text-sm font-semibold hover:bg-rose-700">Issue credit note</button>
+                                <button class="w-full rounded-lg bg-rose-600 text-white px-3 py-2 text-sm font-semibold hover:bg-rose-700">Issue split credit notes</button>
                             </form>
                         </details>
                     @endif

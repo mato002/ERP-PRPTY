@@ -2,9 +2,11 @@
     $payoutTableRows = $rows->getCollection()->map(function ($payout) use ($b2cConfigured) {
         $item = $payout->items->first();
         $landlord = $item?->landlord;
-        $propertyLabel = $item?->property?->name
-            ?? ($item?->description ? \Illuminate\Support\Str::before($item->description, ' (') : '—');
-        $landlordProperty = trim(($landlord?->name ?? '—').' / '.($propertyLabel ?? '—'));
+        $landlordNames = $payout->items->pluck('landlord.name')->filter()->unique()->implode(', ');
+        $propertyLabels = $payout->items->map(fn ($line) => $line->property?->name
+            ?? ($line->description ? \Illuminate\Support\Str::before($line->description, ' (') : null))->filter()->unique()->implode(', ');
+        $propertyLabel = $propertyLabels !== '' ? $propertyLabels : '—';
+        $landlordProperty = trim(($landlordNames !== '' ? $landlordNames : ($landlord?->name ?? '—')).' / '.$propertyLabel);
         $defaultPhone = (string) ($payout->payout_phone ?: ($landlord?->phone ?? ''));
         $mpesaStatus = (string) ($payout->payout_status ?? '');
 

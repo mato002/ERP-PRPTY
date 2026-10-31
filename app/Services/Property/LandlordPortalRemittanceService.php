@@ -6,6 +6,7 @@ use App\Models\PmLandlordLedgerEntry;
 use App\Models\PmLandlordRemittanceRequest;
 use App\Models\User;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 final class LandlordPortalRemittanceService
 {
@@ -80,34 +81,48 @@ final class LandlordPortalRemittanceService
         ?string $paidReference = null,
         ?string $notes = null,
         bool $postLedgerDebit = true,
+        ?string $receiptPath = null,
+        ?string $receiptOriginalName = null,
     ): void {
-        if ($request->status === PmLandlordRemittanceRequest::STATUS_PAID) {
-            return;
-        }
+        DB::transaction(function () use ($request, $agent, $paidReference, $notes, $postLedgerDebit, $receiptPath, $receiptOriginalName): void {
+            $locked = PmLandlordRemittanceRequest::query()->lockForUpdate()->findOrFail($request->id);
+            if ($locked->status === PmLandlordRemittanceRequest::STATUS_PAID) {
+                if ($receiptPath && ! $locked->receipt_path) {
+                    $locked->update([
+                        'receipt_path' => $receiptPath,
+                        'receipt_original_name' => $receiptOriginalName,
+                    ]);
+                }
 
-        $ledgerEntryId = null;
-        if ($postLedgerDebit && ! $request->ledger_entry_id) {
-            $entry = LandlordLedger::post(
-                $request->user,
-                PmLandlordLedgerEntry::DIRECTION_DEBIT,
-                (float) $request->amount,
-                'Remittance paid manually ('.$request->destination.' — '.$request->destination_detail.')'
-                    .($paidReference ? ' ref: '.$paidReference : ''),
-                null,
-                'pm_landlord_remittance_request',
-                (int) $request->id,
-            );
-            $ledgerEntryId = (int) $entry->id;
-        }
+                return;
+            }
 
-        $request->update([
-            'status' => PmLandlordRemittanceRequest::STATUS_PAID,
-            'processed_by_user_id' => $agent->id,
-            'paid_at' => now(),
-            'paid_reference' => $paidReference,
-            'agency_notes' => $notes ?? $request->agency_notes,
-            'ledger_entry_id' => $ledgerEntryId ?? $request->ledger_entry_id,
-        ]);
+            $ledgerEntryId = null;
+            if ($postLedgerDebit && ! $locked->ledger_entry_id) {
+                $entry = LandlordLedger::post(
+                    $locked->user,
+                    PmLandlordLedgerEntry::DIRECTION_DEBIT,
+                    (float) $locked->amount,
+                    'Remittance paid manually ('.$locked->destination.' — '.$locked->destination_detail.')'
+                        .($paidReference ? ' ref: '.$paidReference : ''),
+                    null,
+                    'pm_landlord_remittance_request',
+                    (int) $locked->id,
+                );
+                $ledgerEntryId = (int) $entry->id;
+            }
+
+            $locked->update([
+                'status' => PmLandlordRemittanceRequest::STATUS_PAID,
+                'processed_by_user_id' => $agent->id,
+                'paid_at' => now(),
+                'paid_reference' => $paidReference,
+                'receipt_path' => $receiptPath ?? $locked->receipt_path,
+                'receipt_original_name' => $receiptOriginalName ?? $locked->receipt_original_name,
+                'agency_notes' => $notes ?? $locked->agency_notes,
+                'ledger_entry_id' => $ledgerEntryId ?? $locked->ledger_entry_id,
+            ]);
+        });
     }
 
     public function cancel(PmLandlordRemittanceRequest $request, User $agent, ?string $notes = null): void

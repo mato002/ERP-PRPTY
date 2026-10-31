@@ -215,6 +215,73 @@ final class LandlordSettlementService
         });
     }
 
+    /** Create one landlord payout with separate ledger items for multiple properties. */
+    public function createPayoutFromSettlements(array $settlements, User $actor): PmLandlordPayout
+    {
+        $settlements = array_values(array_filter($settlements, fn (array $row): bool => (float) ($row['net_amount_due'] ?? 0) > 0));
+        if ($settlements === []) {
+            throw new InvalidArgumentException('At least one selected property must have a positive settlement due.');
+        }
+        $landlordIds = array_values(array_unique(array_map(fn (array $row): int => (int) ($row['landlord_id'] ?? 0), $settlements)));
+        if (count($landlordIds) !== 1 || $landlordIds[0] <= 0) {
+            throw new InvalidArgumentException('A consolidated payout must be for one landlord.');
+        }
+        $propertyIds = array_map(fn (array $row): int => (int) ($row['property_id'] ?? 0), $settlements);
+        if (count(array_unique($propertyIds)) !== count($propertyIds) || in_array(0, $propertyIds, true)) {
+            throw new InvalidArgumentException('Each property can appear only once in a consolidated payout.');
+        }
+        $periodMonths = array_values(array_unique(array_filter(array_map(fn (array $row): string => (string) ($row['period_month'] ?? ''), $settlements))));
+        $alreadyPaidOrQueued = DB::table('pm_landlord_payout_items as item')
+            ->join('pm_landlord_payouts as payout', 'payout.id', '=', 'item.payout_id')
+            ->where('item.landlord_id', $landlordIds[0])
+            ->whereIn('item.property_id', $propertyIds)
+            ->whereIn('item.period_month', $periodMonths)
+            ->where('item.line_type', self::LINE_REMITTANCE)
+            ->whereIn('payout.status', ['draft', 'approved', 'paid'])
+            ->exists();
+        if ($alreadyPaidOrQueued) {
+            throw new InvalidArgumentException('A payout already exists for at least one selected property and period. Review existing drafts or paid payouts before creating another.');
+        }
+        $total = round(array_sum(array_map(fn (array $row): float => (float) $row['net_amount_due'], $settlements)), 2);
+
+        return DB::transaction(function () use ($settlements, $actor, $total, $landlordIds): PmLandlordPayout {
+            $payout = PmLandlordPayout::query()->create([
+                'agent_user_id' => (int) $actor->id,
+                'total_amount' => $total,
+                'status' => 'draft',
+                'created_by' => (int) $actor->id,
+            ]);
+            foreach ($settlements as $settlement) {
+                $periodMonth = (string) ($settlement['period_month'] ?? '');
+                PmLandlordPayoutItem::query()->create([
+                    'payout_id' => (int) $payout->id,
+                    'landlord_id' => $landlordIds[0],
+                    'property_id' => (int) $settlement['property_id'],
+                    'amount' => round((float) $settlement['net_amount_due'], 2),
+                    'line_type' => self::LINE_REMITTANCE,
+                    'description' => 'Rent remittance — '.((string) ($settlement['property_name'] ?? 'Property')).' ('.((string) ($settlement['period_label'] ?? $periodMonth)).')',
+                    'period_month' => $periodMonth !== '' ? $periodMonth : null,
+                ]);
+            }
+            return $payout->fresh(['items']);
+        });
+    }
+
+    /** Create a separate, correctly addressed payout for each landlord in a batch. */
+    public function createPayoutsFromSettlements(array $settlements, User $actor): \Illuminate\Support\Collection
+    {
+        $groups = collect($settlements)
+            ->filter(fn (array $row): bool => (float) ($row['net_amount_due'] ?? 0) > 0)
+            ->groupBy(fn (array $row): int => (int) ($row['landlord_id'] ?? 0));
+        if ($groups->isEmpty() || $groups->keys()->contains(0)) {
+            throw new InvalidArgumentException('Every payout allocation must have a landlord.');
+        }
+
+        return DB::transaction(function () use ($groups, $actor) {
+            return $groups->map(fn ($rows) => $this->createPayoutFromSettlements($rows->all(), $actor))->values();
+        });
+    }
+
     public function approvePayout(PmLandlordPayout $payout, User $actor, bool $enforceMakerChecker = true): void
     {
         if ($payout->status !== 'draft') {

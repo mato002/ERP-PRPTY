@@ -11,6 +11,8 @@ class ExpenseDefinition extends Model
 
     public const MODE_RATE_PER_UNIT = 'rate_per_unit';
 
+    public const MODE_SPLIT_TOTAL_PER_OCCUPIED_UNIT = 'split_total_per_occupied_unit';
+
     // Backward compatibility if older records still contain these values.
     public const MODE_FIXED = self::MODE_FLAT_CHARGE;
 

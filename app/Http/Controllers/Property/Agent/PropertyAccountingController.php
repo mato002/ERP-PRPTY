@@ -27,6 +27,7 @@ use App\Models\PmTenant;
 use App\Models\UnassignedPayment;
 use App\Models\PmPropertyTakeonBalance;
 use App\Models\Property;
+use App\Models\PropertyExpenseAllocationRule;
 use App\Models\PropertyUnit;
 use App\Models\User;
 use App\Models\PropertyPortalSetting;
@@ -281,7 +282,8 @@ class PropertyAccountingController extends Controller
             ->get(['id', 'code', 'name', 'type', 'account_type']);
 
         $properties = Property::query()->withCount('units')->orderBy('name')
-            ->get(['id', 'name', 'gross_lettable_area', 'net_lettable_area', 'area_unit']);
+            ->get(['id', 'name', 'agent_user_id', 'gross_lettable_area', 'net_lettable_area', 'area_unit']);
+        $visibleOwnerIds = $properties->pluck('agent_user_id')->map(fn ($id) => (int) $id)->filter()->unique()->values();
 
         return property_view('property.agent.accounting.entries', [
             'stats' => [
@@ -295,6 +297,7 @@ class PropertyAccountingController extends Controller
             'tableRows' => $rows,
             'paginator' => $paginator,
             'properties' => $properties,
+            'recurringExpenseRules' => PropertyExpenseAllocationRule::query()->whereIn('agent_user_id', $visibleOwnerIds)->latest('id')->limit(50)->get(),
             'accounts' => $accounts,
             'accountMap' => PropertyAccountingPostingService::accountMap(),
             'sourceOptions' => $mappedSources,
@@ -772,6 +775,77 @@ class PropertyAccountingController extends Controller
         });
 
         return back()->with('success', 'Journal entry posted.');
+    }
+
+    public function storeRecurringExpenseRule(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'expense_account_id' => ['required', 'integer', 'exists:accounting_chart_accounts,id'],
+            'offset_account_id' => ['required', 'integer', 'different:expense_account_id', 'exists:accounting_chart_accounts,id'],
+            'amount' => ['required', 'numeric', 'min:0.01'],
+            'basis' => ['required', 'in:equal,units,area'],
+            'property_ids' => ['required', 'array', 'min:2', 'max:30'],
+            'property_ids.*' => ['required', 'integer', 'exists:properties,id'],
+            'start_on' => ['required', 'date'],
+        ]);
+        $actorId = (int) $request->user()->id;
+        $workspaceOwnerIds = AgentWorkspaceScope::workspaceOwnerIds() ?: [$actorId];
+        $propertyIds = collect($data['property_ids'])->map(fn ($id) => (int) $id)->unique()->values();
+        if ($propertyIds->count() < 2) {
+            return back()->withErrors(['property_ids' => 'Select at least two different properties.'])->withInput();
+        }
+        $properties = Property::query()->whereIn('id', $propertyIds)->get();
+        if ($properties->count() !== $propertyIds->count()) {
+            return back()->withErrors(['property_ids' => 'One or more properties are outside your workspace.'])->withInput();
+        }
+        $ownerIds = $properties->pluck('agent_user_id')->map(fn ($id) => (int) $id)->filter()->unique()->values();
+        if ($ownerIds->count() !== 1 || $properties->contains(fn (Property $property) => (int) ($property->agent_user_id ?? 0) !== (int) $ownerIds->first())) {
+            return back()->withErrors(['property_ids' => 'Recurring shared expenses must belong to one agent workspace.'])->withInput();
+        }
+        $ownerId = (int) $ownerIds->first();
+        if (($request->user()->is_super_admin ?? false) !== true && ! in_array($ownerId, $workspaceOwnerIds, true)) {
+            return back()->withErrors(['property_ids' => 'Selected properties are outside your workspace.'])->withInput();
+        }
+        if ($data['basis'] === 'area') {
+            $areaUnits = $properties->map(fn (Property $property) => strtolower(trim((string) $property->area_unit)))->unique();
+            if ($areaUnits->contains('') || $areaUnits->count() !== 1 || $properties->contains(fn (Property $property) => (float) ($property->net_lettable_area ?: $property->gross_lettable_area ?: 0) <= 0)) {
+                return back()->withErrors(['basis' => 'Area allocation needs lettable areas recorded in the same unit for every property.'])->withInput();
+            }
+        }
+        $accounts = AccountingChartAccount::query()->whereIn('id', [(int) $data['expense_account_id'], (int) $data['offset_account_id']])
+            ->where(function ($q) use ($ownerId): void { $q->whereNull('agent_user_id')->orWhere('agent_user_id', $ownerId); })
+            ->where('is_active', true)->get()->keyBy('id');
+        $expenseAccount = $accounts->get((int) $data['expense_account_id']);
+        $offsetAccount = $accounts->get((int) $data['offset_account_id']);
+        $expenseType = strtolower((string) ($expenseAccount?->type ?: $expenseAccount?->account_type));
+        $offsetType = strtolower((string) ($offsetAccount?->type ?: $offsetAccount?->account_type));
+        if ($accounts->count() !== 2 || $expenseType !== 'expense' || ! in_array($offsetType, ['asset', 'liability'], true)) {
+            return back()->withErrors(['expense_account_id' => 'Choose an active expense account and an active offset account from this workspace.'])->withInput();
+        }
+
+        PropertyExpenseAllocationRule::query()->create([
+            'agent_user_id' => $ownerId,
+            'created_by' => $actorId,
+            'name' => trim((string) $data['name']),
+            'expense_account_id' => (int) $data['expense_account_id'],
+            'offset_account_id' => (int) $data['offset_account_id'],
+            'amount' => round((float) $data['amount'], 2),
+            'basis' => (string) $data['basis'],
+            'property_ids' => $propertyIds->all(),
+            'next_run_on' => $data['start_on'],
+            'is_active' => true,
+        ]);
+
+        return back()->with('success', 'Recurring shared expense rule saved. It will post on the selected start date and monthly after that.');
+    }
+
+    public function pauseRecurringExpenseRule(Request $request, PropertyExpenseAllocationRule $rule): RedirectResponse
+    {
+        $ownerIds = AgentWorkspaceScope::workspaceOwnerIds() ?: [(int) $request->user()->id];
+        abort_unless(($request->user()->is_super_admin ?? false) === true || in_array((int) $rule->agent_user_id, $ownerIds, true), 403);
+        $rule->update(['is_active' => false]);
+        return back()->with('success', 'Recurring expense rule paused.');
     }
 
     public function reverseEntry(Request $request, int $entry): RedirectResponse
@@ -3612,12 +3686,39 @@ class PropertyAccountingController extends Controller
 
         $properties = Property::query()->orderBy('name')->get(['id', 'name']);
         $landlords = collect();
+        $landlordPropertyIds = collect();
+        $payoutAllocations = collect();
         if ($propertyId > 0) {
             $landlords = DB::table('property_landlord as pl')
                 ->join('users as u', 'u.id', '=', 'pl.user_id')
                 ->where('pl.property_id', $propertyId)
                 ->orderBy('u.name')
                 ->get(['u.id', 'u.name', 'pl.ownership_percent']);
+        }
+        if ($landlordId > 0) {
+            $landlordPropertyIds = DB::table('property_landlord as pl')
+                ->join('properties as p', 'p.id', '=', 'pl.property_id')
+                ->where('pl.user_id', $landlordId)
+                ->whereIn('pl.property_id', $properties->pluck('id'))
+                ->orderBy('p.name')
+                ->get(['p.id', 'p.name'])
+                ->map(fn ($row) => ['id' => (int) $row->id, 'name' => (string) $row->name]);
+        }
+        $coLandlordIds = $landlords->pluck('id')->map(fn ($id) => (int) $id)->unique()->values();
+        if ($coLandlordIds->isNotEmpty()) {
+            $payoutAllocations = DB::table('property_landlord as pl')
+                ->join('properties as p', 'p.id', '=', 'pl.property_id')
+                ->join('users as u', 'u.id', '=', 'pl.user_id')
+                ->whereIn('pl.user_id', $coLandlordIds)
+                ->whereIn('pl.property_id', $properties->pluck('id'))
+                ->orderBy('u.name')->orderBy('p.name')
+                ->get(['pl.property_id', 'pl.user_id', 'p.name as property_name', 'u.name as landlord_name'])
+                ->map(fn ($row) => [
+                    'property_id' => (int) $row->property_id,
+                    'landlord_id' => (int) $row->user_id,
+                    'property_name' => (string) $row->property_name,
+                    'landlord_name' => (string) $row->landlord_name,
+                ]);
         }
 
         $settlement = null;
@@ -3660,6 +3761,8 @@ class PropertyAccountingController extends Controller
         return property_view('property.agent.accounting.landlord_settlements', [
             'properties' => $properties,
             'landlords' => $landlords,
+            'landlordProperties' => $landlordPropertyIds,
+            'payoutAllocations' => $payoutAllocations,
             'settlement' => $settlement,
             'settlementError' => $settlementError,
             'filters' => [
@@ -3680,23 +3783,58 @@ class PropertyAccountingController extends Controller
             'property_id' => ['required', 'integer', 'min:1'],
             'landlord_id' => ['required', 'integer', 'min:1'],
             'month' => ['required', 'date_format:Y-m'],
+            'allocations' => ['nullable', 'array', 'max:60'],
+            'allocations.*.property_id' => ['required', 'integer', 'min:1'],
+            'allocations.*.landlord_id' => ['required', 'integer', 'min:1'],
+            'allocations.*.selected' => ['nullable', 'in:1'],
         ]);
 
         $periodStart = Carbon::createFromFormat('Y-m', $validated['month'])->startOfMonth();
         $periodEnd = $periodStart->copy()->endOfMonth();
 
-        $settlement = $settlements->buildSettlement(
-            (int) $validated['property_id'],
-            (int) $validated['landlord_id'],
-            $periodStart,
-            $periodEnd,
-        );
+        $submittedAllocations = $request->has('allocations')
+            ? ($validated['allocations'] ?? [])
+            : [[
+                'property_id' => (int) $validated['property_id'],
+                'landlord_id' => (int) $validated['landlord_id'],
+                'selected' => '1',
+            ]];
+        $pairs = collect($submittedAllocations)->filter(fn (array $row) => (string) ($row['selected'] ?? '') === '1')
+            ->map(fn (array $row) => ['property_id' => (int) $row['property_id'], 'landlord_id' => (int) $row['landlord_id']])->values();
+        if ($pairs->isEmpty()) {
+            return back()->withErrors(['allocations' => 'Select at least one settlement line.'])->withInput();
+        }
+        $pairKeys = $pairs->map(fn (array $row) => $row['property_id'].'|'.$row['landlord_id']);
+        if ($pairKeys->unique()->count() !== $pairKeys->count()) {
+            return back()->withErrors(['allocations' => 'Each landlord and property combination can only be selected once.'])->withInput();
+        }
+        $propertyIds = $pairs->pluck('property_id')->unique()->values();
+        $visibleIds = Property::query()->whereIn('id', $propertyIds)->pluck('id')->map(fn ($id) => (int) $id);
+        if ($visibleIds->count() !== $propertyIds->count()) {
+            return back()->withErrors(['allocations' => 'One or more selected properties are outside your workspace.'])->withInput();
+        }
+        $landlordIds = $pairs->pluck('landlord_id')->unique()->values();
+        $validPairs = DB::table('property_landlord')->whereIn('property_id', $propertyIds)->whereIn('user_id', $landlordIds)
+            ->get(['property_id', 'user_id'])
+            ->map(fn ($row) => (int) $row->property_id.'|'.(int) $row->user_id)->unique();
+        if ($pairKeys->diff($validPairs)->isNotEmpty()) {
+            return back()->withErrors(['allocations' => 'A selected landlord is not assigned to the corresponding property.'])->withInput();
+        }
+        $settlementRows = $pairs->map(fn (array $pair) => $settlements->buildSettlement(
+            (int) $pair['property_id'], (int) $pair['landlord_id'], $periodStart, $periodEnd,
+        ))->all();
 
-        $payout = $settlements->createPayoutFromSettlement($settlement, $request->user());
+        try {
+            $payouts = $settlements->createPayoutsFromSettlements($settlementRows, $request->user());
+        } catch (\Throwable $e) {
+            return back()->withErrors(['allocations' => $e->getMessage()])->withInput();
+        }
+
+        $total = round((float) $payouts->sum('total_amount'), 2);
 
         return redirect()
             ->route('property.accounting.payables.landlord_payouts')
-            ->with('status', 'Draft payout #'.$payout->id.' created for '.PropertyMoney::kes((float) $payout->total_amount).'.');
+            ->with('status', $payouts->count().' separate draft payout(s) created for '.PropertyMoney::kes($total).'. Each landlord must be paid as a separate recipient.');
     }
 
     public function approveLandlordPayout(Request $request, PmLandlordPayout $payout, LandlordSettlementService $settlements): RedirectResponse

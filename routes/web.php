@@ -25,6 +25,9 @@ Route::get('/invoices/p/{token}', [\App\Http\Controllers\Property\Agent\PmInvoic
 Route::get('/invoices/p/{token}/pdf', [\App\Http\Controllers\Property\Agent\PmInvoiceController::class, 'publicPdf'])
     ->where('token', '[A-Za-z0-9]{20,80}')
     ->name('property.invoices.public.pdf');
+Route::get('/invoices/consolidated/{token}', [\App\Http\Controllers\Property\Agent\PmInvoiceController::class, 'publicGroup'])
+    ->where('token', '[A-Za-z0-9]{20,80}')
+    ->name('property.invoices.group.public');
 
 Route::get('/manifest.webmanifest', [\App\Http\Controllers\PwaManifestController::class, 'public'])->name('pwa.manifest');
 Route::get('/property/manifest.webmanifest', [\App\Http\Controllers\PwaManifestController::class, 'portal'])->name('pwa.manifest.portal');

@@ -444,21 +444,18 @@
             <input type="hidden" name="return_tenant_id" value="{{ $tenant->id }}" />
             <input type="hidden" name="return_tab" value="credit" />
             <p class="text-xs text-slate-500">Available credit {{ \App\Services\Property\PropertyMoney::kes($creditBalance) }}.</p>
-            <div>
-                <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Invoice</label>
-                <select name="pm_invoice_id" required data-property-searchable="true" class="{{ $hubField }}">
-                    @foreach ($hubOpenInvoices as $inv)
-                        @php $openBal = max(0, (float) $inv->amount - (float) $inv->amount_paid); @endphp
-                        <option value="{{ $inv->id }}" @selected((string) old('pm_invoice_id') === (string) $inv->id)>{{ $inv->invoice_no ?: '#'.$inv->id }} — due {{ \App\Services\Property\PropertyMoney::kes($openBal) }}</option>
-                    @endforeach
-                </select>
-                @error('pm_invoice_id')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+            <p class="text-xs text-slate-500">Enter an amount beside each invoice. Leave invoices you don’t want to pay blank. Total must stay within available credit ({{ \App\Services\Property\PropertyMoney::kes($creditBalance) }}).</p>
+            <div class="max-h-64 space-y-2 overflow-auto">
+                @foreach ($hubOpenInvoices as $i => $inv)
+                    @php $openBal = max(0, (float) $inv->amount - (float) $inv->amount_paid); @endphp
+                    <div class="grid grid-cols-[1fr_9rem] items-center gap-2 rounded-lg border border-slate-200 p-2">
+                        <input type="hidden" name="allocations[{{ $i }}][invoice_id]" value="{{ $inv->id }}" />
+                        <span class="text-xs text-slate-700">{{ $inv->invoice_no ?: '#'.$inv->id }} — due {{ \App\Services\Property\PropertyMoney::kes($openBal) }}</span>
+                        <input type="number" step="0.01" min="0" max="{{ min($creditBalance, $openBal) }}" name="allocations[{{ $i }}][amount]" value="{{ old('allocations.'.$i.'.amount') }}" class="{{ $hubField }}" placeholder="0.00" />
+                    </div>
+                @endforeach
             </div>
-            <div>
-                <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Amount (KES)</label>
-                <input type="number" step="0.01" min="0.01" max="{{ $creditBalance }}" name="amount" value="{{ old('amount') }}" required class="{{ $hubField }}" />
-                @error('amount')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
-            </div>
+            @error('allocations')<p class="text-xs text-red-600">{{ $message }}</p>@enderror
             <div>
                 <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Notes</label>
                 <input type="text" name="notes" value="{{ old('notes') }}" maxlength="500" class="{{ $hubField }}" />

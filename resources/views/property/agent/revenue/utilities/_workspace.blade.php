@@ -364,6 +364,42 @@
                     <p class="text-sm text-slate-600">Create charge lines and generate invoices from a modal. This tab stays a workspace, not a long form.</p>
                     <button type="button" data-property-modal-open="showBillingActionsForm" @click="showBillingActionsForm = true" class="inline-flex items-center justify-center rounded-lg bg-violet-600 px-3 py-2 text-sm font-semibold text-white hover:bg-violet-700 min-h-[44px]">Open billing actions</button>
                 </div>
+                <form method="post" action="{{ route('property.revenue.utilities.shared.store') }}" class="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-4 shadow-sm space-y-3">
+                    @csrf
+                    <div>
+                        <h3 class="text-sm font-semibold text-indigo-950">Allocate a shared tenant charge</h3>
+                        <p class="text-xs text-indigo-800">Splits one property bill equally among units with active leases, to the cent. It creates charge lines only; use Generate utility invoices after review.</p>
+                    </div>
+                    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                        <label class="text-xs font-medium text-slate-700">Property
+                            <select name="property_id" required class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm">
+                                <option value="">Select property</option>
+                                @foreach(($properties ?? collect()) as $property)<option value="{{ $property->id }}" @selected((string) old('property_id') === (string) $property->id)>{{ $property->name }}</option>@endforeach
+                            </select>
+                        </label>
+                        <label class="text-xs font-medium text-slate-700">Charge type
+                            <select name="charge_type" required class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm">
+                                @foreach(['service' => 'Service charge', 'garbage' => 'Garbage', 'water' => 'Water', 'electricity' => 'Electricity', 'other' => 'Other'] as $key => $label)<option value="{{ $key }}">{{ $label }}</option>@endforeach
+                            </select>
+                        </label>
+                        <label class="text-xs font-medium text-slate-700">Billing month
+                            <input type="month" name="billing_month" value="{{ old('billing_month', now()->format('Y-m')) }}" required class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm" />
+                        </label>
+                        <label class="text-xs font-medium text-slate-700">Charge label
+                            <input name="label" maxlength="128" required value="{{ old('label') }}" placeholder="Shared water delivery" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm" />
+                        </label>
+                        <label class="text-xs font-medium text-slate-700">Total bill (KES)
+                            <input type="number" name="total_amount" min="0.01" step="0.01" required value="{{ old('total_amount') }}" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm" />
+                        </label>
+                        <label class="text-xs font-medium text-slate-700">Notes
+                            <input name="notes" maxlength="500" value="{{ old('notes') }}" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm" />
+                        </label>
+                    </div>
+                    @error('property_id')<p class="text-xs text-rose-700">{{ $message }}</p>@enderror
+                    @error('charge_type')<p class="text-xs text-rose-700">{{ $message }}</p>@enderror
+                    @error('billing_month')<p class="text-xs text-rose-700">{{ $message }}</p>@enderror
+                    <button type="submit" class="rounded-lg bg-indigo-700 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-800">Allocate across occupied units</button>
+                </form>
             </div>
             <div x-show="activeTab === 'charges'" x-cloak class="space-y-4">
                 <div x-if="activeTab === 'charges'">

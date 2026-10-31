@@ -356,6 +356,7 @@ class PmInvoice extends Model
         'invoice_type',
         'invoice_kind',
         'original_invoice_id',
+        'pm_invoice_group_id',
         'billing_period',
         'description',
         'carry_forward_origin',
@@ -376,6 +377,7 @@ class PmInvoice extends Model
             'tax_amount' => 'decimal:2',
             'total_amount' => 'decimal:2',
             'is_past_due' => 'boolean',
+            'pm_invoice_group_id' => 'integer',
             'carry_forward_origin' => 'array',
             'sent_at' => 'datetime',
             'cancelled_at' => 'datetime',
@@ -474,6 +476,11 @@ class PmInvoice extends Model
     public function tenant(): BelongsTo
     {
         return $this->belongsTo(PmTenant::class, 'pm_tenant_id');
+    }
+
+    public function invoiceGroup(): BelongsTo
+    {
+        return $this->belongsTo(PmInvoiceGroup::class, 'pm_invoice_group_id');
     }
 
     public function allocations(): HasMany

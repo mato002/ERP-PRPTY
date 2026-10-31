@@ -61,6 +61,7 @@ scheduleAutomation('finance:reconcile --scope=all --audit', oneServer: true, ove
 scheduleAutomation('rent:generate-invoices', oneServer: true, overlapMinutes: 90)->dailyAt('00:15');
 scheduleAutomation('leases:apply-rent-escalations', oneServer: true, overlapMinutes: 30)->dailyAt('00:12');
 scheduleAutomation('utility:materialize-attached-charges', oneServer: true, overlapMinutes: 90)->dailyAt('00:22');
+scheduleAutomation('accounting:post-recurring-property-expenses', oneServer: true, overlapMinutes: 60)->dailyAt('00:35');
 // Rent reminders: daily stage evaluation (D-3, D-1, due today, overdue buckets) per invoice due_date.
 scheduleAutomation('rent:send-reminders', oneServer: true, overlapMinutes: 120)->dailyAt('08:00');
 scheduleAutomation('invoices:deliver-pending', oneServer: true, overlapMinutes: 120)->dailyAt('08:30');

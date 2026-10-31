@@ -215,6 +215,7 @@
                     <option value="">Bulk action</option>
                     <option value="mark_sent">Mark draft as sent</option>
                     <option value="cancel">Cancel (skip paid)</option>
+                    <option value="consolidate">Create consolidated bill (same tenant and month)</option>
                 </select>
                 <button type="submit" class="rounded-lg bg-amber-600 text-white px-3 py-1.5 text-xs font-semibold">Apply</button>
             </form>

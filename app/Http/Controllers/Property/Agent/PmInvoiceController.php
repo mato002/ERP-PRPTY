@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Property\Agent;
 
 use App\Http\Controllers\Controller;
 use App\Models\PmInvoice;
+use App\Models\PmInvoiceGroup;
 use App\Models\PmTenantCreditBalance;
 use App\Models\PmInvoiceEvent;
 use App\Models\PmInvoiceItem;
@@ -47,6 +48,25 @@ class PmInvoiceController extends Controller
 {
     use RespondsWithPropertyFormModal;
 
+    public function showGroup(PmInvoiceGroup $group): View
+    {
+        $group->load(['tenant', 'invoices.unit.property']);
+        foreach ($group->invoices as $invoice) {
+            $invoice->syncAmountPaidFromAllocations(false);
+        }
+        $totals = [
+            'billed' => round((float) $group->invoices->sum(fn (PmInvoice $invoice) => (float) $invoice->amount), 2),
+            'paid' => round((float) $group->invoices->sum(fn (PmInvoice $invoice) => (float) $invoice->amount_paid), 2),
+            'due' => round((float) $group->invoices->sum(fn (PmInvoice $invoice) => $invoice->balanceFloat()), 2),
+        ];
+
+        return property_view('property.agent.revenue.invoice_group_show', [
+            'group' => $group,
+            'totals' => $totals,
+            'sharedUrl' => route('property.invoices.group.public', ['token' => $group->ensureShareToken()]),
+        ]);
+    }
+
     public function show(PmInvoice $invoice): View
     {
         $invoice->syncAmountPaidFromAllocations();
@@ -68,9 +88,19 @@ class PmInvoiceController extends Controller
             $sharedUrl = route('property.invoices.public.show', ['token' => $invoice->share_token]);
         }
 
+        $creditNoteInvoices = $invoice->pm_tenant_id
+            ? PmInvoice::query()->where('pm_tenant_id', $invoice->pm_tenant_id)
+                ->where('status', PmInvoice::STATUS_PAID)
+                ->where(function ($query): void {
+                    $query->whereNull('invoice_kind')->orWhere('invoice_kind', '!=', PmInvoice::KIND_CREDIT_NOTE);
+                })
+                ->orderByDesc('issue_date')->limit(40)->get(['id', 'invoice_no', 'amount', 'amount_paid', 'invoice_kind'])
+            : collect();
+
         return property_view('property.agent.revenue.invoices_show', [
             'invoice' => $invoice,
             'sharedUrl' => $sharedUrl,
+            'creditNoteInvoices' => $creditNoteInvoices,
         ]);
     }
 
@@ -1128,6 +1158,85 @@ class PmInvoiceController extends Controller
      */
     public function createCreditNote(Request $request, PmInvoice $invoice): RedirectResponse
     {
+        if ($request->has('allocations')) {
+            $data = $request->validate([
+                'allocations' => ['required', 'array', 'min:1', 'max:40'],
+                'allocations.*.invoice_id' => ['required', 'integer', 'exists:pm_invoices,id'],
+                'allocations.*.amount' => ['nullable', 'numeric', 'min:0.01'],
+                'reason' => ['nullable', 'string', 'max:255'],
+            ]);
+            $allocations = collect($data['allocations'])
+                ->filter(fn ($row) => is_numeric($row['amount'] ?? null) && (float) $row['amount'] > 0)->values();
+            if ($allocations->isEmpty()) {
+                return back()->withErrors(['allocations' => 'Enter an amount for at least one invoice.'])->withInput();
+            }
+            $invoiceIds = $allocations->pluck('invoice_id')->map(fn ($id) => (int) $id);
+            if ($invoiceIds->unique()->count() !== $invoiceIds->count()) {
+                return back()->withErrors(['allocations' => 'Each invoice can only appear once.'])->withInput();
+            }
+            $originals = PmInvoice::query()->where('pm_tenant_id', $invoice->pm_tenant_id)
+                ->whereIn('id', $invoiceIds)->get()->keyBy('id');
+            if ($originals->count() !== $invoiceIds->count()) {
+                return back()->withErrors(['allocations' => 'Credit notes can only be split across this tenant’s invoices.'])->withInput();
+            }
+            foreach ($allocations as $allocation) {
+                $original = $originals->get((int) $allocation['invoice_id']);
+                if (! $original || $original->isCreditNote() || $original->status !== PmInvoice::STATUS_PAID) {
+                    return back()->withErrors(['allocations' => 'Each selected invoice must be paid and cannot itself be a credit note.'])->withInput();
+                }
+                $issued = abs((float) PmInvoice::query()->where('original_invoice_id', $original->id)
+                    ->where('invoice_kind', PmInvoice::KIND_CREDIT_NOTE)->sum('amount'));
+                $remaining = max(0, (float) $original->amount - $issued);
+                if ((float) $allocation['amount'] > $remaining + 0.0001) {
+                    return back()->withErrors(['allocations' => 'Credit allocation exceeds the remaining creditable amount on invoice '.$original->invoice_no.'.'])->withInput();
+                }
+            }
+
+            $reason = trim((string) ($data['reason'] ?? ''));
+            $creditNotes = DB::transaction(function () use ($allocations, $originals, $reason, $request) {
+                $created = collect();
+                foreach ($allocations as $allocation) {
+                    $original = $originals->get((int) $allocation['invoice_id']);
+                    $amount = -1 * abs((float) $allocation['amount']);
+                    $creditNote = PmInvoice::query()->create([
+                        'pm_lease_id' => $original->pm_lease_id,
+                        'property_unit_id' => $original->property_unit_id,
+                        'pm_tenant_id' => $original->pm_tenant_id,
+                        'agent_user_id' => $original->agent_user_id,
+                        'created_by_user_id' => $request->user()?->id,
+                        'invoice_no' => PmInvoice::nextInvoiceNumber(),
+                        'issue_date' => now()->toDateString(),
+                        'due_date' => now()->toDateString(),
+                        'amount' => $amount,
+                        'subtotal_amount' => $amount,
+                        'total_amount' => $amount,
+                        'amount_paid' => 0,
+                        'status' => PmInvoice::STATUS_SENT,
+                        'sent_at' => now(),
+                        'sent_by_user_id' => $request->user()?->id,
+                        'invoice_type' => $original->invoice_type,
+                        'invoice_kind' => PmInvoice::KIND_CREDIT_NOTE,
+                        'original_invoice_id' => $original->id,
+                        'description' => 'Credit note for '.$original->invoice_no.($reason !== '' ? ' — '.$reason : ''),
+                    ]);
+                    PmInvoiceEvent::record((int) $original->id, PmInvoiceEvent::EVENT_CREDIT_NOTE_ISSUED, $request->user()?->id,
+                        'Credit note '.$creditNote->invoice_no.' issued for KES '.number_format(abs($amount), 2),
+                        ['credit_note_id' => (int) $creditNote->id, 'reason' => $reason ?: null]);
+                    PmInvoiceEvent::record((int) $creditNote->id, PmInvoiceEvent::EVENT_ISSUED, $request->user()?->id,
+                        'Credit note issued against '.$original->invoice_no);
+                    $created->push($creditNote);
+                }
+                return $created;
+            });
+
+            foreach ($creditNotes as $creditNote) {
+                app(PropertyReversalFinalizeService::class)->issueCreditMemo($creditNote, $request->user());
+            }
+            $first = $creditNotes->first();
+            return redirect()->route('property.revenue.invoices.show', $first)
+                ->with('success', $creditNotes->count().' credit note(s) issued across tenant invoices.');
+        }
+
         $data = $request->validate([
             'amount' => ['required', 'numeric', 'min:0.01'],
             'reason' => ['nullable', 'string', 'max:255'],
@@ -1205,6 +1314,33 @@ class PmInvoiceController extends Controller
                 $invoice->unit?->property?->agent_user_id
                     ? (int) $invoice->unit->property->agent_user_id
                     : null
+            ),
+        ]);
+    }
+
+    public function publicGroup(string $token): View
+    {
+        $group = PmInvoiceGroup::withoutGlobalScopes()
+            ->where('share_token', $token)
+            ->firstOrFail();
+        $group->load('tenant');
+        $group->setRelation('invoices', PmInvoice::withoutGlobalScopes()
+            ->where('pm_invoice_group_id', $group->id)
+            ->with(['unit.property'])
+            ->get());
+        foreach ($group->invoices as $invoice) {
+            $invoice->syncAmountPaidFromAllocations(false);
+        }
+
+        return view('property.public.invoice_group_show', [
+            'group' => $group,
+            'totals' => [
+                'billed' => round((float) $group->invoices->sum(fn (PmInvoice $invoice) => (float) $invoice->amount), 2),
+                'paid' => round((float) $group->invoices->sum(fn (PmInvoice $invoice) => (float) $invoice->amount_paid), 2),
+                'due' => round((float) $group->invoices->sum(fn (PmInvoice $invoice) => $invoice->balanceFloat()), 2),
+            ],
+            'branding' => app(InvoicePdfService::class)->branding(
+                $group->agent_user_id ? (int) $group->agent_user_id : null
             ),
         ]);
     }

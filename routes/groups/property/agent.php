@@ -91,6 +91,7 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
         ->middleware('property.permission:communications.manage')
         ->name('revenue.arrears.reminders');
     Route::post('/revenue/invoices/bulk', [RevenueController::class, 'invoicesBulk'])->name('revenue.invoices.bulk');
+    Route::get('/revenue/invoice-groups/{group}', [PmInvoiceController::class, 'showGroup'])->name('revenue.invoice_groups.show');
     Route::post('/revenue/payments/bulk', [RevenueController::class, 'paymentsBulk'])->name('revenue.payments.bulk');
     Route::post('/revenue/arrears/reminders/test-email', [RevenueController::class, 'sendArrearsTestEmail'])
         ->middleware('property.permission:communications.manage')
@@ -162,6 +163,7 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::post('/revenue/utilities-charges/water-readings/bulk', [PropertyUtilityChargeController::class, 'storeBulkWaterReadings'])->middleware('property.permission:revenue.utilities.manage')->name('revenue.utilities.water_readings.bulk');
     Route::post('/revenue/utilities-charges/water-readings/bulk-action', [PropertyUtilityChargeController::class, 'waterReadingsBulkAction'])->middleware('property.permission:revenue.utilities.manage')->name('revenue.utilities.water_readings.bulk_action');
     Route::post('/revenue/utilities-charges/invoices', [PropertyUtilityChargeController::class, 'generateUtilityInvoices'])->middleware('property.permission:revenue.utilities.manage')->name('revenue.utilities.invoices.generate');
+    Route::post('/revenue/utilities-charges/shared', [PropertyUtilityChargeController::class, 'storeSharedCharge'])->middleware('property.permission:revenue.utilities.manage')->name('revenue.utilities.shared.store');
     Route::post('/revenue/utilities-charges/materialize-attached', [PropertyUtilityChargeController::class, 'materializeAttachedCharges'])->middleware('property.permission:revenue.utilities.manage')->name('revenue.utilities.attached.materialize');
     Route::post('/revenue/utilities-charges/water-invoices', [PropertyUtilityChargeController::class, 'generateWaterInvoices'])->middleware('property.permission:revenue.utilities.manage')->name('revenue.utilities.water_invoices.generate');
     Route::post('/revenue/utilities-charges/water-supplements', [PropertyUtilityChargeController::class, 'generateWaterSupplements'])->middleware('property.permission:revenue.utilities.manage')->name('revenue.utilities.water_supplements.generate');
@@ -476,6 +478,7 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::get('/vendors/{vendor}/edit', [PmVendorWebController::class, 'edit'])->name('vendors.edit');
     Route::put('/vendors/{vendor}', [PmVendorWebController::class, 'update'])->middleware('property.permission:vendors.manage')->name('vendors.update');
     Route::post('/vendors/{vendor}/status', [PmVendorWebController::class, 'updateStatus'])->middleware('property.permission:vendors.manage')->name('vendors.status');
+    Route::get('/vendors/{vendor}/insurance-document', [PmVendorWebController::class, 'downloadInsuranceDocument'])->name('vendors.insurance_document');
     Route::get('/vendors/bidding/create', [PmVendorWebController::class, 'createBiddingRfqForm'])->name('vendors.bidding.create');
     Route::post('/vendors/bidding/rfq', [PmVendorWebController::class, 'storeBiddingRfq'])->middleware('property.permission:vendors.manage')->name('vendors.bidding.store');
     Route::get('/vendors/bidding', [PmVendorWebController::class, 'bidding'])->name('vendors.bidding');
@@ -555,6 +558,7 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::get('/accounting/payables/landlord-remittances', [\App\Http\Controllers\Property\Agent\LandlordRemittanceAgentController::class, 'index'])->name('accounting.payables.landlord_remittances');
     Route::post('/accounting/payables/landlord-remittances/{remittance}/acknowledge', [\App\Http\Controllers\Property\Agent\LandlordRemittanceAgentController::class, 'acknowledge'])->name('accounting.payables.landlord_remittances.acknowledge');
     Route::post('/accounting/payables/landlord-remittances/{remittance}/paid', [\App\Http\Controllers\Property\Agent\LandlordRemittanceAgentController::class, 'markPaid'])->name('accounting.payables.landlord_remittances.paid');
+    Route::get('/accounting/payables/landlord-remittances/{remittance}/proof', [\App\Http\Controllers\Property\Agent\LandlordRemittanceAgentController::class, 'downloadProof'])->name('accounting.payables.landlord_remittances.proof');
     Route::post('/accounting/payables/landlord-remittances/{remittance}/cancel', [\App\Http\Controllers\Property\Agent\LandlordRemittanceAgentController::class, 'cancel'])->name('accounting.payables.landlord_remittances.cancel');
     Route::get('/accounting/payables/accounts-payable', [PropertyAccountingController::class, 'accountsPayable'])->name('accounting.payables.accounts_payable');
     Route::get('/accounting/payables/expense-requisitions', [\App\Http\Controllers\Property\Agent\PropertyExpenseRequisitionController::class, 'index'])->name('accounting.payables.expense_requisitions');
@@ -566,6 +570,8 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::get('/accounting/entries/export', [PropertyAccountingController::class, 'exportEntriesCsv'])->name('accounting.entries.export');
     Route::get('/accounting/entries/{batch}', [PropertyAccountingController::class, 'showEntry'])->name('accounting.entries.show');
     Route::post('/accounting/entries', [PropertyAccountingController::class, 'storeEntry'])->middleware('property.permission:accounting.entries.manage')->name('accounting.entries.store');
+    Route::post('/accounting/expense-allocation-rules', [PropertyAccountingController::class, 'storeRecurringExpenseRule'])->middleware('property.permission:accounting.entries.manage')->name('accounting.expense_allocation_rules.store');
+    Route::post('/accounting/expense-allocation-rules/{rule}/pause', [PropertyAccountingController::class, 'pauseRecurringExpenseRule'])->middleware('property.permission:accounting.entries.manage')->name('accounting.expense_allocation_rules.pause');
     Route::post('/accounting/entries/{entry}/reverse', [PropertyAccountingController::class, 'reverseEntry'])->middleware('property.permission:accounting.entries.manage')->name('accounting.entries.reverse');
     Route::post('/accounting/entries/bulk', [PropertyAccountingController::class, 'bulkEntries'])->middleware('property.permission:accounting.entries.manage')->name('accounting.entries.bulk');
     Route::post('/accounting/settings/account-map', [PropertyAccountingController::class, 'saveAccountMap'])->name('accounting.settings.account_map.save');

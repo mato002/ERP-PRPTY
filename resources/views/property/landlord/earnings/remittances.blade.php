@@ -16,7 +16,7 @@
                         <th class="px-4 py-3">Amount</th>
                         <th class="px-4 py-3">Destination</th>
                         <th class="px-4 py-3">Status</th>
-                        <th class="px-4 py-3">Paid ref</th>
+                        <th class="px-4 py-3">Payment confirmation</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -36,7 +36,11 @@
                                 @endphp
                                 <span class="inline-flex rounded-full px-2 py-0.5 text-xs font-medium {{ $badge }}">{{ $r->statusLabel() }}</span>
                             </td>
-                            <td class="px-4 py-3 text-xs">{{ $r->paid_reference ?: '—' }}</td>
+                            <td class="px-4 py-3 text-xs">
+                                {{ $r->paid_at?->format('Y-m-d') ?: '—' }}{{ $r->paid_reference ? ' · '.$r->paid_reference : '' }}
+                                @if ($r->receipt_path)<a href="{{ route('property.landlord.earnings.remittances.proof', $r) }}" class="block text-emerald-700 underline">{{ $r->receipt_original_name ?: 'Download proof' }}</a>@endif
+                                @if ($r->agency_notes)<span class="mt-1 block text-slate-500">{{ $r->agency_notes }}</span>@endif
+                            </td>
                         </tr>
                     @empty
                         <tr><td colspan="5" class="px-4 py-8 text-center text-slate-500">No remittance instructions yet.</td></tr>

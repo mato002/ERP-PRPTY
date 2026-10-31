@@ -40,14 +40,20 @@
                             <td class="px-3 py-2">{{ strtoupper($r->destination) }} · {{ $r->destination_detail }}</td>
                             <td class="px-3 py-2">{{ $r->statusLabel() }}</td>
                             <td class="px-3 py-2">
+                                @if ($r->receipt_path)
+                                    <a href="{{ route('property.accounting.payables.landlord_remittances.proof', $r) }}" class="text-indigo-700 text-xs underline">Download payment proof</a>
+                                @endif
                                 @if ($r->status === 'pending')
-                                    <form method="post" action="{{ route('property.accounting.payables.landlord_remittances.acknowledge', $r) }}" class="inline">@csrf<button class="text-blue-600 text-xs">Acknowledge</button></form>
+                                    <form method="post" action="{{ route('property.accounting.payables.landlord_remittances.acknowledge', $r) }}" class="mb-1 space-y-1">@csrf<input name="notes" placeholder="Optional update for landlord" class="rounded border px-2 py-1 text-xs w-full" /><button class="text-blue-600 text-xs">Acknowledge</button></form>
                                 @endif
                                 @if (in_array($r->status, ['pending', 'acknowledged'], true))
-                                    <form method="post" action="{{ route('property.accounting.payables.landlord_remittances.paid', $r) }}" class="mt-1 space-y-1">
+                                    <form method="post" enctype="multipart/form-data" action="{{ route('property.accounting.payables.landlord_remittances.paid', $r) }}" class="mt-1 space-y-1">
                                         @csrf
-                                        <input name="paid_reference" placeholder="Payment ref" class="rounded border px-2 py-1 text-xs w-full" />
-                                        <label class="flex items-center gap-1 text-xs"><input type="checkbox" name="post_ledger" value="1" checked /> Post ledger debit</label>
+                                        <input name="paid_reference" placeholder="Payment ref (or attach proof)" class="rounded border px-2 py-1 text-xs w-full" />
+                                        <input type="file" name="payment_proof" accept=".pdf,.jpg,.jpeg,.png" class="max-w-48 text-xs" />
+                                        <p class="text-[11px] text-slate-500">Add a reference or attach proof (PDF/JPG/PNG, max 10 MB).</p>
+                                        <input name="notes" placeholder="Optional note for landlord" class="rounded border px-2 py-1 text-xs w-full" />
+                                        <p class="text-[11px] text-slate-500">Marking paid posts the matching landlord ledger debit.</p>
                                         <button class="text-emerald-700 text-xs font-medium">Mark paid</button>
                                     </form>
                                     <form method="post" action="{{ route('property.accounting.payables.landlord_remittances.cancel', $r) }}" class="mt-1">@csrf<button class="text-rose-600 text-xs">Cancel</button></form>

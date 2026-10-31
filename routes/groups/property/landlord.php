@@ -53,6 +53,7 @@ Route::middleware(['property.portal:landlord'])->prefix('property/landlord')->na
     Route::get('/earnings/settings', [LandlordPortalController::class, 'payoutSettings'])->name('earnings.settings');
     Route::post('/earnings/settings', [LandlordPortalController::class, 'savePayoutSettings'])->name('earnings.settings.store');
     Route::get('/earnings/remittances', [LandlordPortalWorkspaceController::class, 'remittances'])->name('earnings.remittances');
+    Route::get('/earnings/remittances/{remittance}/proof', [LandlordPortalWorkspaceController::class, 'downloadRemittanceProof'])->whereNumber('remittance')->name('earnings.remittances.proof');
     Route::get('/earnings/history', [LandlordPortalController::class, 'history'])->name('earnings.history');
     Route::get('/earnings/history/export', [LandlordPortalController::class, 'exportHistoryCsv'])->name('earnings.history.export');
     Route::get('/properties', [LandlordPortalController::class, 'properties'])->name('properties');
@@ -70,6 +71,7 @@ Route::middleware(['property.portal:landlord'])->prefix('property/landlord')->na
     Route::get('/reports/arrears', [LandlordPortalWorkspaceController::class, 'arrears'])->name('reports.arrears');
     Route::get('/reports/owner-statement', [LandlordPortalWorkspaceController::class, 'ownerStatement'])->name('reports.owner_statement');
     Route::get('/reports/owner-statement/pdf', [LandlordPortalWorkspaceController::class, 'exportOwnerStatementPdf'])->name('reports.owner_statement.pdf');
+    Route::get('/reports/owner-statement/money-trail.csv', [LandlordPortalWorkspaceController::class, 'exportOwnerMoneyTrail'])->name('reports.owner_statement.money_trail');
     Route::post('/reports/owner-statement/acknowledge', [LandlordPortalWorkspaceController::class, 'acknowledgeStatement'])->name('reports.owner_statement.acknowledge');
     Route::get('/vacancies', [LandlordPortalWorkspaceController::class, 'vacancies'])->name('vacancies');
     Route::get('/settings', [LandlordPortalWorkspaceController::class, 'settings'])->name('settings.index');
