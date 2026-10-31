@@ -303,6 +303,15 @@ class ProfileController extends Controller
     {
         $user = $request->user();
         $validated = $request->validated();
+        $emailChanged = mb_strtolower(trim((string) $validated['email'])) !== mb_strtolower(trim((string) $user->email));
+        if ($emailChanged) {
+            $request->validate([
+                'current_password' => ['required', 'current_password'],
+            ], [
+                'current_password.required' => 'Enter your current password to change your email address.',
+            ]);
+        }
+
         $user->fill(collect($validated)->except(['profile_photo', 'remove_profile_photo'])->all());
 
         if ($request->boolean('remove_profile_photo') && filled($user->profile_photo_path)) {
@@ -323,6 +332,10 @@ class ProfileController extends Controller
         }
 
         $user->save();
+
+        if ($emailChanged) {
+            $user->sendEmailVerificationNotification();
+        }
 
         return Redirect::route('profile.edit')->with('status', 'profile-updated');
     }
