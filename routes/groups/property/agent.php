@@ -238,6 +238,10 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
         ->whereNumber('tenant')
         ->middleware('property.permission:communications.manage')
         ->name('tenants.collection_contacts.store');
+    Route::post('/tenants/collection-contacts/{contact}/complete', [PmTenantDirectoryController::class, 'completeCollectionFollowUp'])
+        ->whereNumber('contact')
+        ->middleware('property.permission:communications.manage')
+        ->name('tenants.collection_contacts.complete');
     Route::get('/tenants/{tenant}/statement', [PmTenantDirectoryController::class, 'statement'])->whereNumber('tenant')->name('tenants.statement');
     Route::post('/tenants/{tenant}/repair-allocations', [PmTenantDirectoryController::class, 'repairAllocations'])
         ->whereNumber('tenant')

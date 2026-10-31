@@ -12,6 +12,7 @@ use App\Models\PmPenaltyRule;
 use App\Models\Property;
 use App\Models\PropertyUnit;
 use App\Models\PmTenant;
+use App\Models\PmTenantCollectionContact;
 use App\Models\PmTenantNotice;
 use App\Services\BulkSmsService;
 use App\Services\Property\FinanceBalanceSnapshotService;
@@ -655,13 +656,18 @@ class RevenueController extends Controller
                 COUNT(*) as invoice_count,
                 COALESCE(SUM(balance_due), 0) as total_balance,
                 MIN(due_date) as oldest_due,
-                MAX(GREATEST(DATEDIFF(?, due_date), 0)) as max_days_overdue,
-                MAX(updated_at) as last_contact',
+                MAX(GREATEST(DATEDIFF(?, due_date), 0)) as max_days_overdue',
                 [$todayStr]
             )
             ->groupBy('pm_tenant_id');
 
+        $contactAggSub = PmTenantCollectionContact::query()
+            ->selectRaw('pm_tenant_id, MAX(contacted_at) as last_contact')
+            ->groupBy('pm_tenant_id')
+            ->toBase();
+
         $tenantRowsQuery = DB::query()->fromSub($tenantAggSub, 'agg')
+            ->leftJoinSub($contactAggSub, 'contacts', 'contacts.pm_tenant_id', '=', 'agg.pm_tenant_id')
             ->join('pm_tenants as tenant', 'tenant.id', '=', 'agg.pm_tenant_id');
 
         $aggregated = (clone $tenantRowsQuery)
@@ -669,7 +675,7 @@ class RevenueController extends Controller
                 'tenant' => 'tenant.name',
                 'days_late' => 'agg.max_days_overdue',
                 'balance' => 'agg.total_balance',
-                'last_contact' => 'agg.last_contact',
+                'last_contact' => 'contacts.last_contact',
                 'invoice_count' => 'agg.invoice_count',
                 default => 'agg.oldest_due',
             }, $sortDir)
@@ -679,7 +685,7 @@ class RevenueController extends Controller
                 'agg.total_balance',
                 'agg.oldest_due',
                 'agg.max_days_overdue',
-                'agg.last_contact',
+                'contacts.last_contact',
                 'tenant.name as tenant_name',
                 'tenant.phone as tenant_phone',
                 'tenant.email as tenant_email',
@@ -720,6 +726,17 @@ class RevenueController extends Controller
             ->pluck('pm_tenant_id')
             ->map(fn ($id) => (int) $id)
             ->all();
+        $followUps = $summaryTenantIds === []
+            ? collect()
+            : PmTenantCollectionContact::query()
+                ->with(['tenant:id,name,phone', 'createdBy:id,name'])
+                ->whereIn('pm_tenant_id', $summaryTenantIds)
+                ->whereNotNull('follow_up_at')
+                ->whereNull('follow_up_completed_at')
+                ->whereDate('follow_up_at', '<=', $todayStr)
+                ->orderBy('follow_up_at')
+                ->limit(30)
+                ->get();
         $statementBalances = $this->statementClosingBalances(array_merge(
             $summaryTenantIds,
             $aggregated->pluck('tenant_id')->map(fn ($id) => (int) $id)->all(),
@@ -974,6 +991,7 @@ class RevenueController extends Controller
             'paginator' => $paginator,
             'perPage' => $perPage,
             'reminderTargets' => $reminderTargets,
+            'followUps' => $followUps,
             'filters' => [
                 ...$filters,
                 'sort' => $sortBy,

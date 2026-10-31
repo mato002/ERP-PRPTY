@@ -18,6 +18,8 @@ class PmTenantCollectionContact extends Model
         'outcome',
         'contacted_at',
         'promised_payment_date',
+        'follow_up_at',
+        'follow_up_completed_at',
         'notes',
     ];
 
@@ -26,6 +28,8 @@ class PmTenantCollectionContact extends Model
         return [
             'contacted_at' => 'datetime',
             'promised_payment_date' => 'date',
+            'follow_up_at' => 'date',
+            'follow_up_completed_at' => 'datetime',
         ];
     }
 

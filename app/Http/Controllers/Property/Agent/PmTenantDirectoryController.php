@@ -11,6 +11,7 @@ use App\Models\PmLease;
 use App\Models\PmMessageLog;
 use App\Models\PmPayment;
 use App\Models\PmTenant;
+use App\Models\PmTenantCollectionContact;
 use App\Models\PmTenantDeposit;
 use App\Models\PmTenantDepositRefund;
 use App\Models\PmTenantNotice;
@@ -1505,6 +1506,7 @@ class PmTenantDirectoryController extends Controller
             'outcome' => ['required', Rule::in(['reached', 'no_answer', 'promise_to_pay', 'callback_requested', 'dispute', 'refused', 'other'])],
             'contacted_at' => ['required', 'date'],
             'promised_payment_date' => ['nullable', 'date'],
+            'follow_up_at' => ['nullable', 'date'],
             'notes' => ['required', 'string', 'max:3000'],
         ]);
 
@@ -1514,14 +1516,37 @@ class PmTenantDirectoryController extends Controller
             ]);
         }
 
+        if ($data['outcome'] === 'callback_requested' && empty($data['follow_up_at'])) {
+            throw ValidationException::withMessages([
+                'follow_up_at' => 'Enter the date to follow up on the callback request.',
+            ]);
+        }
+
+        if ($data['outcome'] === 'promise_to_pay' && empty($data['follow_up_at'])) {
+            $data['follow_up_at'] = $data['promised_payment_date'];
+        }
+
         $tenant->collectionContacts()->create([
             ...$data,
             'created_by_user_id' => $request->user()?->id,
         ]);
 
+        if ($request->input('return_to') === 'arrears') {
+            return redirect()->route('property.revenue.arrears', ['tenant_id' => $tenant->id])
+                ->with('success', 'Collection contact logged and follow-up scheduled.');
+        }
+
         return redirect()
             ->route('property.tenants.show', ['tenant' => $tenant->id, 'tab' => 'overview'])
             ->with('success', 'Collection contact logged.');
+    }
+
+    public function completeCollectionFollowUp(PmTenantCollectionContact $contact): RedirectResponse
+    {
+        abort_if($contact->follow_up_at === null || $contact->follow_up_completed_at !== null, 404);
+        $contact->forceFill(['follow_up_completed_at' => now()])->save();
+
+        return back()->with('success', 'Collection follow-up marked complete.');
     }
 
     public function statement(Request $request, PmTenant $tenant): View|\Symfony\Component\HttpFoundation\StreamedResponse|\Illuminate\Http\Response

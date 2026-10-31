@@ -193,13 +193,15 @@
                         href="{{ route('public.home') }}"
                         target="_blank"
                         rel="noopener"
-                        class="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-white/90 hover:text-white hover:bg-white/10 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-white/50 text-xs font-semibold"
+                        class="inline-flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-white/90 hover:text-white hover:bg-white/10 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-white/50 text-xs font-semibold"
                         title="Open public website"
                     >
                         <i class="fa-solid fa-globe" aria-hidden="true"></i>
-                        Website
+                        <span class="hidden sm:inline">Website</span>
                     </a>
                 @endif
+
+                @include('layouts.partials.property-theme-toggle')
 
                 <div class="hidden sm:block relative z-[60]" x-data="{ bellOpen: false }" @click.outside="bellOpen = false">
                     <button

@@ -34,6 +34,11 @@
                 @if ($contact->promised_payment_date)
                     <p class="mt-1 text-xs font-semibold text-amber-700">Promised payment: {{ $contact->promised_payment_date->format('d M Y') }}</p>
                 @endif
+                @if ($contact->follow_up_at)
+                    <p class="mt-1 text-xs font-semibold {{ $contact->follow_up_completed_at ? 'text-emerald-700' : 'text-indigo-700' }}">
+                        Follow-up {{ $contact->follow_up_completed_at ? 'completed' : 'due' }}: {{ $contact->follow_up_completed_at ? $contact->follow_up_completed_at->format('d M Y') : $contact->follow_up_at->format('d M Y') }}
+                    </p>
+                @endif
                 <p class="mt-1 whitespace-pre-wrap text-sm text-slate-600">{{ $contact->notes }}</p>
             </article>
         @empty

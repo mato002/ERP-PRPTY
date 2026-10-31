@@ -100,6 +100,12 @@
                         <input type="date" name="promised_payment_date" :required="outcome === 'promise_to_pay'" value="{{ old('promised_payment_date') }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
                         @error('promised_payment_date')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
                     </div>
+                    <div x-show="outcome === 'callback_requested'" x-cloak>
+                        <label class="block text-xs font-semibold uppercase text-slate-500">Callback follow-up date</label>
+                        <input type="date" name="follow_up_at" :required="outcome === 'callback_requested'" value="{{ old('follow_up_at') }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                        @error('follow_up_at')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
+                    </div>
+                    <p x-show="outcome === 'promise_to_pay'" x-cloak class="text-xs text-amber-700 sm:col-span-2">A follow-up will be scheduled for the promised payment date.</p>
                 </div>
                 <div>
                     <label class="block text-xs font-semibold uppercase text-slate-500">Notes</label>
