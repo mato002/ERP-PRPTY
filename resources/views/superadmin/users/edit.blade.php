@@ -95,6 +95,7 @@
                                                 value="{{ $role->id }}"
                                                 class="mt-1 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
                                                 @checked(in_array($role->id, old('pm_role_ids', $propertyPmRoleCheckboxDefaults ?? $selectedRoleIds)))
+                                                data-permission-ids="{{ $role->permissions->pluck('id')->implode(',') }}"
                                             />
                                             <span>
                                                 <span class="font-bold text-slate-900">{{ $role->name }}</span>
@@ -109,7 +110,8 @@
                         </div>
 
                         <div>
-                            <h3 class="text-sm font-black text-slate-800 mb-3">Direct permissions</h3>
+                            <h3 class="text-sm font-black text-slate-800 mb-1">Permissions</h3>
+                            <p class="text-xs text-slate-500 mb-3">Permissions granted by selected roles are checked automatically. You can also assign extra permissions directly.</p>
                             @if ($pmPermissions->isEmpty())
                                 <p class="text-sm text-slate-500">No permissions found.</p>
                             @else
@@ -121,6 +123,8 @@
                                                 name="pm_permission_ids[]"
                                                 value="{{ $perm->id }}"
                                                 class="mt-1 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                                                data-permission-id="{{ $perm->id }}"
+                                                data-direct="{{ in_array($perm->id, old('pm_permission_ids', $selectedPermissionIds)) ? '1' : '0' }}"
                                                 @checked(in_array($perm->id, old('pm_permission_ids', $selectedPermissionIds)))
                                             />
                                             <span>
@@ -145,5 +149,26 @@
             </div>
         </div>
     </form>
+    <script>
+        (() => {
+            const roleInputs = [...document.querySelectorAll('input[name="pm_role_ids[]"]')];
+            const permissionInputs = [...document.querySelectorAll('input[name="pm_permission_ids[]"]')];
+            const syncRolePermissions = () => {
+                const inherited = new Set();
+                roleInputs.filter(input => input.checked).forEach(input => {
+                    (input.dataset.permissionIds || '').split(',').filter(Boolean).forEach(id => inherited.add(id));
+                });
+                permissionInputs.forEach(input => {
+                    const roleGranted = inherited.has(input.dataset.permissionId);
+                    const direct = input.dataset.direct === '1';
+                    input.checked = direct || roleGranted;
+                    input.disabled = roleGranted && !direct;
+                    input.title = roleGranted && !direct ? 'Granted by a selected role' : '';
+                });
+            };
+            roleInputs.forEach(input => input.addEventListener('change', syncRolePermissions));
+            syncRolePermissions();
+        })();
+    </script>
 @endsection
 

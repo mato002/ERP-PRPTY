@@ -196,7 +196,7 @@ class SuperAdminUserController extends Controller
         ];
 
         $pmRoles = Schema::hasTable('pm_roles')
-            ? PmRole::query()->orderBy('name')->get()
+            ? PmRole::query()->with('permissions:id')->orderBy('name')->get()
             : collect();
 
         $pmPermissions = Schema::hasTable('pm_permissions')
