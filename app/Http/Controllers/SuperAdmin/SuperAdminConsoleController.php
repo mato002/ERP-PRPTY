@@ -536,12 +536,22 @@ class SuperAdminConsoleController extends Controller
         $agents = Schema::hasTable('users')
             ? User::where('property_portal_role', 'agent')->orderBy('name')->get(['id', 'name', 'email'])
             : collect();
+        $applicantUnitCounts = collect();
+        if (Schema::hasTable('agent_subscription_checkouts')) {
+            $latestCheckoutIds = DB::table('agent_subscription_checkouts')
+                ->selectRaw('MAX(id) as id')
+                ->groupBy('user_id');
+            $applicantUnitCounts = DB::table('agent_subscription_checkouts')
+                ->whereIn('id', $latestCheckoutIds)
+                ->pluck('units_count', 'user_id');
+        }
 
         return view('superadmin.console.agent_subscriptions', [
             'items' => $items,
             'packages' => $packages,
             'cashPackages' => $cashPackages,
             'agents' => $agents,
+            'applicantUnitCounts' => $applicantUnitCounts,
             'q' => $q,
             'status' => $status,
             'package' => $package,

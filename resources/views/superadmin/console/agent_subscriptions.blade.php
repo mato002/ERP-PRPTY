@@ -16,9 +16,9 @@
                             <form action="{{ route('superadmin.console.subscriptions.manual_payment.store') }}" method="POST" class="space-y-4" id="cash-subscription-form">
                                 @csrf
                                 <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-                                    <div><label class="mb-1 block text-sm font-medium text-slate-700">Agent</label><select name="user_id" required class="w-full rounded-lg border border-slate-300 px-3 py-2"><option value="">Select agent</option>@foreach($agents as $agent)<option value="{{ $agent->id }}" @selected(old('user_id') == $agent->id)>{{ $agent->name }} ({{ $agent->email }})</option>@endforeach</select></div>
+                                    <div><label class="mb-1 block text-sm font-medium text-slate-700">Agent</label><select name="user_id" id="cash-agent" required class="w-full rounded-lg border border-slate-300 px-3 py-2"><option value="">Select agent</option>@foreach($agents as $agent)<option value="{{ $agent->id }}" data-units="{{ $applicantUnitCounts[$agent->id] ?? '' }}" @selected(old('user_id') == $agent->id)>{{ $agent->name }} ({{ $agent->email }})</option>@endforeach</select><small id="cash-applicant-units" class="mt-1 block text-slate-500">Select an applicant to load their submitted managed unit count.</small></div>
                                     <div><label class="mb-1 block text-sm font-medium text-slate-700">Package</label><select name="subscription_package_id" id="cash-package" required class="w-full rounded-lg border border-slate-300 px-3 py-2"><option value="">Select package</option>@foreach($cashPackages as $cashPackage)<option value="{{ $cashPackage->id }}" data-name="{{ $cashPackage->name }}" data-included="{{ $cashPackage->included_units ?? $cashPackage->max_units ?? 1 }}" data-monthly="{{ $cashPackage->monthly_price_ksh }}" data-annual="{{ $cashPackage->annual_price_ksh ?? '' }}" data-extra="{{ $cashPackage->extra_unit_price_ksh ?? 0 }}" @selected(old('subscription_package_id') == $cashPackage->id)>{{ $cashPackage->name }} (includes {{ $cashPackage->included_units ?? $cashPackage->max_units ?? 1 }})</option>@endforeach</select></div>
-                                    <div><label class="mb-1 block text-sm font-medium text-slate-700">Managed units, vacant and occupied</label><input type="number" name="units_count" id="cash-units" min="1" value="{{ old('units_count', 1) }}" required class="w-full rounded-lg border border-slate-300 px-3 py-2"></div>
+                                    <div><label class="mb-1 block text-sm font-medium text-slate-700">Managed units, vacant and occupied</label><input type="number" name="units_count" id="cash-units" min="1" value="{{ old('units_count', old('user_id') ? ($applicantUnitCounts[old('user_id')] ?? 1) : 1) }}" required class="w-full rounded-lg border border-slate-300 px-3 py-2"><small class="mt-1 block text-slate-500">Prefilled from the applicant’s latest subscription request; you can adjust it if needed.</small></div>
                                     <div><label class="mb-1 block text-sm font-medium text-slate-700">Billing term</label><select name="billing_term" id="cash-term" required class="w-full rounded-lg border border-slate-300 px-3 py-2"><option value="monthly" @selected(old('billing_term') !== 'annual')>Monthly</option><option value="annual" @selected(old('billing_term') === 'annual')>Annual · two months free</option></select></div>
                                     <div><label class="mb-1 block text-sm font-medium text-slate-700">Payment method</label><select name="payment_method" id="cash-payment-method" required class="w-full rounded-lg border border-slate-300 px-3 py-2"><option value="cash" @selected(old('payment_method', 'cash') === 'cash')>Cash</option><option value="mpesa" @selected(old('payment_method') === 'mpesa')>M-Pesa</option><option value="bank_transfer" @selected(old('payment_method') === 'bank_transfer')>Bank transfer</option></select></div>
                                     <div><label class="mb-1 block text-sm font-medium text-slate-700">Amount received (KSh)</label><input type="number" name="amount_ksh" id="cash-amount" min="0.01" step="0.01" value="{{ old('amount_ksh') }}" required class="w-full rounded-lg border border-slate-300 px-3 py-2"><small id="cash-quote" class="mt-1 block text-slate-500">Select a package to calculate the expected amount.</small></div>
@@ -444,6 +444,29 @@
         };
         method.addEventListener('change', updateFields);
         updateFields();
+    })();
+    (() => {
+        const agent = document.getElementById('cash-agent');
+        const units = document.getElementById('cash-units');
+        const hint = document.getElementById('cash-applicant-units');
+        if (!agent || !units || !hint) return;
+        agent.addEventListener('change', () => {
+            const option = agent.selectedOptions[0];
+            const submittedUnits = Number.parseInt(option?.dataset.units || '', 10);
+            if (Number.isInteger(submittedUnits) && submittedUnits > 0) {
+                units.value = String(submittedUnits);
+                hint.textContent = `Loaded ${submittedUnits} managed unit${submittedUnits === 1 ? '' : 's'} from the applicant’s latest subscription request.`;
+            } else {
+                units.value = '';
+                hint.textContent = 'This applicant has no saved subscription unit count; enter the managed units.';
+            }
+            units.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+        const selected = agent.selectedOptions[0];
+        const initialCount = Number.parseInt(selected?.dataset.units || '', 10);
+        if (Number.isInteger(initialCount) && initialCount > 0) {
+            hint.textContent = `Applicant submitted ${initialCount} managed unit${initialCount === 1 ? '' : 's'} in their latest subscription request.`;
+        }
     })();
     </script>
 @endsection
