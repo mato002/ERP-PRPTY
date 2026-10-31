@@ -56,6 +56,13 @@
             @endphp
 
             <div class="flex flex-wrap gap-2">
+                @if ($application->tenant)
+                    <a href="{{ route('property.tenants.show', $application->tenant) }}" class="rounded-xl border border-emerald-300 px-3 py-2 text-xs font-medium text-emerald-700 hover:bg-emerald-50">Open linked tenant</a>
+                @elseif ($canConvert)
+                    <a href="{{ route('property.tenants.directory', ['application_id' => $application->id]) }}" data-turbo-frame="property-main" class="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700">Create tenant and prepare lease</a>
+                @elseif ($application->status === 'approved' && ! $application->tenant)
+                    <p class="w-full rounded-xl bg-amber-50 p-3 text-xs text-amber-800">This application’s unit is not currently available. Resolve the unit occupancy before creating a lease.</p>
+                @endif
                 @if ($mailtoHref !== '')
                     <a href="{{ $mailtoHref }}" class="rounded-xl border border-slate-300 dark:border-slate-600 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/50">Email applicant</a>
                 @endif
@@ -72,7 +79,7 @@
                     @csrf
                     @method('PATCH')
                     <select name="status" class="w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
-                        @foreach (['received', 'review', 'approved', 'declined', 'withdrawn'] as $st)
+                        @foreach (['received', 'review', 'approved', 'declined', 'withdrawn', 'converted'] as $st)
                             <option value="{{ $st }}" @selected($application->status === $st)>{{ ucfirst($st) }}</option>
                         @endforeach
                     </select>

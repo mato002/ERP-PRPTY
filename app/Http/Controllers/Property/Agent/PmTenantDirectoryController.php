@@ -8,6 +8,7 @@ use App\Models\UserModuleAccess;
 use App\Mail\TenantPortalCredentialsMail;
 use App\Models\PmInvoice;
 use App\Models\PmLease;
+use App\Models\PmListingApplication;
 use App\Models\PmMessageLog;
 use App\Models\PmPayment;
 use App\Models\PmTenant;
@@ -42,6 +43,7 @@ use App\Services\Property\InvoiceStateIntegrityService;
 use App\Services\Property\PropertyMoney;
 use App\Services\Property\PropertyPaymentAllocationRepairService;
 use App\Services\Property\TenantCreditService;
+use App\Services\Property\TenantCollectionPromiseService;
 use App\Services\Property\TenantStatementLedgerService;
 use App\Support\Property\PropertyEntityHub;
 use App\Support\Property\LeaseStandingCharges;
@@ -64,11 +66,26 @@ class PmTenantDirectoryController extends Controller
             $request->query->set('status', TenantProfileStatus::ACTIVE);
         }
 
-        return property_view('property.agent.tenants.directory', $this->tenantListPayload(
+        $payload = $this->tenantListPayload(
             pageTitle: 'Tenant list',
             pageSubtitle: 'Operational directory — add tenants here, then leases and billing.',
             showTenantForm: true,
-        ));
+        );
+        $application = PmListingApplication::query()
+            ->with('unit')
+            ->whereKey((int) $request->query('application_id', 0))
+            ->where('status', 'approved')
+            ->whereNull('pm_tenant_id')
+            ->whereHas('unit', function (Builder $unitQuery): void {
+                $unitQuery->where('status', \App\Models\PropertyUnit::STATUS_VACANT)
+                    ->whereDoesntHave('leases', fn (Builder $leaseQuery) => $leaseQuery->where('pm_leases.status', PmLease::STATUS_ACTIVE));
+            })
+            ->first();
+
+        return property_view('property.agent.tenants.directory', [
+            ...$payload,
+            'conversionApplication' => $application,
+        ]);
     }
 
     public function profiles(): View
@@ -1026,9 +1043,25 @@ class PmTenantDirectoryController extends Controller
     {
         $cfg = $this->tenantFieldConfig();
         $createPortal = $request->boolean('create_portal_login');
+        $application = null;
+        if ((int) $request->input('application_id', 0) > 0) {
+            $application = PmListingApplication::query()
+                ->whereKey((int) $request->input('application_id'))
+                ->where('status', 'approved')
+                ->whereNull('pm_tenant_id')
+                ->whereHas('unit', function (Builder $unitQuery): void {
+                    $unitQuery->where('status', \App\Models\PropertyUnit::STATUS_VACANT)
+                        ->whereDoesntHave('leases', fn (Builder $leaseQuery) => $leaseQuery->where('pm_leases.status', PmLease::STATUS_ACTIVE));
+                })
+                ->first();
+            if (! $application) {
+                return back()->withInput()->withErrors(['application_id' => 'This application is no longer approved or has already been converted.']);
+            }
+        }
 
         $data = $request->validate([
             'name' => [Rule::requiredIf($this->isFieldRequired($cfg, 'name')), 'nullable', 'string', 'max:255'],
+            'application_id' => ['nullable', 'integer'],
             'phone' => [
                 Rule::requiredIf($this->isFieldRequired($cfg, 'phone')),
                 'nullable',
@@ -1127,6 +1160,19 @@ class PmTenantDirectoryController extends Controller
             ...$this->extractTenantRecordAttributes($request, $data),
         ]);
         $this->persistTenantPhoto($request, $tenant);
+
+        if ($application) {
+            $application->update([
+                'pm_tenant_id' => $tenant->id,
+                'status' => 'converted',
+            ]);
+
+            return redirect()->route('property.tenants.leases', [
+                'pm_tenant_id' => $tenant->id,
+                'unit_id' => $application->property_unit_id,
+                'open_create' => 1,
+            ])->with('success', 'Approved applicant saved as a tenant. Complete the prefilled lease details.');
+        }
 
         $nextSteps = [
             'title' => 'Tenant saved',
@@ -1436,6 +1482,10 @@ class PmTenantDirectoryController extends Controller
             ->orderByDesc('contacted_at')
             ->limit(20)
             ->get();
+        $promiseService = app(TenantCollectionPromiseService::class);
+        $recentCollectionContacts->each(function (PmTenantCollectionContact $contact) use ($promiseService): void {
+            $promiseService->reconcile($contact);
+        });
 
         $utilityReadings = $this->tenantUtilityReadings($tenant, $unitIds);
 
@@ -1506,6 +1556,7 @@ class PmTenantDirectoryController extends Controller
             'outcome' => ['required', Rule::in(['reached', 'no_answer', 'promise_to_pay', 'callback_requested', 'dispute', 'refused', 'other'])],
             'contacted_at' => ['required', 'date'],
             'promised_payment_date' => ['nullable', 'date'],
+            'promised_amount' => ['nullable', 'numeric', 'min:0.01', 'max:999999999999.99'],
             'follow_up_at' => ['nullable', 'date'],
             'notes' => ['required', 'string', 'max:3000'],
         ]);
@@ -1513,6 +1564,12 @@ class PmTenantDirectoryController extends Controller
         if ($data['outcome'] === 'promise_to_pay' && empty($data['promised_payment_date'])) {
             throw ValidationException::withMessages([
                 'promised_payment_date' => 'Enter the promised payment date for a promise to pay.',
+            ]);
+        }
+
+        if ($data['outcome'] === 'promise_to_pay' && empty($data['promised_amount'])) {
+            throw ValidationException::withMessages([
+                'promised_amount' => 'Enter the amount the tenant promised to pay.',
             ]);
         }
 
@@ -1526,10 +1583,13 @@ class PmTenantDirectoryController extends Controller
             $data['follow_up_at'] = $data['promised_payment_date'];
         }
 
-        $tenant->collectionContacts()->create([
+        $contact = $tenant->collectionContacts()->create([
             ...$data,
             'created_by_user_id' => $request->user()?->id,
+            'promise_status' => $data['outcome'] === 'promise_to_pay' ? 'pending' : null,
+            'promise_paid_amount' => $data['outcome'] === 'promise_to_pay' ? 0 : null,
         ]);
+        app(TenantCollectionPromiseService::class)->reconcile($contact);
 
         if ($request->input('return_to') === 'arrears') {
             return redirect()->route('property.revenue.arrears', ['tenant_id' => $tenant->id])

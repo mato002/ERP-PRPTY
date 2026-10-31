@@ -184,14 +184,22 @@ class PropertyListingsPipelineController extends Controller
     {
         $filters = request()->only(['q', 'status', 'unit_id', 'from', 'to', 'sort', 'dir', 'per_page']);
         $appsQuery = $this->applicationsQuery($filters);
-        $statsSource = (clone $appsQuery)->get();
+        $statsSource = (clone $appsQuery)
+            ->reorder()
+            ->selectRaw(
+                'COUNT(*) as total_count, '
+                .'SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as review_count, '
+                .'SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as approved_count',
+                ['review', 'approved']
+            )
+            ->first();
         $perPage = $this->listPerPage($filters);
         $apps = $appsQuery->paginate($perPage)->withQueryString();
 
         $stats = [
-            ['label' => 'Applications', 'value' => (string) $statsSource->count(), 'hint' => 'Filtered'],
-            ['label' => 'In review', 'value' => (string) $statsSource->where('status', 'review')->count(), 'hint' => ''],
-            ['label' => 'Approved', 'value' => (string) $statsSource->where('status', 'approved')->count(), 'hint' => ''],
+            ['label' => 'Applications', 'value' => (string) ($statsSource->total_count ?? 0), 'hint' => 'Filtered'],
+            ['label' => 'In review', 'value' => (string) ($statsSource->review_count ?? 0), 'hint' => ''],
+            ['label' => 'Approved', 'value' => (string) ($statsSource->approved_count ?? 0), 'hint' => ''],
         ];
 
         $rows = $apps->getCollection()->map(function (PmListingApplication $a) {
@@ -339,10 +347,16 @@ class PropertyListingsPipelineController extends Controller
 
     public function showApplication(PmListingApplication $application): View
     {
-        $application->loadMissing('unit.property');
+        $application->loadMissing(['unit.property', 'tenant']);
+        $canConvert = $application->status === 'approved'
+            && ! $application->tenant
+            && $application->unit
+            && $application->unit->status === PropertyUnit::STATUS_VACANT
+            && ! $application->unit->leases()->where('pm_leases.status', \App\Models\PmLease::STATUS_ACTIVE)->exists();
 
         return property_view('property.agent.listings.application_show', [
             'application' => $application,
+            'canConvert' => $canConvert,
             'emailTemplates' => PmMessageTemplate::query()
                 ->where('channel', 'email')
                 ->orderBy('name')
@@ -459,6 +473,10 @@ class PropertyListingsPipelineController extends Controller
         $data = $request->validate([
             'status' => ['required', 'string', 'max:32'],
         ]);
+
+        if ($application->pm_tenant_id && $data['status'] !== 'converted') {
+            return back()->with('error', 'This application is linked to a tenant. Its converted status cannot be changed.');
+        }
 
         $application->update($data);
 

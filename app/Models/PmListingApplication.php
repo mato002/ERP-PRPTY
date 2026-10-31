@@ -14,6 +14,7 @@ class PmListingApplication extends Model
 
     protected $fillable = [
         'property_unit_id',
+        'pm_tenant_id',
         'applicant_name',
         'applicant_phone',
         'applicant_email',
@@ -44,5 +45,10 @@ class PmListingApplication extends Model
     public function unit(): BelongsTo
     {
         return $this->belongsTo(PropertyUnit::class, 'property_unit_id');
+    }
+
+    public function tenant(): BelongsTo
+    {
+        return $this->belongsTo(PmTenant::class, 'pm_tenant_id');
     }
 }

@@ -12,7 +12,7 @@
 >
     <x-slot name="pageModalsAttributes"
         x-data="{!! \Illuminate\Support\Js::from([
-            'showTenantForm' => $errors->any(),
+            'showTenantForm' => $errors->any() || ($conversionApplication ?? null) !== null,
             'showImportForm' => (bool) ($openImportModal ?? false) || ! empty($lastImportStats ?? null) || (is_array($lastImportErrors ?? null) && count($lastImportErrors) > 0),
         ]) !!}"
     ></x-slot>
@@ -70,22 +70,28 @@
             class="space-y-3"
         >
             @csrf
+            @if ($conversionApplication ?? null)
+                <input type="hidden" name="application_id" value="{{ $conversionApplication->id }}" />
+                <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
+                    Approved applicant conversion. Details are prefilled; saving creates a tenant and opens lease setup for {{ $conversionApplication->unit?->label ?? 'the selected unit' }}.
+                </div>
+            @endif
             <h3 class="property-attention-title dark:text-white">Add Tenant</h3>
-            <p class="property-attention-hint dark:text-slate-300">Create the tenant profile first, then move to lease allocation in the next step.</p>
+            <p class="property-attention-hint dark:text-slate-300">{{ ($conversionApplication ?? null) ? 'Confirm the applicant details. The next screen will open a lease with the approved unit selected.' : 'Create the tenant profile first, then move to lease allocation in the next step.' }}</p>
             <div>
                 <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Surname / display name</label>
-                <input type="text" name="name" value="{{ old('name') }}" @required($tenantRequired('name', true)) class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
+                <input type="text" name="name" value="{{ old('name', $conversionApplication?->applicant_name ?? '') }}" @required($tenantRequired('name', true)) class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
                 @error('name')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
             </div>
             <div class="grid gap-3 sm:grid-cols-2">
                 <div>
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Phone</label>
-                    <input type="text" name="phone" value="{{ old('phone') }}" @required($tenantRequired('phone', true)) class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
+                    <input type="text" name="phone" value="{{ old('phone', $conversionApplication?->applicant_phone ?? '') }}" @required($tenantRequired('phone', true)) class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
                     @error('phone')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Email</label>
-                    <input type="email" name="email" value="{{ old('email') }}" @required($tenantRequired('email', false)) class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
+                    <input type="email" name="email" value="{{ old('email', $conversionApplication?->applicant_email ?? '') }}" @required($tenantRequired('email', false)) class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
                     @error('email')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                 </div>
             </div>

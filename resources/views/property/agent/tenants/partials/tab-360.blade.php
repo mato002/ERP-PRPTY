@@ -34,7 +34,29 @@
                 @if ($contact->promised_payment_date)
                     <p class="mt-1 text-xs font-semibold text-amber-700">Promised payment: {{ $contact->promised_payment_date->format('d M Y') }}</p>
                 @endif
-                @if ($contact->follow_up_at)
+                @if ($contact->outcome === 'promise_to_pay')
+                    @php
+                        $promiseStatusLabel = match ($contact->promise_status) {
+                            'kept' => 'Promise kept',
+                            'broken' => 'Promise missed',
+                            'pending' => 'Awaiting payment',
+                            default => 'Review promise amount',
+                        };
+                        $promiseStatusTone = match ($contact->promise_status) {
+                            'kept' => 'text-emerald-700',
+                            'broken' => 'text-rose-700',
+                            'pending' => 'text-amber-700',
+                            default => 'text-slate-600',
+                        };
+                    @endphp
+                    <p class="mt-1 text-xs font-semibold {{ $promiseStatusTone }}">
+                        {{ $promiseStatusLabel }}
+                        @if ($contact->promised_amount !== null)
+                            · {{ \App\Services\Property\PropertyMoney::kes((float) $contact->promise_paid_amount) }} / {{ \App\Services\Property\PropertyMoney::kes((float) $contact->promised_amount) }} received by due date
+                        @endif
+                    </p>
+                @endif
+                @if ($contact->follow_up_at && $contact->promise_status !== 'kept')
                     <p class="mt-1 text-xs font-semibold {{ $contact->follow_up_completed_at ? 'text-emerald-700' : 'text-indigo-700' }}">
                         Follow-up {{ $contact->follow_up_completed_at ? 'completed' : 'due' }}: {{ $contact->follow_up_completed_at ? $contact->follow_up_completed_at->format('d M Y') : $contact->follow_up_at->format('d M Y') }}
                     </p>

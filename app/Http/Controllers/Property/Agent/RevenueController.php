@@ -26,6 +26,7 @@ use App\Services\Property\RentReminderEligibilityService;
 use App\Services\Property\RentInvoiceGenerator;
 use App\Services\Property\RentRollQuery;
 use App\Services\Property\TenantCommunicationStageService;
+use App\Services\Property\TenantCollectionPromiseService;
 use App\Services\Property\TenantStatementLedgerService;
 use App\Models\PropertyPortalSetting;
 use App\Support\Property\PropertyFilterCascadeCatalog;
@@ -737,6 +738,13 @@ class RevenueController extends Controller
                 ->orderBy('follow_up_at')
                 ->limit(30)
                 ->get();
+        $promiseService = app(TenantCollectionPromiseService::class);
+        $followUps->each(function (PmTenantCollectionContact $contact) use ($promiseService): void {
+            $promiseService->reconcile($contact);
+        });
+        $followUps = $followUps
+            ->reject(fn (PmTenantCollectionContact $contact): bool => $contact->outcome === 'promise_to_pay' && $contact->promise_status === 'kept')
+            ->values();
         $statementBalances = $this->statementClosingBalances(array_merge(
             $summaryTenantIds,
             $aggregated->pluck('tenant_id')->map(fn ($id) => (int) $id)->all(),
@@ -1134,6 +1142,9 @@ class RevenueController extends Controller
             ? $maxDaysOverdue
             : ($oldestDue ? (int) $today->diffInDays($oldestDue->copy()->startOfDay(), true) : 0);
         $workflow = $this->arrearsWorkflowForDaysOverdue($maxDaysOverdue);
+        $lastContactAt = PmTenantCollectionContact::query()
+            ->where('pm_tenant_id', $tenant->id)
+            ->max('contacted_at');
 
         $tableFooterRow = [
             '',
@@ -1174,7 +1185,7 @@ class RevenueController extends Controller
                     ? (string) $maxDaysOverdue
                     : $this->arrearsAgingLabel($oldestDue, $today),
                 'workflow' => $workflow,
-                'last_contact' => $invoices->max('updated_at')?->format('Y-m-d') ?? '—',
+                'last_contact' => $lastContactAt ? Carbon::parse((string) $lastContactAt)->format('Y-m-d') : '—',
             ],
             'filters' => [
                 'sort' => $sortBy,

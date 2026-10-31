@@ -12,6 +12,9 @@
 @endphp
 <x-property.action-menu width="w-52">
     <a href="{{ $detailUrl }}" data-turbo-frame="property-main" class="block px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-50 dark:text-indigo-300 dark:hover:bg-slate-700/50">View invoices</a>
+    @if (auth()->user()?->hasPmPermission('communications.manage'))
+        <a href="{{ route('property.tenants.show', ['tenant' => $tenantId, 'log_collection_contact' => 1], false) }}" data-turbo-frame="property-main" class="block px-3 py-2 text-xs font-semibold text-violet-700 hover:bg-violet-50 dark:text-violet-300 dark:hover:bg-slate-700/50">Log collection follow-up</a>
+    @endif
     @if ($primaryInvoiceId > 0)
         <a href="{{ route('property.revenue.invoices.show', $primaryInvoiceId, false) }}#record-payment" data-turbo-frame="property-main" class="block px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-slate-700/50">Record payment</a>
     @else

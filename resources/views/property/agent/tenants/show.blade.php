@@ -12,8 +12,9 @@
             && old('return_to') === 'tenant_show',
         'showHubMaintenanceForm' => $errors->hasAny(['property_id','property_unit_id','category','urgency','description'])
             && old('return_to') === 'tenant_show',
-        'showCollectionContactForm' => $errors->hasAny(['contact_method','outcome','contacted_at','promised_payment_date','notes'])
-            && old('return_to') === 'tenant_show',
+        'showCollectionContactForm' => request()->boolean('log_collection_contact')
+            || ($errors->hasAny(['contact_method','outcome','contacted_at','promised_payment_date','promised_amount','follow_up_at','notes'])
+                && in_array(old('return_to'), ['tenant_show', 'arrears'], true)),
         'showHubDepositRefundForm' => $errors->hasAny(['refunded_at','amount','bank_name','bank_branch','bank_account_name','bank_account_number'])
             && old('refund_form') === 'deposit',
         'showHubCreditApplyForm' => $errors->hasAny(['pm_invoice_id','amount','notes'])
@@ -70,7 +71,7 @@
         >
             <form method="post" action="{{ route('property.tenants.collection_contacts.store', $tenant, false) }}" class="space-y-4" x-data="{ outcome: @js(old('outcome', 'reached')) }">
                 @csrf
-                <input type="hidden" name="return_to" value="tenant_show" />
+                <input type="hidden" name="return_to" value="{{ old('return_to', request()->boolean('log_collection_contact') ? 'arrears' : 'tenant_show') }}" />
                 <div class="grid gap-3 sm:grid-cols-2">
                     <div>
                         <label class="block text-xs font-semibold uppercase text-slate-500">Contact method</label>
@@ -99,6 +100,11 @@
                         <label class="block text-xs font-semibold uppercase text-slate-500">Promised payment date</label>
                         <input type="date" name="promised_payment_date" :required="outcome === 'promise_to_pay'" value="{{ old('promised_payment_date') }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
                         @error('promised_payment_date')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
+                    </div>
+                    <div x-show="outcome === 'promise_to_pay'" x-cloak>
+                        <label class="block text-xs font-semibold uppercase text-slate-500">Promised amount (KES)</label>
+                        <input type="number" name="promised_amount" min="0.01" step="0.01" :required="outcome === 'promise_to_pay'" value="{{ old('promised_amount') }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                        @error('promised_amount')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
                     </div>
                     <div x-show="outcome === 'callback_requested'" x-cloak>
                         <label class="block text-xs font-semibold uppercase text-slate-500">Callback follow-up date</label>

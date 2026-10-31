@@ -18,6 +18,10 @@ class PmTenantCollectionContact extends Model
         'outcome',
         'contacted_at',
         'promised_payment_date',
+        'promised_amount',
+        'promise_paid_amount',
+        'promise_status',
+        'promise_status_updated_at',
         'follow_up_at',
         'follow_up_completed_at',
         'notes',
@@ -28,6 +32,9 @@ class PmTenantCollectionContact extends Model
         return [
             'contacted_at' => 'datetime',
             'promised_payment_date' => 'date',
+            'promised_amount' => 'decimal:2',
+            'promise_paid_amount' => 'decimal:2',
+            'promise_status_updated_at' => 'datetime',
             'follow_up_at' => 'date',
             'follow_up_completed_at' => 'datetime',
         ];

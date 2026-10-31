@@ -23,6 +23,7 @@
                 <div class="mt-3 divide-y divide-indigo-100 dark:divide-indigo-900">
                     @foreach ($followUps as $followUp)
                         @php($isPastDue = $followUp->follow_up_at->lt(today()))
+                        @php($followUpCanClose = $followUp->outcome !== 'promise_to_pay' || ! $followUp->follow_up_at->isFuture() || in_array($followUp->promise_status, ['broken', 'needs_review'], true))
                         <article class="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
                             <div class="min-w-0">
                                 <div class="flex flex-wrap items-center gap-2">
@@ -31,13 +32,19 @@
                                         {{ $isPastDue ? 'Overdue' : ($followUp->follow_up_at->isToday() ? 'Due today' : 'Upcoming') }} · {{ $followUp->follow_up_at->format('d M') }}
                                     </span>
                                     <span class="text-xs text-slate-500">{{ str_replace('_', ' ', ucfirst($followUp->outcome)) }}</span>
+                                    @if ($followUp->outcome === 'promise_to_pay')
+                                        @php($promiseLabel = match ($followUp->promise_status) { 'broken' => 'Promise missed', 'pending' => 'Awaiting payment', 'needs_review' => 'Amount needs review', default => 'Promise recorded' })
+                                        <span class="rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:bg-gray-800 dark:text-amber-300">{{ $promiseLabel }}@if ($followUp->promised_amount !== null) · {{ \App\Services\Property\PropertyMoney::kes((float) $followUp->promise_paid_amount) }} / {{ \App\Services\Property\PropertyMoney::kes((float) $followUp->promised_amount) }}@endif</span>
+                                    @endif
                                 </div>
                                 <p class="mt-1 truncate text-xs text-slate-600 dark:text-slate-300">{{ $followUp->notes }}</p>
                             </div>
-                            <form method="post" action="{{ route('property.tenants.collection_contacts.complete', ['contact' => $followUp->id], false) }}" data-turbo="false">
-                                @csrf
-                                <button type="submit" class="rounded-lg border border-indigo-300 bg-white px-3 py-2 text-xs font-semibold text-indigo-800 hover:bg-indigo-100 dark:border-indigo-700 dark:bg-gray-800 dark:text-indigo-200 dark:hover:bg-indigo-950/40">Mark follow-up done</button>
-                            </form>
+                            @if (auth()->user()?->hasPmPermission('communications.manage') && $followUpCanClose)
+                                <form method="post" action="{{ route('property.tenants.collection_contacts.complete', ['contact' => $followUp->id], false) }}" data-turbo="false">
+                                    @csrf
+                                    <button type="submit" class="rounded-lg border border-indigo-300 bg-white px-3 py-2 text-xs font-semibold text-indigo-800 hover:bg-indigo-100 dark:border-indigo-700 dark:bg-gray-800 dark:text-indigo-200 dark:hover:bg-indigo-950/40">Mark follow-up done</button>
+                                </form>
+                            @endif
                         </article>
                     @endforeach
                 </div>
