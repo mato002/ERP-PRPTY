@@ -41,6 +41,6 @@
     @endif
 
     @if (! $user->is_super_admin)
-        <p class="mt-5 text-center text-sm"><a href="{{ route('profile.edit') }}" class="font-semibold text-emerald-800 underline">Back to profile</a></p>
+        <p class="mt-5 text-center text-sm"><a href="{{ route('profile.edit') }}" data-turbo-frame="_top" class="font-semibold text-emerald-800 underline">Back to profile</a></p>
     @endif
 </x-guest-layout>
