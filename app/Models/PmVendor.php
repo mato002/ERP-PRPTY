@@ -61,15 +61,31 @@ class PmVendor extends Model
                 return;
             }
 
-            $query->where(function (Builder $vendorQuery) use ($agentId) {
-                $vendorQuery->whereRaw('0 = 1');
+            $ownerIds = AgentWorkspaceScope::workspaceOwnerIds();
+            $hasOwnerColumn = Schema::hasColumn('pm_vendors', 'agent_user_id');
 
-                if (Schema::hasColumn('pm_vendors', 'agent_user_id')) {
-                    $vendorQuery->orWhereIn('pm_vendors.agent_user_id', AgentWorkspaceScope::workspaceOwnerIds());
-                }
+            $query->where(function (Builder $vendorQuery) use ($agentId, $ownerIds, $hasOwnerColumn) {
+                if ($hasOwnerColumn) {
+                    $vendorQuery->whereIn('pm_vendors.agent_user_id', $ownerIds)
+                        ->orWhere(function (Builder $legacy) use ($agentId, $ownerIds) {
+                            $legacy->whereNull('pm_vendors.agent_user_id')
+                                ->whereExists(function ($sub) use ($agentId, $ownerIds) {
+                                    if (! Schema::hasColumn('properties', 'agent_user_id')) {
+                                        $sub->selectRaw('1')->whereRaw('0 = 1');
 
-                $vendorQuery
-                    ->orWhereExists(function ($sub) use ($agentId) {
+                                        return;
+                                    }
+                                    $sub->selectRaw('1')
+                                        ->from('pm_maintenance_jobs as j')
+                                        ->join('pm_maintenance_requests as r', 'r.id', '=', 'j.pm_maintenance_request_id')
+                                        ->join('property_units as pu', 'pu.id', '=', 'r.property_unit_id')
+                                        ->join('properties as p', 'p.id', '=', 'pu.property_id')
+                                        ->whereColumn('j.pm_vendor_id', 'pm_vendors.id')
+                                        ->whereIn('p.agent_user_id', $ownerIds);
+                                });
+                        });
+                } else {
+                    $vendorQuery->whereExists(function ($sub) use ($agentId, $ownerIds) {
                         if (! Schema::hasColumn('properties', 'agent_user_id')) {
                             $sub->selectRaw('1')->whereRaw('0 = 1');
 
@@ -81,8 +97,9 @@ class PmVendor extends Model
                             ->join('property_units as pu', 'pu.id', '=', 'r.property_unit_id')
                             ->join('properties as p', 'p.id', '=', 'pu.property_id')
                             ->whereColumn('j.pm_vendor_id', 'pm_vendors.id')
-                            ->whereIn('p.agent_user_id', AgentWorkspaceScope::workspaceOwnerIds());
+                            ->whereIn('p.agent_user_id', $ownerIds);
                     });
+                }
             });
         });
     }

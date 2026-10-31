@@ -96,16 +96,15 @@ class PropertyUnit extends Model
                 return;
             }
             if (! Schema::hasColumn('properties', 'agent_user_id')) {
+                $query->whereRaw('1 = 0');
+
                 return;
             }
 
             $query->whereIn('property_id', function ($sub) use ($ownerIds) {
                 $sub->select('id')
                     ->from('properties')
-                    ->where(function ($owned) use ($ownerIds) {
-                        $owned->whereIn('agent_user_id', $ownerIds)
-                            ->orWhereNull('agent_user_id');
-                    });
+                    ->whereIn('agent_user_id', $ownerIds);
             });
         });
     }

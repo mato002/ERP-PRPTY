@@ -54,51 +54,43 @@ class PmPayment extends Model
 
     protected static function booted(): void
     {
+        static::creating(function (PmPayment $payment): void {
+            if (! Schema::hasColumn('pm_payments', 'agent_user_id') || (int) ($payment->agent_user_id ?? 0) > 0) {
+                return;
+            }
+
+            $tenantOwnerId = Schema::hasColumn('pm_tenants', 'agent_user_id')
+                ? (int) PmTenant::withoutGlobalScopes()->whereKey($payment->pm_tenant_id)->value('agent_user_id')
+                : 0;
+            $fallbackOwnerId = AgentWorkspaceScope::ownerIdForNewRecord();
+            $payment->agent_user_id = $tenantOwnerId > 0
+                ? $tenantOwnerId
+                : ($fallbackOwnerId > 0 ? $fallbackOwnerId : null);
+        });
+
         static::addGlobalScope('agent_workspace', function (Builder $query) {
             $agentId = AgentWorkspaceScope::currentAgentUserId();
             if ($agentId === null) {
                 return;
             }
-            if (! Schema::hasColumn('properties', 'agent_user_id')) {
+            if (! Schema::hasColumn('pm_payments', 'agent_user_id')) {
+                $query->whereRaw('1 = 0');
+
                 return;
             }
 
-            $query->where(function (Builder $paymentQuery) use ($agentId) {
-                $paymentQuery->whereExists(function ($sub) use ($agentId) {
-                    $sub->selectRaw('1')
-                        ->from('pm_payment_allocations as a')
-                        ->join('pm_invoices as i', 'i.id', '=', 'a.pm_invoice_id')
-                        ->join('property_units as pu', 'pu.id', '=', 'i.property_unit_id')
-                        ->join('properties as p', 'p.id', '=', 'pu.property_id')
-                        ->whereColumn('a.pm_payment_id', 'pm_payments.id')
-                        ->whereIn('p.agent_user_id', AgentWorkspaceScope::workspaceOwnerIds());
-                })->orWhereExists(function ($sub) use ($agentId) {
-                    $sub->selectRaw('1')
-                        ->from('pm_leases as l')
-                        ->join('pm_lease_unit as lu', 'lu.pm_lease_id', '=', 'l.id')
-                        ->join('property_units as pu', 'pu.id', '=', 'lu.property_unit_id')
-                        ->join('properties as p', 'p.id', '=', 'pu.property_id')
-                        ->whereColumn('l.pm_tenant_id', 'pm_payments.pm_tenant_id')
-                        ->whereIn('p.agent_user_id', AgentWorkspaceScope::workspaceOwnerIds());
-                });
-
-                $paymentQuery->orWhereExists(function ($sub) use ($agentId) {
-                    $sub->selectRaw('1')
-                        ->from('pm_invoices as i')
-                        ->join('property_units as pu', 'pu.id', '=', 'i.property_unit_id')
-                        ->join('properties as p', 'p.id', '=', 'pu.property_id')
-                        ->whereColumn('i.pm_tenant_id', 'pm_payments.pm_tenant_id')
-                        ->whereIn('p.agent_user_id', AgentWorkspaceScope::workspaceOwnerIds());
-                });
-
-                if (Schema::hasColumn('pm_tenants', 'agent_user_id')) {
-                    $paymentQuery->orWhereExists(function ($sub) use ($agentId) {
-                        $sub->selectRaw('1')
-                            ->from('pm_tenants as t')
-                            ->whereColumn('t.id', 'pm_payments.pm_tenant_id')
-                            ->whereIn('t.agent_user_id', AgentWorkspaceScope::workspaceOwnerIds());
+            $ownerIds = AgentWorkspaceScope::workspaceOwnerIds();
+            $query->where(function (Builder $visible) use ($ownerIds): void {
+                $visible->whereIn('pm_payments.agent_user_id', $ownerIds)
+                    ->orWhere(function (Builder $legacy) use ($ownerIds): void {
+                        $legacy->whereNull('pm_payments.agent_user_id')
+                            ->whereExists(function ($sub) use ($ownerIds): void {
+                                $sub->selectRaw('1')
+                                    ->from('pm_tenants as t')
+                                    ->whereColumn('t.id', 'pm_payments.pm_tenant_id')
+                                    ->whereIn('t.agent_user_id', $ownerIds);
+                            });
                     });
-                }
             });
         });
     }

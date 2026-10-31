@@ -57,7 +57,7 @@ class PlatformSignupController extends Controller
             throw ValidationException::withMessages(['package_id' => 'This package does not have a valid price for the selected billing term.']);
         }
         if (! $paystack->isConfigured()) {
-            throw ValidationException::withMessages(['payment' => 'Paystack checkout is not configured yet. Please contact the platform team.']);
+            throw ValidationException::withMessages(['payment' => 'Secure checkout is temporarily unavailable. Please contact the platform team.']);
         }
 
         $user = DB::transaction(function () use ($data, $package, $amount): User {
@@ -91,7 +91,7 @@ class PlatformSignupController extends Controller
             $checkout->update(['status' => 'failed', 'meta' => ['initialization_error' => $result['message'], 'gateway' => $result['body'], 'pricing_snapshot' => $checkout->meta['pricing_snapshot'] ?? null]]);
             Auth::login($user);
             return redirect(URL::signedRoute('platform.checkout.status', ['checkout' => $checkout->id]))
-                ->with('error', 'We could not start Paystack checkout. Please try again or contact support.');
+                ->with('error', 'We could not start secure checkout. Please try again or contact support.');
         }
         $checkout->update([
             'status' => 'pending', 'paystack_reference' => $result['reference'],
@@ -139,7 +139,7 @@ class PlatformSignupController extends Controller
             throw ValidationException::withMessages(['billing_term' => 'Annual pricing for this package is negotiated. Contact the platform team for a quote.']);
         }
         if (! $paystack->isConfigured()) {
-            throw ValidationException::withMessages(['payment' => 'Paystack checkout is not configured yet. Please contact the platform team.']);
+            throw ValidationException::withMessages(['payment' => 'Secure checkout is temporarily unavailable. Please contact the platform team.']);
         }
 
         $quote = app(HybridPricing::class)->quote($package, (int) $data['units'], $data['billing_term'], (bool) ($data['onboarding'] ?? false));
@@ -163,7 +163,7 @@ class PlatformSignupController extends Controller
             $checkout->update(['status' => 'failed', 'meta' => ['initialization_error' => $result['message'], 'gateway' => $result['body'], 'pricing_snapshot' => $checkout->meta['pricing_snapshot'] ?? null]]);
 
             return redirect(URL::signedRoute('platform.checkout.status', ['checkout' => $checkout->id]))
-                ->with('error', 'We could not start Paystack checkout. Please retry or contact support.');
+                ->with('error', 'We could not start secure checkout. Please retry or contact support.');
         }
 
         $checkout->update([
@@ -211,7 +211,7 @@ class PlatformSignupController extends Controller
         $subscription = AgentSubscription::query()->with('subscriptionPackage')
             ->active()->forUser((int) $user->id)->orderByDesc('ends_at')->firstOrFail();
         if (! $paystack->isConfigured()) {
-            throw ValidationException::withMessages(['payment' => 'Paystack checkout is not configured yet. Please contact the platform team.']);
+            throw ValidationException::withMessages(['payment' => 'Secure checkout is temporarily unavailable. Please contact the platform team.']);
         }
         $allowance = $this->paidUnitAllowance($subscription);
         $package = $subscription->subscriptionPackage;
@@ -310,11 +310,11 @@ class PlatformSignupController extends Controller
         $checkoutStatus = strtolower(trim((string) $checkout->status));
         abort_unless($request->user()->id === $checkout->user_id && in_array($checkoutStatus, ['failed', 'initiating', 'abandoned', 'cancelled'], true), 403);
         if (! $paystack->isConfigured()) {
-            return back()->with('error', 'Paystack checkout is not configured. Contact support.');
+            return back()->with('error', 'Secure checkout is temporarily unavailable. Contact support.');
         }
         $result = $paystack->initialize($checkout);
         if (! $result['ok'] || ! $result['reference'] || ! $result['url']) {
-            return back()->with('error', 'Paystack checkout could not be started. Check your payment configuration and retry.');
+            return back()->with('error', 'Secure checkout could not be started. Please retry or contact support.');
         }
         $meta = is_array($checkout->meta) ? $checkout->meta : [];
         $meta['authorization_url'] = $result['url'];

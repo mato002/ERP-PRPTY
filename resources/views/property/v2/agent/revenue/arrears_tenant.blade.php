@@ -70,6 +70,7 @@
                 </div>
                 <input type="hidden" name="selected_invoice_ids_raw" id="arrears-selected-invoice-ids" value="">
                 <input type="hidden" id="arrears-tenant-invoice-ids" value="{{ implode(',', collect($reminderTargets ?? [])->pluck('id')->all()) }}">
+                @include('property.agent.revenue.partials.reminder-preview')
                 <button id="arrears-send-btn" type="submit" class="rounded-lg bg-emerald-700 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-800">Send reminders</button>
             </form>
         </div>

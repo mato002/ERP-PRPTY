@@ -88,15 +88,26 @@ class PmTenant extends Model
                 return;
             }
 
+            $actor = auth()->user();
+            $actorId = (int) ($actor?->id ?? 0);
+            $stamped = (int) ($tenant->agent_user_id ?? 0);
+
+            // Super-admin-created tenants stay private to the admin unless an
+            // agent workspace is explicitly assigned on the record.
+            if (($actor?->is_super_admin ?? false) === true) {
+                if ($actorId > 0 && ($stamped === 0 || $stamped === $actorId)) {
+                    $tenant->agent_user_id = $actorId;
+                }
+
+                return;
+            }
+
             $ownerId = AgentWorkspaceScope::ownerIdForNewRecord();
             if ($ownerId <= 0) {
                 return;
             }
 
-            $stamped = (int) ($tenant->agent_user_id ?? 0);
-            $actorId = (int) (auth()->id() ?? 0);
-            // Staff and super-admin saves used to stamp the login id. File the
-            // row under the company so that company's employees can see it.
+            // Staff saves belong to the company workspace, not the staff login.
             if ($actorId > 0 && ($stamped === 0 || $stamped === $actorId)) {
                 $tenant->agent_user_id = $ownerId;
             }
@@ -108,31 +119,16 @@ class PmTenant extends Model
                 return;
             }
 
-            $query->where(function (Builder $tenantQuery) use ($ownerIds) {
-                if (Schema::hasColumn('pm_tenants', 'agent_user_id')) {
-                    $tenantQuery->where(function (Builder $owned) use ($ownerIds) {
-                        $owned->whereIn('pm_tenants.agent_user_id', $ownerIds)
-                            ->orWhereNull('pm_tenants.agent_user_id');
-                    });
-                }
+            // Super-admin IDs are excluded by AgentWorkspaceScope. Access is
+            // granted only by an explicit tenant workspace assignment; null
+            // ownership or a linked invoice/lease must not widen visibility.
+            if ($ownerIds === [] || ! Schema::hasColumn('pm_tenants', 'agent_user_id')) {
+                $query->whereRaw('1 = 0');
 
-                $tenantQuery->orWhereExists(function ($sub) use ($ownerIds) {
-                    $sub->selectRaw('1')
-                        ->from('pm_invoices as i')
-                        ->join('property_units as pu', 'pu.id', '=', 'i.property_unit_id')
-                        ->join('properties as p', 'p.id', '=', 'pu.property_id')
-                        ->whereColumn('i.pm_tenant_id', 'pm_tenants.id')
-                        ->whereIn('p.agent_user_id', $ownerIds);
-                })->orWhereExists(function ($sub) use ($ownerIds) {
-                    $sub->selectRaw('1')
-                        ->from('pm_leases as l')
-                        ->join('pm_lease_unit as lu', 'lu.pm_lease_id', '=', 'l.id')
-                        ->join('property_units as pu', 'pu.id', '=', 'lu.property_unit_id')
-                        ->join('properties as p', 'p.id', '=', 'pu.property_id')
-                        ->whereColumn('l.pm_tenant_id', 'pm_tenants.id')
-                        ->whereIn('p.agent_user_id', $ownerIds);
-                });
-            });
+                return;
+            }
+
+            $query->whereIn('pm_tenants.agent_user_id', $ownerIds);
         });
     }
 

@@ -30,6 +30,8 @@ class PmListingLead extends Model
                 return;
             }
             if (! Schema::hasColumn('properties', 'agent_user_id')) {
+                $query->whereRaw('1 = 0');
+
                 return;
             }
 

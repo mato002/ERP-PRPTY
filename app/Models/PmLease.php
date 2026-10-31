@@ -75,6 +75,8 @@ class PmLease extends Model
                 return;
             }
             if (! Schema::hasColumn('properties', 'agent_user_id')) {
+                $query->whereRaw('1 = 0');
+
                 return;
             }
 
@@ -84,10 +86,7 @@ class PmLease extends Model
                     ->join('property_units as pu', 'pu.id', '=', 'lu.property_unit_id')
                     ->join('properties as p', 'p.id', '=', 'pu.property_id')
                     ->whereColumn('lu.pm_lease_id', 'pm_leases.id')
-                    ->where(function ($owned) use ($ownerIds) {
-                        $owned->whereIn('p.agent_user_id', $ownerIds)
-                            ->orWhereNull('p.agent_user_id');
-                    });
+                    ->whereIn('p.agent_user_id', $ownerIds);
             });
         });
     }

@@ -1579,6 +1579,55 @@ class RevenueController extends Controller
         return back()->with('success', $message);
     }
 
+    public function previewArrearsReminder(Request $request): \Illuminate\Http\JsonResponse
+    {
+        $data = $request->validate([
+            'template_key' => ['required', 'in:friendly,firm,final'],
+            'channel' => ['required', 'in:sms,email,both'],
+        ]);
+
+        $stages = app(TenantCommunicationStageService::class);
+        $templates = app(PropertyCommunicationTemplateService::class);
+        $stageKey = $data['template_key'] === 'final' ? 'FINAL_DEMAND' : 'D+14';
+        $stage = $stages->stageDefinition($stageKey) ?? [];
+        $stage['stage_key'] = $stageKey;
+        $stage['internal_stage'] = 'D+14';
+        $stage['days_overdue'] = 14;
+        $stage['stage_message'] = $stages->stageMessageTemplate($stageKey);
+        if ($data['template_key'] === 'firm') {
+            $stage['stage_message'] = trim((string) $stage['stage_message']).' Please treat this as urgent.';
+        }
+
+        $context = $templates->previewSampleContext('D+14');
+        $context['stage'] = $stage;
+        $context['status_message'] = $stages->renderMessageText((string) ($stage['stage_message'] ?? ''), [
+            'tenant_name' => (string) $context['tenant_name'],
+            'unit_name' => (string) $context['unit_name'],
+            'due_date' => (string) $context['due_date'],
+            'balance' => (string) $context['balance'],
+            'invoice_no' => (string) $context['invoice_no'],
+            'invoice_number' => (string) $context['invoice_no'],
+        ]);
+        $context['account_balance'] = $context['balance'];
+        $context['invoice_balance'] = $context['balance'];
+        $context['payment_prompt'] = '';
+
+        $messages = [];
+        if (in_array($data['channel'], ['sms', 'both'], true)) {
+            $messages['sms'] = $templates->resolveRentReminderSms($context);
+        }
+        if (in_array($data['channel'], ['email', 'both'], true)) {
+            $email = $templates->buildRentReminderEmail($context);
+            $messages['email'] = ['subject' => $email['subject'], 'body' => $email['body']];
+        }
+
+        return response()->json([
+            'sample' => true,
+            'sample_note' => 'Sample preview using a tenant 14 days overdue. Names, balances, dates and wording can vary for each account.',
+            'messages' => $messages,
+        ]);
+    }
+
     private function createArrearsNoticeIfMissing(PmInvoice $invoice, string $message, ?int $userId, ?array $stage = null): bool
     {
         $invoiceNo = (string) ($invoice->invoice_no ?? '');

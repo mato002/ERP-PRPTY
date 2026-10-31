@@ -81,6 +81,9 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
         ->middleware('property.permission:invoices.manage')
         ->name('revenue.uninvoiced_leases.generate_credits');
     Route::get('/revenue/arrears', [RevenueController::class, 'arrears'])->name('revenue.arrears');
+    Route::get('/revenue/arrears/reminder-preview', [RevenueController::class, 'previewArrearsReminder'])
+        ->middleware('property.permission:communications.manage')
+        ->name('revenue.arrears.reminder_preview');
     Route::get('/revenue/arrears/tenant/{tenant}', [RevenueController::class, 'arrearsTenant'])
         ->whereNumber('tenant')
         ->name('revenue.arrears.tenant');

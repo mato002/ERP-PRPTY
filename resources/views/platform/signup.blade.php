@@ -98,7 +98,7 @@
                         </select></div>
                         <div class="signup-field"><label for="signup-billing">Billing term</label><select id="signup-billing" name="billing_term"><option value="monthly" @selected(old('billing_term') !== 'annual')>Monthly</option><option value="annual" @selected(old('billing_term') === 'annual')>Annual</option></select></div>
                         <div class="signup-field full"><label style="display:flex;align-items:center;gap:9px"><input type="checkbox" name="onboarding" value="1" @checked(old('onboarding')) style="width:auto"> Add one-time onboarding for KSh 5,000</label></div>
-                        <div class="signup-field full"><div class="notice" style="margin:0"><strong>Secure checkout by Paystack</strong><br>Choose card or M-Pesa on the Paystack checkout page. For M-Pesa, Paystack will prompt you for your mobile number and payment approval.</div></div>
+                        <div class="signup-field full"><div class="notice" style="margin:0"><strong>Secure payment checkout</strong><br>Choose card or M-Pesa at checkout. For M-Pesa, enter your mobile number and approve the payment on your phone.</div></div>
                     </div>
                     <div id="unit-capacity-error" class="signup-capacity-error" role="alert" hidden>
                         <span data-capacity-message></span>
@@ -123,7 +123,7 @@
             <div class="summary-line"><span>Additional units</span><strong data-summary-extra>—</strong></div>
             <div class="summary-line"><span>Billing cycle</span><strong data-summary-billing>Monthly</strong></div>
             <div class="summary-total"><div><span>Total due today</span><strong data-summary-total>—</strong></div><small data-summary-frequency>Choose a package to see the price.</small></div>
-            <div class="summary-note"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M10 9v5m0-8h.01" stroke-linecap="round"/></svg><span>Paystack handles checkout for both card and M-Pesa. Your subscription starts after Paystack confirms payment.</span></div>
+            <div class="summary-note"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M10 9v5m0-8h.01" stroke-linecap="round"/></svg><span>Your subscription starts after your payment is securely confirmed.</span></div>
         </aside>
     </div>
 </main>

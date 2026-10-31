@@ -46,17 +46,17 @@
             <div class="checkout-status-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
             <h1>Complete your payment</h1>
             <p class="checkout-amount">Amount due: <strong>KES {{ number_format((float) $checkout->amount) }}</strong></p>
-            <div class="checkout-info">Paystack checkout opens securely in a window over this page. Choose card or M-Pesa there. @if(data_get($checkout->meta, 'purchase_type') === 'unit_capacity_topup')Your paid unit allowance increases immediately after payment confirmation.@else Your subscription activates after Paystack confirms the payment.@endif</div>
+            <div class="checkout-info">Secure checkout opens in a window over this page. Choose card or M-Pesa there. @if(data_get($checkout->meta, 'purchase_type') === 'unit_capacity_topup')Your paid unit allowance increases immediately after payment confirmation.@else Your subscription activates after your payment is confirmed.@endif</div>
 
             @if ($accessCode)
-                <button type="button" id="open-paystack-checkout" class="button checkout-action">Continue to secure checkout</button>
-                <p id="paystack-checkout-error" class="checkout-error" role="alert" hidden></p>
+                <button type="button" id="open-payment-checkout" class="button checkout-action">Continue to secure checkout</button>
+                <p id="payment-checkout-error" class="checkout-error" role="alert" hidden></p>
                 @if ($authorizationUrl)
-                    <a class="checkout-secondary" href="{{ $authorizationUrl }}" target="_blank" rel="noopener">Having trouble opening checkout? Open Paystack directly</a>
+                    <a class="checkout-secondary" href="{{ $authorizationUrl }}" target="_blank" rel="noopener">Having trouble opening checkout? Open the secure payment page</a>
                 @endif
             @elseif ($authorizationUrl)
-                <p class="notice">Inline checkout could not be prepared. You can still complete the payment securely with Paystack.</p>
-                <a class="button checkout-action" href="{{ $authorizationUrl }}" target="_blank" rel="noopener">Open secure Paystack checkout</a>
+                <p class="notice">Inline checkout could not be prepared. You can still complete the payment on the secure payment page.</p>
+                <a class="button checkout-action" href="{{ $authorizationUrl }}" target="_blank" rel="noopener">Open secure payment page</a>
             @else
                 <p class="notice">Checkout is still being prepared. Refresh this page in a moment.</p>
             @endif
@@ -66,7 +66,7 @@
             <h1>Payment needs attention</h1>
             <p class="checkout-amount">Amount: <strong>KES {{ number_format((float) $checkout->amount) }}</strong></p>
             @if (session('error'))<div class="notice">{{ session('error') }}</div>@endif
-            <div class="notice">Checkout status: {{ ucfirst($checkoutStatus) }}. You can retry payment securely through Paystack.</div>
+            <div class="notice">Checkout status: {{ ucfirst($checkoutStatus) }}. You can retry your payment securely.</div>
             <form method="post" action="{{ $retryUrl }}">@csrf<button class="button checkout-action" type="submit">Retry payment</button></form>
             <p><a class="checkout-secondary" href="{{ route('platform.pricing') }}">Review packages</a> · <a class="checkout-secondary" href="{{ route('login') }}">Agent login</a></p>
         @endif
@@ -78,14 +78,14 @@
     <script>
         (() => {
             const accessCode = @json($accessCode);
-            const button = document.getElementById('open-paystack-checkout');
-            const error = document.getElementById('paystack-checkout-error');
+            const button = document.getElementById('open-payment-checkout');
+            const error = document.getElementById('payment-checkout-error');
             let popupOpened = false;
 
             const launchCheckout = () => {
                 if (typeof PaystackPop === 'undefined') {
                     error.hidden = false;
-                    error.textContent = 'Paystack checkout did not load. Check your connection or use the direct checkout link below.';
+                    error.textContent = 'Secure checkout did not load. Check your connection or use the link below.';
                     return;
                 }
                 try {
@@ -96,7 +96,7 @@
                     error.hidden = true;
                 } catch (exception) {
                     error.hidden = false;
-                    error.textContent = 'We could not open Paystack checkout. Please try again.';
+                    error.textContent = 'We could not open secure checkout. Please try again.';
                 }
             };
 
@@ -104,7 +104,7 @@
             window.addEventListener('load', () => {
                 if (typeof PaystackPop === 'undefined') {
                     error.hidden = false;
-                    error.textContent = 'Paystack checkout is unavailable right now. You can use the direct checkout link below.';
+                    error.textContent = 'Secure checkout is unavailable right now. You can use the link below.';
                 }
             }, { once: true });
 

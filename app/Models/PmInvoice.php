@@ -432,19 +432,31 @@ class PmInvoice extends Model
                 return;
             }
             if (! Schema::hasColumn('properties', 'agent_user_id')) {
+                $query->whereRaw('1 = 0');
+
                 return;
             }
 
             $query->where(function (Builder $q) use ($ownerIds) {
                 if (Schema::hasColumn('pm_invoices', 'agent_user_id')) {
                     $q->whereIn('pm_invoices.agent_user_id', $ownerIds);
+                    $q->orWhere(function (Builder $unassigned) use ($ownerIds) {
+                        $unassigned->whereNull('pm_invoices.agent_user_id')
+                            ->whereIn('pm_invoices.property_unit_id', function ($sub) use ($ownerIds) {
+                                $sub->select('pu.id')
+                                    ->from('property_units as pu')
+                                    ->join('properties as p', 'p.id', '=', 'pu.property_id')
+                                    ->whereIn('p.agent_user_id', $ownerIds);
+                            });
+                    });
+                } else {
+                    $q->whereIn('pm_invoices.property_unit_id', function ($sub) use ($ownerIds) {
+                        $sub->select('pu.id')
+                            ->from('property_units as pu')
+                            ->join('properties as p', 'p.id', '=', 'pu.property_id')
+                            ->whereIn('p.agent_user_id', $ownerIds);
+                    });
                 }
-                $q->orWhereIn('property_unit_id', function ($sub) use ($ownerIds) {
-                    $sub->select('pu.id')
-                        ->from('property_units as pu')
-                        ->join('properties as p', 'p.id', '=', 'pu.property_id')
-                        ->whereIn('p.agent_user_id', $ownerIds);
-                });
             });
         });
     }

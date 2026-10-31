@@ -52,6 +52,8 @@ class PmMaintenanceRequest extends Model
                 return;
             }
             if (! Schema::hasColumn('properties', 'agent_user_id')) {
+                $query->whereRaw('1 = 0');
+
                 return;
             }
 
@@ -60,20 +62,14 @@ class PmMaintenanceRequest extends Model
                     $sub->select('pu.id')
                         ->from('property_units as pu')
                         ->join('properties as p', 'p.id', '=', 'pu.property_id')
-                        ->where(function ($owned) use ($ownerIds) {
-                            $owned->whereIn('p.agent_user_id', $ownerIds)
-                                ->orWhereNull('p.agent_user_id');
-                        });
+                        ->whereIn('p.agent_user_id', $ownerIds);
                 });
 
                 if (Schema::hasColumn('pm_maintenance_requests', 'property_id')) {
                     $visible->orWhereIn('property_id', function ($sub) use ($ownerIds) {
                         $sub->select('id')
                             ->from('properties')
-                            ->where(function ($owned) use ($ownerIds) {
-                                $owned->whereIn('agent_user_id', $ownerIds)
-                                    ->orWhereNull('agent_user_id');
-                            });
+                            ->whereIn('agent_user_id', $ownerIds);
                     });
                 }
             });

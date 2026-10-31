@@ -86,9 +86,19 @@ class Payment extends Model
             $query->where(function (Builder $scope) use ($agentId, $hasAgentColumn, $hasTenantAgent) {
                 if ($hasAgentColumn) {
                     $scope->whereIn('payments.agent_user_id', AgentWorkspaceScope::workspaceOwnerIds());
-                }
-                if ($hasTenantAgent) {
-                    $scope->orWhereExists(function ($sub) use ($agentId) {
+                    if ($hasTenantAgent) {
+                        $scope->orWhere(function (Builder $legacy) use ($agentId) {
+                            $legacy->whereNull('payments.agent_user_id')
+                                ->whereExists(function ($sub) {
+                                    $sub->selectRaw('1')
+                                        ->from('pm_tenants as t')
+                                        ->whereColumn('t.id', 'payments.tenant_id')
+                                        ->whereIn('t.agent_user_id', AgentWorkspaceScope::workspaceOwnerIds());
+                                });
+                        });
+                    }
+                } elseif ($hasTenantAgent) {
+                    $scope->whereExists(function ($sub) {
                         $sub->selectRaw('1')
                             ->from('pm_tenants as t')
                             ->whereColumn('t.id', 'payments.tenant_id')

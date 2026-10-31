@@ -192,13 +192,12 @@ class Property extends Model
                 return;
             }
             if (! Schema::hasColumn('properties', 'agent_user_id')) {
+                $query->whereRaw('1 = 0');
+
                 return;
             }
 
-            $query->where(function ($scope) use ($ownerIds) {
-                $scope->whereIn('properties.agent_user_id', $ownerIds)
-                    ->orWhereNull('properties.agent_user_id');
-            });
+            $query->whereIn('properties.agent_user_id', $ownerIds);
         });
     }
 

@@ -11,8 +11,8 @@ use Illuminate\Support\Facades\Schema;
 /**
  * Reusable agent-workspace scoping helpers.
  *
- * Behaviour matches the existing scope on PmInvoice/PmPayment/PmTenant/etc.:
- *  - super admins (is_super_admin) see everything (intentional);
+ * Agent access follows the assigned company workspace. Super-admin records
+ * remain private to the admin unless their owning row is explicitly assigned.
  *  - non-agent property portal users (e.g. guest, landlord, tenant) are
  *    not subjected to this scope (their own scopes apply elsewhere);
  *  - only an authenticated user with property_portal_role='agent' is
@@ -42,6 +42,8 @@ final class AgentWorkspaceScope
             return;
         }
         if (! Schema::hasColumn('properties', 'agent_user_id')) {
+            $query->whereRaw('1 = 0');
+
             return;
         }
 
@@ -69,6 +71,8 @@ final class AgentWorkspaceScope
             return;
         }
         if (! Schema::hasColumn('properties', 'agent_user_id')) {
+            $query->whereRaw('1 = 0');
+
             return;
         }
 
@@ -93,6 +97,8 @@ final class AgentWorkspaceScope
             return;
         }
         if (! Schema::hasColumn('pm_tenants', 'agent_user_id')) {
+            $query->whereRaw('1 = 0');
+
             return;
         }
 
@@ -183,28 +189,13 @@ final class AgentWorkspaceScope
             $ownerIds = [$agentUserId];
         }
 
-        $query->where(function ($tenantQuery) use ($alias, $ownerIds) {
-            if (Schema::hasColumn('pm_tenants', 'agent_user_id')) {
-                $tenantQuery->whereIn($alias.'.agent_user_id', $ownerIds);
-            }
+        if (! Schema::hasColumn('pm_tenants', 'agent_user_id')) {
+            $query->whereRaw('1 = 0');
 
-            $tenantQuery->orWhereExists(function ($sub) use ($alias, $ownerIds) {
-                $sub->selectRaw('1')
-                    ->from('pm_invoices as i')
-                    ->join('property_units as pu', 'pu.id', '=', 'i.property_unit_id')
-                    ->join('properties as p', 'p.id', '=', 'pu.property_id')
-                    ->whereColumn('i.pm_tenant_id', $alias.'.id')
-                    ->whereIn('p.agent_user_id', $ownerIds);
-            })->orWhereExists(function ($sub) use ($alias, $ownerIds) {
-                $sub->selectRaw('1')
-                    ->from('pm_leases as l')
-                    ->join('pm_lease_unit as lu', 'lu.pm_lease_id', '=', 'l.id')
-                    ->join('property_units as pu', 'pu.id', '=', 'lu.property_unit_id')
-                    ->join('properties as p', 'p.id', '=', 'pu.property_id')
-                    ->whereColumn('l.pm_tenant_id', $alias.'.id')
-                    ->whereIn('p.agent_user_id', $ownerIds);
-            });
-        });
+            return;
+        }
+
+        $query->whereIn($alias.'.agent_user_id', $ownerIds);
     }
 
     private static function phoneDigitsMatchSql(string $leftColumn, string $rightColumn): string
@@ -408,8 +399,9 @@ final class AgentWorkspaceScope
 
     /**
      * User ids that own the current company workspace.
-     * Super admins record Passion Homes data under their own user id, so an
-     * agent login must also see those rows — not only tenants they created.
+     * Super-admin IDs are deliberately excluded. Their records become visible
+     * only after explicit assignment to this workspace. Company staff IDs stay
+     * included so staff working for the same agency share its records.
      *
      * @return list<int>
      */
@@ -424,19 +416,6 @@ final class AgentWorkspaceScope
         }
 
         $ids = [$agentId];
-        if (Schema::hasTable('users') && Schema::hasColumn('users', 'is_super_admin')) {
-            $superIds = DB::table('users')
-                ->where('is_super_admin', true)
-                ->pluck('id')
-                ->map(fn ($id) => (int) $id)
-                ->all();
-            foreach ($superIds as $superId) {
-                if ($superId > 0) {
-                    $ids[] = $superId;
-                }
-            }
-        }
-
         // Rows saved under a staff login (before they were stamped with the
         // company id) still belong to this agency.
         foreach (self::companyStaffUserIds($agentId) as $staffId) {
@@ -445,14 +424,22 @@ final class AgentWorkspaceScope
             }
         }
 
+        if (Schema::hasTable('users') && Schema::hasColumn('users', 'is_super_admin')) {
+            $superAdminIds = DB::table('users')
+                ->where('is_super_admin', true)
+                ->pluck('id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+            $ids = array_values(array_diff($ids, $superAdminIds));
+        }
+
         return self::$workspaceOwnerIds[$agentId] = array_values(array_unique($ids));
     }
 
     /**
-     * Company user id to stamp on new rows.
-     * Agency staff file under `employees.agent_user_id`, not their own login.
-     * A super admin files under the single portfolio agency when there is one,
-     * so that agency's employees can see the row.
+     * Workspace id to stamp on new rows. Agents and their staff file under
+     * their company owner. Super-admin rows stay under the admin account until
+     * a caller explicitly assigns them to an agent workspace.
      */
     public static function ownerIdForNewRecord(): int
     {
@@ -463,18 +450,19 @@ final class AgentWorkspaceScope
 
         $user = Auth::user();
         if ($user instanceof User) {
+            if (($user->is_super_admin ?? false) === true) {
+                return (int) $user->id;
+            }
+
             $company = self::companyAgentIdForStaff($user);
             if ($company > 0) {
                 return $company;
             }
+
+            return (int) $user->id;
         }
 
-        $portfolioAgent = self::singlePortfolioAgentUserId();
-        if ($portfolioAgent > 0) {
-            return $portfolioAgent;
-        }
-
-        return (int) (Auth::id() ?? 0);
+        return 0;
     }
 
     /**
@@ -525,23 +513,6 @@ final class AgentWorkspaceScope
             ->all();
 
         return array_values(array_unique(array_merge($ids, $byEmail)));
-    }
-
-    private static function singlePortfolioAgentUserId(): int
-    {
-        if (! Schema::hasTable('properties') || ! Schema::hasColumn('properties', 'agent_user_id')) {
-            return 0;
-        }
-
-        $ids = DB::table('properties')
-            ->where('agent_user_id', '>', 0)
-            ->distinct()
-            ->limit(2)
-            ->pluck('agent_user_id')
-            ->map(fn ($id) => (int) $id)
-            ->all();
-
-        return count($ids) === 1 ? $ids[0] : 0;
     }
 
     /**
