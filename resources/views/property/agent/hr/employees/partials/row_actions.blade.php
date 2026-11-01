@@ -1,11 +1,7 @@
 @php
     $showUrl = $showUrl ?? route('property.hr.employees.show', $employee);
     $editUrl = $editUrl ?? route('property.hr.employees.edit', $employee);
-    $canManage = $canManage ?? (auth()->check() && (
-        (auth()->user()?->is_super_admin ?? false) === true
-        || auth()->user()?->hasPmPermission('team.users.manage')
-        || auth()->user()?->hasPmPermission('properties.manage')
-    ));
+    $canManage = $canManage ?? \App\Support\Property\PropertyHrAccess::canManage(auth()->user());
     $loginState = $loginState ?? [
         'has_email' => trim((string) ($employee->email ?? '')) !== '',
         'has_login' => (bool) ($employee->user_id ?? false),

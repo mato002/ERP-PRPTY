@@ -8,6 +8,7 @@ use App\Models\Employee;
 use App\Models\StaffLeave;
 use App\Models\StaffLeaveEntitlement;
 use App\Services\Property\PropertyHrEmployeeService;
+use App\Support\Property\PropertyHrAccess;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -219,8 +220,7 @@ class PropertyHrLeavesController extends Controller
 
     private function canManage(Request $request): bool
     {
-        $user = $request->user();
-        return (bool) ($user->is_super_admin ?? false) || $user->hasPmPermission('team.users.manage') || $user->hasPmPermission('properties.manage');
+        return PropertyHrAccess::canManageRequest($request);
     }
 
     private function daysWithin(Carbon $start, Carbon $end, Carbon $rangeStart, Carbon $rangeEnd): int

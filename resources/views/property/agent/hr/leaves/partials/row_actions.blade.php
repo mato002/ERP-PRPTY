@@ -1,4 +1,4 @@
-@if (auth()->check() && (auth()->user()?->hasPmPermission('properties.manage') || auth()->user()?->hasPmPermission('team.users.manage') || (auth()->user()?->is_super_admin ?? false)))
+@if (\App\Support\Property\PropertyHrAccess::canManage(auth()->user()))
     <div class="flex flex-wrap gap-1">
         @foreach (['approved' => 'Approve', 'rejected' => 'Reject', 'pending' => 'Pending'] as $status => $label)
             <form method="post" action="{{ route('property.hr.leaves.status', $leave, false) }}" class="inline">

@@ -9,6 +9,7 @@ use App\Models\Employee;
 use App\Models\User;
 use App\Models\Concerns\AgentWorkspaceScope;
 use App\Services\Property\PropertyHrEmployeeService;
+use App\Support\Property\PropertyHrAccess;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -145,7 +146,6 @@ class PropertyHrRecruitmentController extends Controller
 
     private function canManage(Request $request): bool
     {
-        $user = $request->user();
-        return (bool) ($user->is_super_admin ?? false) || $user->hasPmPermission('team.users.manage') || $user->hasPmPermission('properties.manage');
+        return PropertyHrAccess::canManageRequest($request);
     }
 }

@@ -15,8 +15,8 @@
     empty-hint="Submit leave for an employee from HR → Leaves."
 >
     <x-slot name="actions">
-        @if (auth()->check() && (auth()->user()?->hasPmPermission('properties.manage') || auth()->user()?->hasPmPermission('team.users.manage') || (auth()->user()?->is_super_admin ?? false) || \App\Models\Employee::query()->where('user_id', auth()->id())->exists()))
-            <a href="{{ route('property.hr.leaves.create', auth()->user()?->hasPmPermission('team.users.manage') || auth()->user()?->hasPmPermission('properties.manage') ? [] : ['employee_id' => \App\Models\Employee::query()->where('user_id', auth()->id())->value('id')], false) }}" data-turbo-frame="property-main" class="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-emerald-800">New leave request</a>
+        @if (\App\Support\Property\PropertyHrAccess::canManage(auth()->user()) || \App\Models\Employee::query()->where('user_id', auth()->id())->exists())
+            <a href="{{ route('property.hr.leaves.create', \App\Support\Property\PropertyHrAccess::canManage(auth()->user()) ? [] : ['employee_id' => \App\Models\Employee::query()->where('user_id', auth()->id())->value('id')], false) }}" data-turbo-frame="property-main" class="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-emerald-800">New leave request</a>
         @endif
     </x-slot>
 

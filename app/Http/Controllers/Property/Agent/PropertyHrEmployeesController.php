@@ -15,6 +15,7 @@ use App\Services\Property\PropertyHrEmployeeService;
 use App\Services\Property\PropertyMoney;
 use App\Support\Property\PropertyCrudPermissions;
 use App\Support\Property\PropertyEntityHub;
+use App\Support\Property\PropertyHrAccess;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -1064,22 +1065,14 @@ class PropertyHrEmployeesController extends Controller
 
     private function canManageHr(Request $request): bool
     {
-        $user = $request->user();
-        if (! $user) {
-            return false;
-        }
-
-        return ($user->is_super_admin ?? false) === true
-            || $user->hasPmPermission('team.users.manage')
-            || $user->hasPmPermission('properties.manage');
+        return PropertyHrAccess::canManageRequest($request);
     }
 
     private function canViewHrDirectory(Request $request): bool
     {
         $user = $request->user();
 
-        return $user !== null
-            && ((string) ($user->property_portal_role ?? '') === 'agent' || $this->canManageHr($request));
+        return PropertyHrAccess::canManage($user);
     }
 
     private function defaultAgentUserId(Request $request): int

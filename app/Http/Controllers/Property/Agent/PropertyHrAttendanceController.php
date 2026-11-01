@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Employee;
 use App\Models\StaffAttendance;
 use App\Services\Property\PropertyHrEmployeeService;
+use App\Support\Property\PropertyHrAccess;
 use Illuminate\Support\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -100,7 +101,6 @@ class PropertyHrAttendanceController extends Controller
 
     private function canManage(Request $request): bool
     {
-        $user = $request->user();
-        return (bool) ($user->is_super_admin ?? false) || $user->hasPmPermission('team.users.manage') || $user->hasPmPermission('properties.manage');
+        return PropertyHrAccess::canManageRequest($request);
     }
 }
