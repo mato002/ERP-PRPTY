@@ -33,6 +33,7 @@ use App\Support\Property\PropertyFilterCascadeCatalog;
 use App\Support\Property\WorkspaceRowAlert;
 use App\Support\TabularExport;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
