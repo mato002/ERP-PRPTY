@@ -364,7 +364,12 @@ function isPropertyShellUrl(url) {
 
     const path = url.pathname;
 
-    return path.startsWith('/property/') || path.startsWith('/profile');
+    // /profile is shared by agent/property users and platform administrators.
+    // Super Admin renders its own shell, so property-shell recovery must not
+    // repeatedly navigate that page while looking for #property-main.
+    const isSuperAdminShell = document.documentElement?.classList.contains('superadmin-document');
+
+    return path.startsWith('/property/') || (path.startsWith('/profile') && !isSuperAdminShell);
 }
 
 /** Full portal layout (head assets + sidebar/header + #property-main) must be present. */
