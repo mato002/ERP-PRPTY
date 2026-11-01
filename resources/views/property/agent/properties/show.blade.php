@@ -178,6 +178,7 @@
             @include('property.agent.properties.partials.overview_rate_cards')
         </div>
     </div>
+    @include('property.agent.properties.partials.record_details')
     @endif
     @if ($activeTab === 'landlords')
         <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">

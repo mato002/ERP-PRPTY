@@ -66,7 +66,7 @@
             </div>
         </form>
 
-        <div x-data="{ showJobForm: @js($errors->hasAny(['pm_maintenance_request_id','pm_vendor_id','quote_amount','status','notes'])) }" class="space-y-3">
+        <div x-data="{ showJobForm: @js($errors->hasAny(['pm_maintenance_request_id','pm_vendor_id','quote_amount','status','notes','recoverable'])) }" class="space-y-3">
         <button
             type="button"
             class="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
@@ -126,6 +126,13 @@
                     </select>
                     @error('status')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                 </div>
+            </div>
+            <div>
+                <label class="inline-flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
+                    <input type="checkbox" name="recoverable" value="1" @checked(old('recoverable')) class="rounded border-slate-300" />
+                    Bill this maintenance cost to the tenant when the job is completed
+                </label>
+                @error('recoverable')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
             </div>
             <div>
                 <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Notes</label>

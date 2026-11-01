@@ -57,6 +57,31 @@
             </div>
 
             <div>
+                <label class="inline-flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
+                    <input type="checkbox" name="recoverable" value="1" @checked(old('recoverable', $job->recoverable)) class="rounded border-slate-300" />
+                    Bill this maintenance cost to the tenant when the job is completed
+                </label>
+                @error('recoverable')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+            </div>
+
+            <section class="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm dark:border-slate-700 dark:bg-slate-900/40">
+                <h3 class="font-semibold text-slate-800 dark:text-slate-100">Accounting and completion</h3>
+                <dl class="mt-2 grid gap-2 sm:grid-cols-2">
+                    <div><dt class="text-xs text-slate-500">Cost borne by</dt><dd>{{ ucfirst((string) ($job->expense_borne_by ?: 'landlord')) }}</dd></div>
+                    <div><dt class="text-xs text-slate-500">Deduct from landlord</dt><dd>{{ $job->deduct_from_landlord ? 'Yes' : 'No' }}</dd></div>
+                    <div><dt class="text-xs text-slate-500">Completed at</dt><dd>{{ $job->completed_at?->format('Y-m-d H:i') ?? '—' }}</dd></div>
+                    <div><dt class="text-xs text-slate-500">Tenant recovery invoice</dt><dd>
+                        @if ($job->tenant_charge_invoice_id)
+                            <a href="{{ route('property.revenue.invoices.show', $job->tenant_charge_invoice_id) }}" data-turbo-frame="property-main" class="font-medium text-indigo-700 hover:underline">Invoice #{{ $job->tenant_charge_invoice_id }}</a>
+                        @else
+                            —
+                        @endif
+                    </dd></div>
+                </dl>
+                <p class="mt-2 text-xs text-slate-500">These values are maintained by the accounting and tenant recovery workflows.</p>
+            </section>
+
+            <div>
                 <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Notes</label>
                 <textarea name="notes" rows="3" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">{{ old('notes', $job->notes) }}</textarea>
             </div>

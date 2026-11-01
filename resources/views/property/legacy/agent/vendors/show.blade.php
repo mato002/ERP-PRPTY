@@ -27,6 +27,22 @@
                 <p><span class="text-slate-500">Status:</span> {{ ucfirst((string) $vendor->status) }}</p>
                 <p><span class="text-slate-500">Phone:</span> <x-phone-link :value="$vendor->phone" /></p>
                 <p><span class="text-slate-500">Email:</span> {{ $vendor->email ?: '—' }}</p>
+                <p><span class="text-slate-500">ID / Reg. no.:</span> {{ $vendor->registration_no ?: '—' }}</p>
+                <p><span class="text-slate-500">Tax PIN:</span> {{ $vendor->tax_pin ?: '—' }}</p>
+                <p><span class="text-slate-500">Rating:</span> {{ $vendor->rating !== null ? number_format((float) $vendor->rating, 1).' / 5' : '—' }}</p>
+                <p><span class="text-slate-500">Default property:</span> {{ $vendor->defaultProperty?->name ?: '—' }}</p>
+                <p class="sm:col-span-2"><span class="text-slate-500">Address:</span> {{ $vendor->address ?: '—' }}</p>
+                <p><span class="text-slate-500">Bank:</span> {{ $vendor->bank_name ?: '—' }}{{ $vendor->bank_branch_code ? ' · '.$vendor->bank_branch_code : '' }}</p>
+                <p><span class="text-slate-500">Account:</span> {{ $vendor->bank_account_name ?: '—' }}{{ $vendor->bank_account_number ? ' · '.$vendor->bank_account_number : '' }}</p>
+                <p><span class="text-slate-500">Creditor account:</span> {{ $vendor->creditor_account ?: '—' }}</p>
+                <p><span class="text-slate-500">Insurance expires:</span> {{ $vendor->insurance_expires_at?->format('Y-m-d') ?? '—' }}</p>
+                <p><span class="text-slate-500">Insurance certificate:</span>
+                    @if ($vendor->insurance_document_path)
+                        <a class="font-medium text-indigo-700 hover:underline" href="{{ route('property.vendors.insurance_document', $vendor, false) }}">View certificate</a>
+                    @else
+                        —
+                    @endif
+                </p>
             </div>
         </div>
 
