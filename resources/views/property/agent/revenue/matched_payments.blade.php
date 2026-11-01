@@ -182,6 +182,19 @@
                                     <span class="font-normal text-slate-400">{{ ucfirst((string) $payment->status) }}</span>
                                 @endif
                             </div>
+                            @if ($payment->reversal_status)
+                                <div class="mt-1 text-right text-[11px] font-normal text-slate-500">
+                                    @if ($payment->reversal_requested_at)
+                                        Requested {{ $payment->reversal_requested_at->format('Y-m-d H:i') }}
+                                    @endif
+                                    @if ($payment->reversal_approved_at)
+                                        · decided {{ $payment->reversal_approved_at->format('Y-m-d H:i') }}
+                                    @endif
+                                    @if (trim((string) ($payment->reversal_reason ?? '')) !== '')
+                                        <div class="whitespace-normal">Reason: {{ $payment->reversal_reason }}</div>
+                                    @endif
+                                </div>
+                            @endif
                         </td>
                     </tr>
                 @empty

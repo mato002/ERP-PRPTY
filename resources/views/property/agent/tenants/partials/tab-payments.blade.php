@@ -119,6 +119,21 @@
                         @else
                             <span class="text-xs text-slate-400">—</span>
                         @endif
+                        @if ($payment->reversal_status)
+                            <div class="mt-1 space-y-0.5 text-left text-[11px] text-slate-500">
+                                <p>Reversal {{ ucfirst(str_replace('_', ' ', (string) $payment->reversal_status)) }}
+                                    @if ($payment->reversal_requested_at)
+                                        · requested {{ $payment->reversal_requested_at->format('Y-m-d H:i') }}
+                                    @endif
+                                    @if ($payment->reversal_approved_at)
+                                        · decided {{ $payment->reversal_approved_at->format('Y-m-d H:i') }}
+                                    @endif
+                                </p>
+                                @if (trim((string) ($payment->reversal_reason ?? '')) !== '')
+                                    <p class="whitespace-normal">Reason: {{ $payment->reversal_reason }}</p>
+                                @endif
+                            </div>
+                        @endif
                     </td>
                 </tr>
             @empty

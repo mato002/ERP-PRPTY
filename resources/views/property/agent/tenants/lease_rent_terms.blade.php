@@ -38,7 +38,16 @@
                 <label class="text-sm md:col-span-3">Checkout notes<textarea name="checkout_notes" rows="2" class="mt-1 block w-full rounded border-slate-300"></textarea></label>
                 <button class="md:col-span-4 justify-self-start rounded bg-amber-600 px-4 py-2 text-sm font-semibold text-white">Open move-out case</button>
             </form>
-            <div class="mt-4 space-y-3">@foreach ($lease->moveoutCases as $case)<div class="border-t pt-3 text-sm"><strong>{{ ucfirst(str_replace('_', ' ', $case->status)) }} · vacate {{ $case->vacate_on->format('Y-m-d') }}</strong><span class="ml-2 text-slate-500">Notice {{ $case->notice_received_on?->format('Y-m-d') ?? 'not recorded' }} · meters {{ json_encode($case->final_meter_readings) }}</span>
+            <div class="mt-4 space-y-3">@foreach ($lease->moveoutCases as $case)<div class="border-t pt-3 text-sm"><strong>{{ ucfirst(str_replace('_', ' ', $case->status)) }} · vacate {{ $case->vacate_on->format('Y-m-d') }}</strong>
+                <dl class="mt-2 grid gap-x-4 gap-y-1 text-slate-600 sm:grid-cols-2">
+                    <div><dt class="inline font-medium">Unit:</dt> <dd class="inline">{{ $case->unit?->property?->name ? $case->unit->property->name.' / ' : '' }}{{ $case->unit?->label ?? '—' }}</dd></div>
+                    <div><dt class="inline font-medium">Notice received:</dt> <dd class="inline">{{ $case->notice_received_on?->format('Y-m-d') ?? 'Not recorded' }}</dd></div>
+                    <div><dt class="inline font-medium">Final water:</dt> <dd class="inline">{{ data_get($case->final_meter_readings, 'water') ?? 'Not recorded' }}</dd></div>
+                    <div><dt class="inline font-medium">Final electricity:</dt> <dd class="inline">{{ data_get($case->final_meter_readings, 'electricity') ?? 'Not recorded' }}</dd></div>
+                    @if (filled(data_get($case->final_meter_readings, 'notes')))
+                        <div class="sm:col-span-2"><dt class="inline font-medium">Checkout notes:</dt> <dd class="inline whitespace-pre-line">{{ data_get($case->final_meter_readings, 'notes') }}</dd></div>
+                    @endif
+                </dl>
                 @if ($case->status !== 'completed')<form method="post" action="{{ route('property.leases.moveout.checklist', [$lease, $case], false) }}" class="mt-2 flex flex-wrap gap-x-4 gap-y-2">@csrf
                     @foreach (['keys_returned' => 'Keys returned', 'inspection_complete' => 'Inspection complete', 'utilities_finalized' => 'Utilities finalized', 'account_reconciled' => 'Account reconciled'] as $key => $label)<label class="inline-flex items-center gap-1"><input type="hidden" name="{{ $key }}" value="0"><input type="checkbox" name="{{ $key }}" value="1" @checked((bool) data_get($case->checklist, $key))> {{ $label }}</label>@endforeach
                     <button class="rounded bg-amber-600 px-3 py-1 font-semibold text-white">Save checklist</button>

@@ -2138,7 +2138,7 @@ SQL;
 
     public function rentTerms(PmLease $lease): View
     {
-        $lease->load(['pmTenant:id,name', 'units:id,label,property_id', 'units.property:id,name', 'rentTerms', 'amendments', 'parties.tenant:id,name,phone', 'moveoutCases', 'depositDeductions.depositLine', 'depositLines']);
+        $lease->load(['pmTenant:id,name', 'units:id,label,property_id', 'units.property:id,name', 'rentTerms', 'amendments', 'parties.tenant:id,name,phone', 'moveoutCases.unit:id,label,property_id', 'moveoutCases.unit.property:id,name', 'depositDeductions.depositLine', 'depositLines']);
         $tenants = PmTenant::query()->orderBy('name')->get(['id', 'name', 'phone']);
         return view('property.agent.tenants.lease_rent_terms', compact('lease', 'tenants'));
     }

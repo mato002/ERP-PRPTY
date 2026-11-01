@@ -217,6 +217,19 @@
                                     @elseif ($line->payment?->reversal_status === \App\Models\PmPayment::REVERSAL_STATUS_REVERSED)
                                         <span class="text-xs text-slate-400">Reversed</span>
                                     @endif
+                                    @if ($line->payment?->reversal_status)
+                                        <div class="mt-1 text-xs text-slate-500">
+                                            @if ($line->payment->reversal_requested_at)
+                                                Requested {{ $line->payment->reversal_requested_at->format('Y-m-d H:i') }}
+                                            @endif
+                                            @if ($line->payment->reversal_approved_at)
+                                                · decided {{ $line->payment->reversal_approved_at->format('Y-m-d H:i') }}
+                                            @endif
+                                            @if (trim((string) ($line->payment->reversal_reason ?? '')) !== '')
+                                                <div>Reason: {{ $line->payment->reversal_reason }}</div>
+                                            @endif
+                                        </div>
+                                    @endif
                                 @elseif ($tenantId)
                                     <a href="{{ route('property.tenants.show', $tenantId) }}" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50">
                                         Open tenant
