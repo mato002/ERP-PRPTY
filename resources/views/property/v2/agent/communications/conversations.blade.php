@@ -11,7 +11,7 @@
             <label><span class="block text-xs font-semibold text-slate-600">Status</span><select name="status" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"><option value="open">Open</option><option value="closed" @selected(($filters['status'] ?? '') === 'closed')>Closed</option><option value="all" @selected(($filters['status'] ?? '') === 'all')>All</option></select></label>
             <label><span class="block text-xs font-semibold text-slate-600">Assigned</span><select name="assigned" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"><option value="all">Anyone</option><option value="mine" @selected(($filters['assigned'] ?? '') === 'mine')>Mine</option><option value="unassigned" @selected(($filters['assigned'] ?? '') === 'unassigned')>Unassigned</option></select></label>
             <label><span class="block text-xs font-semibold text-slate-600">Contact</span><select name="contact_type" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"><option value="">All</option>@foreach(['tenant'=>'Tenant','landlord'=>'Landlord','staff'=>'Staff','prospect'=>'Prospect'] as $key=>$label)<option value="{{ $key }}" @selected(($filters['contact_type'] ?? '') === $key)>{{ $label }}</option>@endforeach</select></label>
-            <label><span class="block text-xs font-semibold text-slate-600">Channel</span><select name="channel" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"><option value="">All</option><option value="sms" @selected(($filters['channel'] ?? '') === 'sms')>SMS</option><option value="email" @selected(($filters['channel'] ?? '') === 'email')>Email</option></select></label>
+            <label><span class="block text-xs font-semibold text-slate-600">Channel</span><select name="channel" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"><option value="">All</option><option value="sms" @selected(($filters['channel'] ?? '') === 'sms')>SMS</option><option value="email" @selected(($filters['channel'] ?? '') === 'email')>Email</option><option value="whatsapp" @selected(($filters['channel'] ?? '') === 'whatsapp')>WhatsApp</option></select></label>
             <div class="flex items-end gap-2 lg:col-span-6"><button class="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white">Apply filters</button><a href="{{ route('property.communications.conversations', absolute: false) }}" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700">Clear</a><span class="ml-auto self-center text-xs text-slate-500">{{ $rows->total() }} conversation(s)</span></div>
         </form>
         <div class="grid gap-4 lg:grid-cols-2">
@@ -45,16 +45,18 @@
                             <select name="channel" class="rounded-lg border border-slate-200 px-3 py-2 text-xs" required>
                                 <option value="sms">SMS</option>
                                 <option value="email">Email</option>
+                                <option value="whatsapp">WhatsApp</option>
                             </select>
                             <input type="text" name="to_address" placeholder="Auto if blank" class="rounded-lg border border-slate-200 px-3 py-2 text-xs" />
                         </div>
                         <input type="text" name="subject" placeholder="Subject (optional)" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs" />
                         <textarea name="body" rows="2" required placeholder="Write reply..." class="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs"></textarea>
-                        <input type="file" name="attachments[]" multiple class="w-full text-xs" />
+                        <div class="reply-attachments"><input type="file" name="attachments[]" multiple class="w-full text-xs" /></div>
                         <button type="submit" class="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700">
                             Send reply
                         </button>
                         <p class="reply-feedback text-xs text-slate-500"></p>
+                            <p class="text-[10px] text-slate-500">WhatsApp replies require Cloud API credentials and a recent inbound message (24-hour reply window).</p>
                     </form>
                 </div>
             @empty
@@ -68,6 +70,15 @@
             (function () {
                 const forms = document.querySelectorAll('.conversation-reply-form');
                 forms.forEach((form) => {
+                    const channel = form.querySelector('[name="channel"]');
+                    const attachments = form.querySelector('.reply-attachments');
+                    const updateChannelFields = () => {
+                        const isWhatsApp = channel.value === 'whatsapp';
+                        attachments.hidden = isWhatsApp;
+                        if (isWhatsApp) attachments.querySelector('input').value = '';
+                    };
+                    channel.addEventListener('change', updateChannelFields);
+                    updateChannelFields();
                     form.addEventListener('submit', async (event) => {
                         event.preventDefault();
                         const conversationId = form.getAttribute('data-conversation-id');

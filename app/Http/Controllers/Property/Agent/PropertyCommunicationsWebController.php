@@ -1740,7 +1740,7 @@ class PropertyCommunicationsWebController extends Controller
         } elseif (($filters['assigned'] ?? '') === 'unassigned') {
             $query->whereNull('assigned_to_user_id');
         }
-        if (in_array($filters['channel'] ?? '', ['sms', 'email'], true)) {
+        if (in_array($filters['channel'] ?? '', ['sms', 'email', 'whatsapp'], true)) {
             $channel = $filters['channel'];
             $query->whereHas('messages', fn (Builder $messageQuery) => $messageQuery->where('channel', $channel));
         }
@@ -1859,8 +1859,10 @@ class PropertyCommunicationsWebController extends Controller
         $data = $request->validate([
             'general_sms' => ['nullable', 'boolean'],
             'general_email' => ['nullable', 'boolean'],
+            'general_whatsapp' => ['nullable', 'boolean'],
             'rent_sms' => ['nullable', 'boolean'],
             'rent_email' => ['nullable', 'boolean'],
+            'rent_whatsapp' => ['nullable', 'boolean'],
             'rent_reminders' => ['nullable', 'boolean'],
             'marketing_opt_in' => ['nullable', 'boolean'],
         ]);
@@ -1869,18 +1871,21 @@ class PropertyCommunicationsWebController extends Controller
             'general_notice' => [
                 'allow_sms' => $request->boolean('general_sms'),
                 'allow_email' => $request->boolean('general_email'),
+                'allow_whatsapp' => $request->boolean('general_whatsapp'),
                 'allow_arrears_reminders' => true,
                 'allow_promotional_messages' => false,
             ],
             'rent_reminder' => [
                 'allow_sms' => $request->boolean('rent_sms'),
                 'allow_email' => $request->boolean('rent_email'),
+                'allow_whatsapp' => $request->boolean('rent_whatsapp'),
                 'allow_arrears_reminders' => $request->boolean('rent_reminders'),
                 'allow_promotional_messages' => false,
             ],
             'marketing' => [
                 'allow_sms' => $request->boolean('marketing_opt_in'),
                 'allow_email' => $request->boolean('marketing_opt_in'),
+                'allow_whatsapp' => false,
                 'allow_arrears_reminders' => true,
                 'allow_promotional_messages' => $request->boolean('marketing_opt_in'),
             ],
@@ -1980,13 +1985,25 @@ class PropertyCommunicationsWebController extends Controller
         }
 
         $data = $request->validate([
-            'channel' => ['required', 'in:sms,email'],
+            'channel' => ['required', 'in:sms,email,whatsapp'],
             'to_address' => ['nullable', 'string', 'max:255'],
             'subject' => ['nullable', 'string', 'max:255'],
             'body' => ['required', 'string', 'max:10000'],
             'attachments' => ['nullable', 'array'],
             'attachments.*' => ['file', 'max:10240'],
         ]);
+
+        if ($data['channel'] === 'whatsapp' && $request->hasFile('attachments')) {
+            return response(['ok' => false, 'error' => 'WhatsApp text replies do not support attachments.'], 422);
+        }
+        if ($data['channel'] === 'whatsapp') {
+            if (mb_strlen(trim((string) $data['body'])) > 4096) {
+                return response(['ok' => false, 'error' => 'WhatsApp replies are limited to 4,096 characters.'], 422);
+            }
+            if (! $conversation->last_inbound_at || $conversation->last_inbound_at->lt(now()->subHours(24))) {
+                return response(['ok' => false, 'error' => 'WhatsApp replies are available within 24 hours of the contact’s latest message.'], 422);
+            }
+        }
 
         $toAddress = trim((string) ($data['to_address'] ?? ''));
         if ($toAddress === '') {

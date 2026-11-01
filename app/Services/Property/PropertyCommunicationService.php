@@ -5,6 +5,7 @@ namespace App\Services\Property;
 use App\Jobs\SendBulkCommunicationJob;
 use App\Jobs\SendEmailJob;
 use App\Jobs\SendSmsJob;
+use App\Jobs\SendWhatsAppReplyJob;
 use App\Models\PmMessage;
 use App\Models\PmMessageBatch;
 use App\Models\PmInvoice;
@@ -22,6 +23,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Http;
 
 class PropertyCommunicationService
 {
@@ -212,7 +214,85 @@ class PropertyCommunicationService
                 } else {
                     SendEmailJob::dispatch($recipient->id);
                 }
+            } elseif ($recipient->channel === 'whatsapp') {
+                // Provider calls are always queued so a slow Meta response
+                // cannot hold up the agent's inbox request.
+                SendWhatsAppReplyJob::dispatch($recipient->id);
             }
+        }
+    }
+
+    public function dispatchWhatsAppRecipient(PmMessageRecipient $recipient): void
+    {
+        $message = $recipient->message;
+        if (! $message || $recipient->status === 'sent') return;
+
+        $token = trim((string) config('services.whatsapp.cloud_api_token'));
+        $phoneNumberId = trim((string) config('services.whatsapp.phone_number_id'));
+        $version = trim((string) config('services.whatsapp.graph_api_version'));
+        if ($token === '' || $phoneNumberId === '' || $version === '') {
+            $recipient->update(['status' => 'sending', 'sending_at' => now()]);
+            $delivery = $this->startDelivery($recipient);
+            $this->markDeliveryFailure($recipient, $delivery, 'WhatsApp Cloud API is not configured. Add the token, phone number ID, and Graph API version.');
+            return;
+        }
+
+        $contactType = (string) ($recipient->recipient_type ?? '');
+        $contactId = (int) ($recipient->recipient_id ?? 0);
+        $inSession = $contactId > 0 && PmConversation::query()
+            ->where('contact_type', $contactType)
+            ->where('contact_id', $contactId)
+            ->where('status', 'open')
+            ->whereNotNull('last_inbound_at')
+            ->where('last_inbound_at', '>=', now()->subHours(24))
+            ->exists();
+        if (! $inSession) {
+            $recipient->update(['status' => 'sending', 'sending_at' => now()]);
+            $delivery = $this->startDelivery($recipient);
+            $this->markDeliveryFailure($recipient, $delivery, 'WhatsApp free-form replies are available only within 24 hours of the contact’s last inbound message.');
+            return;
+        }
+
+        $body = trim((string) $message->body);
+        if ($body === '' || mb_strlen($body) > 4096) {
+            $recipient->update(['status' => 'sending', 'sending_at' => now()]);
+            $delivery = $this->startDelivery($recipient);
+            $this->markDeliveryFailure($recipient, $delivery, 'WhatsApp text replies must contain 1–4096 characters.');
+            return;
+        }
+
+        $recipient->update(['status' => 'sending', 'sending_at' => now()]);
+        $delivery = $this->startDelivery($recipient);
+        try {
+            $to = app(BulkSmsService::class)->normalizeRecipientList($recipient->to_address)[0] ?? '';
+            $to = preg_replace('/\D+/', '', $to) ?? '';
+            if ($to === '') {
+                $this->markDeliveryFailure($recipient, $delivery, 'WhatsApp recipient phone number is invalid.');
+                return;
+            }
+
+            $response = Http::withToken($token)->acceptJson()->timeout(20)
+                ->post("https://graph.facebook.com/{$version}/{$phoneNumberId}/messages", [
+                    'messaging_product' => 'whatsapp',
+                    'recipient_type' => 'individual',
+                    'to' => $to,
+                    'type' => 'text',
+                    'text' => ['preview_url' => false, 'body' => $body],
+                ]);
+            $payload = $response->json() ?? ['response' => mb_substr($response->body(), 0, 2000)];
+            if (! $response->successful() || empty(data_get($payload, 'messages.0.id'))) {
+                $reason = (string) (data_get($payload, 'error.message') ?: 'WhatsApp provider rejected the message.');
+                $this->markDeliveryFailure($recipient, $delivery, $reason, $payload, (string) $response->status());
+                return;
+            }
+
+            $this->markDeliverySuccess($recipient, $delivery, [
+                'provider' => 'whatsapp_cloud_api',
+                'provider_message_id' => (string) data_get($payload, 'messages.0.id'),
+                'provider_response' => $payload,
+            ]);
+        } catch (\Throwable $exception) {
+            $this->markDeliveryFailure($recipient, $delivery, 'WhatsApp provider request failed: '.$exception->getMessage());
         }
     }
 
@@ -329,6 +409,21 @@ class PropertyCommunicationService
                 'delivered_at' => now(),
             ]);
             $this->syncNoticeDeliveryProof($delivery, 'delivered');
+        } elseif (in_array($status, ['read', 'seen'], true)) {
+            $delivery->update([
+                'provider_status' => $status,
+                'provider_response' => $payload,
+                'status' => 'delivered',
+                'delivered_at' => $delivery->delivered_at ?: now(),
+            ]);
+            $recipient->update([
+                'status' => 'delivered',
+                'delivered_at' => $recipient->delivered_at ?: now(),
+                'read_at' => now(),
+            ]);
+        } elseif (in_array($status, ['sent', 'accepted'], true)) {
+            $delivery->update(['provider_status' => $status, 'provider_response' => $payload, 'status' => 'sent']);
+            $recipient->update(['status' => 'sent', 'sent_at' => $recipient->sent_at ?: now()]);
         } elseif (in_array($status, ['failed', 'undelivered', 'rejected', 'expired'], true)) {
             $reason = (string) Arr::get($payload, 'failure_reason', Arr::get($payload, 'error', 'Provider marked failed'));
             $this->markDeliveryFailure($recipient, $delivery, $reason, $payload, $status);
@@ -464,6 +559,8 @@ class PropertyCommunicationService
                 SendSmsJob::dispatch($recipient->id)->delay(now()->addMinutes($this->retryDelayMinutes($reason)));
             } elseif ($recipient->channel === 'email') {
                 SendEmailJob::dispatch($recipient->id)->delay(now()->addMinutes($this->retryDelayMinutes($reason)));
+            } elseif ($recipient->channel === 'whatsapp') {
+                SendWhatsAppReplyJob::dispatch($recipient->id)->delay(now()->addMinutes($this->retryDelayMinutes($reason)));
             }
         }
 

@@ -43,6 +43,14 @@ return [
         'secret' => env('PROPERTY_SMS_INGEST_SECRET'),
     ],
 
+    'whatsapp' => [
+        'cloud_api_token' => env('WHATSAPP_CLOUD_API_TOKEN'),
+        'phone_number_id' => env('WHATSAPP_PHONE_NUMBER_ID'),
+        'graph_api_version' => env('WHATSAPP_GRAPH_API_VERSION'),
+        'app_secret' => env('WHATSAPP_APP_SECRET'),
+        'verify_token' => env('WHATSAPP_WEBHOOK_VERIFY_TOKEN'),
+    ],
+
     'loan_sms_ingest' => [
         'secret' => env('LOAN_SMS_INGEST_SECRET'),
         'auto_post_matched' => env('LOAN_SMS_AUTO_POST_MATCHED', true),

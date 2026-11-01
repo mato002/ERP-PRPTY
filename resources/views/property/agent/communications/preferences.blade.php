@@ -3,7 +3,7 @@
 
     <x-property.page title="Tenant communication preferences" workspace="communications">
         <div class="mb-4 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm leading-relaxed text-sky-900">
-            Record channel choices and promotional opt-in only when the tenant has confirmed them. These settings apply to tenant-linked sends. WhatsApp delivery is not enabled in this workspace yet.
+            Record channel choices and promotional opt-in only when the tenant has confirmed them. WhatsApp replies are sent only from an active conversation during the 24-hour reply window and require Cloud API credentials.
         </div>
         @if (session('success'))
             <div class="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">{{ session('success') }}</div>
@@ -36,11 +36,13 @@
                         <fieldset class="space-y-2"><legend class="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">Service notices</legend>
                             <label class="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" name="general_sms" value="1" @checked($general?->allow_sms ?? true)> SMS</label>
                             <label class="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" name="general_email" value="1" @checked($general?->allow_email ?? true)> Email</label>
+                            <label class="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" name="general_whatsapp" value="1" @checked($general?->allow_whatsapp ?? true)> WhatsApp</label>
                         </fieldset>
                         <fieldset class="space-y-2"><legend class="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">Rent reminders</legend>
                             <label class="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" name="rent_reminders" value="1" @checked($rent?->allow_arrears_reminders ?? true)> Allow rent reminders</label>
                             <label class="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" name="rent_sms" value="1" @checked($rent?->allow_sms ?? true)> SMS</label>
                             <label class="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" name="rent_email" value="1" @checked($rent?->allow_email ?? true)> Email</label>
+                            <label class="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" name="rent_whatsapp" value="1" @checked($rent?->allow_whatsapp ?? true)> WhatsApp</label>
                         </fieldset>
                         <fieldset class="space-y-2"><legend class="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">Promotional messages</legend>
                             <label class="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" name="marketing_opt_in" value="1" @checked($marketing?->allow_promotional_messages ?? false)> Tenant has opted in</label>
