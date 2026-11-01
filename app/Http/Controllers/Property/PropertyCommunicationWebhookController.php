@@ -250,27 +250,33 @@ class PropertyCommunicationWebhookController extends Controller
         if ($phoneDigits === '') {
             return ['unknown', 0, null];
         }
+        // Local Kenyan numbers (07...) and international numbers (2547...)
+        // represent the same MSISDN. Match the national significant number.
+        $phoneSuffix = substr($phoneDigits, -9);
+        if (strlen($phoneSuffix) !== 9) {
+            return ['unknown', 0, null];
+        }
 
         $matches = [];
-        $tenantMatches = PmTenant::query()->where('phone', 'like', '%'.$phoneDigits)->limit(2)->get(['id', 'name']);
+        $tenantMatches = PmTenant::query()->where('phone', 'like', '%'.$phoneSuffix)->limit(2)->get(['id', 'name']);
         foreach ($tenantMatches as $tenant) {
             $matches[] = ['tenant', (int) $tenant->id, (string) $tenant->name];
         }
 
         $landlordMatches = User::query()->where('property_portal_role', 'landlord')
-            ->whereHas('landlordPortalProfile', fn ($query) => $query->where('mpesa_phone', 'like', '%'.$phoneDigits))
+            ->whereHas('landlordPortalProfile', fn ($query) => $query->where('mpesa_phone', 'like', '%'.$phoneSuffix))
             ->limit(2)->get(['id', 'name']);
         foreach ($landlordMatches as $landlord) {
             $matches[] = ['landlord', (int) $landlord->id, (string) $landlord->name];
         }
 
         $vendorMatches = PmVendor::query()->where('status', 'active')
-            ->where('phone', 'like', '%'.$phoneDigits)->limit(2)->get(['id', 'name']);
+            ->where('phone', 'like', '%'.$phoneSuffix)->limit(2)->get(['id', 'name']);
         foreach ($vendorMatches as $vendor) {
             $matches[] = ['vendor', (int) $vendor->id, (string) $vendor->name];
         }
 
-        $prospectMatches = PmListingLead::query()->where('phone', 'like', '%'.$phoneDigits)
+        $prospectMatches = PmListingLead::query()->where('phone', 'like', '%'.$phoneSuffix)
             ->limit(2)->get(['id', 'name']);
         foreach ($prospectMatches as $prospect) {
             $matches[] = ['prospect', (int) $prospect->id, (string) $prospect->name];
