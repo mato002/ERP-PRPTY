@@ -1098,7 +1098,12 @@ document.addEventListener('turbo:frame-missing', (event) => {
 
         return;
     }
-    showWorkspaceError('The server response did not include workspace content.', responseUrl || window.location.href);
+
+    // A full-page response without the requested frame usually means the
+    // server redirected (for example, to an auth/error page) or returned an
+    // exception page. Reload it as a document so the destination can render
+    // its actual response instead of leaving the user on a blank workspace.
+    recoverPropertyPortalDocument(responseUrl || window.location.href);
 });
 
 document.addEventListener('turbo:frame-load', (event) => {
