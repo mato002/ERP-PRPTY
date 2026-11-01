@@ -174,6 +174,14 @@
             <p class="text-sm text-emerald-700 dark:text-emerald-300">Linked login: {{ $employeeModel->user?->email ?? $employeeModel->email }}</p>
             <p class="text-xs text-slate-500">Use <strong>Reset &amp; email login</strong> on the employee profile or Actions menu to send a new password.</p>
         @else
+            @if (! $isEdit && ($linkableAgentAccount ?? null))
+                <label class="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-200">
+                    <input type="checkbox" name="link_agent_account" value="1" @checked(old('link_agent_account')) class="mt-1 rounded border-slate-300" />
+                    <span>Link the selected company’s existing agent account to this employee profile</span>
+                </label>
+                <p class="text-xs text-slate-500">This connects the employee profile to that company’s agent login without changing its password, name, or permissions. The work email will be set to the selected account’s email. Leave “Create property portal login” unchecked.</p>
+                @error('link_agent_account')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+            @endif
             <label class="inline-flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
                 <input type="checkbox" name="provision_login" value="1" @checked(old('provision_login')) class="rounded border-slate-300" />
                 Create property portal login and email credentials (requires work email)
