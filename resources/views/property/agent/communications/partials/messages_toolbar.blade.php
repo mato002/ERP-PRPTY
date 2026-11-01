@@ -35,6 +35,8 @@
         :action="$messagesUrl"
         :reset-url="$messagesUrl"
         drawer-label="Message filters"
+        collapsible-secondary
+        :more-filter-keys="['sender', 'has_error', 'duplicates', 'from', 'to', 'sort', 'dir', 'per_page']"
         :chip-labels="[
             'q' => 'Search',
             'period' => 'Period',
@@ -78,17 +80,9 @@
                 :value="$periodValue === 'month' || $periodValue === 'week' || $periodValue === 'today' ? $periodValue : ''"
             />
 
-            <x-property.filter-field
-                type="select"
-                name="channel"
-                label="Channel"
-                empty-option="Channel: All"
-                :options="[
-                    ['value' => 'sms', 'label' => 'SMS only'],
-                    ['value' => 'email', 'label' => 'Email only'],
-                ]"
-                :value="$filters['channel'] ?? ''"
-            />
+            @if ($channelLocked ?? false)
+                <input type="hidden" name="channel" value="{{ $filters['channel'] ?? '' }}" />
+            @endif
 
             <x-property.filter-field
                 type="select"
@@ -98,6 +92,22 @@
                 :options="$statusOptions"
                 :value="$filters['status'] ?? ''"
             />
+        </x-slot>
+
+        <x-slot name="secondary">
+            @if (! ($channelLocked ?? false))
+                <x-property.filter-field
+                    type="select"
+                    name="channel"
+                    label="Channel"
+                    empty-option="Channel: All"
+                    :options="[
+                        ['value' => 'sms', 'label' => 'SMS only'],
+                        ['value' => 'email', 'label' => 'Email only'],
+                    ]"
+                    :value="$filters['channel'] ?? ''"
+                />
+            @endif
 
             <x-property.filter-field
                 type="select"

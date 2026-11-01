@@ -20,44 +20,35 @@
             </div>
         </div>
 
-        <form method="get" action="{{ route('property.communications.bulk') }}" class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-4 shadow-sm space-y-3">
-            <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
-                <div class="lg:col-span-2">
-                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Search</label>
-                    <input type="text" name="q" value="{{ $filters['q'] ?? '' }}" placeholder="Segment, notes..." class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Channel</label>
-                    <select name="channel" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
-                        <option value="">All</option>
-                        <option value="sms" @selected(($filters['channel'] ?? '') === 'sms')>SMS</option>
-                        <option value="email" @selected(($filters['channel'] ?? '') === 'email')>EMAIL</option>
-                        <option value="whatsapp" @selected(($filters['channel'] ?? '') === 'whatsapp')>WhatsApp</option>
-                    </select>
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Status</label>
-                    <select name="status" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
-                        <option value="">All</option>
-                        @foreach (['sent', 'queued', 'failed'] as $st)
-                            <option value="{{ $st }}" @selected(($filters['status'] ?? '') === $st)>{{ strtoupper($st) }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">From</label>
-                    <input type="date" name="from" value="{{ $filters['from'] ?? '' }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">To</label>
-                    <input type="date" name="to" value="{{ $filters['to'] ?? '' }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
-                </div>
-            </div>
-            <div class="flex flex-wrap gap-2">
-                <button type="submit" class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">Apply filters</button>
-                <a href="{{ route('property.communications.bulk', absolute: false) }}" class="rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/50">Reset</a>
-            </div>
-        </form>
+        <x-property.filter-toolbar
+            :action="route('property.communications.bulk', absolute: false)"
+            :reset-url="route('property.communications.bulk', absolute: false)"
+            drawer-label="Bulk message filters"
+            collapsible-secondary
+            :more-filter-keys="['from', 'to']"
+            :chip-labels="['q' => 'Search', 'channel' => 'Channel', 'status' => 'Status', 'from' => 'From', 'to' => 'To']"
+        >
+            <x-slot name="primary">
+                <x-property.filter-field type="search" name="q" placeholder="Segment, notes…" :value="$filters['q'] ?? ''" wide />
+                <x-property.filter-field type="select" name="channel" label="Channel" empty-option="All channels" :options="[
+                    ['value' => 'sms', 'label' => 'SMS'],
+                    ['value' => 'email', 'label' => 'Email'],
+                    ['value' => 'whatsapp', 'label' => 'WhatsApp'],
+                ]" :value="$filters['channel'] ?? ''" />
+                <x-property.filter-field type="select" name="status" label="Status" empty-option="All statuses" :options="[
+                    ['value' => 'sent', 'label' => 'Sent'],
+                    ['value' => 'queued', 'label' => 'Queued'],
+                    ['value' => 'failed', 'label' => 'Failed'],
+                ]" :value="$filters['status'] ?? ''" />
+            </x-slot>
+            <x-slot name="secondary">
+                <x-property.filter-field type="date" name="from" label="From" :value="$filters['from'] ?? ''" />
+                <x-property.filter-field type="date" name="to" label="To" :value="$filters['to'] ?? ''" />
+            </x-slot>
+            <x-slot name="export">
+                @include('property.agent.partials.table_export_dropdown', ['route' => 'property.communications.bulk.export', 'query' => (array) ($filters ?? [])])
+            </x-slot>
+        </x-property.filter-toolbar>
 
         @if(($campaigns ?? collect())->isNotEmpty())
             <section class="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 shadow-sm" aria-labelledby="campaign-report-title">

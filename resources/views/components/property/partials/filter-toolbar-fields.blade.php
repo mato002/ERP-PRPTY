@@ -1,6 +1,8 @@
 @php
     $layout = $layout ?? 'desktop';
     $isMobile = $layout === 'mobile';
+    $collapseSecondary = (bool) ($collapseSecondary ?? false);
+    $moreActiveCount = (int) ($moreActiveCount ?? 0);
     $hasPrimary = isset($primary) && ! $primary->isEmpty();
     $hasSecondary = isset($secondary) && ! $secondary->isEmpty();
     $hasDateRange = isset($dateRange) && ! $dateRange->isEmpty();
@@ -68,9 +70,24 @@
             @endif
 
             @if ($hasSecondary)
-                <div class="contents" data-filter-secondary>
-                    {{ $secondary }}
-                </div>
+                @if ($collapseSecondary)
+                    <details @if ($moreActiveCount > 0) open @endif class="relative shrink-0" data-filter-secondary-disclosure>
+                        <summary class="inline-flex min-h-[38px] cursor-pointer list-none items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 dark:border-slate-600 dark:bg-gray-800 dark:text-slate-100 dark:hover:bg-gray-700 [&::-webkit-details-marker]:hidden">
+                            <span>More filters</span>
+                            @if ($moreActiveCount > 0)
+                                <span class="inline-flex min-w-5 items-center justify-center rounded-full bg-emerald-100 px-1.5 py-0.5 text-xs font-semibold text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200">{{ $moreActiveCount }}</span>
+                            @endif
+                            <i class="fa-solid fa-chevron-down text-[10px]" aria-hidden="true"></i>
+                        </summary>
+                        <div class="absolute right-0 top-full z-40 flex w-[min(42rem,95vw)] flex-wrap items-end gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-xl dark:border-slate-700 dark:bg-gray-900" data-filter-secondary>
+                            {{ $secondary }}
+                        </div>
+                    </details>
+                @else
+                    <div class="contents" data-filter-secondary>
+                        {{ $secondary }}
+                    </div>
+                @endif
             @endif
             @if ($injectPageSize)
                 <x-property.filter-field

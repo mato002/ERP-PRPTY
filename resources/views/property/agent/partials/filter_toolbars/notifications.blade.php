@@ -7,6 +7,8 @@
     :action="$notificationsUrl"
     :reset-url="$notificationsUrl"
     :drawer-label="$drawerLabel"
+    collapsible-secondary
+    :more-filter-keys="['from', 'to']"
     :chip-labels="[
         'q' => 'Search',
         'status' => 'Status',
@@ -28,6 +30,9 @@
             ]"
             :value="$filters['read'] ?? ''"
         />
+    </x-slot>
+
+    <x-slot name="secondary">
         <x-property.filter-field type="date" name="from" label="From" :value="$filters['from'] ?? ''" />
         <x-property.filter-field type="date" name="to" label="To" :value="$filters['to'] ?? ''" />
         <x-property.filter-field type="select"

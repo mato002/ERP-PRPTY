@@ -9,14 +9,46 @@
             <div class="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">{{ session('success') }}</div>
         @endif
         <div class="mb-4 grid gap-3 sm:grid-cols-3">@foreach(($inboxStats ?? []) as $stat)<div class="rounded-xl border border-slate-200 bg-white px-4 py-3"><p class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ $stat['label'] }}</p><p class="mt-1 text-2xl font-bold text-slate-900">{{ $stat['value'] }}</p></div>@endforeach</div>
-        <form method="get" action="{{ route('property.communications.conversations', absolute: false) }}" class="mb-4 grid gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-6">
-            <label class="lg:col-span-2"><span class="block text-xs font-semibold text-slate-600">Search conversations</span><input type="search" name="q" value="{{ $filters['q'] ?? '' }}" placeholder="Tenant, topic, message…" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"></label>
-            <label><span class="block text-xs font-semibold text-slate-600">Status</span><select name="status" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"><option value="open" @selected(($filters['status'] ?? 'open') === 'open')>Open</option><option value="closed" @selected(($filters['status'] ?? '') === 'closed')>Closed</option><option value="all" @selected(($filters['status'] ?? '') === 'all')>All statuses</option></select></label>
-            <label><span class="block text-xs font-semibold text-slate-600">Assigned</span><select name="assigned" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"><option value="all" @selected(($filters['assigned'] ?? 'all') === 'all')>Anyone</option><option value="mine" @selected(($filters['assigned'] ?? '') === 'mine')>Assigned to me</option><option value="unassigned" @selected(($filters['assigned'] ?? '') === 'unassigned')>Unassigned</option></select></label>
-            <label><span class="block text-xs font-semibold text-slate-600">Channel</span><select name="channel" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"><option value="" @selected(($filters['channel'] ?? '') === '')>All channels</option><option value="sms" @selected(($filters['channel'] ?? '') === 'sms')>SMS</option><option value="email" @selected(($filters['channel'] ?? '') === 'email')>Email</option><option value="whatsapp" @selected(($filters['channel'] ?? '') === 'whatsapp')>WhatsApp</option></select></label>
-            <label><span class="block text-xs font-semibold text-slate-600">Contact type</span><select name="contact_type" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"><option value="">All contacts</option>@foreach(['tenant'=>'Tenant','landlord'=>'Landlord','staff'=>'Staff','prospect'=>'Prospect','vendor'=>'Vendor'] as $key=>$label)<option value="{{ $key }}" @selected(($filters['contact_type'] ?? '') === $key)>{{ $label }}</option>@endforeach</select></label>
-            <div class="flex items-end gap-2 lg:col-span-6"><button class="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white">Apply filters</button><a href="{{ route('property.communications.conversations', absolute: false) }}" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700">Clear</a><span class="ml-auto self-center text-xs text-slate-500">{{ $rows->total() }} conversation(s)</span></div>
-        </form>
+        <x-property.filter-toolbar
+            :action="route('property.communications.conversations', absolute: false)"
+            :reset-url="route('property.communications.conversations', absolute: false)"
+            drawer-label="Conversation filters"
+            collapsible-secondary
+            :more-filter-keys="['assigned', 'channel', 'contact_type']"
+            :chip-labels="['q' => 'Search', 'status' => 'Status', 'assigned' => 'Assigned', 'channel' => 'Channel', 'contact_type' => 'Contact']"
+            :chip-ignore-values="['status' => ['open'], 'assigned' => ['all']]"
+        >
+            <x-slot name="primary">
+                <x-property.filter-field type="search" name="q" placeholder="Tenant, topic, message…" :value="$filters['q'] ?? ''" wide />
+                <x-property.filter-field type="select" name="status" label="Status" :options="[
+                    ['value' => 'open', 'label' => 'Open'],
+                    ['value' => 'closed', 'label' => 'Closed'],
+                    ['value' => 'all', 'label' => 'All statuses'],
+                ]" :value="$filters['status'] ?? 'open'" />
+            </x-slot>
+            <x-slot name="secondary">
+                <x-property.filter-field type="select" name="assigned" label="Assigned" :options="[
+                    ['value' => 'all', 'label' => 'Anyone'],
+                    ['value' => 'mine', 'label' => 'Assigned to me'],
+                    ['value' => 'unassigned', 'label' => 'Unassigned'],
+                ]" :value="$filters['assigned'] ?? 'all'" />
+                <x-property.filter-field type="select" name="channel" label="Channel" empty-option="All channels" :options="[
+                    ['value' => 'sms', 'label' => 'SMS'],
+                    ['value' => 'email', 'label' => 'Email'],
+                    ['value' => 'whatsapp', 'label' => 'WhatsApp'],
+                ]" :value="$filters['channel'] ?? ''" />
+                <x-property.filter-field type="select" name="contact_type" label="Contact type" empty-option="All contacts" :options="[
+                    ['value' => 'tenant', 'label' => 'Tenant'],
+                    ['value' => 'landlord', 'label' => 'Landlord'],
+                    ['value' => 'staff', 'label' => 'Staff'],
+                    ['value' => 'prospect', 'label' => 'Prospect'],
+                    ['value' => 'vendor', 'label' => 'Vendor'],
+                ]" :value="$filters['contact_type'] ?? ''" />
+            </x-slot>
+            <x-slot name="export">
+                <span class="inline-flex min-h-[38px] items-center rounded-lg bg-slate-100 px-3 text-sm font-medium text-slate-600">{{ $rows->total() }} conversations</span>
+            </x-slot>
+        </x-property.filter-toolbar>
         <div class="grid gap-4 lg:grid-cols-2">
             @forelse($rows as $conversation)
                 <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">

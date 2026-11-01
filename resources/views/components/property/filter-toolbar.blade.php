@@ -14,11 +14,14 @@
     $showDesktopToolbar = $toolbarViewport === 'all' || $toolbarViewport === 'desktop';
     $showMobileToolbar = $toolbarViewport === 'all' || $toolbarViewport === 'mobile';
     $filterSingleRow = $attributes->has('single-row');
+    $collapseSecondary = $attributes->has('collapsible-secondary');
+    $moreFilterKeys = (array) ($attributes->get('more-filter-keys') ?? []);
+    $moreActiveCount = $chips->whereIn('key', $moreFilterKeys)->count();
 @endphp
 
 @php
     $filterCascadeCatalogJson = (string) ($attributes->get('data-filter-cascade-catalog') ?? '');
-    $filterToolbarAttributes = $attributes->except('data-filter-cascade-catalog');
+    $filterToolbarAttributes = $attributes->except('data-filter-cascade-catalog', 'collapsible-secondary', 'more-filter-keys');
 @endphp
 
 <div
@@ -47,7 +50,7 @@
             ])
             data-property-filter-form-desktop
         >
-            @include('components.property.partials.filter-toolbar-fields', ['layout' => 'desktop', 'fieldFormId' => $formId, 'filterSingleRow' => $filterSingleRow])
+            @include('components.property.partials.filter-toolbar-fields', ['layout' => 'desktop', 'fieldFormId' => $formId, 'filterSingleRow' => $filterSingleRow, 'collapseSecondary' => $collapseSecondary, 'moreActiveCount' => $moreActiveCount])
             <button type="submit" class="inline-flex min-h-[38px] items-center rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700 shrink-0">Apply</button>
             @if ($resetUrl)
                 <a
@@ -65,7 +68,7 @@
         </div>
     @elseif ($showDesktopToolbar && $hasFields)
         <div class="property-filter-toolbar__static hidden max-md:!hidden md:flex flex-row flex-wrap items-end gap-x-2 gap-y-2 w-full min-w-0">
-            @include('components.property.partials.filter-toolbar-fields', ['layout' => 'desktop'])
+            @include('components.property.partials.filter-toolbar-fields', ['layout' => 'desktop', 'collapseSecondary' => $collapseSecondary, 'moreActiveCount' => $moreActiveCount])
             @if ($hasBulk)
                 <div class="flex flex-wrap items-center gap-2 md:ml-auto" data-filter-bulk>
                     {{ $bulk }}
