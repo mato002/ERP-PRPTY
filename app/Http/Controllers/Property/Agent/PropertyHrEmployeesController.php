@@ -350,7 +350,7 @@ class PropertyHrEmployeesController extends Controller
         ]);
     }
 
-    public function me(Request $request): RedirectResponse
+    public function me(Request $request): RedirectResponse|View
     {
         $employee = Employee::query()->where('user_id', $request->user()->id)->first();
 
@@ -363,7 +363,9 @@ class PropertyHrEmployeesController extends Controller
                 ->with('status', 'Your account is not linked to an employee profile.');
         }
 
-        abort_if(! $employee, 404, 'Your account is not linked to an employee profile.');
+        if (! $employee) {
+            return property_view('property.agent.hr.unlinked_profile');
+        }
 
         return redirect()->route('property.hr.employees.show', ['employee' => $employee->id, 'tab' => 'leave']);
     }
