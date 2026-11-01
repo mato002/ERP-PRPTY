@@ -86,8 +86,12 @@
                 <p><span class="text-slate-500">Start:</span> {{ $lease->start_date?->format('Y-m-d') ?? '—' }}</p>
                 <p><span class="text-slate-500">End:</span> {{ $lease->end_date?->format('Y-m-d') ?? 'Open-ended' }}</p>
                 <p><span class="text-slate-500">Rent due day:</span> {{ $lease->rent_due_day ?: '—' }}</p>
+                <p><span class="text-slate-500">Penalty grace:</span> {{ $lease->penalty_grace_days === null ? 'Property default' : $lease->penalty_grace_days.' day(s)' }}</p>
                 <p><span class="text-slate-500">Deposit held:</span> {{ PropertyMoney::kes((float) $lease->deposit_amount) }}</p>
                 <p><span class="text-slate-500">Variation:</span> {{ $lease->lease_variation_type ? ucfirst(str_replace('_', ' ', (string) $lease->lease_variation_type)) : '—' }}</p>
+                <p><span class="text-slate-500">Lease period:</span> {{ $lease->lease_period_days !== null ? $lease->lease_period_days.' day(s)' : '—' }}</p>
+                <p><span class="text-slate-500">Days to expire:</span> {{ $lease->days_to_expire ?? '—' }}</p>
+                <p><span class="text-slate-500">Review start:</span> {{ $lease->escalation_review_start?->format('Y-m-d') ?? '—' }}</p>
                 <p><span class="text-slate-500">Linked unit(s):</span> {{ $unitsLabel }}</p>
                 @if ($utilityExpenses->isNotEmpty())
                     <p class="pt-1 font-medium text-slate-800">Utility expenses</p>
@@ -141,6 +145,17 @@
                     @endif
                 @else
                     <p><span class="text-slate-500">Opening arrears:</span> —</p>
+                @endif
+                @if ($openingArrears->isEmpty())
+                    @if (!is_null($lease->opening_arrears_manual_total))
+                        <p><span class="text-slate-500">Manual total:</span> {{ PropertyMoney::kes((float) $lease->opening_arrears_manual_total) }}</p>
+                    @endif
+                    @if (!is_null($lease->opening_arrears_as_of_date))
+                        <p><span class="text-slate-500">As of date:</span> {{ optional($lease->opening_arrears_as_of_date)->format('Y-m-d') }}</p>
+                    @endif
+                    @if (trim((string) ($lease->opening_arrears_note ?? '')) !== '')
+                        <p><span class="text-slate-500">Note:</span> {{ $lease->opening_arrears_note }}</p>
+                    @endif
                 @endif
 
                 @if ($additionalDeposits->isNotEmpty())

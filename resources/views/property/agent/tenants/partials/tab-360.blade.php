@@ -150,7 +150,7 @@
             @endforelse
             <div class="flex flex-col sm:flex-row sm:justify-between gap-0.5"><dt class="text-slate-500">Bank</dt>
                 <dd class="text-slate-900 text-right">
-                    {{ collect([$tenant->bank_name, $tenant->bank_account_name, $tenant->bank_account_number])->filter()->implode(' · ') ?: '—' }}
+                    {{ collect([$tenant->bank_name, $tenant->bank_branch ? 'Branch '.$tenant->bank_branch : null, $tenant->bank_account_name, $tenant->bank_account_number])->filter()->implode(' · ') ?: '—' }}
                 </dd>
             </div>
             <div class="flex flex-col sm:flex-row sm:justify-between gap-0.5"><dt class="text-slate-500">Portal login</dt><dd class="text-slate-900">{{ $tenant->user_id ? 'Linked' : 'Not linked' }}</dd></div>
@@ -233,6 +233,9 @@
             <p><span class="text-slate-500">Other</span> {{ \App\Services\Property\PropertyMoney::kes((float) ($tenant->opening_arrears_other ?? 0)) }}</p>
         </div>
         <p class="mt-2 text-sm font-semibold">Tenant total {{ \App\Services\Property\PropertyMoney::kes((float) ($tenant->opening_arrears_amount ?? 0)) }}</p>
+        @if (trim((string) ($tenant->opening_arrears_notes ?? '')) !== '')
+            <p class="mt-2 text-sm"><span class="text-slate-500">Notes:</span> {{ $tenant->opening_arrears_notes }}</p>
+        @endif
         @if ((float) ($leaseCarryForward['total'] ?? 0) > 0)
             <p class="mt-2 text-sm">
                 Lease carry-forward {{ \App\Services\Property\PropertyMoney::kes((float) $leaseCarryForward['total']) }}
