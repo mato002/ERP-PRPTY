@@ -236,6 +236,19 @@ document.addEventListener('DOMContentLoaded', function () {
     const applyTenantsBtn = document.getElementById('pm-apply-tenants');
     let tenantItems = [];
     const selectedContactContext = new Map();
+    try {
+        const previousContext = JSON.parse(recipientContextEl?.value || '{}');
+        Object.entries(previousContext).forEach(([address, context]) => {
+            if (context?.type === 'ambiguous') {
+                selectedContactContext.set(address, { type: 'ambiguous', ids: [] });
+            } else if (['tenant', 'landlord', 'staff', 'prospect', 'vendor'].includes(context?.type)) {
+                const ids = [...new Set((Array.isArray(context.ids) ? context.ids : []).map(Number).filter(id => id > 0))];
+                if (ids.length) selectedContactContext.set(address, { type: context.type, ids });
+            }
+        });
+    } catch (error) {
+        console.warn('Could not restore selected recipient context.');
+    }
 
     function normalizeList(arr) {
         const seen = new Set();
