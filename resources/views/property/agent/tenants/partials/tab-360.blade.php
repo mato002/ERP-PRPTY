@@ -272,7 +272,15 @@
         <h3 class="text-sm font-semibold text-slate-900">Carry-forward / take-on</h3>
         <p class="mt-1 text-xs text-slate-500">Profile B/F as of {{ $tenant->opening_arrears_as_of?->format('Y-m-d') ?? '—' }}</p>
         @if ($tenant->opening_arrears_status)
-            @php($arrearsStatusLabels = ['none' => 'No opening balance', 'pending' => 'Pending', 'active' => 'Active', 'superseded' => 'Replaced by newer balance', 'retired' => 'Retired'])
+            @php
+                $arrearsStatusLabels = [
+                    'none' => 'No opening balance',
+                    'pending' => 'Pending',
+                    'active' => 'Active',
+                    'superseded' => 'Replaced by newer balance',
+                    'retired' => 'Retired',
+                ];
+            @endphp
             <p class="mt-1 text-xs text-slate-500">Record state: {{ $arrearsStatusLabels[$tenant->opening_arrears_status] ?? ucfirst(str_replace('_', ' ', $tenant->opening_arrears_status)) }}</p>
         @endif
         <div class="mt-3 grid grid-cols-2 gap-2 text-sm">
