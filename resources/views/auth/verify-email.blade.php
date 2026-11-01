@@ -20,7 +20,7 @@
 
     @if (session('status') === 'verification-link-sent')
         <div class="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800" role="status">
-            A new verification email was accepted for delivery. Check your inbox and spam folder.
+            We requested a new verification email. Check your inbox and spam folder. If it does not arrive, the sender’s email authentication may need attention.
         </div>
     @endif
     @error('email')
