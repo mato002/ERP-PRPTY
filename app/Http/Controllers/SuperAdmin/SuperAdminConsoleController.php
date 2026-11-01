@@ -526,15 +526,17 @@ class SuperAdminConsoleController extends Controller
         return back()->with('success', 'Updated '.$affected.' access record(s).');
     }
 
-    public function rolesPermissions(): View
+    public function rolesPermissions(Request $request): View
     {
         $tablesReady = Schema::hasTable('pm_roles') && Schema::hasTable('pm_permissions');
         $roles = $tablesReady ? PmRole::query()->with('permissions:id,name,key,group')->withCount('permissions')->orderBy('portal_scope')->orderBy('name')->get() : collect();
+        $selectedRoleId = (int) $request->query('role_id', 0);
+        $selectedRole = $roles->firstWhere('id', $selectedRoleId) ?? $roles->first();
         $permissionsByGroup = $tablesReady
             ? PmPermission::query()->orderBy('group')->orderBy('name')->get()->groupBy('group')
             : collect();
 
-        return view('superadmin.console.roles_permissions', compact('tablesReady', 'roles', 'permissionsByGroup'));
+        return view('superadmin.console.roles_permissions', compact('tablesReady', 'roles', 'selectedRole', 'permissionsByGroup'));
     }
 
     public function updateRolePermissions(Request $request, PmRole $role): RedirectResponse
