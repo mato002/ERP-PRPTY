@@ -12,29 +12,28 @@
     @else
         <div class="mb-4 flex flex-col gap-3">
             <div class="flex flex-col gap-2 sm:flex-row sm:items-end">
-            <form method="get" data-sa-auto-filter class="min-w-0 flex-1" style="display:flex; flex-wrap:wrap; align-items:end; gap:.5rem">
+            <form method="get" data-sa-auto-filter class="min-w-0 flex-1">
                 <input
                     type="text"
                     name="q"
                     value="{{ $q ?? '' }}"
                     placeholder="Search by user name or email..."
-                    class="rounded-xl border-slate-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
-                    style="flex:2 1 230px; width:auto; min-width:0; max-width:420px"
+                    class="w-full rounded-xl border-slate-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
                 />
-                <select name="module" class="rounded-xl border-slate-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500" style="flex:1.5 1 200px; width:auto; min-width:180px">
+                <select name="module" class="w-full rounded-xl border-slate-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
                     <option value="">All Property access</option>
                     <option value="property" @selected(($module ?? '') === 'property')>Property — all access</option>
                     <option value="property_agent" @selected(($module ?? '') === 'property_agent')>Property — agent workspace</option>
                     <option value="property_landlord" @selected(($module ?? '') === 'property_landlord')>Property — landlord portal</option>
                     <option value="property_tenant" @selected(($module ?? '') === 'property_tenant')>Property — tenant portal</option>
                 </select>
-                <select name="status" class="rounded-xl border-slate-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500" style="flex:1 1 145px; width:auto; min-width:125px">
+                <select name="status" class="w-full rounded-xl border-slate-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
                     <option value="" @selected(($status ?? '') === '')>All statuses</option>
                     <option value="pending" @selected(($status ?? '') === 'pending')>Pending</option>
                     <option value="approved" @selected(($status ?? '') === 'approved')>Approved</option>
                     <option value="revoked" @selected(($status ?? '') === 'revoked')>Revoked</option>
                 </select>
-                <select name="per_page" class="rounded-xl border-slate-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500" style="flex:0.8 1 125px; width:auto; min-width:110px">
+                <select name="per_page" class="w-full rounded-xl border-slate-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
                     @foreach ([10, 25, 50, 100, 200] as $size)
                         <option value="{{ $size }}" @selected((int) ($perPage ?? 100) === $size)>{{ $size }} / page</option>
                     @endforeach

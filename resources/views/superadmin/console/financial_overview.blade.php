@@ -8,7 +8,7 @@
             <h1 class="mt-1 text-2xl font-black tracking-tight text-slate-900">Platform financial overview</h1>
             <p class="mt-1 max-w-3xl text-sm text-slate-600">Subscription and onboarding income received, less recorded company expenses. Property rent collected for agents is excluded.</p>
         </div>
-        <form method="GET" action="{{ route('superadmin.financials') }}" class="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-3">
+        <form method="GET" action="{{ route('superadmin.financials') }}" data-sa-auto-filter class="flex min-w-0 flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-3">
             <label class="text-xs font-semibold text-slate-600">From<input type="date" name="from" value="{{ $periodStart->toDateString() }}" class="mt-1 block rounded-lg border border-slate-300 px-3 py-2 text-sm"></label>
             <label class="text-xs font-semibold text-slate-600">To<input type="date" name="to" value="{{ $periodEnd->toDateString() }}" class="mt-1 block rounded-lg border border-slate-300 px-3 py-2 text-sm"></label>
             <button class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-bold text-white">Apply</button>

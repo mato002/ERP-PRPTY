@@ -16,7 +16,7 @@
 
             <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
                 <form method="get" action="{{ route('superadmin.roles_permissions') }}" class="flex flex-wrap items-end gap-3">
-                    <label for="role_id" class="min-w-[16rem] flex-1 text-sm font-semibold text-slate-700">
+                    <label for="role_id" class="min-w-0 flex-1 text-sm font-semibold text-slate-700">
                         Select role
                         <select id="role_id" name="role_id" onchange="this.form.submit()" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm">
                             @foreach ($roles as $role)

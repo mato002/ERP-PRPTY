@@ -22,6 +22,7 @@
 
             /* Keep Super Admin pages compact and predictable: page headings,
                filters, actions and tables form one work area. */
+            #superadmin-main { width: 100%; max-width: 100%; min-width: 0; }
             #superadmin-main > div:first-child:has(h1),
             #superadmin-main > div:first-child:has(h2) { margin-bottom: .75rem !important; }
             #superadmin-main > div:first-child:has(h1) p,
@@ -36,44 +37,88 @@
             #superadmin-main h1 { line-height: 1.2; }
             #superadmin-main form[data-sa-auto-filter] {
                 display: flex !important;
-                flex: 1 1 auto;
+                flex: 1 1 0;
+                min-width: 0;
+                max-width: 100%;
                 flex-wrap: wrap;
                 align-items: end;
                 gap: .375rem !important;
             }
             #superadmin-main form[data-sa-auto-filter] > .grid {
                 display: flex !important;
-                flex: 1 1 auto;
+                flex: 1 1 100%;
                 min-width: 0;
+                max-width: 100%;
                 flex-wrap: wrap;
                 align-items: end;
                 gap: .375rem !important;
             }
+            #superadmin-main form[data-sa-auto-filter] > input,
+            #superadmin-main form[data-sa-auto-filter] > .grid > input {
+                flex: 1 1 10rem;
+                width: auto;
+                min-width: 0;
+                max-width: 100%;
+            }
             #superadmin-main form[data-sa-auto-filter] > input[type="text"],
             #superadmin-main form[data-sa-auto-filter] > input[type="search"] {
-                flex: 2 1 17rem;
+                flex: 2 1 14rem;
                 width: auto;
-                min-width: 8rem;
+                min-width: 0;
+                max-width: 100%;
+            }
+            #superadmin-main form[data-sa-auto-filter] > label {
+                flex: 1 1 10rem;
+                min-width: 0;
+                max-width: 100%;
+            }
+            #superadmin-main form[data-sa-auto-filter] > label input,
+            #superadmin-main form[data-sa-auto-filter] > label select {
+                width: 100%;
+                min-width: 0;
+                max-width: 100%;
             }
             #superadmin-main form[data-sa-auto-filter] > input[type="number"] {
-                flex: 0 1 5rem;
-                width: 5rem;
-                min-width: 5rem;
+                flex: 1 1 7rem;
+                width: auto;
+                min-width: 0;
+                max-width: 100%;
             }
             #superadmin-main form[data-sa-auto-filter] > select,
             #superadmin-main form[data-sa-auto-filter] > .grid > select {
                 flex: 1 1 10rem;
                 width: auto;
-                min-width: 8rem;
+                min-width: 0;
+                max-width: 100%;
             }
             #superadmin-main form[data-sa-auto-filter] > .grid > input[type="text"],
             #superadmin-main form[data-sa-auto-filter] > .grid > input[type="search"] {
                 flex: 2 1 14rem;
                 width: auto;
-                min-width: 12rem;
+                min-width: 0;
+                max-width: 100%;
             }
-            #superadmin-main form[data-sa-auto-filter] > .grid > div,
-            #superadmin-main form[data-sa-auto-filter] > div { flex: 0 0 auto; }
+            #superadmin-main form[data-sa-auto-filter] > .grid > div {
+                flex: 0 1 auto;
+                min-width: 0;
+                max-width: 100%;
+            }
+            #superadmin-main form[data-sa-auto-filter] > .grid > div > *,
+            #superadmin-main form[data-sa-auto-filter] > div > * {
+                min-width: 0;
+                max-width: 100%;
+            }
+            #superadmin-main form[data-sa-auto-filter] > div {
+                display: flex;
+                flex: 0 1 auto;
+                min-width: 0;
+                max-width: 100%;
+                flex-wrap: wrap;
+                gap: .375rem;
+            }
+            #superadmin-main form[data-sa-auto-filter] > .grid > select { flex: 1 1 10rem; }
+            #superadmin-main form[data-sa-auto-filter] > .grid > input[type="text"],
+            #superadmin-main form[data-sa-auto-filter] > .grid > input[type="search"] { flex-grow: 2; }
             #superadmin-main form[data-sa-auto-filter] input,
             #superadmin-main form[data-sa-auto-filter] select,
             #superadmin-main form[data-sa-auto-filter] button,
@@ -93,9 +138,6 @@
             #superadmin-main table thead th { padding-top: .625rem !important; padding-bottom: .625rem !important; }
             #superadmin-main table tbody td { padding-top: .625rem !important; padding-bottom: .625rem !important; }
 
-            @media (min-width: 1536px) {
-                #superadmin-main form[data-sa-auto-filter] > .grid { flex-wrap: nowrap; }
-            }
         </style>
     </head>
     <body class="superadmin-shell h-screen min-h-0 overflow-hidden bg-[#f4f7fb] text-slate-900 antialiased">
@@ -532,7 +574,7 @@
                 @include('layouts.partials.open-tasks', ['openTasksScope' => 'superadmin', 'openTasksFrame' => ''])
 
                 {{-- Content --}}
-                <main class="flex-1 min-w-0 min-h-0 overflow-y-auto overflow-x-auto overscroll-x-contain px-4 sm:px-5 lg:px-6 py-3 bg-[#f4f7fb]">
+                <main class="flex-1 min-w-0 min-h-0 overflow-y-auto overflow-x-hidden overscroll-x-contain px-4 sm:px-5 lg:px-6 py-3 bg-[#f4f7fb]">
                     <div id="superadmin-frame-loading" class="mb-4 hidden items-center gap-2 rounded-xl border border-indigo-100 bg-white px-4 py-3 text-sm font-semibold text-indigo-800 shadow-sm" role="status" aria-live="polite">
                         <span class="h-2 w-2 animate-pulse rounded-full bg-indigo-600"></span> Loading page…
                     </div>
