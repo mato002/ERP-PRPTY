@@ -103,6 +103,13 @@
                 min-width: 0;
                 max-width: 100%;
             }
+            #superadmin-main form[data-sa-auto-filter] > div[data-property-searchable-root],
+            #superadmin-main form[data-sa-auto-filter] > .grid > div[data-property-searchable-root] {
+                flex: 1 1 0;
+                width: auto !important;
+                min-width: 0;
+                max-width: 100%;
+            }
             #superadmin-main form[data-sa-auto-filter] > .grid > div > *,
             #superadmin-main form[data-sa-auto-filter] > div > * {
                 min-width: 0;
