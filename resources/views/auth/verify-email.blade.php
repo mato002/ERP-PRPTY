@@ -12,10 +12,11 @@
         </a>
     </div>
 
-    <h1 class="text-3xl font-bold tracking-tight text-slate-900">{{ __('Verify your email') }}</h1>
+    <h1 class="text-3xl font-bold tracking-tight text-slate-900">{{ __('Verify your email to continue') }}</h1>
     <p class="mt-2 text-sm leading-relaxed text-slate-500">
-        {{ __('Thanks for signing up! Before getting started, verify your email using the link we sent. If you did not receive it, we can send another.') }}
+        {{ __('You are signed in, but this account’s email address has not been verified yet. Verify it using the link we sent, then return here to continue. If you cannot find the email, you can send another.') }}
     </p>
+    <p class="mt-3 text-sm font-medium text-slate-700">{{ auth()->user()->email }}</p>
 
     @if (session('status') === 'verification-link-sent')
         <div class="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800" role="status">
