@@ -188,7 +188,8 @@
                                             </button>
                                         </div>
 
-                                        <form x-show="userModal === 'roles'" method="post" action="{{ route('property.settings.system_setup.access.users.roles.store', $u) }}" class="p-5 space-y-3" data-turbo="false">
+                                        <template x-if="userModal === 'roles'">
+                                        <form method="post" action="{{ route('property.settings.system_setup.access.users.roles.store', $u) }}" class="p-5 space-y-3" data-turbo="false">
                                             @csrf
                                             <div class="flex max-h-[320px] flex-wrap gap-x-4 gap-y-2 overflow-y-auto pr-1">
                                                 @foreach ($roles as $role)
@@ -202,24 +203,34 @@
                                                 <button type="submit" class="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/50">Save user roles</button>
                                             </div>
                                         </form>
+                                        </template>
 
-                                        <form x-show="userModal === 'permissions'" method="post" action="{{ route('property.settings.system_setup.access.users.permissions.store', $u) }}" class="p-5 space-y-3" data-turbo="false">
+                                        <template x-if="userModal === 'permissions'">
+                                        <form method="post" action="{{ route('property.settings.system_setup.access.users.permissions.store', $u) }}" class="p-5 space-y-3" data-turbo="false">
                                             @csrf
                                             <p class="text-xs text-slate-500 dark:text-slate-400">Rare: grant extra permissions without changing roles. Most users should stay at zero here.</p>
                                             <div class="max-h-[360px] overflow-y-auto pr-1 flex flex-wrap gap-x-4 gap-y-1">
-                                                @foreach ($permissionsByGroup as $group => $permissions)
+                                                @forelse ($permissionsByGroup as $group => $permissions)
+                                                    <div class="w-full">
+                                                        <p class="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{{ str_replace('_', ' ', $group) }}</p>
+                                                        <div class="flex flex-wrap gap-x-4 gap-y-1">
                                                     @foreach ($permissions as $permission)
                                                         <label class="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-200">
                                                             <input type="checkbox" name="permission_ids[]" value="{{ $permission->id }}" @checked($u->pmPermissions->pluck('id')->contains($permission->id)) />
                                                             {{ $permission->key }}
                                                         </label>
                                                     @endforeach
-                                                @endforeach
+                                                        </div>
+                                                    </div>
+                                                @empty
+                                                    <p class="text-sm text-slate-500 dark:text-slate-400">No permissions are configured yet.</p>
+                                                @endforelse
                                             </div>
                                             <div class="flex justify-end">
                                                 <button type="submit" class="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/50">Save direct overrides</button>
                                             </div>
                                         </form>
+                                        </template>
                                     </div>
                                 </div>
                             </div>
