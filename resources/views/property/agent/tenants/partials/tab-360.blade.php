@@ -13,6 +13,50 @@
     <span class="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700">{{ $profileStatus['label'] ?? '—' }} · {{ $profileStatus['hint'] ?? '' }}</span>
 </div>
 
+<div class="grid gap-4 xl:grid-cols-2">
+    <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div class="flex items-center justify-between gap-2">
+            <div>
+                <h3 class="text-sm font-semibold text-slate-900">Recent maintenance</h3>
+                <p class="mt-1 text-xs text-slate-500">Requests connected to this tenant’s current and previous units.</p>
+            </div>
+            <a href="{{ route('property.tenants.show', ['tenant' => $tenant->id, 'tab' => 'maintenance'], false) }}" data-turbo-frame="property-main" class="text-xs font-semibold text-indigo-700 hover:underline">All requests →</a>
+        </div>
+        <div class="mt-3 divide-y divide-slate-100">
+            @forelse (($maintenanceRequests ?? collect())->take(5) as $requestItem)
+                <a href="{{ route('property.maintenance.requests.edit', $requestItem, false) }}" data-turbo-frame="property-main" class="flex flex-wrap items-center justify-between gap-2 py-2 text-sm first:pt-0 hover:bg-slate-50">
+                    <span><strong>#{{ $requestItem->id }}</strong> · {{ $requestItem->unit?->property?->name }} / {{ $requestItem->unit?->label ?? '—' }} · {{ ucfirst(str_replace('_', ' ', (string) $requestItem->category)) }}</span>
+                    <span class="text-xs text-slate-500">{{ ucfirst(str_replace('_', ' ', (string) $requestItem->status)) }} · {{ $requestItem->created_at?->format('Y-m-d') }}</span>
+                </a>
+            @empty
+                <p class="py-3 text-sm text-slate-500">No maintenance requests are linked to this tenant.</p>
+            @endforelse
+        </div>
+    </section>
+
+    <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div class="flex items-center justify-between gap-2">
+            <div>
+                <h3 class="text-sm font-semibold text-slate-900">Recent utility readings</h3>
+                <p class="mt-1 text-xs text-slate-500">Latest meter activity and charges across the tenant’s units.</p>
+            </div>
+            <a href="{{ route('property.tenants.show', ['tenant' => $tenant->id, 'tab' => 'utilities'], false) }}" data-turbo-frame="property-main" class="text-xs font-semibold text-indigo-700 hover:underline">All readings →</a>
+        </div>
+        <div class="mt-3 overflow-x-auto">
+            <table class="min-w-full text-left text-sm">
+                <thead class="text-xs uppercase tracking-wide text-slate-500"><tr><th class="py-2 pr-3">Month / meter</th><th class="py-2 pr-3">Unit</th><th class="py-2 pr-3">Reading</th><th class="py-2 text-right">Amount</th></tr></thead>
+                <tbody class="divide-y divide-slate-100">
+                    @forelse (($utilityReadings ?? collect())->take(5) as $reading)
+                        <tr><td class="py-2 pr-3">{{ $reading->billing_month ?? '—' }}<span class="block text-xs text-slate-500">{{ $reading->meter ?? 'Utility' }}</span></td><td class="py-2 pr-3">{{ $reading->unit_label ?? '—' }}</td><td class="py-2 pr-3 tabular-nums">{{ $reading->previous_reading === null ? '—' : number_format((float) $reading->previous_reading, 2) }} → {{ $reading->current_reading === null ? '—' : number_format((float) $reading->current_reading, 2) }}</td><td class="py-2 text-right tabular-nums">{{ \App\Services\Property\PropertyMoney::kes((float) ($reading->amount ?? 0)) }}</td></tr>
+                    @empty
+                        <tr><td colspan="4" class="py-3 text-center text-slate-500">No utility readings are linked to this tenant.</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+
 <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
     <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
@@ -106,7 +150,8 @@
     <div class="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
         <p class="text-[11px] uppercase tracking-wide text-slate-500">Deposits held</p>
         <p class="mt-1 text-lg font-semibold text-slate-900 tabular-nums">{{ \App\Services\Property\PropertyMoney::kes((float) ($depositSnapshot['held'] ?? 0)) }}</p>
-        <p class="text-xs text-slate-500">Expected {{ \App\Services\Property\PropertyMoney::kes((float) ($depositSnapshot['expected'] ?? 0)) }}</p>
+        <p class="text-xs text-slate-500">Due {{ \App\Services\Property\PropertyMoney::kes((float) ($depositSnapshot['due'] ?? 0)) }} · expected {{ \App\Services\Property\PropertyMoney::kes((float) ($depositSnapshot['expected'] ?? 0)) }}</p>
+        <a href="{{ route('property.tenants.show', ['tenant' => $tenant->id, 'tab' => 'deposits'], false) }}" data-turbo-frame="property-main" class="mt-1 inline-block text-xs font-semibold text-indigo-700 hover:underline">Deposit details →</a>
     </div>
     <div class="profile-beside-cards__main rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <h3 class="text-sm font-semibold text-slate-900">Identity</h3>

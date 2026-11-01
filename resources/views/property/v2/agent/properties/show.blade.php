@@ -175,6 +175,7 @@
         </div>
     </div>
     @include('property.agent.properties.partials.record_details')
+    @include('property.agent.properties.partials.overview_snapshot')
     @endif
     @if ($activeTab === 'landlords')
         <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">

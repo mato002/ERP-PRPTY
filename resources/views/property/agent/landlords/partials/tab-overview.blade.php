@@ -75,3 +75,22 @@
 @if (count($portfolioRows) > 5)
     <p class="text-sm text-slate-600"><a href="{{ route('property.landlords.show', ['landlord' => $landlord->id, 'tab' => 'properties'] + array_filter(['month' => $monthValue ?? '', 'fy' => $fyValue ?? '']), false) }}" data-turbo-frame="property-main" class="font-medium text-indigo-700 hover:underline">View all {{ count($portfolioRows) }} properties →</a></p>
 @endif
+
+<section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+        <div><h3 class="text-sm font-semibold text-slate-900 dark:text-white">Recent portfolio collections</h3><p class="mt-1 text-xs text-slate-500">{{ $periodLabel ?? $sharePeriodHint }} · {{ \App\Services\Property\PropertyMoney::kes((float) ($collectionsTotal ?? 0)) }} collected</p></div>
+        <a href="{{ route('property.landlords.show', ['landlord' => $landlord->id, 'tab' => 'collections'] + array_filter(['month' => $monthValue ?? '', 'fy' => $fyValue ?? '']), false) }}" data-turbo-frame="property-main" class="text-xs font-semibold text-indigo-700 hover:underline">All collections →</a>
+    </div>
+    <div class="mt-3 overflow-x-auto">
+        <table class="min-w-full text-left text-sm">
+            <thead class="text-xs uppercase tracking-wide text-slate-500"><tr><th class="py-2 pr-3">Date</th><th class="py-2 pr-3">Property / unit</th><th class="py-2 pr-3">Tenant</th><th class="py-2 pr-3">Channel / reference</th><th class="py-2 text-right">Amount</th></tr></thead>
+            <tbody class="divide-y divide-slate-100">
+                @forelse (($recentCollections ?? collect())->take(8) as $collection)
+                    <tr><td class="py-2 pr-3 whitespace-nowrap">{{ $collection->paid_at ? \Illuminate\Support\Carbon::parse($collection->paid_at)->format('Y-m-d H:i') : '—' }}</td><td class="py-2 pr-3">{{ $collection->property_name }}<span class="block text-xs text-slate-500">{{ $collection->unit_label }}</span></td><td class="py-2 pr-3">{{ $collection->tenant_name ?: '—' }}</td><td class="py-2 pr-3">{{ strtoupper((string) ($collection->channel ?? '—')) }}<span class="block font-mono text-xs text-slate-500">{{ $collection->external_ref ?: '—' }}</span></td><td class="py-2 text-right tabular-nums font-medium">{{ \App\Services\Property\PropertyMoney::kes((float) $collection->amount) }}</td></tr>
+                @empty
+                    <tr><td colspan="5" class="py-5 text-center text-slate-500">No collections recorded in this period.</td></tr>
+                @endforelse
+            </tbody>
+        </table>
+    </div>
+</section>

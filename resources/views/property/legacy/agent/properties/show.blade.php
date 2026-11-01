@@ -176,6 +176,7 @@
         </div>
     </div>
     @include('property.agent.properties.partials.record_details')
+    @include('property.agent.properties.partials.overview_snapshot')
 
     <div class="mt-5 rounded-2xl border border-slate-200 bg-white shadow-sm overflow-x-auto">
         <div class="px-4 py-3 border-b border-slate-100">
