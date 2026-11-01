@@ -37,6 +37,9 @@
             @elseif($tablesReady)
                 <p class="text-sm text-amber-700">Cash recording becomes available after billing migrations are applied.</p>
             @endif
+            @if($tablesReady)
+                <button type="button" @click="$dispatch('open-subscription-modal')" class="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-indigo-700">Add subscription</button>
+            @endif
         </div>
     </div>
 
@@ -53,8 +56,7 @@
             <p class="text-amber-700">The agent subscriptions database tables have not been created yet. Please run the database migrations first.</p>
         </div>
     @else
-        <div x-data="{ subscriptionModalOpen: false }" @keydown.escape.window="subscriptionModalOpen = false" class="mb-6 flex justify-end">
-            <button type="button" @click="subscriptionModalOpen = true" class="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-indigo-700">Add subscription</button>
+        <div x-data="{ subscriptionModalOpen: false }" @open-subscription-modal.window="subscriptionModalOpen = true" @keydown.escape.window="subscriptionModalOpen = false" class="contents">
             <div x-show="subscriptionModalOpen" x-cloak class="fixed inset-0 z-[7000] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="subscription-modal-title">
                 <button type="button" class="absolute inset-0 bg-slate-950/60" aria-label="Close dialog" @click="subscriptionModalOpen = false"></button>
                 <div class="relative max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">

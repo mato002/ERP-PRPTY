@@ -19,6 +19,63 @@
                 .superadmin-sidebar[data-collapsed="1"] .sa-collapse-text { display: none !important; }
                 .superadmin-sidebar[data-collapsed="1"] .sa-collapse-center { justify-content: center !important; }
             }
+
+            /* Keep super-admin list pages dense: titles, filters and tables should
+               read as one work area instead of several tall stacked sections. */
+            #superadmin-main .mb-7 { margin-bottom: .875rem !important; }
+            #superadmin-main .mb-6 { margin-bottom: .875rem !important; }
+            #superadmin-main .mb-5 { margin-bottom: .75rem !important; }
+            #superadmin-main .mb-4 { margin-bottom: .625rem !important; }
+            #superadmin-main .mt-6 { margin-top: 1rem !important; }
+            #superadmin-main .gap-6 { column-gap: 1.5rem !important; row-gap: 1rem !important; }
+            #superadmin-main .space-y-6 > :not([hidden]) ~ :not([hidden]) { margin-top: 1rem !important; }
+            #superadmin-main form[data-sa-auto-filter] {
+                display: flex !important;
+                flex: 1 1 auto;
+                flex-wrap: wrap;
+                align-items: end;
+                gap: .5rem !important;
+            }
+            #superadmin-main form[data-sa-auto-filter] > .grid {
+                display: flex !important;
+                flex: 1 1 100%;
+                flex-wrap: wrap;
+                align-items: end;
+                gap: .5rem !important;
+            }
+            #superadmin-main form[data-sa-auto-filter] > input[type="text"],
+            #superadmin-main form[data-sa-auto-filter] > input[type="search"] {
+                flex: 2 1 14rem;
+                width: auto;
+                min-width: 8rem;
+            }
+            #superadmin-main form[data-sa-auto-filter] > input[type="number"] {
+                flex: 0 1 5rem;
+                width: 5rem;
+                min-width: 5rem;
+            }
+            #superadmin-main form[data-sa-auto-filter] > select,
+            #superadmin-main form[data-sa-auto-filter] > .grid > select {
+                flex: 1 1 9rem;
+                width: auto;
+                min-width: 8rem;
+            }
+            #superadmin-main form[data-sa-auto-filter] > .grid > input[type="text"],
+            #superadmin-main form[data-sa-auto-filter] > .grid > input[type="search"] {
+                flex: 2 1 14rem;
+                width: auto;
+                min-width: 12rem;
+            }
+            #superadmin-main form[data-sa-auto-filter] > .grid > div,
+            #superadmin-main form[data-sa-auto-filter] > div { flex: 0 0 auto; }
+            #superadmin-main form[id$="-bulk-form"],
+            #superadmin-main #audit-export-form { padding: .75rem !important; }
+            #superadmin-main form[id$="-bulk-form"] p,
+            #superadmin-main #audit-export-form p { margin-bottom: .5rem !important; }
+
+            @media (min-width: 1536px) {
+                #superadmin-main form[data-sa-auto-filter] > .grid { flex-wrap: nowrap; }
+            }
         </style>
     </head>
     <body class="superadmin-shell h-screen min-h-0 overflow-hidden bg-[#f4f7fb] text-slate-900 antialiased">
@@ -455,7 +512,7 @@
                 @include('layouts.partials.open-tasks', ['openTasksScope' => 'superadmin', 'openTasksFrame' => ''])
 
                 {{-- Content --}}
-                <main class="flex-1 min-w-0 min-h-0 overflow-y-auto overflow-x-auto overscroll-x-contain px-4 sm:px-6 lg:px-8 py-7 bg-[#f4f7fb]">
+                <main class="flex-1 min-w-0 min-h-0 overflow-y-auto overflow-x-auto overscroll-x-contain px-4 sm:px-5 lg:px-6 py-4 bg-[#f4f7fb]">
                     <div id="superadmin-frame-loading" class="mb-4 hidden items-center gap-2 rounded-xl border border-indigo-100 bg-white px-4 py-3 text-sm font-semibold text-indigo-800 shadow-sm" role="status" aria-live="polite">
                         <span class="h-2 w-2 animate-pulse rounded-full bg-indigo-600"></span> Loading page…
                     </div>
