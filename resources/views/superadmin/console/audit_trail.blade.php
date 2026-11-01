@@ -4,7 +4,7 @@
 @section('content')
     <div class="mb-6">
         <h1 class="text-2xl font-black tracking-tight text-slate-900">Audit trail</h1>
-        <p class="mt-1 text-sm text-slate-600">Recent portal actions across users.</p>
+        <p class="mt-1 text-sm text-slate-600">Recent portal actions and authentication activity across users.</p>
     </div>
 
     @if (! $tablesReady)
@@ -38,6 +38,24 @@
         </form>
         <x-superadmin.export-dropdown route-name="superadmin.audit_trail" />
         </div>
+
+        @if ($loginEvents->isNotEmpty())
+            <section class="mb-4 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-4">
+                    <div><h2 class="font-black text-slate-900">Recent sign-ins</h2><p class="mt-1 text-xs text-slate-500">Includes existing login records and new authentication events.</p></div>
+                    <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600">{{ $loginEvents->count() }} shown</span>
+                </div>
+                <div class="overflow-x-auto"><table class="min-w-[720px] w-full text-sm">
+                    <thead class="bg-slate-50 text-slate-600"><tr><th class="px-5 py-3 text-left">When</th><th class="px-5 py-3 text-left">User</th><th class="px-5 py-3 text-left">Activity</th><th class="px-5 py-3 text-left">Result</th><th class="px-5 py-3 text-left">Request details</th></tr></thead>
+                    <tbody class="divide-y divide-slate-100">
+                    @foreach ($loginEvents as $login)
+                        @php($loginFailed = str_contains(strtolower((string) $login->subject), 'failed') || str_contains(strtolower((string) $login->subject), 'blocked'))
+                        <tr><td class="whitespace-nowrap px-5 py-3">{{ optional($login->sent_at ?? $login->created_at)->format('Y-m-d H:i') }}</td><td class="px-5 py-3"><div class="font-semibold text-slate-900">{{ $login->user?->name ?? 'Unknown account' }}</div><div class="text-xs text-slate-500">{{ $login->to_address }}</div></td><td class="px-5 py-3">{{ \Illuminate\Support\Str::after((string) $login->subject, '[LOGIN] ') }}</td><td class="px-5 py-3"><span class="rounded-full px-2.5 py-1 text-xs font-bold {{ $loginFailed ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700' }}">{{ $loginFailed ? 'Failed / blocked' : (str_contains(strtolower((string) $login->subject), 'pending') ? 'MFA pending' : 'Accepted') }}</span></td><td class="max-w-sm px-5 py-3 text-xs text-slate-500">{{ \Illuminate\Support\Str::limit((string) $login->body, 180) }}</td></tr>
+                    @endforeach
+                    </tbody>
+                </table></div>
+            </section>
+        @endif
 
         <form id="audit-export-form" method="post" action="{{ route('superadmin.audit_trail.export_selected') }}" class="mb-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
             @csrf

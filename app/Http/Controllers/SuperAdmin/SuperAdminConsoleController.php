@@ -8,6 +8,7 @@ use App\Models\AgentSubscriptionCheckout;
 use App\Models\AccountingCompanyExpense;
 use App\Models\PmPermission;
 use App\Models\PmPortalAction;
+use App\Models\PmMessageLog;
 use App\Models\PmRole;
 use App\Models\PmTenant;
 use App\Models\Property;
@@ -594,6 +595,21 @@ class SuperAdminConsoleController extends Controller
                 ->withQueryString()
             : collect();
 
+        // LoginActivityLogger has recorded authentication events in the message
+        // log since before the audit feed included sign-ins. Show that history
+        // immediately while new events also enter pm_portal_actions.
+        $loginEvents = Schema::hasTable('pm_message_logs')
+            ? PmMessageLog::withoutGlobalScopes()->with('user:id,name,email,property_portal_role,is_super_admin')
+                ->where('channel', 'system')->where('subject', 'like', '%[LOGIN]%')
+                ->when($role === 'super_admin', fn ($query) => $query->whereHas('user', fn ($user) => $user->where('is_super_admin', true)))
+                ->when(in_array($role, ['agent', 'landlord', 'tenant'], true), fn ($query) => $query->whereHas('user', fn ($user) => $user->where('property_portal_role', $role)))
+                ->when($q !== '', function ($query) use ($q) {
+                    $like = '%'.$q.'%';
+                    $query->where(fn ($sub) => $sub->where('subject', 'like', $like)->orWhere('body', 'like', $like)->orWhere('to_address', 'like', $like));
+                })
+                ->latest('id')->limit(25)->get()
+            : collect();
+
         $export = strtolower((string) $request->query('export', ''));
         if (Schema::hasTable('pm_portal_actions') && in_array($export, ['csv', 'xls', 'pdf', 'word'], true)) {
             $rows = PmPortalAction::query()
@@ -632,6 +648,7 @@ class SuperAdminConsoleController extends Controller
 
         return view('superadmin.console.audit_trail', [
             'items' => $items,
+            'loginEvents' => $loginEvents,
             'q' => $q,
             'role' => $role,
             'perPage' => $perPage,
