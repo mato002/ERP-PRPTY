@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\PmConversation;
 use App\Models\PmConversationMessage;
 use App\Models\PmTenant;
+use App\Models\PmVendor;
 use App\Models\PmMessageRecipient;
 use App\Models\User;
 use App\Services\BulkSmsService;
@@ -101,6 +102,15 @@ class PropertyCommunicationWebhookController extends Controller
                 $contactType = 'landlord';
                 $contactId = (int) $landlord->id;
                 $contactName = $landlord->name;
+            }
+            if (! $landlord && $landlords->isEmpty()) {
+                $vendors = PmVendor::query()->where('status', 'active')->where('phone', 'like', '%'.$digits)->limit(2)->get(['id', 'name']);
+                $vendor = $vendors->count() === 1 ? $vendors->first() : null;
+                if ($vendor) {
+                    $contactType = 'vendor';
+                    $contactId = (int) $vendor->id;
+                    $contactName = $vendor->name;
+                }
             }
         }
         $contactId = $contactId > 0 ? $contactId : null;
@@ -210,6 +220,15 @@ class PropertyCommunicationWebhookController extends Controller
                             $contactType = 'landlord';
                             $contactId = (int) $landlord->id;
                             $contactName = $landlord->name;
+                        }
+                        if (! $landlord && $landlords->isEmpty()) {
+                            $vendors = PmVendor::query()->where('status', 'active')->where('phone', 'like', '%'.$phoneDigits)->limit(2)->get(['id', 'name']);
+                            $vendor = $vendors->count() === 1 ? $vendors->first() : null;
+                            if ($vendor) {
+                                $contactType = 'vendor';
+                                $contactId = (int) $vendor->id;
+                                $contactName = $vendor->name;
+                            }
                         }
                     }
                     $contactId = $contactId > 0 ? $contactId : null;

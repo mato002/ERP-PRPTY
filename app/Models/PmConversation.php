@@ -99,6 +99,31 @@ class PmConversation extends Model
                             ->whereIn('lp.agent_user_id', $ownerIds);
                     });
                 }
+                if (Schema::hasTable('pm_vendors') && Schema::hasColumn('pm_vendors', 'agent_user_id')) {
+                    $scope->orWhereExists(function ($vendors) use ($ownerIds): void {
+                        $vendors->selectRaw('1')
+                            ->from('pm_vendors as cv')
+                            ->whereColumn('cv.id', 'pm_conversations.contact_id')
+                            ->where('pm_conversations.contact_type', 'vendor')
+                            ->whereIn('cv.agent_user_id', $ownerIds);
+                    });
+                }
+                if (Schema::hasTable('pm_maintenance_jobs')
+                    && Schema::hasTable('pm_maintenance_requests')
+                    && Schema::hasTable('property_units')
+                    && Schema::hasTable('properties')
+                    && Schema::hasColumn('properties', 'agent_user_id')) {
+                    $scope->orWhereExists(function ($jobs) use ($ownerIds): void {
+                        $jobs->selectRaw('1')
+                            ->from('pm_maintenance_jobs as cvj')
+                            ->join('pm_maintenance_requests as cvr', 'cvr.id', '=', 'cvj.pm_maintenance_request_id')
+                            ->join('property_units as cvu', 'cvu.id', '=', 'cvr.property_unit_id')
+                            ->join('properties as cvp', 'cvp.id', '=', 'cvu.property_id')
+                            ->whereColumn('cvj.pm_vendor_id', 'pm_conversations.contact_id')
+                            ->where('pm_conversations.contact_type', 'vendor')
+                            ->whereIn('cvp.agent_user_id', $ownerIds);
+                    });
+                }
             });
         });
     }

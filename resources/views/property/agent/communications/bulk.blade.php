@@ -9,15 +9,15 @@
 >
     <x-slot name="above">
         <section class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-4 shadow-sm">
-            <div class="mb-3 flex flex-wrap items-end justify-between gap-2"><div><h2 class="font-semibold text-slate-900 dark:text-slate-100">Campaign performance</h2><p class="text-xs text-slate-500 dark:text-slate-400">Delivery, replies, and tracked SMS cost for recent bulk sends.</p></div><span class="text-xs text-slate-500">Last 20 campaigns</span></div>
+            <div class="mb-3 flex flex-wrap items-end justify-between gap-2"><div><h2 class="font-semibold text-slate-900 dark:text-slate-100">Campaign performance</h2><p class="text-xs text-slate-500 dark:text-slate-400">Queue, acceptance, confirmed delivery, replies, and tracked SMS cost. WhatsApp fees are shown in Meta billing.</p></div><span class="text-xs text-slate-500">Last 20 campaigns</span></div>
             <div class="overflow-x-auto"><table class="w-full min-w-[680px] text-sm">
-                <thead class="text-left text-xs uppercase tracking-wide text-slate-500"><tr><th class="border-b px-2 py-2">Campaign</th><th class="border-b px-2 py-2">Channel</th><th class="border-b px-2 py-2">Recipients</th><th class="border-b px-2 py-2">Delivered</th><th class="border-b px-2 py-2">Failed</th><th class="border-b px-2 py-2">Replies</th><th class="border-b px-2 py-2">Cost (KSh)</th></tr></thead>
+                <thead class="text-left text-xs uppercase tracking-wide text-slate-500"><tr><th class="border-b px-2 py-2">Campaign</th><th class="border-b px-2 py-2">Channel</th><th class="border-b px-2 py-2">Recipients</th><th class="border-b px-2 py-2">Pending</th><th class="border-b px-2 py-2">Accepted</th><th class="border-b px-2 py-2">Delivered</th><th class="border-b px-2 py-2">Failed</th><th class="border-b px-2 py-2">Replies</th><th class="border-b px-2 py-2">Cost (KSh)</th></tr></thead>
                 <tbody class="divide-y divide-slate-100 dark:divide-slate-700">
                     @forelse(($campaigns ?? collect()) as $campaign)
                         @php($metric = ($campaignMetrics ?? collect())->get($campaign->id))
-                        <tr><td class="px-2 py-2 font-medium text-slate-900 dark:text-slate-100">{{ $campaign->name ?: 'Campaign #'.$campaign->id }}</td><td class="px-2 py-2">{{ strtoupper($campaign->channel) }}</td><td class="px-2 py-2">{{ (int) ($metric->recipients_count ?? 0) }}</td><td class="px-2 py-2 text-emerald-700">{{ (int) ($metric->delivered_count ?? 0) }}</td><td class="px-2 py-2 text-rose-700">{{ (int) ($metric->failed_count ?? 0) }}</td><td class="px-2 py-2">{{ (int) ($metric->replied_count ?? 0) }}</td><td class="px-2 py-2">{{ number_format((float) ($metric->actual_cost ?? $campaign->estimated_cost ?? 0), 2) }}</td></tr>
+                        <tr><td class="px-2 py-2 font-medium text-slate-900 dark:text-slate-100">{{ $campaign->name ?: 'Campaign #'.$campaign->id }}</td><td class="px-2 py-2">{{ strtoupper($campaign->channel) }}</td><td class="px-2 py-2">{{ (int) ($metric->recipients_count ?? 0) }}</td><td class="px-2 py-2 text-amber-700">{{ (int) ($metric->pending_count ?? 0) }}</td><td class="px-2 py-2">{{ (int) ($metric->sent_count ?? 0) }}</td><td class="px-2 py-2 text-emerald-700">{{ (int) ($metric->delivered_count ?? 0) }}</td><td class="px-2 py-2 text-rose-700">{{ (int) ($metric->failed_count ?? 0) }}</td><td class="px-2 py-2">{{ (int) ($metric->replied_count ?? 0) }}</td><td class="px-2 py-2">{{ $campaign->channel === 'whatsapp' ? 'Meta billing' : number_format((float) ($metric->actual_cost ?? $campaign->estimated_cost ?? 0), 2) }}</td></tr>
                     @empty
-                        <tr><td colspan="7" class="px-2 py-5 text-center text-sm text-slate-500">Campaign performance will appear after your first bulk send.</td></tr>
+                        <tr><td colspan="9" class="px-2 py-5 text-center text-sm text-slate-500">Campaign performance will appear after your first bulk send.</td></tr>
                     @endforelse
                 </tbody>
             </table></div>
@@ -27,6 +27,7 @@
                 <a href="{{ route('property.communications.bulk', absolute: false) }}" class="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/50">All bulk logs</a>
                 <a href="{{ route('property.communications.bulk', array_merge((array) ($filters ?? []), ['channel' => 'sms']), absolute: false) }}" class="rounded-lg border border-emerald-300 px-3 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-50">SMS logs</a>
                 <a href="{{ route('property.communications.bulk', array_merge((array) ($filters ?? []), ['channel' => 'email']), absolute: false) }}" class="rounded-lg border border-indigo-300 px-3 py-1.5 text-xs font-medium text-indigo-700 hover:bg-indigo-50">Email logs</a>
+                <a href="{{ route('property.communications.bulk', array_merge((array) ($filters ?? []), ['channel' => 'whatsapp']), absolute: false) }}" class="rounded-lg border border-emerald-300 px-3 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-50">WhatsApp logs</a>
                 <a href="{{ route('property.communications.bulk', array_merge((array) ($filters ?? []), ['status' => 'queued']), absolute: false) }}" class="rounded-lg border border-amber-300 px-3 py-1.5 text-xs font-medium text-amber-700 hover:bg-amber-50">Queued</a>
                 <a href="{{ route('property.communications.bulk', array_merge((array) ($filters ?? []), ['status' => 'sent']), absolute: false) }}" class="rounded-lg border border-emerald-300 px-3 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-50">Sent</a>
                 @include('property.agent.partials.table_export_dropdown', ['route' => 'property.communications.bulk.export', 'query' => (array) ($filters ?? [])])
@@ -45,6 +46,7 @@
                         <option value="">All</option>
                         <option value="sms" @selected(($filters['channel'] ?? '') === 'sms')>SMS</option>
                         <option value="email" @selected(($filters['channel'] ?? '') === 'email')>EMAIL</option>
+                        <option value="whatsapp" @selected(($filters['channel'] ?? '') === 'whatsapp')>WHATSAPP</option>
                     </select>
                 </div>
                 <div>
@@ -103,6 +105,7 @@
                 <select id="pm-bulk-channel" name="channel" x-model="channel" @change="templateId = ''" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
                     <option value="sms" @selected(old('channel', 'sms') === 'sms')>SMS</option>
                     <option value="email" @selected(old('channel') === 'email')>Email</option>
+                    <option value="whatsapp" @selected(old('channel') === 'whatsapp')>WhatsApp (active replies only)</option>
                 </select>
             </div>
             <x-communications.send-template-picker />
@@ -113,6 +116,7 @@
                     <button type="button" data-segment="landlords" class="pm-load-recipients rounded border border-slate-300 dark:border-slate-600 px-2 py-1 text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">Landlords</button>
                     <button type="button" data-segment="staff" class="pm-load-recipients rounded border border-slate-300 dark:border-slate-600 px-2 py-1 text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">Staff</button>
                     <button type="button" data-segment="prospects" class="pm-load-recipients rounded border border-slate-300 dark:border-slate-600 px-2 py-1 text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">Prospects</button>
+                    <button type="button" data-segment="vendors" class="pm-load-recipients rounded border border-slate-300 dark:border-slate-600 px-2 py-1 text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">Vendors</button>
                     <span id="pm-load-hint" class="text-[11px] text-slate-500 dark:text-slate-400 hidden">Loading…</span>
                 </div>
                 <div id="pm-tenant-advanced" class="mt-3 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-900 p-3 hidden space-y-2">
@@ -185,10 +189,11 @@
                 <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Message body</label>
                 <textarea name="message" x-model="bodyText" rows="4" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">{{ old('message') }}</textarea>
                 @error('message')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                <p x-show="channel === 'whatsapp'" class="mt-1 text-xs text-amber-700">WhatsApp campaigns are immediate and limited to selected contacts who messaged within the last 24 hours. Promotional sends also require tenant opt-in. Approved template sends outside this window are not enabled.</p>
             </div>
             <div>
                 <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Schedule at (optional)</label>
-                <input type="datetime-local" name="schedule_at" value="{{ old('schedule_at') }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
+                <input id="pm-schedule-at" type="datetime-local" name="schedule_at" value="{{ old('schedule_at') }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
                 <p id="pm-schedule-hint" class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Scheduled SMS and email are released by the platform scheduler.</p>
                 @error('schedule_at')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
             </div>
@@ -217,6 +222,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const channelEl = document.getElementById('pm-bulk-channel');
     const subjectWrap = document.getElementById('pm-email-subject-wrap');
     const scheduleHint = document.getElementById('pm-schedule-hint');
+    const scheduleInput = document.getElementById('pm-schedule-at');
     const hint = document.getElementById('pm-load-hint');
     const tenantAdvanced = document.getElementById('pm-tenant-advanced');
     const tenantScopeEl = document.getElementById('pm-tenant-scope');
@@ -336,11 +342,18 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     function updateBulkChannelUi() {
         const isEmail = channelEl && channelEl.value === 'email';
+        const isWhatsApp = channelEl && channelEl.value === 'whatsapp';
         if (subjectWrap) {
             subjectWrap.classList.toggle('hidden', !isEmail);
         }
         if (scheduleHint) {
-            scheduleHint.textContent = 'Scheduled ' + (isEmail ? 'email' : 'SMS') + ' campaigns are released by the platform scheduler.';
+            scheduleHint.textContent = isWhatsApp
+                ? 'WhatsApp is immediate only and requires an active 24-hour reply window.'
+                : 'Scheduled ' + (isEmail ? 'email' : 'SMS') + ' campaigns are released by the platform scheduler.';
+        }
+        if (scheduleInput) {
+            scheduleInput.disabled = isWhatsApp;
+            if (isWhatsApp) scheduleInput.value = '';
         }
         if (recipientsEl) {
             recipientsEl.placeholder = isEmail
@@ -355,7 +368,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const channel = channelEl?.value || 'sms';
         const estimatedCost = channel === 'sms' ? addresses.length * Number(@js($costPerSms ?? 0)) : 0;
         campaignPreview.textContent = addresses.length
-            ? `${addresses.length} unique recipient(s) · ${channel === 'sms' ? 'estimated SMS provider cost KSh ' + estimatedCost.toFixed(2) : 'email delivery cost depends on your mail provider'}. Preferences and opt-outs are checked before dispatch.`
+            ? `${addresses.length} unique recipient(s) · ${channel === 'sms' ? 'estimated SMS provider cost KSh ' + estimatedCost.toFixed(2) : (channel === 'whatsapp' ? 'WhatsApp provider cost depends on your Meta account' : 'email delivery cost depends on your mail provider')}. Preferences and opt-outs are checked before dispatch.`
             : 'Campaign estimate will appear when recipients are added.';
     }
     async function loadPhones(type) {

@@ -15,6 +15,7 @@ use App\Models\PmCommunicationExport;
 use App\Models\PmConversation;
 use App\Models\PmConversationMessage;
 use App\Models\PmTenant;
+use App\Models\PmVendor;
 use App\Models\Property;
 use App\Models\PropertyPortalSetting;
 use App\Models\User;
@@ -759,7 +760,7 @@ class PropertyCommunicationsWebController extends Controller
 
     public function showMessage(PmMessageLog $log): View
     {
-        if (! in_array($log->channel, ['email', 'sms'], true)) {
+        if (! in_array($log->channel, ['email', 'sms', 'whatsapp'], true)) {
             abort(404);
         }
 
@@ -810,6 +811,9 @@ class PropertyCommunicationsWebController extends Controller
     {
         $type = strtolower((string) $request->query('type', ''));
         $channel = strtolower((string) $request->query('channel', 'sms'));
+        if (! in_array($channel, ['sms', 'email', 'whatsapp'], true)) {
+            return response(['ok' => false, 'error' => 'Unsupported channel.'], 422);
+        }
         $propertyId = $request->integer('property_id') ?: null;
         $detailed = $request->boolean('detailed');
 
@@ -936,8 +940,15 @@ class PropertyCommunicationsWebController extends Controller
                 return $address !== '' ? ['address' => $address, 'type' => 'prospect', 'id' => $prospect->id, 'name' => $prospect->name] : null;
             })->filter()->values()->all();
             $recipients = collect($recipientItems)->pluck('address')->unique()->values()->all();
+        } elseif ($type === 'vendors') {
+            $vendors = PmVendor::query()->where('status', 'active')->orderBy('name')->get(['id', 'name', 'phone', 'email']);
+            $recipientItems = $vendors->map(function (PmVendor $vendor) use ($channel, $normalize) {
+                $address = $channel === 'email' ? trim((string) $vendor->email) : ($normalize((string) $vendor->phone) ?? '');
+                return $address !== '' ? ['address' => $address, 'type' => 'vendor', 'id' => $vendor->id, 'name' => $vendor->name] : null;
+            })->filter()->values()->all();
+            $recipients = collect($recipientItems)->pluck('address')->unique()->values()->all();
         } else {
-            return response(['ok' => false, 'error' => 'Unknown type. Use tenants, landlords, prospects, or staff.'], 422);
+            return response(['ok' => false, 'error' => 'Unknown type. Use tenants, landlords, prospects, staff, or vendors.'], 422);
         }
 
         // Keep the flat recipient list in lockstep with the identity-bearing
@@ -1130,7 +1141,7 @@ class PropertyCommunicationsWebController extends Controller
     {
         return PmMessageTemplate::query()
             ->where('is_active', true)
-            ->whereIn('channel', ['sms', 'email'])
+            ->whereIn('channel', ['sms', 'email', 'whatsapp'])
             ->orderBy('name')
             ->get(['id', 'name', 'channel', 'subject', 'body'])
             ->map(static fn (PmMessageTemplate $template) => [
@@ -1417,7 +1428,9 @@ class PropertyCommunicationsWebController extends Controller
                 ->groupBy('m.batch_id')
                 ->select('m.batch_id as id')
                 ->selectRaw('COUNT(*) AS recipients_count')
-                ->selectRaw("SUM(CASE WHEN r.status IN ('sent','delivered') THEN 1 ELSE 0 END) AS delivered_count")
+                ->selectRaw("SUM(CASE WHEN r.status = 'sent' THEN 1 ELSE 0 END) AS sent_count")
+                ->selectRaw("SUM(CASE WHEN r.status = 'delivered' THEN 1 ELSE 0 END) AS delivered_count")
+                ->selectRaw("SUM(CASE WHEN r.status IN ('queued','scheduled','sending') THEN 1 ELSE 0 END) AS pending_count")
                 ->selectRaw("SUM(CASE WHEN r.status = 'failed' THEN 1 ELSE 0 END) AS failed_count")
                 ->selectRaw('SUM(CASE WHEN r.replied_at IS NOT NULL THEN 1 ELSE 0 END) AS replied_count')
                 ->get()->keyBy('id');
@@ -1430,6 +1443,8 @@ class PropertyCommunicationsWebController extends Controller
                 ->get()->keyBy('id');
             $campaignMetrics = $campaigns->mapWithKeys(fn (PmMessageBatch $batch) => [(int) $batch->id => (object) [
                 'recipients_count' => (int) ($recipientMetrics->get($batch->id)->recipients_count ?? 0),
+                'sent_count' => (int) ($recipientMetrics->get($batch->id)->sent_count ?? 0),
+                'pending_count' => (int) ($recipientMetrics->get($batch->id)->pending_count ?? 0),
                 'delivered_count' => (int) ($recipientMetrics->get($batch->id)->delivered_count ?? 0),
                 'failed_count' => (int) ($recipientMetrics->get($batch->id)->failed_count ?? 0),
                 'replied_count' => (int) ($recipientMetrics->get($batch->id)->replied_count ?? 0),
@@ -1441,6 +1456,7 @@ class PropertyCommunicationsWebController extends Controller
             ['label' => 'Bulk jobs logged', 'value' => (string) $logs->count(), 'hint' => ''],
             ['label' => 'Bulk SMS', 'value' => (string) $logs->where('channel', 'sms')->count(), 'hint' => ''],
             ['label' => 'Bulk Email', 'value' => (string) $logs->where('channel', 'email')->count(), 'hint' => ''],
+            ['label' => 'Bulk WhatsApp', 'value' => (string) $logs->where('channel', 'whatsapp')->count(), 'hint' => ''],
         ];
 
         $canViewBody = $this->canViewMessageBody($request);
@@ -1517,7 +1533,7 @@ class PropertyCommunicationsWebController extends Controller
     public function logBulk(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'channel' => ['required', 'in:sms,email'],
+            'channel' => ['required', 'in:sms,email,whatsapp'],
             'segment_label' => ['required', 'string', 'max:255'],
             'category' => ['required', 'in:general_notice,promotional'],
             'recipients' => ['required', 'string'],
@@ -1530,7 +1546,7 @@ class PropertyCommunicationsWebController extends Controller
             'recipient_context' => ['nullable', 'json'],
         ]);
 
-        $recipients = $data['channel'] === 'sms'
+        $recipients = in_array($data['channel'], ['sms', 'whatsapp'], true)
             ? app(BulkSmsService::class)->normalizeRecipientList($data['recipients'])
             : collect(preg_split('/[\s,;]+/', (string) $data['recipients']) ?: [])
             ->map(static fn (string $value): string => trim($value))
@@ -1543,10 +1559,17 @@ class PropertyCommunicationsWebController extends Controller
         if ($recipients === []) {
             return back()
                 ->withInput()
-                ->withErrors(['recipients' => $data['channel'] === 'sms'
+                ->withErrors(['recipients' => in_array($data['channel'], ['sms', 'whatsapp'], true)
                     ? 'No valid phone numbers found. Use digits only, separated by comma, semicolon, or new lines.'
                     : 'No valid email addresses found. Use comma, semicolon, space, or new lines.',
                 ]);
+        }
+
+        if ($data['channel'] === 'whatsapp' && $request->hasFile('attachments')) {
+            return back()->withInput()->withErrors(['attachments' => 'Bulk WhatsApp text messages do not support attachments yet.']);
+        }
+        if ($data['channel'] === 'whatsapp' && ! empty($data['schedule_at'])) {
+            return back()->withInput()->withErrors(['schedule_at' => 'WhatsApp messages can only be sent immediately while the 24-hour reply window is open.']);
         }
 
         $tenantRecipientContext = [];
@@ -1573,7 +1596,7 @@ class PropertyCommunicationsWebController extends Controller
                     if (! $tenant) {
                         continue;
                     }
-                    $expectedAddress = $data['channel'] === 'sms'
+                    $expectedAddress = in_array($data['channel'], ['sms', 'whatsapp'], true)
                         ? (app(BulkSmsService::class)->normalizeRecipientList((string) $tenant->phone)[0] ?? '')
                         : trim((string) $tenant->email);
                     $matches = $data['channel'] === 'email'
@@ -1601,7 +1624,7 @@ class PropertyCommunicationsWebController extends Controller
             }
         }
         $workspaceOwnerIds = AgentWorkspaceScope::workspaceOwnerIds() ?: [(int) $request->user()->id];
-        foreach (['tenant', 'landlord', 'staff', 'prospect'] as $contactType) {
+        foreach (['tenant', 'landlord', 'staff', 'prospect', 'vendor'] as $contactType) {
             $ids = collect($requestedContext)
                 ->filter(fn ($context) => is_array($context) && ($context['type'] ?? '') === $contactType)
                 ->flatMap(fn ($context) => (array) ($context['ids'] ?? []))
@@ -1617,6 +1640,7 @@ class PropertyCommunicationsWebController extends Controller
                     ->whereIn('employment_status', ['active', 'on_leave', 'onboarding'])
                     ->get(['id', 'email', 'personal_email', 'phone'])->keyBy('id'),
                 'prospect' => PmListingLead::query()->whereIn('id', $ids)->get(['id', 'phone', 'email'])->keyBy('id'),
+                'vendor' => PmVendor::query()->where('status', 'active')->whereIn('id', $ids)->get(['id', 'phone', 'email'])->keyBy('id'),
             };
 
             foreach ($requestedContext as $address => $context) {
@@ -1627,7 +1651,7 @@ class PropertyCommunicationsWebController extends Controller
                     $contact = $contacts->get($contactId);
                     if (! $contact) continue;
                     $storedAddress = match ($contactType) {
-                        'tenant', 'prospect' => $data['channel'] === 'email'
+                        'tenant', 'prospect', 'vendor' => $data['channel'] === 'email'
                             ? trim((string) $contact->email)
                             : (app(BulkSmsService::class)->normalizeRecipientList((string) $contact->phone)[0] ?? ''),
                         'landlord' => $data['channel'] === 'email'
@@ -1644,6 +1668,31 @@ class PropertyCommunicationsWebController extends Controller
                     $tenantRecipientContext[$address] ??= ['type' => $contactType, 'ids' => []];
                     if ($tenantRecipientContext[$address]['type'] !== $contactType) continue;
                     $tenantRecipientContext[$address]['ids'][] = $contactId;
+                }
+            }
+        }
+
+        if ($data['channel'] === 'whatsapp') {
+            if (trim((string) config('services.whatsapp.cloud_api_token')) === ''
+                || trim((string) config('services.whatsapp.phone_number_id')) === ''
+                || trim((string) config('services.whatsapp.graph_api_version')) === '') {
+                return back()->withInput()->withErrors(['channel' => 'WhatsApp Cloud API is not configured yet.']);
+            }
+            $unlinked = array_diff($recipients, array_keys($tenantRecipientContext));
+            if ($unlinked !== []) {
+                return back()->withInput()->withErrors(['recipients' => 'WhatsApp campaigns require contacts selected from the workspace list so identity and the open reply window can be checked.']);
+            }
+            foreach ($tenantRecipientContext as $address => $context) {
+                $contactIds = collect((array) ($context['ids'] ?? []))->map(fn ($id) => (int) $id)->filter()->unique()->all();
+                $hasOpenWindow = PmConversation::query()
+                    ->where('contact_type', $context['type'])
+                    ->whereIn('contact_id', $contactIds)
+                    ->where('status', 'open')
+                    ->whereNotNull('last_inbound_at')
+                    ->where('last_inbound_at', '>=', now()->subHours(24))
+                    ->exists();
+                if (! $hasOpenWindow) {
+                    return back()->withInput()->withErrors(['recipients' => 'WhatsApp can only send free-form campaign messages to contacts who messaged within the last 24 hours. No active reply window exists for '.$address.'.']);
                 }
             }
         }
@@ -1674,7 +1723,7 @@ class PropertyCommunicationsWebController extends Controller
             'purpose' => 'bulk_message',
             'subject' => $data['channel'] === 'email'
                 ? (trim((string) ($data['subject'] ?? '')) ?: '[Bulk] '.$data['segment_label'])
-                : '[BULK][SMS] '.$data['segment_label'],
+                : '[BULK]['.strtoupper($data['channel']).'] '.$data['segment_label'],
             'body' => (string) $data['message'],
             'priority' => 'normal',
             'severity' => 'info',
@@ -1744,7 +1793,7 @@ class PropertyCommunicationsWebController extends Controller
             $channel = $filters['channel'];
             $query->whereHas('messages', fn (Builder $messageQuery) => $messageQuery->where('channel', $channel));
         }
-        if (in_array($filters['contact_type'] ?? '', ['tenant', 'landlord', 'staff', 'prospect'], true)) {
+        if (in_array($filters['contact_type'] ?? '', ['tenant', 'landlord', 'staff', 'prospect', 'vendor'], true)) {
             $query->where('contact_type', $filters['contact_type']);
         }
 
@@ -2461,7 +2510,7 @@ class PropertyCommunicationsWebController extends Controller
             ->with('user')
             ->where('subject', 'like', '[BULK]%');
         $channel = trim((string) ($filters['channel'] ?? ''));
-        if ($channel !== '' && in_array($channel, ['sms', 'email'], true)) {
+        if ($channel !== '' && in_array($channel, ['sms', 'email', 'whatsapp'], true)) {
             $q->where('channel', $channel);
         }
 
