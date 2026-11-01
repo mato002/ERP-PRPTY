@@ -62,7 +62,7 @@
             }
             #superadmin-main form[data-sa-auto-filter] > input[type="text"],
             #superadmin-main form[data-sa-auto-filter] > input[type="search"] {
-                flex: 2 1 14rem;
+                flex: 2 1 0;
                 width: auto;
                 min-width: 0;
                 max-width: 100%;
@@ -79,21 +79,21 @@
                 max-width: 100%;
             }
             #superadmin-main form[data-sa-auto-filter] > input[type="number"] {
-                flex: 1 1 7rem;
+                flex: .7 1 0;
                 width: auto;
                 min-width: 0;
                 max-width: 100%;
             }
             #superadmin-main form[data-sa-auto-filter] > select,
             #superadmin-main form[data-sa-auto-filter] > .grid > select {
-                flex: 1 1 10rem;
+                flex: 1 1 0;
                 width: auto;
                 min-width: 0;
                 max-width: 100%;
             }
             #superadmin-main form[data-sa-auto-filter] > .grid > input[type="text"],
             #superadmin-main form[data-sa-auto-filter] > .grid > input[type="search"] {
-                flex: 2 1 14rem;
+                flex: 2 1 0;
                 width: auto;
                 min-width: 0;
                 max-width: 100%;
@@ -116,7 +116,7 @@
                 flex-wrap: wrap;
                 gap: .375rem;
             }
-            #superadmin-main form[data-sa-auto-filter] > .grid > select { flex: 1 1 10rem; }
+            #superadmin-main form[data-sa-auto-filter] > .grid > select { flex: 1 1 0; }
             #superadmin-main form[data-sa-auto-filter] > .grid > input[type="text"],
             #superadmin-main form[data-sa-auto-filter] > .grid > input[type="search"] { flex-grow: 2; }
             #superadmin-main form[data-sa-auto-filter] input,
@@ -137,6 +137,13 @@
             /* Tables show more useful rows without reducing text size. */
             #superadmin-main table thead th { padding-top: .625rem !important; padding-bottom: .625rem !important; }
             #superadmin-main table tbody td { padding-top: .625rem !important; padding-bottom: .625rem !important; }
+
+            @media (min-width: 1024px) {
+                #superadmin-main form[data-sa-auto-filter],
+                #superadmin-main form[data-sa-auto-filter] > .grid {
+                    flex-wrap: nowrap !important;
+                }
+            }
 
         </style>
     </head>
