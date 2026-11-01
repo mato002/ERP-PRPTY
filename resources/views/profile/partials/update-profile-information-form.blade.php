@@ -13,11 +13,11 @@
         @csrf
     </form>
 
-    <form method="post" action="{{ route('profile.update') }}" enctype="multipart/form-data" class="mt-6 space-y-6">
+    <form method="post" action="{{ route('profile.update') }}" enctype="multipart/form-data" class="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
         @csrf
         @method('patch')
 
-        <div>
+        <div class="sm:col-span-2">
             <x-input-label for="profile_photo" :value="__('Profile image')" class="text-slate-600 text-xs font-semibold uppercase tracking-wide" />
             <div class="mt-3 flex items-center gap-4">
                 <div class="h-16 w-16 rounded-full border border-slate-200 bg-slate-100 overflow-hidden flex items-center justify-center text-slate-500 text-xl font-semibold">
@@ -72,7 +72,7 @@
             @endif
         </div>
 
-        <div class="flex items-center gap-4">
+        <div class="flex items-center gap-4 sm:col-span-2">
             <x-primary-button class="rounded-full border-transparent bg-[#4d8d82] hover:bg-[#3f7a70] focus:bg-[#3f7a70] active:bg-[#386f66] focus:ring-[#4d8d82]">{{ __('Save') }}</x-primary-button>
         </div>
     </form>
