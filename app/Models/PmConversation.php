@@ -20,15 +20,23 @@ class PmConversation extends Model
         'status',
         'priority',
         'pm_tenant_id',
+        'contact_type',
+        'contact_id',
+        'contact_name',
+        'contact_address',
         'property_id',
         'assigned_to_user_id',
         'last_message_at',
+        'last_inbound_at',
+        'first_response_at',
     ];
 
     protected function casts(): array
     {
         return [
             'last_message_at' => 'datetime',
+            'last_inbound_at' => 'datetime',
+            'first_response_at' => 'datetime',
         ];
     }
 
@@ -46,6 +54,7 @@ class PmConversation extends Model
 
             $staffId = (int) Auth::id();
             $agentId = AgentWorkspaceScope::currentAgentUserId() ?? $staffId;
+            $ownerIds = AgentWorkspaceScope::workspaceOwnerIds() ?: [$agentId];
             $hasTenantAgent = Schema::hasColumn('pm_tenants', 'agent_user_id');
 
             $query->where(function (Builder $scope) use ($staffId, $agentId, $hasTenantAgent) {
@@ -57,6 +66,37 @@ class PmConversation extends Model
                             ->from('pm_tenants as ct')
                             ->whereColumn('ct.id', 'pm_conversations.pm_tenant_id')
                             ->whereIn('ct.agent_user_id', AgentWorkspaceScope::workspaceOwnerIds() ?: [$agentId]);
+                    });
+                }
+
+                if (Schema::hasTable('property_landlord')) {
+                    $scope->orWhereExists(function ($landlords) use ($ownerIds): void {
+                        $landlords->selectRaw('1')
+                            ->from('property_landlord as pl')
+                            ->join('properties as lp', 'lp.id', '=', 'pl.property_id')
+                            ->whereColumn('pl.user_id', 'pm_conversations.contact_id')
+                            ->where('pm_conversations.contact_type', 'landlord')
+                            ->whereIn('lp.agent_user_id', $ownerIds);
+                    });
+                }
+                if (Schema::hasTable('employees') && Schema::hasColumn('employees', 'agent_user_id')) {
+                    $scope->orWhereExists(function ($employees) use ($ownerIds): void {
+                        $employees->selectRaw('1')
+                            ->from('employees as ce')
+                            ->whereColumn('ce.id', 'pm_conversations.contact_id')
+                            ->where('pm_conversations.contact_type', 'staff')
+                            ->whereIn('ce.agent_user_id', $ownerIds);
+                    });
+                }
+                if (Schema::hasTable('pm_listing_leads')) {
+                    $scope->orWhereExists(function ($prospects) use ($ownerIds): void {
+                        $prospects->selectRaw('1')
+                            ->from('pm_listing_leads as cl')
+                            ->join('property_units as pu', 'pu.id', '=', 'cl.property_unit_id')
+                            ->join('properties as lp', 'lp.id', '=', 'pu.property_id')
+                            ->whereColumn('cl.id', 'pm_conversations.contact_id')
+                            ->where('pm_conversations.contact_type', 'prospect')
+                            ->whereIn('lp.agent_user_id', $ownerIds);
                     });
                 }
             });

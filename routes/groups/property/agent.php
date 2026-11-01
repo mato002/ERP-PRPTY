@@ -26,6 +26,8 @@ use App\Http\Controllers\Property\Agent\PropertyAdvisorWebController;
 use App\Http\Controllers\Property\Agent\PropertyAccountingController;
 use App\Http\Controllers\Property\Agent\PropertyAmenityController;
 use App\Http\Controllers\Property\Agent\PropertyCommunicationsWebController;
+use App\Http\Controllers\Property\Agent\PropertyCommunicationAutomationController;
+use App\Http\Controllers\Property\PropertyAnnouncementController;
 use App\Http\Controllers\Property\Agent\PropertyDataExportController;
 use App\Http\Controllers\Property\Agent\PropertyListingsPipelineController;
 use App\Http\Controllers\Property\Agent\PropertyOffboardingController;
@@ -665,6 +667,12 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::post('/communications/conversations/{conversation}/reply', [PropertyCommunicationsWebController::class, 'replyConversation'])->middleware('property.permission:communications.manage')->name('communications.conversations.reply');
     Route::get('/communications/preferences', [PropertyCommunicationsWebController::class, 'messagePreferences'])->middleware('property.permission:communications.manage')->name('communications.preferences');
     Route::post('/communications/preferences/{tenant}', [PropertyCommunicationsWebController::class, 'saveMessagePreferences'])->middleware('property.permission:communications.manage')->name('communications.preferences.save');
+    Route::get('/communications/announcements', [PropertyAnnouncementController::class, 'index'])->middleware('property.permission:communications.manage')->name('communications.announcements');
+    Route::post('/communications/announcements', [PropertyAnnouncementController::class, 'store'])->middleware('property.permission:communications.manage')->name('communications.announcements.store');
+    Route::get('/communications/automations', [PropertyCommunicationAutomationController::class, 'index'])->middleware('property.permission:communications.manage')->name('communications.automations');
+    Route::post('/communications/automations', [PropertyCommunicationAutomationController::class, 'store'])->middleware('property.permission:communications.manage')->name('communications.automations.store');
+    Route::post('/communications/automations/{rule}/toggle', [PropertyCommunicationAutomationController::class, 'toggle'])->middleware('property.permission:communications.manage')->name('communications.automations.toggle');
+    Route::delete('/communications/automations/{rule}', [PropertyCommunicationAutomationController::class, 'destroy'])->middleware('property.permission:communications.manage')->name('communications.automations.destroy');
     Route::get('/communications', fn () => PropertyWorkspaceTabs::redirectToDefaultEntry('communications'))->name('communications.index');
 
     Route::get('/listings/vacant/{property_unit}/publish-panel', [AgentPublicListingController::class, 'publishPanel'])->name('listings.publish-panel');

@@ -713,18 +713,28 @@ class PropertyCommunicationService
             return;
         }
 
-        $conversation = PmConversation::query()->firstOrCreate(
-            [
-                'pm_tenant_id' => $recipient->recipient_type === 'tenant' ? $recipient->recipient_id : null,
+        $contactType = $recipient->recipient_type ?: 'unknown';
+        $contactId = $recipient->recipient_id;
+        $conversation = PmConversation::query()
+            ->where('contact_type', $contactType)
+            ->where('contact_id', $contactId)
+            ->where('status', 'open')
+            ->latest('last_message_at')
+            ->first();
+        if (! $conversation) {
+            $conversation = PmConversation::query()->create([
+                'pm_tenant_id' => $contactType === 'tenant' ? $contactId : null,
+                'contact_type' => $contactType,
+                'contact_id' => $contactId,
+                'contact_name' => $contactType === 'tenant' ? PmTenant::query()->find($contactId)?->name : null,
+                'contact_address' => $recipient->to_address,
                 'category' => $message->category,
-            ],
-            [
                 'topic' => $message->subject ?: ucfirst(str_replace('_', ' ', $message->category)),
                 'status' => 'open',
                 'priority' => $message->priority,
                 'last_message_at' => now(),
-            ]
-        );
+            ]);
+        }
 
         PmConversationMessage::query()->create([
             'conversation_id' => $conversation->id,
@@ -741,7 +751,13 @@ class PropertyCommunicationService
             ],
         ]);
 
-        $conversation->update(['last_message_at' => now()]);
+        $conversationUpdates = ['last_message_at' => now()];
+        if ($direction === 'inbound') {
+            $conversationUpdates['last_inbound_at'] = now();
+        } elseif ($conversation->last_inbound_at && ! $conversation->first_response_at) {
+            $conversationUpdates['first_response_at'] = now();
+        }
+        $conversation->update($conversationUpdates);
     }
 
     /**

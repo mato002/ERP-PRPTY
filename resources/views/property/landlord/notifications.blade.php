@@ -6,6 +6,7 @@
             Activity feed for your portfolio.
             <a href="{{ route('property.landlord.settings.index', ['section' => 'alerts']) }}" data-turbo-frame="property-main" class="text-emerald-700 hover:underline">Manage alert preferences</a>
             in Account.
+            <a href="{{ route('property.landlord.announcements') }}" data-turbo-frame="property-main" class="ml-2 text-emerald-700 hover:underline">View portal announcements</a>.
         </p>
 
         @if (count($notifications ?? []) === 0)

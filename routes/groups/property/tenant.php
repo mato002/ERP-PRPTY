@@ -42,6 +42,7 @@ use App\Http\Controllers\Property\PropertyPortalQuickActionController;
 use App\Http\Controllers\Property\PropertyGeoController;
 use App\Http\Controllers\Property\Tenant\TenantPortalController;
 use App\Http\Controllers\Property\Tenant\TenantWorkspaceFormController;
+use App\Http\Controllers\Property\PropertyAnnouncementController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['property.portal:tenant'])->prefix('property/tenant')->name('property.tenant.')->group(function () {
@@ -81,6 +82,8 @@ Route::middleware(['property.portal:tenant'])->prefix('property/tenant')->name('
     Route::get('/requests', [TenantPortalController::class, 'requestsPage'])->name('requests');
     Route::post('/requests', [TenantPortalController::class, 'storePortalRequest'])->name('requests.store');
     Route::get('/notifications', [TenantPortalController::class, 'notifications'])->name('notifications');
+    Route::get('/announcements', [PropertyAnnouncementController::class, 'tenantIndex'])->name('announcements');
+    Route::post('/announcements/{announcement}/acknowledge', [PropertyAnnouncementController::class, 'acknowledge'])->whereNumber('announcement')->name('announcements.acknowledge');
     Route::post('/notifications/read-all', [TenantPortalController::class, 'notificationsReadAll'])->name('notifications.read_all');
     Route::post('/notifications/{log}/read', [TenantPortalController::class, 'notificationsReadOne'])->whereNumber('log')->name('notifications.read_one');
     Route::get('/explore', [TenantPortalController::class, 'explore'])->name('explore');

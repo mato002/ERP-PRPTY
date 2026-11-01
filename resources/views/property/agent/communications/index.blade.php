@@ -16,6 +16,8 @@
             ['route' => 'property.communications.schedules', 'title' => 'Schedules', 'description' => 'Turn automatic SMS, email, and billing jobs on or off.'],
             ['route' => 'property.communications.conversations', 'title' => 'Conversations', 'description' => 'Inbound and reply threads.'],
             ['route' => 'property.communications.preferences', 'title' => 'Recipient preferences', 'description' => 'Manage tenant channel and promotional-message choices.'],
+            ['route' => 'property.communications.announcements', 'title' => 'Portal announcements', 'description' => 'Publish portal notices and track acknowledgements.'],
+            ['route' => 'property.communications.automations', 'title' => 'Automation rules', 'description' => 'Trigger lease, rent, and maintenance messages.'],
         ]" />
     </x-property.page>
 </x-property-layout>

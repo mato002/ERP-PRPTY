@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\PmConversation;
 use App\Models\PmConversationMessage;
 use App\Models\PmTenant;
+use App\Models\PmMessageRecipient;
+use App\Models\User;
 use App\Services\BulkSmsService;
 use App\Services\Property\PradytecBulkSmsWebhookService;
 use App\Services\Property\PropertyCommunicationService;
@@ -83,25 +85,62 @@ class PropertyCommunicationWebhookController extends Controller
             return response(['ok' => false, 'error' => 'from and body are required'], 422);
         }
 
-        $tenant = PmTenant::query()->where('phone', 'like', '%'.preg_replace('/\D+/', '', $from).'%')->first();
-        $conversation = PmConversation::query()->firstOrCreate(
-            ['pm_tenant_id' => $tenant?->id, 'category' => 'inbound_sms'],
-            ['topic' => 'Inbound SMS', 'status' => 'open', 'priority' => 'normal']
-        );
+        $normalizedFrom = app(BulkSmsService::class)->normalizeRecipientList($from)[0] ?? $from;
+        $digits = preg_replace('/\D+/', '', $normalizedFrom);
+        $tenantMatches = PmTenant::query()->where('phone', 'like', '%'.$digits)->limit(2)->get(['id', 'name']);
+        $tenant = $tenantMatches->count() === 1 ? $tenantMatches->first() : null;
+        $contactType = $tenant ? 'tenant' : 'unknown';
+        $contactId = (int) ($tenant?->id ?? 0);
+        $contactName = $tenant?->name;
+        if (! $tenant && $tenantMatches->isEmpty()) {
+            $landlords = User::query()->where('property_portal_role', 'landlord')
+                ->whereHas('landlordPortalProfile', fn ($query) => $query->where('mpesa_phone', 'like', '%'.$digits))
+                ->limit(2)->get(['id', 'name']);
+            $landlord = $landlords->count() === 1 ? $landlords->first() : null;
+            if ($landlord) {
+                $contactType = 'landlord';
+                $contactId = (int) $landlord->id;
+                $contactName = $landlord->name;
+            }
+        }
+        $contactId = $contactId > 0 ? $contactId : null;
+        $conversationQuery = PmConversation::query()
+            ->where('contact_type', $contactType)
+            ->where('status', 'open');
+        $conversationQuery = $contactId
+            ? $conversationQuery->where('contact_id', $contactId)
+            : $conversationQuery->where('contact_address', $normalizedFrom);
+        $conversation = $conversationQuery->latest('last_message_at')->first();
+        if (! $conversation) {
+            $conversation = PmConversation::query()->create([
+                'pm_tenant_id' => $contactType === 'tenant' ? $contactId : null,
+                'contact_type' => $contactType,
+                'contact_id' => $contactId,
+                'contact_name' => $contactName ?: $from,
+                'contact_address' => $normalizedFrom,
+                'category' => 'inbound_sms',
+                'topic' => 'Inbound SMS',
+                'status' => 'open',
+                'priority' => 'normal',
+            ]);
+        }
 
         PmConversationMessage::query()->create([
             'conversation_id' => $conversation->id,
             'direction' => 'inbound',
             'channel' => 'sms',
-            'sender_type' => 'tenant',
-            'sender_id' => $tenant?->id,
-            'to_address' => $from,
+            'sender_type' => $contactType,
+            'sender_id' => $contactId,
+            'to_address' => $normalizedFrom,
             'body' => $body,
             'sent_at' => now(),
             'meta' => $request->all(),
         ]);
 
-        $conversation->update(['last_message_at' => now()]);
+        $conversation->update(['last_message_at' => now(), 'last_inbound_at' => now(), 'first_response_at' => null, 'contact_address' => $normalizedFrom]);
+        $lastOutbound = PmMessageRecipient::query()->where('channel', 'sms')->where('to_address', $normalizedFrom)
+            ->whereIn('status', ['sent', 'delivered'])->whereNull('replied_at')->latest('sent_at')->first();
+        $lastOutbound?->update(['replied_at' => now()]);
 
         return response(['ok' => true]);
     }

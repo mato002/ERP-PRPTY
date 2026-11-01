@@ -1,0 +1,23 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class PmPortalAnnouncementRead extends Model
+{
+    protected $table = 'pm_portal_announcement_reads';
+
+    protected $fillable = ['announcement_id', 'user_id', 'read_at', 'acknowledged_at'];
+
+    protected function casts(): array
+    {
+        return ['read_at' => 'datetime', 'acknowledged_at' => 'datetime'];
+    }
+
+    public function announcement(): BelongsTo
+    {
+        return $this->belongsTo(PmPortalAnnouncement::class, 'announcement_id');
+    }
+}

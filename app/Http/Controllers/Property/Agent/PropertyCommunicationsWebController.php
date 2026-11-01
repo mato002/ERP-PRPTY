@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Employee;
 use App\Models\MpesaPlatformTransaction;
 use App\Models\PmMessageLog;
+use App\Models\PmMessageBatch;
+use App\Models\PmListingLead;
 use App\Models\PmMessageRead;
 use App\Models\PmMessagePreference;
 use App\Models\PmMessageTemplate;
@@ -816,6 +818,7 @@ class PropertyCommunicationsWebController extends Controller
         $normalize = fn (?string $p) => $p ? $bulk->normalizeRecipientList($p)[0] ?? null : null;
 
         $recipients = [];
+        $recipientItems = [];
 
         if ($type === 'tenants') {
             $q = PmTenant::query()->whereHas('leases', function (Builder $b) {
@@ -874,21 +877,40 @@ class PropertyCommunicationsWebController extends Controller
                     'channel' => $channel,
                     'count' => count($tenantItems),
                     'tenant_items' => $tenantItems,
+                    'recipient_items' => collect($tenantItems)->map(fn (array $item) => [
+                        'address' => $item['recipient'], 'type' => 'tenant', 'id' => $item['id'], 'name' => $item['name'],
+                    ])->all(),
                     'recipients' => array_values($recipients),
                     'phones' => $channel === 'sms' ? array_values($recipients) : [],
                 ]);
             }
 
+            $recipientItems = (clone $q)->get(['id', 'name', 'phone', 'email'])->map(function (PmTenant $tenant) use ($channel, $normalize) {
+                $address = $channel === 'email' ? trim((string) $tenant->email) : ($normalize((string) $tenant->phone) ?? '');
+                return $address !== '' ? ['address' => $address, 'type' => 'tenant', 'id' => $tenant->id, 'name' => $tenant->name] : null;
+            })->filter()->values()->all();
             $recipients = $channel === 'email'
                 ? $q->whereNotNull('email')->pluck('email')->filter()->map(static fn ($e) => trim((string) $e))->filter()->unique()->values()->all()
                 : $q->whereNotNull('phone')->pluck('phone')->filter()->map($normalize)->filter()->unique()->values()->all();
         } elseif ($type === 'staff') {
-            $staffQuery = Employee::query();
-            $recipients = $channel === 'email'
-                ? $staffQuery->whereNotNull('email')->pluck('email')->filter()->map(static fn ($e) => trim((string) $e))->filter()->unique()->values()->all()
-                : $staffQuery->whereNotNull('phone')->pluck('phone')->filter()->map($normalize)->filter()->unique()->values()->all();
+            $staffQuery = Employee::query()->whereIn('agent_user_id', AgentWorkspaceScope::workspaceOwnerIds() ?: [(int) $request->user()->id])
+                ->whereIn('employment_status', ['active', 'on_leave', 'onboarding']);
+            $recipientItems = (clone $staffQuery)->get(['id', 'first_name', 'last_name', 'email', 'personal_email', 'phone'])->map(function (Employee $employee) use ($channel, $normalize) {
+                $address = $channel === 'email'
+                    ? trim((string) ($employee->email ?: $employee->personal_email))
+                    : ($normalize((string) $employee->phone) ?? '');
+                return $address !== '' ? ['address' => $address, 'type' => 'staff', 'id' => $employee->id, 'name' => trim($employee->first_name.' '.$employee->last_name)] : null;
+            })->filter()->values()->all();
+            $recipients = collect($recipientItems)->pluck('address')->unique()->values()->all();
         } elseif ($type === 'landlords') {
-            $userIds = User::query()->where('property_portal_role', 'landlord')->pluck('id')->all();
+            $landlords = User::query()->where('property_portal_role', 'landlord')
+                ->whereHas('landlordProperties', fn (Builder $q) => $q->whereIn('properties.agent_user_id', AgentWorkspaceScope::workspaceOwnerIds() ?: [(int) $request->user()->id]))
+                ->with('landlordPortalProfile')->get(['id', 'name', 'email']);
+            $recipientItems = $landlords->map(function (User $landlord) use ($channel, $normalize) {
+                $address = $channel === 'email' ? trim((string) $landlord->email) : ($normalize((string) $landlord->landlordPortalProfile?->mpesa_phone) ?? '');
+                return $address !== '' ? ['address' => $address, 'type' => 'landlord', 'id' => $landlord->id, 'name' => $landlord->name] : null;
+            })->filter()->values()->all();
+            $userIds = $landlords->pluck('id')->all();
             if ($userIds !== []) {
                 if ($channel === 'email') {
                     $recipients = User::query()
@@ -902,30 +924,32 @@ class PropertyCommunicationsWebController extends Controller
                         ->values()
                         ->all();
                 } else {
-                    // Landlord phone numbers are often unavailable on users; attempt tenant-linked profile phones.
-                    $recipients = PmTenant::query()
-                        ->whereIn('user_id', $userIds)
-                        ->whereNotNull('phone')
-                        ->pluck('phone')
-                        ->filter()
-                        ->map($normalize)
-                        ->filter()
-                        ->unique()
-                        ->values()
-                        ->all();
+                    $recipients = collect($recipientItems)->pluck('address')->unique()->values()->all();
                 }
             } else {
                 $recipients = [];
             }
+        } elseif ($type === 'prospects') {
+            $prospectItems = PmListingLead::query()->with('unit.property')->get(['id', 'name', 'phone', 'email', 'property_unit_id']);
+            $recipientItems = $prospectItems->map(function (PmListingLead $prospect) use ($channel, $normalize) {
+                $address = $channel === 'email' ? trim((string) $prospect->email) : ($normalize((string) $prospect->phone) ?? '');
+                return $address !== '' ? ['address' => $address, 'type' => 'prospect', 'id' => $prospect->id, 'name' => $prospect->name] : null;
+            })->filter()->values()->all();
+            $recipients = collect($recipientItems)->pluck('address')->unique()->values()->all();
         } else {
-            return response(['ok' => false, 'error' => 'Unknown type. Use tenants, landlords, or staff.'], 422);
+            return response(['ok' => false, 'error' => 'Unknown type. Use tenants, landlords, prospects, or staff.'], 422);
         }
+
+        // Keep the flat recipient list in lockstep with the identity-bearing
+        // list so personal emails and normalized Kenyan phone numbers work too.
+        $recipients = collect($recipientItems)->pluck('address')->filter()->unique()->values()->all();
 
         return response([
             'ok' => true,
             'type' => $type,
             'channel' => $channel,
             'count' => count($recipients),
+            'recipient_items' => $recipientItems,
             'recipients' => array_values($recipients),
             'phones' => $channel === 'sms' ? array_values($recipients) : [],
         ]);
@@ -1380,6 +1404,38 @@ class PropertyCommunicationsWebController extends Controller
     {
         $filters = $request->only(['q', 'channel', 'status', 'from', 'to', 'sort', 'dir']);
         $logs = $this->bulkLogsQuery($filters)->limit(200)->get();
+        $campaigns = PmMessageBatch::query()
+            ->latest('id')
+            ->limit(20)
+            ->get();
+        $campaignMetrics = collect();
+        if ($campaigns->isNotEmpty()) {
+            $batchIds = $campaigns->pluck('id');
+            $recipientMetrics = DB::table('pm_message_recipients as r')
+                ->join('pm_messages as m', 'm.id', '=', 'r.message_id')
+                ->whereIn('m.batch_id', $batchIds)
+                ->groupBy('m.batch_id')
+                ->select('m.batch_id as id')
+                ->selectRaw('COUNT(*) AS recipients_count')
+                ->selectRaw("SUM(CASE WHEN r.status IN ('sent','delivered') THEN 1 ELSE 0 END) AS delivered_count")
+                ->selectRaw("SUM(CASE WHEN r.status = 'failed' THEN 1 ELSE 0 END) AS failed_count")
+                ->selectRaw('SUM(CASE WHEN r.replied_at IS NOT NULL THEN 1 ELSE 0 END) AS replied_count')
+                ->get()->keyBy('id');
+            $deliveryMetrics = DB::table('pm_message_deliveries as d')
+                ->join('pm_messages as m', 'm.id', '=', 'd.message_id')
+                ->whereIn('m.batch_id', $batchIds)
+                ->groupBy('m.batch_id')
+                ->select('m.batch_id as id')
+                ->selectRaw('COALESCE(SUM(d.cost), 0) AS actual_cost')
+                ->get()->keyBy('id');
+            $campaignMetrics = $campaigns->mapWithKeys(fn (PmMessageBatch $batch) => [(int) $batch->id => (object) [
+                'recipients_count' => (int) ($recipientMetrics->get($batch->id)->recipients_count ?? 0),
+                'delivered_count' => (int) ($recipientMetrics->get($batch->id)->delivered_count ?? 0),
+                'failed_count' => (int) ($recipientMetrics->get($batch->id)->failed_count ?? 0),
+                'replied_count' => (int) ($recipientMetrics->get($batch->id)->replied_count ?? 0),
+                'actual_cost' => (float) ($deliveryMetrics->get($batch->id)->actual_cost ?? 0),
+            ]]);
+        }
 
         $stats = [
             ['label' => 'Bulk jobs logged', 'value' => (string) $logs->count(), 'hint' => ''],
@@ -1421,6 +1477,8 @@ class PropertyCommunicationsWebController extends Controller
             'propertyOptions' => Property::query()->orderBy('name')->get(['id', 'name']),
             'composeTemplates' => $this->composeTemplates(),
             'canManageCommunications' => $request->user()->hasPmPermission('communications.manage'),
+            'campaigns' => $campaigns,
+            'campaignMetrics' => $campaignMetrics,
         ]);
     }
 
@@ -1469,6 +1527,7 @@ class PropertyCommunicationsWebController extends Controller
             'attachments' => ['nullable', 'array'],
             'attachments.*' => ['file', 'max:10240'],
             'tenant_recipients' => ['nullable', 'json'],
+            'recipient_context' => ['nullable', 'json'],
         ]);
 
         $recipients = $data['channel'] === 'sms'
@@ -1528,9 +1587,71 @@ class PropertyCommunicationsWebController extends Controller
             }
         }
 
+        // Contact IDs arrive from a browser-controlled hidden field, so only
+        // attach identity context after rechecking each address against a
+        // workspace-scoped contact record.
+        $requestedContext = json_decode((string) ($data['recipient_context'] ?? '{}'), true);
+        $requestedContext = is_array($requestedContext) ? $requestedContext : [];
+        $allowedAddresses = array_fill_keys($recipients, true);
+        foreach ($requestedContext as $address => $context) {
+            if (is_array($context) && ($context['type'] ?? '') === 'ambiguous' && isset($allowedAddresses[trim((string) $address)])) {
+                return back()->withInput()->withErrors([
+                    'recipients' => 'A selected email or phone belongs to more than one contact type. Remove that address or send it as a manually entered recipient after confirming the intended contact.',
+                ]);
+            }
+        }
+        $workspaceOwnerIds = AgentWorkspaceScope::workspaceOwnerIds() ?: [(int) $request->user()->id];
+        foreach (['tenant', 'landlord', 'staff', 'prospect'] as $contactType) {
+            $ids = collect($requestedContext)
+                ->filter(fn ($context) => is_array($context) && ($context['type'] ?? '') === $contactType)
+                ->flatMap(fn ($context) => (array) ($context['ids'] ?? []))
+                ->map(fn ($id) => (int) $id)->filter(fn ($id) => $id > 0)->unique()->values();
+            if ($ids->isEmpty()) continue;
+
+            $contacts = match ($contactType) {
+                'tenant' => PmTenant::query()->whereIn('id', $ids)->get(['id', 'phone', 'email'])->keyBy('id'),
+                'landlord' => User::query()->whereIn('id', $ids)->where('property_portal_role', 'landlord')
+                    ->whereHas('landlordProperties', fn (Builder $q) => $q->whereIn('properties.agent_user_id', $workspaceOwnerIds))
+                    ->with('landlordPortalProfile')->get(['id', 'email'])->keyBy('id'),
+                'staff' => Employee::query()->whereIn('id', $ids)->whereIn('agent_user_id', $workspaceOwnerIds)
+                    ->whereIn('employment_status', ['active', 'on_leave', 'onboarding'])
+                    ->get(['id', 'email', 'personal_email', 'phone'])->keyBy('id'),
+                'prospect' => PmListingLead::query()->whereIn('id', $ids)->get(['id', 'phone', 'email'])->keyBy('id'),
+            };
+
+            foreach ($requestedContext as $address => $context) {
+                if (! is_array($context) || ($context['type'] ?? '') !== $contactType) continue;
+                $address = trim((string) $address);
+                if ($address === '' || ! isset($allowedAddresses[$address])) continue;
+                foreach (array_unique(array_map('intval', (array) ($context['ids'] ?? []))) as $contactId) {
+                    $contact = $contacts->get($contactId);
+                    if (! $contact) continue;
+                    $storedAddress = match ($contactType) {
+                        'tenant', 'prospect' => $data['channel'] === 'email'
+                            ? trim((string) $contact->email)
+                            : (app(BulkSmsService::class)->normalizeRecipientList((string) $contact->phone)[0] ?? ''),
+                        'landlord' => $data['channel'] === 'email'
+                            ? trim((string) $contact->email)
+                            : (app(BulkSmsService::class)->normalizeRecipientList((string) $contact->landlordPortalProfile?->mpesa_phone)[0] ?? ''),
+                        'staff' => $data['channel'] === 'email'
+                            ? trim((string) ($contact->email ?: $contact->personal_email))
+                            : (app(BulkSmsService::class)->normalizeRecipientList((string) $contact->phone)[0] ?? ''),
+                    };
+                    $matchesAddress = $data['channel'] === 'email'
+                        ? strcasecmp($storedAddress, $address) === 0
+                        : $storedAddress === $address;
+                    if (! $matchesAddress) continue;
+                    $tenantRecipientContext[$address] ??= ['type' => $contactType, 'ids' => []];
+                    if ($tenantRecipientContext[$address]['type'] !== $contactType) continue;
+                    $tenantRecipientContext[$address]['ids'][] = $contactId;
+                }
+            }
+        }
+
         if ($data['category'] === 'promotional') {
             $unmatchedRecipients = array_diff($recipients, array_keys($tenantRecipientContext));
-            if ($unmatchedRecipients !== []) {
+            $nonTenantRecipients = collect($tenantRecipientContext)->contains(fn (array $context) => ($context['type'] ?? '') !== 'tenant');
+            if ($unmatchedRecipients !== [] || $nonTenantRecipients) {
                 return back()->withInput()->withErrors([
                     'recipients' => 'Promotional messages can only be sent to tenant contacts selected from the workspace list so recorded opt-in can be checked.',
                 ]);
@@ -1592,7 +1713,7 @@ class PropertyCommunicationsWebController extends Controller
             abort(403, 'You do not have permission to access conversations.');
         }
 
-        $filters = $request->only(['q', 'status', 'assigned', 'channel']);
+        $filters = $request->only(['q', 'status', 'assigned', 'channel', 'contact_type']);
         $query = PmConversation::query()
             ->with([
                 'tenant:id,name',
@@ -1604,6 +1725,8 @@ class PropertyCommunicationsWebController extends Controller
             $query->where(function (Builder $searchQuery) use ($search): void {
                 $searchQuery->where('topic', 'like', '%'.$search.'%')
                     ->orWhere('category', 'like', '%'.$search.'%')
+                    ->orWhere('contact_name', 'like', '%'.$search.'%')
+                    ->orWhere('contact_address', 'like', '%'.$search.'%')
                     ->orWhereHas('tenant', fn (Builder $tenantQuery) => $tenantQuery->where('name', 'like', '%'.$search.'%'))
                     ->orWhereHas('messages', fn (Builder $messageQuery) => $messageQuery->where('body', 'like', '%'.$search.'%'));
             });
@@ -1621,6 +1744,14 @@ class PropertyCommunicationsWebController extends Controller
             $channel = $filters['channel'];
             $query->whereHas('messages', fn (Builder $messageQuery) => $messageQuery->where('channel', $channel));
         }
+        if (in_array($filters['contact_type'] ?? '', ['tenant', 'landlord', 'staff', 'prospect'], true)) {
+            $query->where('contact_type', $filters['contact_type']);
+        }
+
+        $openCount = (clone $query)->where('status', 'open')->count();
+        $unassignedCount = (clone $query)->where('status', 'open')->whereNull('assigned_to_user_id')->count();
+        $overdueCount = (clone $query)->where('status', 'open')->whereNotNull('last_inbound_at')
+            ->whereNull('first_response_at')->where('last_inbound_at', '<', now()->subHours(4))->count();
 
         $rows = $query
             ->orderByDesc('last_message_at')
@@ -1644,6 +1775,11 @@ class PropertyCommunicationsWebController extends Controller
             'rows' => $rows,
             'filters' => $filters,
             'assignees' => $assignees,
+            'inboxStats' => [
+                ['label' => 'Open conversations', 'value' => $openCount],
+                ['label' => 'Unassigned', 'value' => $unassignedCount],
+                ['label' => 'Waiting over 4 hours', 'value' => $overdueCount],
+            ],
         ]);
     }
 
@@ -1794,7 +1930,8 @@ class PropertyCommunicationsWebController extends Controller
                     'category' => $conversation->category,
                     'status' => $conversation->status,
                     'priority' => $conversation->priority,
-                    'tenant' => $conversation->tenant?->name,
+                    'contact_type' => $conversation->contact_type,
+                    'contact_name' => $conversation->contact_name ?: $conversation->tenant?->name,
                     'last_message_at' => optional($conversation->last_message_at)->toDateTimeString(),
                 ];
             })
@@ -1858,7 +1995,7 @@ class PropertyCommunicationsWebController extends Controller
                 ->where('direction', 'inbound')
                 ->latest('id')
                 ->first();
-            $toAddress = trim((string) ($lastInbound?->to_address ?? ''));
+            $toAddress = trim((string) ($lastInbound?->to_address ?? $conversation->contact_address ?? ''));
         }
         if ($toAddress === '') {
             return response(['ok' => false, 'error' => 'No conversation recipient address found.'], 422);
@@ -1873,8 +2010,8 @@ class PropertyCommunicationsWebController extends Controller
             'body' => (string) $data['body'],
             'priority' => $conversation->priority ?: 'normal',
             'severity' => 'info',
-            'recipient_type' => 'tenant',
-            'recipient_id' => (int) ($conversation->pm_tenant_id ?? 0),
+            'recipient_type' => (string) ($conversation->contact_type ?: 'tenant'),
+            'recipient_id' => (int) ($conversation->contact_id ?? $conversation->pm_tenant_id ?? 0),
             'attachments' => $request->file('attachments', []),
         ], [$toAddress]);
 

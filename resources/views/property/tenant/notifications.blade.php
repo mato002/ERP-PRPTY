@@ -5,6 +5,7 @@
         title="Notifications"
         subtitle="Maintenance progress, reminders, confirmations, and announcements."
     >
+        <div class="mb-3 flex justify-end"><a href="{{ route('property.tenant.announcements') }}" class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Portal announcements</a></div>
         <div class="mb-3 flex justify-end">
             <form method="post" action="{{ route('property.tenant.notifications.read_all') }}" data-swal-confirm="Mark all notifications as read?">
                 @csrf

@@ -18,6 +18,7 @@ use App\Http\Controllers\Property\Agent\PropertyAdvisorWebController;
 use App\Http\Controllers\Property\Agent\PropertyAccountingController;
 use App\Http\Controllers\Property\Agent\PropertyAmenityController;
 use App\Http\Controllers\Property\Agent\PropertyCommunicationsWebController;
+use App\Http\Controllers\Property\PropertyAnnouncementController;
 use App\Http\Controllers\Property\Agent\PropertyDataExportController;
 use App\Http\Controllers\Property\Agent\PropertyListingsPipelineController;
 use App\Http\Controllers\Property\Agent\PropertyPortfolioController;
@@ -86,6 +87,8 @@ Route::middleware(['property.portal:landlord'])->prefix('property/landlord')->na
     Route::post('/maintenance/threshold', [LandlordPortalController::class, 'saveMaintenanceThreshold'])->name('maintenance.threshold.store');
     Route::post('/maintenance/jobs/{job}/approval', [LandlordPortalController::class, 'approveMaintenanceJob'])->name('maintenance.jobs.approval');
     Route::get('/notifications', [LandlordPortalController::class, 'notifications'])->name('notifications');
+    Route::get('/announcements', [PropertyAnnouncementController::class, 'landlordIndex'])->name('announcements');
+    Route::post('/announcements/{announcement}/acknowledge', [PropertyAnnouncementController::class, 'acknowledge'])->whereNumber('announcement')->name('announcements.acknowledge');
     Route::post('/notifications/preferences', [LandlordPortalController::class, 'saveNotificationPreferences'])->name('notifications.preferences.store');
     Route::get('/documents', [LandlordPortalController::class, 'documents'])->name('documents');
     Route::get('/audit-trail', [LandlordPortalController::class, 'auditTrail'])->name('audit_trail');

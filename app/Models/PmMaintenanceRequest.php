@@ -86,6 +86,11 @@ class PmMaintenanceRequest extends Model
         return $this->belongsTo(PropertyUnit::class, 'property_unit_id');
     }
 
+    public function tenant(): BelongsTo
+    {
+        return $this->belongsTo(PmTenant::class, 'pm_tenant_id');
+    }
+
     public function locationLabel(): string
     {
         $propertyName = null;
