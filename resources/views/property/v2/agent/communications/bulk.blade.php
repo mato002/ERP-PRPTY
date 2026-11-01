@@ -13,6 +13,7 @@
                 <a href="{{ route('property.communications.bulk', absolute: false) }}" class="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/50">All bulk logs</a>
                 <a href="{{ route('property.communications.bulk', array_merge((array) ($filters ?? []), ['channel' => 'sms']), absolute: false) }}" class="rounded-lg border border-emerald-300 px-3 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-50">SMS logs</a>
                 <a href="{{ route('property.communications.bulk', array_merge((array) ($filters ?? []), ['channel' => 'email']), absolute: false) }}" class="rounded-lg border border-indigo-300 px-3 py-1.5 text-xs font-medium text-indigo-700 hover:bg-indigo-50">Email logs</a>
+                <a href="{{ route('property.communications.bulk', array_merge((array) ($filters ?? []), ['channel' => 'whatsapp']), absolute: false) }}" class="rounded-lg border border-green-300 px-3 py-1.5 text-xs font-medium text-green-700 hover:bg-green-50">WhatsApp logs</a>
                 <a href="{{ route('property.communications.bulk', array_merge((array) ($filters ?? []), ['status' => 'queued']), absolute: false) }}" class="rounded-lg border border-amber-300 px-3 py-1.5 text-xs font-medium text-amber-700 hover:bg-amber-50">Queued</a>
                 <a href="{{ route('property.communications.bulk', array_merge((array) ($filters ?? []), ['status' => 'sent']), absolute: false) }}" class="rounded-lg border border-emerald-300 px-3 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-50">Sent</a>
                 @include('property.agent.partials.table_export_dropdown', ['route' => 'property.communications.bulk.export', 'query' => (array) ($filters ?? [])])
@@ -31,6 +32,7 @@
                         <option value="">All</option>
                         <option value="sms" @selected(($filters['channel'] ?? '') === 'sms')>SMS</option>
                         <option value="email" @selected(($filters['channel'] ?? '') === 'email')>EMAIL</option>
+                        <option value="whatsapp" @selected(($filters['channel'] ?? '') === 'whatsapp')>WhatsApp</option>
                     </select>
                 </div>
                 <div>
@@ -56,6 +58,43 @@
                 <a href="{{ route('property.communications.bulk', absolute: false) }}" class="rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/50">Reset</a>
             </div>
         </form>
+
+        @if(($campaigns ?? collect())->isNotEmpty())
+            <section class="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 shadow-sm" aria-labelledby="campaign-report-title">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-700 px-4 py-3">
+                    <div>
+                        <h2 id="campaign-report-title" class="font-semibold text-slate-900 dark:text-slate-100">Campaign delivery report</h2>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Recipient delivery, replies, and recorded provider cost for the latest campaigns.</p>
+                    </div>
+                    <span class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600 dark:bg-slate-700 dark:text-slate-200">{{ $campaigns->count() }} latest</span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full min-w-[980px] text-left text-sm">
+                        <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-900/50 dark:text-slate-400"><tr><th class="px-3 py-2.5">Campaign</th><th class="px-3 py-2.5">Channel</th><th class="px-3 py-2.5">Sent</th><th class="px-3 py-2.5">Delivered</th><th class="px-3 py-2.5">Pending</th><th class="px-3 py-2.5">Failed</th><th class="px-3 py-2.5">Replies</th><th class="px-3 py-2.5">Delivery rate</th><th class="px-3 py-2.5">Actual cost</th><th class="px-3 py-2.5">Created</th></tr></thead>
+                        <tbody class="divide-y divide-slate-100 dark:divide-slate-700">
+                            @foreach($campaigns as $campaign)
+                                @php($metric = $campaignMetrics->get($campaign->id))
+                                @php($recipientTotal = (int) ($metric->recipients_count ?? $campaign->recipient_count ?? 0))
+                                @php($deliveredTotal = (int) ($metric->delivered_count ?? 0))
+                                @php($deliveryRate = $recipientTotal > 0 ? round(($deliveredTotal / $recipientTotal) * 100) : null)
+                                <tr>
+                                    <td class="px-3 py-2.5"><div class="font-semibold text-slate-900 dark:text-slate-100">{{ $campaign->name }}</div><div class="text-xs text-slate-500">{{ $recipientTotal }} recipient{{ $recipientTotal === 1 ? '' : 's' }}</div></td>
+                                    <td class="px-3 py-2.5 uppercase">{{ $campaign->channel }}</td>
+                                    <td class="px-3 py-2.5">{{ (int) ($metric->sent_count ?? 0) }}</td>
+                                    <td class="px-3 py-2.5">{{ $deliveredTotal }}</td>
+                                    <td class="px-3 py-2.5">{{ (int) ($metric->pending_count ?? 0) }}</td>
+                                    <td class="px-3 py-2.5">{{ (int) ($metric->failed_count ?? 0) }}</td>
+                                    <td class="px-3 py-2.5">{{ (int) ($metric->replied_count ?? 0) }}</td>
+                                    <td class="px-3 py-2.5">{{ $deliveryRate === null ? '—' : $deliveryRate.'%' }}</td>
+                                    <td class="px-3 py-2.5">{{ $campaign->channel === 'sms' ? 'KES '.number_format((float) ($metric->actual_cost ?? 0), 2) : '—' }}</td>
+                                    <td class="px-3 py-2.5 whitespace-nowrap">{{ $campaign->created_at?->format('d M Y, H:i') }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        @endif
 
         @php
             $showBulkFormByDefault = $errors->hasAny(['channel','segment_label','recipients','subject','message','schedule_at']);
@@ -88,7 +127,16 @@
                 <select id="pm-bulk-channel" name="channel" x-model="channel" @change="templateId = ''" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
                     <option value="sms" @selected(old('channel', 'sms') === 'sms')>SMS</option>
                     <option value="email" @selected(old('channel') === 'email')>Email</option>
+                    <option value="whatsapp" @selected(old('channel') === 'whatsapp')>WhatsApp (open 24-hour reply window)</option>
                 </select>
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Message purpose</label>
+                <select name="category" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
+                    <option value="general_notice" @selected(old('category', 'general_notice') === 'general_notice')>Service / general notice</option>
+                    <option value="promotional" @selected(old('category') === 'promotional')>Promotional message</option>
+                </select>
+                <p class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">Promotional sends are restricted to selected tenants with recorded marketing permission.</p>
             </div>
             <x-communications.send-template-picker />
             <div class="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-gray-900/40 p-3">
@@ -142,6 +190,7 @@
             <div>
                 <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Recipients</label>
                 <textarea id="pm-recipients" name="recipients" rows="4" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="254712345678, 254723456789">{{ old('recipients') }}</textarea>
+                <input type="hidden" name="recipient_context" id="pm-recipient-context" value="{{ old('recipient_context', '{}') }}">
                 @error('recipients')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
             </div>
             <div id="pm-email-subject-wrap" class="@if(old('channel', 'sms') !== 'email') hidden @endif">
@@ -157,7 +206,7 @@
             <div>
                 <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Schedule at (optional)</label>
                 <input type="datetime-local" name="schedule_at" value="{{ old('schedule_at') }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
-                <p id="pm-schedule-hint" class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Scheduling currently applies to SMS only.</p>
+                <p id="pm-schedule-hint" class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">SMS and email can be scheduled. WhatsApp is immediate only.</p>
                 @error('schedule_at')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
             </div>
             <button type="submit" class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">Send / schedule</button>
@@ -173,6 +222,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const buttons = document.querySelectorAll('.pm-load-recipients');
     const recipientsEl = document.getElementById('pm-recipients');
+    const recipientContextEl = document.getElementById('pm-recipient-context');
     const channelEl = document.getElementById('pm-bulk-channel');
     const subjectWrap = document.getElementById('pm-email-subject-wrap');
     const scheduleHint = document.getElementById('pm-schedule-hint');
@@ -185,6 +235,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const tenantPickEl = document.getElementById('pm-tenant-pick');
     const applyTenantsBtn = document.getElementById('pm-apply-tenants');
     let tenantItems = [];
+    const selectedContactContext = new Map();
 
     function normalizeList(arr) {
         const seen = new Set();
@@ -203,6 +254,31 @@ document.addEventListener('DOMContentLoaded', function () {
         const merged = normalizeList(existing.concat(list));
         recipientsEl.value = merged.join('\n');
     }
+    function rememberRecipientItems(items) {
+        (Array.isArray(items) ? items : []).forEach(item => {
+            const address = String(item?.address || item?.recipient || '').trim();
+            const type = String(item?.type || '');
+            const id = Number(item?.id || 0);
+            if (!address || !['tenant', 'landlord', 'staff', 'prospect', 'vendor'].includes(type) || id < 1) return;
+            const existing = selectedContactContext.get(address);
+            if (!existing) {
+                selectedContactContext.set(address, { type, ids: [id] });
+            } else if (existing.type !== type) {
+                selectedContactContext.set(address, { type: 'ambiguous', ids: [] });
+            } else if (!existing.ids.includes(id)) {
+                existing.ids.push(id);
+            }
+        });
+    }
+    function syncRecipientContext() {
+        if (!recipientContextEl || !recipientsEl) return;
+        const entered = new Set(recipientsEl.value.split(/[\n,;]+/).map(value => value.trim()).filter(Boolean));
+        const context = {};
+        selectedContactContext.forEach((value, address) => {
+            if (entered.has(address)) context[address] = value;
+        });
+        recipientContextEl.value = JSON.stringify(context);
+    }
     function updateTenantUi() {
         const propertyMode = tenantScopeEl && tenantScopeEl.value === 'property';
         if (tenantPropertyEl) {
@@ -219,10 +295,14 @@ document.addEventListener('DOMContentLoaded', function () {
             if (!propertyId) return true;
             return (item.property_ids || []).map(String).includes(propertyId);
         });
-        tenantPickEl.innerHTML = opts.map(item => {
-            const text = `${item.name} (${item.recipient})`;
-            return `<option value="${item.id}" data-recipient="${item.recipient}">${text}</option>`;
-        }).join('');
+        tenantPickEl.replaceChildren();
+        opts.forEach(item => {
+            const option = document.createElement('option');
+            option.value = String(item.id);
+            option.dataset.recipient = String(item.recipient || '');
+            option.textContent = `${item.name || 'Tenant'} (${item.recipient || ''})`;
+            tenantPickEl.append(option);
+        });
     }
     async function loadTenantItems() {
         try {
@@ -252,14 +332,21 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
     function updateBulkChannelUi() {
-        const isEmail = channelEl && channelEl.value === 'email';
+        const channel = channelEl?.value || 'sms';
+        const isEmail = channel === 'email';
+        const isWhatsApp = channel === 'whatsapp';
         if (subjectWrap) {
             subjectWrap.classList.toggle('hidden', !isEmail);
         }
         if (scheduleHint) {
-            scheduleHint.textContent = isEmail
-                ? 'Scheduling is currently supported for SMS only.'
-                : 'Scheduling currently applies to SMS only.';
+            scheduleHint.textContent = isWhatsApp
+                ? 'WhatsApp sends immediately and only to selected contacts with an open 24-hour reply window.'
+                : 'SMS and email campaigns can be scheduled.';
+        }
+        const scheduleInput = document.querySelector('input[name="schedule_at"]');
+        if (scheduleInput) {
+            scheduleInput.disabled = isWhatsApp;
+            if (isWhatsApp) scheduleInput.value = '';
         }
         if (recipientsEl) {
             recipientsEl.placeholder = isEmail
@@ -292,7 +379,9 @@ document.addEventListener('DOMContentLoaded', function () {
                 await showAlert('No recipients found for ' + type + ' (' + channel + ').', 'No recipients found', 'info');
                 return;
             }
+            rememberRecipientItems(json.recipient_items);
             appendRecipients(list);
+            syncRecipientContext();
         } catch (e) {
             console.error(e);
             await showAlert(e?.message || 'Failed to load recipients. Check your connection.', 'Unable to load recipients', 'error');
@@ -323,9 +412,15 @@ document.addEventListener('DOMContentLoaded', function () {
             await showAlert('No tenant recipients selected.', 'No selection', 'info');
             return;
         }
+        const selectedOptions = mode === 'selected' ? [...(tenantPickEl?.selectedOptions || [])] : [...(tenantPickEl?.options || [])];
+        rememberRecipientItems(selectedOptions.map(option => ({ address: option.dataset.recipient, type: 'tenant', id: option.value })));
         appendRecipients(list);
+        syncRecipientContext();
     });
     channelEl && channelEl.addEventListener('change', updateBulkChannelUi);
+    recipientsEl && recipientsEl.addEventListener('input', syncRecipientContext);
+    const composeForm = recipientsEl?.closest('form');
+    composeForm && composeForm.addEventListener('submit', syncRecipientContext);
     channelEl && channelEl.addEventListener('change', async () => {
         if (tenantAdvanced && !tenantAdvanced.classList.contains('hidden')) {
             await loadTenantItems();

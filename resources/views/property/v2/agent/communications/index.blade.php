@@ -9,7 +9,7 @@
         <x-property.module-status label="Communications" class="mb-4" />
 
         <x-property.hub-grid :items="[
-            ['route' => 'property.communications.messages', 'title' => 'SMS / email', 'description' => 'Transactional log.'],
+            ['route' => 'property.communications.messages', 'title' => 'SMS / email / WhatsApp', 'description' => 'Transactional log and delivery status.'],
             ['route' => 'property.communications.bulk', 'title' => 'Bulk messaging', 'description' => 'Segmented campaigns.'],
             ['route' => 'property.communications.templates', 'title' => 'Templates', 'description' => 'Merge fields and compliance text.'],
             ['route' => 'property.communications.conversations', 'title' => 'Conversations', 'description' => 'Inbound and reply threads.'],

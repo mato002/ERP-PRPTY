@@ -673,6 +673,7 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::post('/communications/announcements', [PropertyAnnouncementController::class, 'store'])->middleware('property.permission:communications.manage')->name('communications.announcements.store');
     Route::get('/communications/automations', [PropertyCommunicationAutomationController::class, 'index'])->middleware('property.permission:communications.manage')->name('communications.automations');
     Route::post('/communications/automations', [PropertyCommunicationAutomationController::class, 'store'])->middleware('property.permission:communications.manage')->name('communications.automations.store');
+    Route::put('/communications/automations/{rule}', [PropertyCommunicationAutomationController::class, 'update'])->middleware('property.permission:communications.manage')->name('communications.automations.update');
     Route::post('/communications/automations/{rule}/toggle', [PropertyCommunicationAutomationController::class, 'toggle'])->middleware('property.permission:communications.manage')->name('communications.automations.toggle');
     Route::delete('/communications/automations/{rule}', [PropertyCommunicationAutomationController::class, 'destroy'])->middleware('property.permission:communications.manage')->name('communications.automations.destroy');
     Route::get('/communications', fn () => PropertyWorkspaceTabs::redirectToDefaultEntry('communications'))->name('communications.index');

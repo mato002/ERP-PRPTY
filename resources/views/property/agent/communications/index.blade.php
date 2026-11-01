@@ -9,7 +9,7 @@
 
         <x-property.hub-grid :items="[
             ['route' => 'property.notifications', 'title' => 'Notifications', 'description' => 'System alerts, logins, and internal events.'],
-            ['route' => 'property.communications.messages', 'title' => 'SMS / email', 'description' => 'Send, resend, and review outbound delivery.'],
+            ['route' => 'property.communications.messages', 'title' => 'SMS / email / WhatsApp', 'description' => 'Send, resend, and review outbound delivery.'],
             ['route' => 'property.communications.bulk', 'title' => 'Bulk messaging', 'description' => 'Segmented campaigns.'],
             ['route' => 'property.communications.templates', 'title' => 'Templates', 'description' => 'Merge fields and compliance text.'],
             ['route' => 'property.communications.rent_templates', 'title' => 'Rent templates', 'description' => 'Stage wording, preview, and SMS cost estimate.'],
