@@ -5,9 +5,14 @@
         <div class="my-5 grid grid-cols-2 gap-2 rounded-xl border border-amber-200 bg-amber-50 p-4 font-mono text-sm">
             @foreach ($codes as $code)<code>{{ $code }}</code>@endforeach
         </div>
+        <p class="text-sm text-slate-600">MFA is enabled and you are signed in. Save these recovery codes, then continue to your workspace.</p>
     @else
         <p class="my-5 rounded-lg bg-slate-100 p-4 text-sm text-slate-700">Recovery codes are not displayed again after leaving this page. Regenerate them below if needed.</p>
     @endif
+    <form method="post" action="{{ route('security.mfa.finish-setup') }}" class="mt-5">
+        @csrf
+        <button class="w-full rounded-xl bg-emerald-700 px-4 py-3 font-semibold text-white">Continue to workspace</button>
+    </form>
     <form method="post" action="{{ route('security.mfa.recovery.regenerate') }}" class="space-y-3">
         @csrf
         <input type="password" name="current_password" required autocomplete="current-password" placeholder="Current password" class="w-full rounded-xl border-slate-300 px-4 py-3" />

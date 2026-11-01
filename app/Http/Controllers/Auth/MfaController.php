@@ -142,7 +142,19 @@ class MfaController extends Controller
 
     public function recovery(Request $request): View
     {
-        return view('auth.mfa-recovery', ['codes' => $request->session()->pull('recovery_codes', [])]);
+        $codes = $request->session()->get('recovery_codes', []);
+        if ($codes !== []) {
+            $request->session()->keep('recovery_codes');
+        }
+
+        return view('auth.mfa-recovery', ['codes' => $codes]);
+    }
+
+    public function finishSetup(Request $request): RedirectResponse
+    {
+        $request->session()->forget('recovery_codes');
+
+        return redirect()->to(route('dashboard', absolute: false));
     }
 
     public function regenerateRecovery(Request $request, AuthenticatorMfaService $mfa): RedirectResponse

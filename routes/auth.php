@@ -49,6 +49,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     Route::get('security/mfa/reauthenticate', [MfaController::class, 'reauthenticate'])->name('security.mfa.reauthenticate');
     Route::post('security/mfa/reauthenticate', [MfaController::class, 'verifyReauthentication'])->middleware('throttle:5,1')->name('security.mfa.reauthenticate.verify');
     Route::get('security/mfa/recovery-codes', [MfaController::class, 'recovery'])->name('security.mfa.recovery');
+    Route::post('security/mfa/finish-setup', [MfaController::class, 'finishSetup'])->name('security.mfa.finish-setup');
     Route::post('security/mfa/recovery-codes', [MfaController::class, 'regenerateRecovery'])->middleware('throttle:5,1')->name('security.mfa.recovery.regenerate');
     Route::delete('security/mfa', [MfaController::class, 'disable'])->middleware('throttle:5,1')->name('security.mfa.disable');
 
