@@ -226,6 +226,10 @@
     <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <h3 class="text-sm font-semibold text-slate-900">Carry-forward / take-on</h3>
         <p class="mt-1 text-xs text-slate-500">Profile B/F as of {{ $tenant->opening_arrears_as_of?->format('Y-m-d') ?? '—' }}</p>
+        @if ($tenant->opening_arrears_status)
+            @php($arrearsStatusLabels = ['none' => 'No opening balance', 'pending' => 'Pending', 'active' => 'Active', 'superseded' => 'Replaced by newer balance', 'retired' => 'Retired'])
+            <p class="mt-1 text-xs text-slate-500">Record state: {{ $arrearsStatusLabels[$tenant->opening_arrears_status] ?? ucfirst(str_replace('_', ' ', $tenant->opening_arrears_status)) }}</p>
+        @endif
         <div class="mt-3 grid grid-cols-2 gap-2 text-sm">
             <p><span class="text-slate-500">Rent</span> {{ \App\Services\Property\PropertyMoney::kes((float) ($tenant->opening_arrears_rent ?? 0)) }}</p>
             <p><span class="text-slate-500">Utilities</span> {{ \App\Services\Property\PropertyMoney::kes((float) ($tenant->opening_arrears_utilities ?? 0)) }}</p>
