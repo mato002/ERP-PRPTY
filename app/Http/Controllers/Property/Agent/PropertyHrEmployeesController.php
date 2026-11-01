@@ -35,7 +35,7 @@ class PropertyHrEmployeesController extends Controller
 
     public function index(Request $request): View|RedirectResponse
     {
-        if (! $this->canManageHr($request)) {
+        if (! $this->canViewHrDirectory($request)) {
             return redirect()->route('property.hr.me');
         }
         $filters = $this->indexFilters($request);
@@ -284,7 +284,7 @@ class PropertyHrEmployeesController extends Controller
         if (! $this->hr->queryForActor($request->user())->whereKey($employee->id)->exists()) {
             abort(404);
         }
-        if (! $this->canManageHr($request) && (int) $employee->user_id !== (int) $request->user()->id) {
+        if (! $this->canViewHrDirectory($request) && (int) $employee->user_id !== (int) $request->user()->id) {
             abort(404);
         }
         $employee->loadMissing(['fieldOfficerProfile', 'supervisor', 'agentUser', 'user.pmRoles', 'staffLeaves' => fn ($q) => $q->orderByDesc('start_date')->limit(5)]);
@@ -354,10 +354,10 @@ class PropertyHrEmployeesController extends Controller
     {
         $employee = Employee::query()->where('user_id', $request->user()->id)->first();
 
-        // HR is also the entry point used by administrators who may not have an
-        // employee record of their own. Avoid a 404 (which Turbo renders as an
-        // empty workspace) and take HR managers to the employee directory.
-        if (! $employee && $this->canManageHr($request)) {
+        // Workspace agents and HR managers may not have employee records of
+        // their own. Send them to the directory instead of treating them as
+        // self-service staff with a missing profile.
+        if (! $employee && $this->canViewHrDirectory($request)) {
             return redirect()
                 ->route('property.hr.employees.index')
                 ->with('status', 'Your account is not linked to an employee profile.');
@@ -1072,6 +1072,14 @@ class PropertyHrEmployeesController extends Controller
         return ($user->is_super_admin ?? false) === true
             || $user->hasPmPermission('team.users.manage')
             || $user->hasPmPermission('properties.manage');
+    }
+
+    private function canViewHrDirectory(Request $request): bool
+    {
+        $user = $request->user();
+
+        return $user !== null
+            && ((string) ($user->property_portal_role ?? '') === 'agent' || $this->canManageHr($request));
     }
 
     private function defaultAgentUserId(Request $request): int
