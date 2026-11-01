@@ -9,6 +9,7 @@ use App\Models\LeaseDepositLine;
 use App\Models\PmFinanceAuditLog;
 use App\Models\PmInvoice;
 use App\Models\PmLease;
+use App\Models\PmLeaseDocument;
 use App\Models\PmLeaseAmendment;
 use App\Models\PmLeaseRentTerm;
 use App\Models\PmTenantMoveoutCase;
@@ -42,6 +43,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -1716,6 +1718,7 @@ SQL;
             'opening_arrears_note' => ['nullable', 'string', 'max:500'],
             'carry_forward_submitted' => ['sometimes', 'boolean'],
             'carry_forward_touched' => ['sometimes', 'boolean'],
+            'document' => ['nullable', 'file', 'max:15360', 'mimes:pdf,doc,docx,jpg,jpeg,png'],
         ]);
 
         $data['status'] = (string) ($data['status'] ?? PmLease::STATUS_ACTIVE);
@@ -1737,7 +1740,7 @@ SQL;
         $this->assertUtilityExpenseTypesAllowed($utilityExpenses, $unitIds);
         $firstUtility = $utilityExpenses[0] ?? null;
 
-        DB::transaction(function () use ($request, $data, $utilityExpenses, $firstUtility, $unitIds, $depositLines) {
+        $lease = DB::transaction(function () use ($request, $data, $utilityExpenses, $firstUtility, $unitIds, $depositLines) {
             if ($data['status'] === PmLease::STATUS_ACTIVE) {
                 $this->assertActiveLeaseRules((int) $data['pm_tenant_id'], $unitIds, null);
             }
@@ -1795,7 +1798,13 @@ SQL;
             $this->syncLeaseRevenuePostings($lease);
             app(\App\Services\Property\LeaseBillingRentSync::class)
                 ->syncFromLeaseRent($lease->fresh(['units']) ?? $lease);
+
+            return $lease;
         });
+
+        if ($request->hasFile('document')) {
+            $this->persistLeaseDocument($lease, $request->file('document'), $request->user()?->id);
+        }
 
         if ($fromCreateModal) {
             return $this->renderLeaseCreateSuccessResponse();
@@ -1951,7 +1960,7 @@ SQL;
 
     public function show(PmLease $lease): View
     {
-        $relations = ['pmTenant', 'units.property'];
+        $relations = ['pmTenant', 'units.property', 'documents'];
         if (Schema::hasTable('lease_deposit_lines')) {
             $relations[] = 'depositLines';
         }
@@ -2082,6 +2091,48 @@ SQL;
             'rentChanges' => $rentChanges,
             'rentHistory' => $rentHistory,
             'quickActions' => $quickActions,
+        ]);
+    }
+
+    public function storeDocument(Request $request, PmLease $lease): RedirectResponse
+    {
+        $data = $request->validate([
+            'document' => ['required', 'file', 'max:15360', 'mimes:pdf,doc,docx,jpg,jpeg,png'],
+        ]);
+        $this->persistLeaseDocument($lease, $data['document'], $request->user()?->id);
+
+        return back()->with('success', 'Lease document uploaded.');
+    }
+
+    private function persistLeaseDocument(PmLease $lease, \Illuminate\Http\UploadedFile $file, ?int $userId): void
+    {
+        $path = $file->store('property/leases/'.$lease->id, 'local');
+        if (! is_string($path) || $path === '') {
+            throw ValidationException::withMessages(['document' => 'The file could not be saved. Please try again.']);
+        }
+
+        try {
+            $lease->documents()->create([
+                'file_name' => mb_substr($file->getClientOriginalName() ?: 'lease-document', 0, 255),
+                'disk' => 'local',
+                'path' => $path,
+                'mime_type' => $file->getMimeType(),
+                'size_bytes' => (int) $file->getSize(),
+                'uploaded_by' => $userId,
+            ]);
+        } catch (\Throwable $exception) {
+            Storage::disk('local')->delete($path);
+            throw $exception;
+        }
+    }
+
+    public function downloadDocument(PmLease $lease, PmLeaseDocument $document): \Symfony\Component\HttpFoundation\StreamedResponse
+    {
+        abort_unless((int) $document->pm_lease_id === (int) $lease->id, 404);
+        abort_unless(Storage::disk($document->disk)->exists($document->path), 404);
+
+        return Storage::disk($document->disk)->download($document->path, $document->file_name, [
+            'Content-Type' => $document->mime_type ?: 'application/octet-stream',
         ]);
     }
 
@@ -2303,7 +2354,7 @@ SQL;
 
     public function edit(Request $request, PmLease $lease): View
     {
-        $lease->load(['pmTenant', 'units.property']);
+        $lease->load(['pmTenant', 'units.property', 'documents']);
         $utilityChargeTemplatesByProperty = $this->utilityChargeTemplatesByPropertyMerged();
 
         $carryForwardTotal = $this->leaseCarryForwardTotal($lease);

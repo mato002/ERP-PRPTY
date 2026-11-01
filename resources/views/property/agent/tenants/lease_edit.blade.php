@@ -890,5 +890,6 @@
             syncDepositRules();
         })();
     </script>
+    @include('property.agent.tenants.partials.lease_documents')
 </x-property.crud-shell>
 

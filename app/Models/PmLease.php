@@ -111,6 +111,11 @@ class PmLease extends Model
         return $this->hasMany(LeaseDepositLine::class, 'pm_lease_id');
     }
 
+    public function documents(): HasMany
+    {
+        return $this->hasMany(PmLeaseDocument::class, 'pm_lease_id')->latest('id');
+    }
+
     public function carryForwardLines(): HasMany
     {
         return $this->hasMany(PmLeaseCarryForwardLine::class, 'pm_lease_id');

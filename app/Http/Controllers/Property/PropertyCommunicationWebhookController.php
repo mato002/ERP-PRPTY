@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Property;
 use App\Http\Controllers\Controller;
 use App\Models\PmConversation;
 use App\Models\PmConversationMessage;
+use App\Models\PmListingLead;
 use App\Models\PmTenant;
 use App\Models\PmVendor;
 use App\Models\PmMessageRecipient;
@@ -88,31 +89,7 @@ class PropertyCommunicationWebhookController extends Controller
 
         $normalizedFrom = app(BulkSmsService::class)->normalizeRecipientList($from)[0] ?? $from;
         $digits = preg_replace('/\D+/', '', $normalizedFrom);
-        $tenantMatches = PmTenant::query()->where('phone', 'like', '%'.$digits)->limit(2)->get(['id', 'name']);
-        $tenant = $tenantMatches->count() === 1 ? $tenantMatches->first() : null;
-        $contactType = $tenant ? 'tenant' : 'unknown';
-        $contactId = (int) ($tenant?->id ?? 0);
-        $contactName = $tenant?->name;
-        if (! $tenant && $tenantMatches->isEmpty()) {
-            $landlords = User::query()->where('property_portal_role', 'landlord')
-                ->whereHas('landlordPortalProfile', fn ($query) => $query->where('mpesa_phone', 'like', '%'.$digits))
-                ->limit(2)->get(['id', 'name']);
-            $landlord = $landlords->count() === 1 ? $landlords->first() : null;
-            if ($landlord) {
-                $contactType = 'landlord';
-                $contactId = (int) $landlord->id;
-                $contactName = $landlord->name;
-            }
-            if (! $landlord && $landlords->isEmpty()) {
-                $vendors = PmVendor::query()->where('status', 'active')->where('phone', 'like', '%'.$digits)->limit(2)->get(['id', 'name']);
-                $vendor = $vendors->count() === 1 ? $vendors->first() : null;
-                if ($vendor) {
-                    $contactType = 'vendor';
-                    $contactId = (int) $vendor->id;
-                    $contactName = $vendor->name;
-                }
-            }
-        }
+        [$contactType, $contactId, $contactName] = $this->resolveInboundContact($digits);
         $contactId = $contactId > 0 ? $contactId : null;
         $conversationQuery = PmConversation::query()
             ->where('contact_type', $contactType)
@@ -206,31 +183,7 @@ class PropertyCommunicationWebhookController extends Controller
                     if ($phone === '') continue;
                     $normalizedPhone = app(BulkSmsService::class)->normalizeRecipientList($phone)[0] ?? $phone;
                     $phoneDigits = preg_replace('/\D+/', '', $normalizedPhone);
-                    $tenantMatches = PmTenant::query()->where('phone', 'like', '%'.$phoneDigits)->limit(2)->get(['id', 'name']);
-                    $tenant = $tenantMatches->count() === 1 ? $tenantMatches->first() : null;
-                    $contactType = $tenant ? 'tenant' : 'unknown';
-                    $contactId = (int) ($tenant?->id ?? 0);
-                    $contactName = $tenant?->name;
-                    if (! $tenant && $tenantMatches->isEmpty()) {
-                        $landlords = User::query()->where('property_portal_role', 'landlord')
-                            ->whereHas('landlordPortalProfile', fn ($query) => $query->where('mpesa_phone', 'like', '%'.$phoneDigits))
-                            ->limit(2)->get(['id', 'name']);
-                        $landlord = $landlords->count() === 1 ? $landlords->first() : null;
-                        if ($landlord) {
-                            $contactType = 'landlord';
-                            $contactId = (int) $landlord->id;
-                            $contactName = $landlord->name;
-                        }
-                        if (! $landlord && $landlords->isEmpty()) {
-                            $vendors = PmVendor::query()->where('status', 'active')->where('phone', 'like', '%'.$phoneDigits)->limit(2)->get(['id', 'name']);
-                            $vendor = $vendors->count() === 1 ? $vendors->first() : null;
-                            if ($vendor) {
-                                $contactType = 'vendor';
-                                $contactId = (int) $vendor->id;
-                                $contactName = $vendor->name;
-                            }
-                        }
-                    }
+                    [$contactType, $contactId, $contactName] = $this->resolveInboundContact($phoneDigits);
                     $contactId = $contactId > 0 ? $contactId : null;
                     $conversationQuery = PmConversation::query()->where('contact_type', $contactType)->where('status', 'open');
                     $conversationQuery = $contactId
@@ -288,5 +241,45 @@ class PropertyCommunicationWebhookController extends Controller
         }
 
         return response(['ok' => true, 'processed' => $processed]);
+    }
+
+    /** @return array{0:string,1:int,2:?string} */
+    private function resolveInboundContact(string $phoneDigits): array
+    {
+        $phoneDigits = preg_replace('/\D+/', '', $phoneDigits) ?? '';
+        if ($phoneDigits === '') {
+            return ['unknown', 0, null];
+        }
+
+        $matches = [];
+        $tenantMatches = PmTenant::query()->where('phone', 'like', '%'.$phoneDigits)->limit(2)->get(['id', 'name']);
+        foreach ($tenantMatches as $tenant) {
+            $matches[] = ['tenant', (int) $tenant->id, (string) $tenant->name];
+        }
+
+        $landlordMatches = User::query()->where('property_portal_role', 'landlord')
+            ->whereHas('landlordPortalProfile', fn ($query) => $query->where('mpesa_phone', 'like', '%'.$phoneDigits))
+            ->limit(2)->get(['id', 'name']);
+        foreach ($landlordMatches as $landlord) {
+            $matches[] = ['landlord', (int) $landlord->id, (string) $landlord->name];
+        }
+
+        $vendorMatches = PmVendor::query()->where('status', 'active')
+            ->where('phone', 'like', '%'.$phoneDigits)->limit(2)->get(['id', 'name']);
+        foreach ($vendorMatches as $vendor) {
+            $matches[] = ['vendor', (int) $vendor->id, (string) $vendor->name];
+        }
+
+        $prospectMatches = PmListingLead::query()->where('phone', 'like', '%'.$phoneDigits)
+            ->limit(2)->get(['id', 'name']);
+        foreach ($prospectMatches as $prospect) {
+            $matches[] = ['prospect', (int) $prospect->id, (string) $prospect->name];
+        }
+
+        if (count($matches) !== 1) {
+            return ['unknown', 0, null];
+        }
+
+        return $matches[0];
     }
 }

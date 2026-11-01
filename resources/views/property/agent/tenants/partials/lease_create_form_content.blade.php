@@ -18,6 +18,7 @@
         <form
             method="post"
             action="{{ route('property.leases.store') }}"
+            enctype="multipart/form-data"
             id="lease-form-wrapper"
             data-turbo-frame="{{ $leaseFormTurboFrame ?? 'property-main' }}"
             class="w-full max-w-none rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-4 sm:p-5 shadow-sm space-y-3"
@@ -119,6 +120,12 @@
             <div data-lease-carry-forward-sync class="hidden" aria-hidden="true"></div>
             <input type="hidden" name="carry_forward_submitted" value="0" />
             <input type="hidden" name="carry_forward_touched" value="0" />
+
+            <div class="rounded-xl border border-slate-200 dark:border-slate-700 p-3">
+                <label class="block text-xs font-medium text-slate-600 dark:text-slate-300">Signed lease or supporting document <span class="font-normal text-slate-400">(optional, max 15 MB)</span></label>
+                <input type="file" name="document" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" class="mt-2 block w-full text-xs text-slate-600 dark:text-slate-300" />
+                @error('document')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+            </div>
 
             <button type="submit" class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">Save lease</button>
         </form>

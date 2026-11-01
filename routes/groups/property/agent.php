@@ -269,6 +269,8 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::post('/leases/bulk', [PmLeaseWebController::class, 'bulk'])->middleware('property.permission:leases.manage')->name('leases.bulk');
     Route::post('/leases/bulk', [PmLeaseWebController::class, 'bulk'])->middleware('property.permission:leases.manage')->name('leases.bulk');
     Route::get('/leases/{lease}', [PmLeaseWebController::class, 'show'])->name('leases.show');
+    Route::post('/leases/{lease}/documents', [PmLeaseWebController::class, 'storeDocument'])->middleware('property.permission:leases.manage')->name('leases.documents.store');
+    Route::get('/leases/{lease}/documents/{document}', [PmLeaseWebController::class, 'downloadDocument'])->name('leases.documents.download');
     Route::get('/leases/{lease}/rent-terms', [PmLeaseWebController::class, 'rentTerms'])->name('leases.rent_terms');
     Route::post('/leases/{lease}/rent-terms', [PmLeaseWebController::class, 'storeRentTerm'])->middleware('property.permission:leases.manage')->name('leases.rent_terms.store');
     Route::post('/leases/{lease}/parties', [PmLeaseWebController::class, 'storeLeaseParty'])->middleware('property.permission:leases.manage')->name('leases.parties.store');

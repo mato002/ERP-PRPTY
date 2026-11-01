@@ -283,4 +283,5 @@
         </div>
     </div>
     @endif
+    @include('property.agent.tenants.partials.lease_documents')
 </x-property.workspace>

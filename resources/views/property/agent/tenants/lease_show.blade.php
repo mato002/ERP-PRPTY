@@ -110,6 +110,8 @@
         </div>
     </div>
 
+    @include('property.agent.tenants.partials.lease_documents')
+
     <div class="mt-4 rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
         <div class="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
             <div>
