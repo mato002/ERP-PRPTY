@@ -355,7 +355,7 @@
         </div>
 
         {{-- Quick shortcuts — horizontal scroll on mobile --}}
-        <div class="relative z-[20] border-t border-white/15 bg-emerald-800/40 backdrop-blur-sm @if($portalRole === 'agent' && $agentNavMode === PropertyNavMode::CLASSIC) property-header-quick-classic @elseif($portalRole === 'agent') property-header-quick-workspace @endif">
+        <div class="relative z-[20] border-t border-white/15 bg-emerald-800/40 backdrop-blur-sm @if($portalRole === 'agent' && $agentNavMode === PropertyNavMode::CLASSIC) property-header-quick-classic @elseif($portalRole === 'agent') property-header-quick-workspace @endif @if($portalRole === 'agent') property-main-module-nav @endif">
             <nav class="property-header-quick flex items-center gap-1 px-3 py-1.5 sm:px-4 sm:py-2 overflow-x-auto custom-scrollbar snap-x snap-mandatory" aria-label="Quick shortcuts">
                 @foreach ($quickLinks as $link)
                     @php $active = $linkActive($link['patterns']); @endphp

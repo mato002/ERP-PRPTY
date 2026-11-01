@@ -340,7 +340,10 @@
         {{-- Agent workspace strip. Stays visible with the sidebar so the maintenance count is on the tab. --}}
         @if ($portalRole === 'agent' && $agentWorkspaceLinks !== [])
             <div
-                class="relative z-[20] hidden lg:block border-t border-white/15 bg-emerald-800/40 backdrop-blur-sm"
+                @class([
+                    'relative z-[20] hidden lg:block border-t border-white/15 bg-emerald-800/40 backdrop-blur-sm',
+                    'property-main-module-nav' => $portalRole === 'agent',
+                ])
             >
                 <nav class="property-header-workspaces flex flex-wrap items-center gap-1 px-4 py-2" aria-label="Workspaces">
                     @foreach ($agentWorkspaceLinks as $link)

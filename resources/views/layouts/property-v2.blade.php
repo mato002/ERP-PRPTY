@@ -2,11 +2,15 @@
 @php
     use App\Support\Property\PropertyPortalTheme;
     use App\Support\Property\PropertyNavMode;
+    use App\Support\Property\PropertyNavPlacement;
 
     $propertyPortalThemeClass = PropertyPortalTheme::htmlClass();
     $propertyNavMode = ($propertyPortal ?? 'agent') === 'agent'
         ? PropertyNavMode::current()
         : PropertyNavMode::CLASSIC;
+    $propertyNavPlacement = ($propertyPortal ?? 'agent') === 'agent'
+        ? PropertyNavPlacement::current()
+        : PropertyNavPlacement::BOTH;
     $propertySidebarExpanded = match ($propertyNavMode) {
         PropertyNavMode::HYBRID => '16rem',
         default => '19rem',
@@ -192,6 +196,10 @@
                 position: relative;
                 z-index: 40;
             }
+            @media (min-width: 1024px) {
+                body[data-property-portal="agent"][data-property-nav-placement="header"] #property-shell-sidebar { display: none !important; }
+                body[data-property-portal="agent"][data-property-nav-placement="sidebar"] .property-main-module-nav { display: none !important; }
+            }
             #property-shell-header {
                 position: relative;
                 z-index: 50;
@@ -358,6 +366,7 @@
         class="font-sans antialiased h-screen overflow-hidden text-slate-900 selection:bg-emerald-200/80 @if(($propertyPortal ?? 'agent') === 'tenant') selection:bg-teal-200 @endif"
         data-property-portal="{{ $propertyPortal ?? 'agent' }}"
         data-property-nav-mode="{{ $propertyNavMode }}"
+        data-property-nav-placement="{{ $propertyNavPlacement }}"
         x-data="{
             sidebarOpen: false,
             sidebarDesktopOpen: true,

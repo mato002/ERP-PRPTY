@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Support\Property\BankIntegrationConfig;
 use App\Support\Property\BankIntegrationRegistry;
 use App\Support\Property\PropertyBrandPalette;
+use App\Support\Property\PropertyNavPlacement;
 use App\Support\Property\PropertyPortalTheme;
 use App\Support\Property\PropertyWorkspaceBranding;
 use App\Services\EquityBankService;
@@ -89,6 +90,7 @@ class PropertySettingsStoreWebController extends Controller
                 'property_nav_mode',
                 (string) config('property.navigation.mode', 'classic')
             ),
+            'navigationPlacement' => PropertyNavPlacement::current(),
             'uiV2Enabled' => PropertyPortalSetting::getGlobalValue('property_ui_v2')
                 ?? (config('property.ui_v2', false) ? '1' : '0'),
         ]);
@@ -98,10 +100,12 @@ class PropertySettingsStoreWebController extends Controller
     {
         $data = $request->validate([
             'property_nav_mode' => ['required', Rule::in(['classic', 'workspace', 'hybrid'])],
+            'property_nav_placement' => ['required', Rule::in(['sidebar', 'header', 'both'])],
             'property_ui_v2' => ['required', Rule::in(['0', '1'])],
         ]);
 
         PropertyPortalSetting::setGlobalValue('property_nav_mode', $data['property_nav_mode']);
+        PropertyPortalSetting::setGlobalValue('property_nav_placement', $data['property_nav_placement']);
         PropertyPortalSetting::setGlobalValue('property_ui_v2', $data['property_ui_v2']);
 
         return back()->with('success', __('Application settings saved.'));
