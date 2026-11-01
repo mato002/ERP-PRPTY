@@ -17,8 +17,17 @@
         {{ __('Thanks for signing up! Before getting started, verify your email using the link we sent. If you did not receive it, we can send another.') }}
     </p>
 
+    @if (session('status') === 'verification-link-sent')
+        <div class="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800" role="status">
+            A new verification email was accepted for delivery. Check your inbox and spam folder.
+        </div>
+    @endif
+    @error('email')
+        <div class="mt-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert">{{ $message }}</div>
+    @enderror
+
     <div class="mt-10 flex flex-col gap-3 sm:flex-row sm:items-center">
-        <form method="POST" action="{{ route('verification.send') }}">
+        <form method="POST" action="{{ route('verification.send') }}" data-turbo="false">
             @csrf
             <button
                 type="submit"
