@@ -186,22 +186,43 @@ class SuperAdminConsoleController extends Controller
         $periodEnd = \Illuminate\Support\Carbon::parse($validated['to'] ?? now()->toDateString())->endOfDay();
         $subscriptionMetrics = $this->subscriptionMetrics();
         $chartStart = $periodEnd->copy()->subMonths(5)->startOfMonth();
+        $incomeStart = $periodStart->lt($chartStart) ? $periodStart : $chartStart;
         $income = collect();
+        $duplicateIncomeRows = 0;
+        $unreferencedPaidCheckouts = 0;
 
         if (Schema::hasTable('subscription_payments')) {
+            $paymentColumns = ['amount_ksh as amount', 'provider', 'paid_at', 'metadata'];
+            if (Schema::hasColumn('subscription_payments', 'provider_reference')) $paymentColumns[] = 'provider_reference';
             $income = $income->concat(DB::table('subscription_payments')
                 ->where('status', 'succeeded')->where('currency', 'KES')->whereNotNull('paid_at')
-                ->whereBetween('paid_at', [$chartStart, $periodEnd])
-                ->get(['amount_ksh as amount', 'provider', 'paid_at', 'metadata'])
-                ->map(fn ($row) => (object) ['amount' => (float) $row->amount, 'method' => $row->provider, 'paid_at' => \Illuminate\Support\Carbon::parse($row->paid_at), 'source' => 'Recorded subscription payment']));
+                ->whereBetween('paid_at', [$incomeStart, $periodEnd])
+                ->get($paymentColumns)
+                ->map(fn ($row) => (object) ['amount' => (float) $row->amount, 'method' => $row->provider, 'reference' => trim((string) ($row->provider_reference ?? data_get(json_decode((string) $row->metadata, true), 'reference', ''))), 'paid_at' => \Illuminate\Support\Carbon::parse($row->paid_at), 'source' => 'Recorded subscription payment']));
         }
         if (Schema::hasTable('agent_subscription_checkouts')) {
+            $checkoutColumns = ['amount', 'payment_method', 'paid_at'];
+            if (Schema::hasColumn('agent_subscription_checkouts', 'mpesa_receipt')) $checkoutColumns[] = 'mpesa_receipt';
+            if (Schema::hasColumn('agent_subscription_checkouts', 'paystack_reference')) $checkoutColumns[] = 'paystack_reference';
             $income = $income->concat(DB::table('agent_subscription_checkouts')
                 ->where('status', 'paid')->whereNotNull('paid_at')
-                ->whereBetween('paid_at', [$chartStart, $periodEnd])
-                ->get(['amount', 'payment_method', 'paid_at'])
-                ->map(fn ($row) => (object) ['amount' => (float) $row->amount, 'method' => $row->payment_method ?: 'online', 'paid_at' => \Illuminate\Support\Carbon::parse($row->paid_at), 'source' => 'Online subscription checkout']));
+                ->whereBetween('paid_at', [$incomeStart, $periodEnd])
+                ->get($checkoutColumns)
+                ->map(function ($row) use (&$unreferencedPaidCheckouts) {
+                    $reference = trim((string) ($row->mpesa_receipt ?: $row->paystack_reference ?: ''));
+                    if ($reference === '' && ! in_array(strtolower((string) $row->payment_method), ['cash', 'manual', 'bank'], true)) $unreferencedPaidCheckouts++;
+                    return (object) ['amount' => (float) $row->amount, 'method' => $row->payment_method ?: 'online', 'reference' => $reference, 'paid_at' => \Illuminate\Support\Carbon::parse($row->paid_at), 'source' => 'Online subscription checkout'];
+                }));
         }
+
+        $seenPaymentReferences = [];
+        $income = $income->filter(function ($row) use (&$seenPaymentReferences, &$duplicateIncomeRows) {
+            $reference = strtoupper(trim((string) ($row->reference ?? '')));
+            if ($reference === '') return true;
+            if (isset($seenPaymentReferences[$reference])) { $duplicateIncomeRows++; return false; }
+            $seenPaymentReferences[$reference] = true;
+            return true;
+        })->values();
 
         $periodIncome = $income->filter(fn ($row) => $row->paid_at->between($periodStart, $periodEnd))->values();
         $expensesAvailable = Schema::hasTable('accounting_company_expenses');
@@ -240,6 +261,8 @@ class SuperAdminConsoleController extends Controller
             'recentExpenses' => $recentExpenses,
             'expensesAvailable' => $expensesAvailable,
             'subscriptionMetrics' => $subscriptionMetrics,
+            'duplicateIncomeRows' => $duplicateIncomeRows,
+            'unreferencedPaidCheckouts' => $unreferencedPaidCheckouts,
         ]);
     }
 
@@ -506,12 +529,42 @@ class SuperAdminConsoleController extends Controller
     public function rolesPermissions(): View
     {
         $tablesReady = Schema::hasTable('pm_roles') && Schema::hasTable('pm_permissions');
-        $roles = $tablesReady ? PmRole::query()->withCount('permissions')->orderBy('portal_scope')->orderBy('name')->get() : collect();
+        $roles = $tablesReady ? PmRole::query()->with('permissions:id,name,key,group')->withCount('permissions')->orderBy('portal_scope')->orderBy('name')->get() : collect();
         $permissionsByGroup = $tablesReady
             ? PmPermission::query()->orderBy('group')->orderBy('name')->get()->groupBy('group')
             : collect();
 
         return view('superadmin.console.roles_permissions', compact('tablesReady', 'roles', 'permissionsByGroup'));
+    }
+
+    public function updateRolePermissions(Request $request, PmRole $role): RedirectResponse
+    {
+        if ($role->portal_scope === 'super_admin' || in_array($role->slug, ['super_admin', 'super-administrator'], true)) {
+            abort(403, 'The platform administrator role is protected.');
+        }
+
+        $data = $request->validate([
+            'permission_ids' => ['nullable', 'array'],
+            'permission_ids.*' => ['integer', 'distinct', 'exists:pm_permissions,id'],
+        ]);
+        $permissionIds = array_map('intval', $data['permission_ids'] ?? []);
+        $protected = PmPermission::query()->whereIn('id', $permissionIds)->where('key', 'like', 'super_admin.%')->exists();
+        if ($protected) {
+            return back()->withErrors(['permission_ids' => 'Platform administrator permissions cannot be assigned to property roles.']);
+        }
+
+        DB::transaction(fn () => $role->permissions()->sync($permissionIds));
+        if (Schema::hasTable('pm_portal_actions')) {
+            PmPortalAction::query()->create([
+                'user_id' => (int) $request->user()->id,
+                'portal_role' => 'super_admin',
+                'action_key' => 'superadmin.role_permissions.updated',
+                'notes' => 'Updated permissions for '.$role->name,
+                'context' => ['role_id' => $role->id, 'permission_ids' => $permissionIds],
+            ]);
+        }
+
+        return back()->with('success', 'Permissions saved for '.$role->name.'.');
     }
 
     public function auditTrail(Request $request)

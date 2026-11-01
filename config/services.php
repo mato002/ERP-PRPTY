@@ -136,5 +136,8 @@ return [
         'secret_key' => env('PAYSTACK_SECRET_KEY'),
         'public_key' => env('PAYSTACK_PUBLIC_KEY'),
     ],
+    'property_email_ingest' => [
+        'secret' => env('PROPERTY_EMAIL_INGEST_SECRET'),
+    ],
 
 ];

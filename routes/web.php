@@ -162,6 +162,10 @@ Route::post('/webhooks/property/communications/sms-delivery', [PropertyCommunica
 Route::post('/webhooks/property/communications/sms-inbound', [PropertyCommunicationWebhookController::class, 'smsInbound'])
     ->withoutMiddleware([PreventRequestForgery::class])
     ->name('webhooks.property.communications.sms_inbound');
+Route::post('/webhooks/property/communications/email-inbound', [PropertyCommunicationWebhookController::class, 'emailInbound'])
+    ->withoutMiddleware([PreventRequestForgery::class])
+    ->middleware('throttle:120,1')
+    ->name('webhooks.property.communications.email_inbound');
 Route::match(['get', 'post'], '/webhooks/property/communications/whatsapp', [PropertyCommunicationWebhookController::class, 'whatsapp'])
     ->withoutMiddleware([PreventRequestForgery::class])
     ->name('webhooks.property.communications.whatsapp');

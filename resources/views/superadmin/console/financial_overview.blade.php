@@ -103,5 +103,14 @@
         </section>
     </div>
 
+    <section class="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div class="flex flex-wrap items-start justify-between gap-3"><div><h2 class="text-lg font-black text-slate-900">Payment reconciliation checks</h2><p class="mt-1 text-sm text-slate-500">Cross-checks recorded payment sources by provider reference. Review source records before making accounting adjustments.</p></div><span class="rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-800">Review indicators</span></div>
+        <div class="mt-4 grid gap-3 sm:grid-cols-2">
+            <div class="rounded-xl border border-slate-200 p-4"><div class="text-xs font-bold uppercase tracking-wide text-slate-500">Duplicate references excluded from revenue</div><div class="mt-2 text-2xl font-black text-slate-900">{{ number_format($duplicateIncomeRows) }}</div><p class="mt-1 text-xs text-slate-500">Across the selected report range and chart window, exact provider references appearing in both payment sources are counted once.</p></div>
+            <div class="rounded-xl border border-slate-200 p-4"><div class="text-xs font-bold uppercase tracking-wide text-slate-500">Paid online checkouts without a provider reference</div><div class="mt-2 text-2xl font-black text-slate-900">{{ number_format($unreferencedPaidCheckouts) }}</div><p class="mt-1 text-xs text-slate-500">Records cannot be matched to a gateway transaction until a receipt or gateway reference is present.</p></div>
+        </div>
+        <p class="mt-4 text-xs text-slate-500">These checks identify records for investigation; they do not confirm bank settlement or replace a formal accounting reconciliation.</p>
+    </section>
+
     <p class="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs leading-relaxed text-slate-600">This is an operational estimate, not an audited profit statement. It counts successfully recorded platform subscription payments and company expense entries in KSh. It excludes unrecorded costs, tax, payment processor fees, and rental money collected for property owners or agents.</p>
 @endsection

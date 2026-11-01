@@ -9,6 +9,7 @@ use App\Models\PmListingLead;
 use App\Models\PmTenant;
 use App\Models\PmVendor;
 use App\Models\PmMessageRecipient;
+use App\Models\Employee;
 use App\Models\User;
 use App\Services\BulkSmsService;
 use App\Services\Property\PradytecBulkSmsWebhookService;
@@ -130,6 +131,76 @@ class PropertyCommunicationWebhookController extends Controller
         $lastOutbound?->update(['replied_at' => now()]);
 
         return response(['ok' => true]);
+    }
+
+    public function emailInbound(Request $request): Response
+    {
+        $secret = trim((string) config('services.property_email_ingest.secret', ''));
+        if ($secret === '') {
+            return response(['ok' => false, 'error' => 'Email ingestion is not configured'], 503);
+        }
+        $timestamp = trim((string) $request->header('X-Email-Webhook-Timestamp', ''));
+        $signature = trim((string) $request->header('X-Email-Webhook-Signature', ''));
+        if (! ctype_digit($timestamp) || abs(time() - (int) $timestamp) > 300 || $signature === '') {
+            return response(['ok' => false, 'error' => 'Invalid or expired webhook signature'], 401);
+        }
+        $expected = hash_hmac('sha256', $timestamp.'.'.$request->getContent(), $secret);
+        if (! hash_equals($expected, preg_replace('/^sha256=/i', '', $signature) ?? '')) {
+            return response(['ok' => false, 'error' => 'Invalid or expired webhook signature'], 401);
+        }
+
+        $from = strtolower(trim((string) ($request->input('from.email') ?? $request->input('from') ?? $request->input('sender') ?? '')));
+        if (preg_match('/<([^<>]+)>/', $from, $matches)) $from = strtolower(trim($matches[1]));
+        $validated = validator(['from' => $from, 'subject' => $request->input('subject'), 'text' => $request->input('text') ?? $request->input('body')], [
+            'from' => ['required', 'email:rfc', 'max:255'], 'subject' => ['nullable', 'string', 'max:255'], 'text' => ['required', 'string', 'max:50000'],
+        ])->validate();
+        $providerId = trim((string) ($request->input('message_id') ?? $request->input('message-id') ?? ''));
+        if ($providerId !== '' && PmConversationMessage::withoutGlobalScopes()->where('channel', 'email')->where('meta->provider_message_id', $providerId)->exists()) {
+            return response(['ok' => true, 'duplicate' => true]);
+        }
+
+        [$type, $id, $name] = $this->resolveInboundEmail($from);
+        $conversationQuery = PmConversation::withoutGlobalScopes()->where('contact_type', $type)->where('status', 'open');
+        $conversation = $id > 0 ? $conversationQuery->where('contact_id', $id)->latest('last_message_at')->first()
+            : $conversationQuery->where('contact_address', $from)->latest('last_message_at')->first();
+        if (! $conversation) {
+            $conversation = PmConversation::withoutGlobalScopes()->create([
+                'pm_tenant_id' => $type === 'tenant' && $id > 0 ? $id : null, 'contact_type' => $type,
+                'contact_id' => $id > 0 ? $id : null, 'contact_name' => $name ?: $from, 'contact_address' => $from,
+                'category' => 'inbound_email', 'topic' => trim((string) ($validated['subject'] ?? '')) ?: 'Inbound email', 'status' => 'open', 'priority' => 'normal',
+            ]);
+        }
+        PmConversationMessage::withoutGlobalScopes()->create([
+            'conversation_id' => $conversation->id, 'direction' => 'inbound', 'channel' => 'email',
+            'sender_type' => $type, 'sender_id' => $id > 0 ? $id : null, 'to_address' => $from,
+            'body' => trim((string) $validated['text']), 'sent_at' => now(),
+            'meta' => ['provider_message_id' => $providerId ?: null, 'subject' => $validated['subject'] ?? null, 'provider' => $request->input('provider')],
+        ]);
+        $conversation->update(['last_message_at' => now(), 'last_inbound_at' => now(), 'first_response_at' => null, 'contact_address' => $from]);
+
+        return response(['ok' => true, 'conversation_id' => $conversation->id]);
+    }
+
+    /** @return array{0:string,1:int,2:?string} */
+    private function resolveInboundEmail(string $email): array
+    {
+        $matches = [];
+        if (\Illuminate\Support\Facades\Schema::hasTable('pm_tenants') && \Illuminate\Support\Facades\Schema::hasColumn('pm_tenants', 'email')) {
+            foreach (PmTenant::withoutGlobalScopes()->whereRaw('LOWER(email) = ?', [$email])->limit(2)->get(['id', 'name']) as $row) $matches[] = ['tenant', (int) $row->id, (string) $row->name];
+        }
+        if (\Illuminate\Support\Facades\Schema::hasTable('users')) {
+            foreach (User::query()->whereRaw('LOWER(email) = ?', [$email])->where('property_portal_role', 'landlord')->limit(2)->get(['id', 'name']) as $row) $matches[] = ['landlord', (int) $row->id, (string) $row->name];
+        }
+        if (\Illuminate\Support\Facades\Schema::hasTable('pm_vendors') && \Illuminate\Support\Facades\Schema::hasColumn('pm_vendors', 'email')) {
+            foreach (\App\Models\PmVendor::withoutGlobalScopes()->whereRaw('LOWER(email) = ?', [$email])->limit(2)->get(['id', 'name']) as $row) $matches[] = ['vendor', (int) $row->id, (string) $row->name];
+        }
+        if (\Illuminate\Support\Facades\Schema::hasTable('pm_listing_leads') && \Illuminate\Support\Facades\Schema::hasColumn('pm_listing_leads', 'email')) {
+            foreach (PmListingLead::withoutGlobalScopes()->whereRaw('LOWER(email) = ?', [$email])->limit(2)->get(['id', 'name']) as $row) $matches[] = ['prospect', (int) $row->id, (string) $row->name];
+        }
+        if (\Illuminate\Support\Facades\Schema::hasTable('employees') && \Illuminate\Support\Facades\Schema::hasColumn('employees', 'email')) {
+            foreach (Employee::query()->whereRaw('LOWER(email) = ?', [$email])->limit(2)->get(['id', 'name']) as $row) $matches[] = ['staff', (int) $row->id, (string) $row->name];
+        }
+        return count($matches) === 1 ? $matches[0] : ['unknown', 0, null];
     }
 
     public function whatsapp(Request $request, PropertyCommunicationService $communications): Response
