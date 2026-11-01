@@ -73,10 +73,12 @@
                         <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-900/50 dark:text-slate-400"><tr><th class="px-3 py-2.5">Campaign</th><th class="px-3 py-2.5">Channel</th><th class="px-3 py-2.5">Sent</th><th class="px-3 py-2.5">Delivered</th><th class="px-3 py-2.5">Pending</th><th class="px-3 py-2.5">Failed</th><th class="px-3 py-2.5">Replies</th><th class="px-3 py-2.5">Delivery rate</th><th class="px-3 py-2.5">Actual cost</th><th class="px-3 py-2.5">Created</th></tr></thead>
                         <tbody class="divide-y divide-slate-100 dark:divide-slate-700">
                             @foreach($campaigns as $campaign)
-                                @php($metric = $campaignMetrics->get($campaign->id))
-                                @php($recipientTotal = (int) ($metric->recipients_count ?? $campaign->recipient_count ?? 0))
-                                @php($deliveredTotal = (int) ($metric->delivered_count ?? 0))
-                                @php($deliveryRate = $recipientTotal > 0 ? round(($deliveredTotal / $recipientTotal) * 100) : null)
+                                @php
+                                    $metric = $campaignMetrics->get($campaign->id);
+                                    $recipientTotal = (int) ($metric->recipients_count ?? $campaign->recipient_count ?? 0);
+                                    $deliveredTotal = (int) ($metric->delivered_count ?? 0);
+                                    $deliveryRate = $recipientTotal > 0 ? round(($deliveredTotal / $recipientTotal) * 100) : null;
+                                @endphp
                                 <tr>
                                     <td class="px-3 py-2.5"><div class="font-semibold text-slate-900 dark:text-slate-100">{{ $campaign->name }}</div><div class="text-xs text-slate-500">{{ $recipientTotal }} recipient{{ $recipientTotal === 1 ? '' : 's' }}</div></td>
                                     <td class="px-3 py-2.5 uppercase">{{ $campaign->channel }}</td>
@@ -193,7 +195,7 @@
                 <input type="hidden" name="recipient_context" id="pm-recipient-context" value="{{ old('recipient_context', '{}') }}">
                 @error('recipients')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
             </div>
-            <div id="pm-email-subject-wrap" class="@if(old('channel', 'sms') !== 'email') hidden @endif">
+            <div id="pm-email-subject-wrap" @class(['hidden' => old('channel', 'sms') !== 'email'])>
                 <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Email subject</label>
                 <input type="text" name="subject" x-model="subjectText" value="{{ old('subject') }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="Optional subject for bulk email" />
                 @error('subject')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
