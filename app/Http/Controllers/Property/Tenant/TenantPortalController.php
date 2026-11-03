@@ -1097,7 +1097,7 @@ class TenantPortalController extends Controller
     {
         $userId = (int) $request->user()->id;
         $requests = PmMaintenanceRequest::query()
-            ->with(['unit.property', 'jobs.vendor'])
+            ->with(['unit.property', 'jobs.vendor', 'files'])
             ->where('reported_by_user_id', $userId)
             ->latest('updated_at')
             ->latest('id')
@@ -1107,6 +1107,15 @@ class TenantPortalController extends Controller
         return property_view('property.tenant.maintenance.index', [
             'requests' => $requests,
         ]);
+    }
+
+    public function maintenanceFile(Request $request, PmMaintenanceRequest $requestItem, \App\Models\PmMaintenanceRequestFile $file): \Symfony\Component\HttpFoundation\BinaryFileResponse
+    {
+        abort_unless((int) $requestItem->reported_by_user_id === (int) $request->user()->id, 404);
+        abort_unless((int) $file->pm_maintenance_request_id === (int) $requestItem->id, 404);
+        $disk = \Illuminate\Support\Facades\Storage::disk($file->disk ?: 'local');
+        abort_unless($disk->exists($file->path), 404);
+        return response()->file($disk->path($file->path), ['Content-Type' => $file->mime_type ?: 'application/octet-stream', 'Content-Disposition' => 'inline; filename="'.str_replace(['"', "\r", "\n"], '', (string) $file->original_name).'"']);
     }
 
     public function maintenanceReportSubmit(Request $request): RedirectResponse
@@ -1136,10 +1145,12 @@ class TenantPortalController extends Controller
         $data = $request->validate([
             'property_id' => ['required', 'integer', Rule::in($allowedPropertyIds)],
             'property_unit_id' => ['required', 'integer', Rule::in($allowedIds)],
-            'category' => ['required', 'string', 'in:plumbing,electrical,security,other'],
+            'category' => ['required', 'string', Rule::in(array_keys(config('property_maintenance.categories', [])))],
             'description' => ['required', 'string', 'max:5000'],
             'urgency' => ['required', 'string', 'in:normal,urgent,emergency'],
             'access_notes' => ['nullable', 'string', 'max:500'],
+            'attachments' => ['nullable', 'array', 'max:30'],
+            'attachments.*' => ['file', 'max:102400'],
         ]);
 
         $selectedUnit = $lease->units->firstWhere('id', (int) $data['property_unit_id']);
@@ -1163,6 +1174,24 @@ class TenantPortalController extends Controller
             'urgency' => $data['urgency'],
             'status' => 'open',
         ]);
+        $uploads = collect($request->file('attachments', []))->filter(fn ($file) => $file instanceof \Illuminate\Http\UploadedFile && $file->isValid());
+        if ($uploads->isNotEmpty() && ! Schema::hasTable('pm_maintenance_request_files')) {
+            $ticket->delete();
+            throw \Illuminate\Validation\ValidationException::withMessages(['attachments' => 'Run the maintenance attachment migration before uploading photos or videos.']);
+        }
+        if ($uploads->count() > 30 || $uploads->sum(fn ($file) => (int) $file->getSize()) > 1073741824 || $uploads->contains(fn ($file) => $file->getSize() > 104857600)) {
+            $ticket->delete();
+            return back()->withErrors(['attachments' => 'Attach up to 30 valid photos or videos, each no larger than 100 MB.'])->withInput();
+        }
+        foreach ($uploads as $file) {
+            $mime = (string) ($file->getMimeType() ?: '');
+            if (! str_starts_with($mime, 'image/') && ! str_starts_with($mime, 'video/')) {
+                $ticket->delete();
+                return back()->withErrors(['attachments' => 'Only photos and videos can be attached.'])->withInput();
+            }
+            $path = $file->store('maintenance-requests/'.$ticket->id, 'local');
+            $ticket->files()->create(['disk' => 'local', 'path' => $path, 'original_name' => mb_substr($file->getClientOriginalName() ?: 'attachment', 0, 180), 'mime_type' => mb_substr($mime, 0, 120), 'size_bytes' => (int) $file->getSize()]);
+        }
         app(\App\Services\Property\PropertyHrWorkflowService::class)->routeMaintenanceRequest($ticket);
 
         return redirect()

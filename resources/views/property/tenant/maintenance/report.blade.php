@@ -5,6 +5,9 @@
         title="Report an issue"
         subtitle="Photos, urgency, and access windows help us dispatch faster."
     >
+        <div x-data="{ showRequestForm: @js($errors->any()) }">
+        <button type="button" @click="showRequestForm = true" class="mb-4 rounded-xl bg-teal-600 px-4 py-3 text-sm font-semibold text-white">Report an issue</button>
+        <x-property.modal show="showRequestForm" close="showRequestForm = false" name="tenant-maintenance-request" title="Report an issue" max-width="2xl">
         <form
             method="post"
             action="{{ route('property.tenant.maintenance.report.store') }}"
@@ -63,10 +66,9 @@
                     required
                     class="mt-1 w-full min-w-0 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900/40 text-sm px-4 py-3"
                 >
-                    <option value="plumbing" @selected(old('category') === 'plumbing')>Plumbing</option>
-                    <option value="electrical" @selected(old('category') === 'electrical')>Electrical</option>
-                    <option value="security" @selected(old('category') === 'security')>Security</option>
-                    <option value="other" @selected(old('category', 'other') === 'other')>Other</option>
+                    @foreach (config('property_maintenance.categories', []) as $key => $label)
+                        <option value="{{ $key }}" @selected(old('category', 'other') === $key)>{{ $label }}</option>
+                    @endforeach
                 </select>
             </div>
             <div>
@@ -80,18 +82,7 @@
                     placeholder="What broke? When did it start?"
                 >{{ old('description') }}</textarea>
             </div>
-            <div>
-                <label class="block text-sm font-medium text-slate-700 dark:text-slate-300" for="photos">Photos</label>
-                <input
-                    type="file"
-                    id="photos"
-                    name="photos[]"
-                    multiple
-                    accept="image/*"
-                    class="mt-1 block w-full min-w-0 text-sm text-slate-500 file:mr-3 file:rounded-lg file:border-0 file:bg-teal-50 file:px-3 file:py-2 file:text-sm file:font-medium file:text-teal-800 hover:file:bg-teal-100 dark:file:bg-teal-950 dark:file:text-teal-200"
-                />
-                <p class="mt-1 text-xs text-slate-500">Optional. Attachments are not stored until file storage is configured on the server.</p>
-            </div>
+            @include('property.partials.maintenance_attachments_field')
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                     <label class="block text-sm font-medium text-slate-700 dark:text-slate-300" for="urgency">Urgency</label>
@@ -126,6 +117,8 @@
                 Submit request
             </button>
         </form>
+        </x-property.modal>
+        </div>
         <script>
             (function () {
                 const propertySelect = document.getElementById('property_id');

@@ -268,7 +268,7 @@ class PmMaintenanceWebController extends Controller
                 'nullable',
                 Rule::exists('property_units', 'id')->where(fn ($q) => $q->where('property_id', (int) $request->input('property_id'))),
             ],
-            'category' => ['required', 'string', 'max:64'],
+            'category' => ['required', 'string', Rule::in(array_keys(config('property_maintenance.categories', [])))],
             'description' => ['required', 'string', 'max:5000'],
             'urgency' => ['required', 'in:normal,urgent,emergency'],
         ]);
@@ -493,7 +493,7 @@ class PmMaintenanceWebController extends Controller
     {
         $data = $request->validate([
             'property_unit_id' => ['nullable', 'exists:property_units,id'],
-            'category' => ['required', 'string', 'max:64'],
+            'category' => ['required', 'string', Rule::in(array_keys(config('property_maintenance.categories', [])))],
             'description' => ['required', 'string', 'max:5000'],
             'urgency' => ['required', 'in:normal,urgent,emergency'],
             'status' => ['required', 'in:open,in_progress,done,closed'],
@@ -560,7 +560,7 @@ class PmMaintenanceWebController extends Controller
             ->whereNotNull('completed_at')
             ->whereYear('completed_at', now()->year)
             ->whereMonth('completed_at', now()->month)
-            ->sum('quote_amount');
+            ->sum('actual_amount');
 
         $stats = [
             ['label' => 'Jobs', 'value' => (string) $filteredJobCount, 'hint' => 'Filtered'],
@@ -570,7 +570,7 @@ class PmMaintenanceWebController extends Controller
 
         $rows = $jobs->getCollection()->map(function (PmMaintenanceJob $j) {
             $approved = in_array($j->status, ['approved', 'in_progress', 'done'], true) ? 'Yes' : 'No';
-            $schedule = $j->completed_at?->format('Y-m-d') ?? ($j->updated_at?->format('Y-m-d') ?? '—');
+            $schedule = $j->scheduled_for?->format('Y-m-d') ?? 'Not scheduled';
 
             $actionsBody =
                 '<a href="'.route('property.maintenance.jobs.edit', $j).'" class="block px-3 py-2 text-xs text-slate-700 hover:bg-slate-50">Edit</a>'.
@@ -626,6 +626,7 @@ class PmMaintenanceWebController extends Controller
                 $j->request?->locationLabel() ?? '—',
                 $j->vendor?->name ?? '—',
                 $j->quote_amount !== null ? number_format((float) $j->quote_amount, 2) : '—',
+                $j->actual_amount !== null ? number_format((float) $j->actual_amount, 2) : 'Pending',
                 $approved,
                 $schedule,
                 ucfirst(str_replace('_', ' ', $j->status)),
@@ -635,7 +636,7 @@ class PmMaintenanceWebController extends Controller
 
         return property_view('property.agent.maintenance.jobs', [
             'stats' => $stats,
-            'columns' => ['Job #', 'Unit', 'Vendor', 'Quote', 'Approved', 'Schedule', 'Status', 'Actions'],
+            'columns' => ['Job #', 'Unit', 'Vendor', 'Quote', 'Actual cost', 'Approved', 'Scheduled for', 'Status', 'Actions'],
             'tableRows' => $rows,
             'requests' => PmMaintenanceRequest::query()->with('unit.property')->orderByDesc('id')->limit(100)->get(),
             'vendors' => PmVendor::query()->where('status', 'active')->orderBy('name')->get(),
@@ -673,14 +674,22 @@ class PmMaintenanceWebController extends Controller
     public function storeJob(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'pm_maintenance_request_id' => ['required', 'exists:pm_maintenance_requests,id'],
+            'pm_maintenance_request_id' => ['required', Rule::exists('pm_maintenance_requests', 'id')->where(fn ($q) => $q->whereNotIn('status', ['done', 'closed']))],
             'pm_vendor_id' => ['nullable', 'exists:pm_vendors,id'],
             'quote_amount' => ['nullable', 'numeric', 'min:0'],
+            'actual_amount' => ['nullable', 'required_if:status,done', 'numeric', 'min:0'],
+            'scheduled_for' => ['nullable', 'date'],
+            'labor_minutes' => ['nullable', 'integer', 'min:0', 'max:100000'],
+            'materials_used' => ['nullable', 'string', 'max:5000'],
+            'completion_notes' => ['nullable', 'string', 'max:5000'],
+            'completion_checklist' => ['nullable', 'array'],
+            'completion_checklist.*' => ['string', 'max:120'],
             'status' => ['required', 'in:quoted,approved,in_progress,done,cancelled'],
             'notes' => ['nullable', 'string', 'max:2000'],
             'recoverable' => ['nullable', 'boolean'],
         ]);
         $data['recoverable'] = $request->boolean('recoverable');
+        if (PmMaintenanceJob::query()->where('pm_maintenance_request_id', $data['pm_maintenance_request_id'])->whereIn('status', ['quoted', 'approved', 'in_progress'])->exists()) throw ValidationException::withMessages(['pm_maintenance_request_id' => 'An active job already exists for this request. Open that job instead.']);
         $this->assertRecoverableRequestHasTenant((int) $data['pm_maintenance_request_id'], $data['recoverable']);
 
         $decision = app(PropertyHrWorkflowService::class)->decideMaintenanceApproval(
@@ -721,14 +730,22 @@ class PmMaintenanceWebController extends Controller
     public function updateJob(Request $request, PmMaintenanceJob $job): RedirectResponse|Response
     {
         $data = $request->validate([
-            'pm_maintenance_request_id' => ['required', 'exists:pm_maintenance_requests,id'],
+            'pm_maintenance_request_id' => ['required', Rule::exists('pm_maintenance_requests', 'id')->where(fn ($q) => $q->whereNotIn('status', ['done', 'closed'])->orWhere('id', $job->pm_maintenance_request_id))],
             'pm_vendor_id' => ['nullable', 'exists:pm_vendors,id'],
             'quote_amount' => ['nullable', 'numeric', 'min:0'],
+            'actual_amount' => ['nullable', 'required_if:status,done', 'numeric', 'min:0'],
+            'scheduled_for' => ['nullable', 'date'],
+            'labor_minutes' => ['nullable', 'integer', 'min:0', 'max:100000'],
+            'materials_used' => ['nullable', 'string', 'max:5000'],
+            'completion_notes' => ['nullable', 'string', 'max:5000'],
+            'completion_checklist' => ['nullable', 'array'],
+            'completion_checklist.*' => ['string', 'max:120'],
             'status' => ['required', 'in:quoted,approved,in_progress,done,cancelled'],
             'notes' => ['nullable', 'string', 'max:2000'],
             'recoverable' => ['nullable', 'boolean'],
         ]);
         $data['recoverable'] = $request->boolean('recoverable');
+        if (PmMaintenanceJob::query()->where('pm_maintenance_request_id', $data['pm_maintenance_request_id'])->where('id', '!=', $job->id)->whereIn('status', ['quoted', 'approved', 'in_progress'])->exists()) throw ValidationException::withMessages(['pm_maintenance_request_id' => 'An active job already exists for this request. Open that job instead.']);
         $this->assertRecoverableRequestHasTenant((int) $data['pm_maintenance_request_id'], $data['recoverable']);
         if ($job->tenant_charge_invoice_id && $data['status'] !== 'done') {
             throw \Illuminate\Validation\ValidationException::withMessages(['status' => 'This job has an issued tenant recovery invoice. Issue a credit note before changing its completion status.']);
@@ -792,6 +809,9 @@ class PmMaintenanceWebController extends Controller
         $data = $request->validate([
             'status' => ['required', 'in:quoted,approved,in_progress,done,cancelled'],
         ]);
+        if ($data['status'] === 'done' && $job->actual_amount === null) {
+            throw ValidationException::withMessages(['actual_amount' => 'Enter the final actual cost in Edit job before marking this job complete.']);
+        }
         if ($job->tenant_charge_invoice_id && $data['status'] !== 'done') {
             throw \Illuminate\Validation\ValidationException::withMessages(['status' => 'This job has an issued tenant recovery invoice. Issue a credit note before changing its completion status.']);
         }
@@ -857,14 +877,14 @@ class PmMaintenanceWebController extends Controller
             '#'.$j->id,
             $j->request?->locationLabel() ?? '—',
             $j->vendor?->name ?? '—',
-            $j->quote_amount !== null ? number_format((float) $j->quote_amount, 2) : '—',
+            $j->actual_amount !== null ? number_format((float) $j->actual_amount, 2) : ($j->quote_amount !== null ? number_format((float) $j->quote_amount, 2).' (quote)' : '—'),
             ucfirst(str_replace('_', ' ', $j->status)),
             Str::limit((string) $j->notes, 36),
         ])->all();
 
         return property_view('property.agent.maintenance.history', [
             'stats' => $stats,
-            'columns' => ['Completed', 'Job #', 'Unit', 'Vendor', 'Quote', 'Status', 'Notes'],
+            'columns' => ['Completed', 'Job #', 'Unit', 'Vendor', 'Actual / quote', 'Status', 'Notes'],
             'tableRows' => $rows,
         ]);
     }
@@ -873,22 +893,23 @@ class PmMaintenanceWebController extends Controller
     {
         $jobs = PmMaintenanceJob::query()
             ->with(['request.unit.property'])
-            ->whereNotNull('quote_amount')
+            ->where(function (Builder $query) { $query->whereNotNull('quote_amount')->orWhereNotNull('actual_amount'); })
             ->orderByDesc('id')
             ->limit(500)
             ->get();
 
         $ytd = $jobs->filter(fn (PmMaintenanceJob $j) => $j->completed_at
             && (int) $j->completed_at->year === (int) now()->year);
-        $ytdSum = (float) $ytd->sum('quote_amount');
+        $ytdSum = (float) $ytd->sum(fn (PmMaintenanceJob $j) => (float) ($j->actual_amount ?? 0));
 
         $byCategory = $jobs->groupBy(fn (PmMaintenanceJob $j) => $j->request->category ?: 'General');
 
         $rows = $byCategory->map(function ($group, $category) {
             /** @var Collection<int, PmMaintenanceJob> $group */
-            $sum = (float) $group->sum(fn (PmMaintenanceJob $j) => (float) $j->quote_amount);
+            $sum = (float) $group->sum(fn (PmMaintenanceJob $j) => (float) ($j->actual_amount ?? 0));
             $done = $group->where('status', 'done')->count();
-            $avg = $group->count() > 0 ? $sum / $group->count() : 0.0;
+            $completedWithActual = $group->filter(fn (PmMaintenanceJob $j) => $j->status === 'done' && $j->actual_amount !== null)->count();
+            $avg = $completedWithActual > 0 ? $sum / $completedWithActual : 0.0;
 
             return [
                 (string) $category,
@@ -905,15 +926,15 @@ class PmMaintenanceWebController extends Controller
         $costPerDoor = $unitCount > 0 ? $ytdSum / $unitCount : 0.0;
         $topCategory = '—';
         if ($byCategory->isNotEmpty()) {
-            $topCategory = (string) $byCategory->sortByDesc(fn ($g) => $g->sum(fn (PmMaintenanceJob $j) => (float) $j->quote_amount))->keys()->first();
+            $topCategory = (string) $byCategory->sortByDesc(fn ($g) => $g->sum(fn (PmMaintenanceJob $j) => (float) ($j->actual_amount ?? 0)))->keys()->first();
         }
 
         return property_view('property.agent.maintenance.costs', [
             'stats' => [
-                ['label' => 'Spend (YTD)', 'value' => PropertyMoney::kes($ytdSum), 'hint' => 'Completed jobs, quoted'],
+                ['label' => 'Spend (YTD)', 'value' => PropertyMoney::kes($ytdSum), 'hint' => 'Completed jobs with actual costs'],
                 ['label' => 'Cost / door (YTD)', 'value' => PropertyMoney::kes($costPerDoor), 'hint' => 'Avg across '.$unitCount.' units'],
                 ['label' => 'Top cost driver', 'value' => (string) $topCategory, 'hint' => 'By request category'],
-                ['label' => 'Jobs with quotes', 'value' => (string) $jobs->count(), 'hint' => 'Listed sample'],
+                ['label' => 'Jobs with cost data', 'value' => (string) $jobs->count(), 'hint' => 'Actual or quoted'],
             ],
             'columns' => ['Scope', 'Property / unit', 'Period', 'Spend', 'Tickets', 'vs budget', 'Notes'],
             'tableRows' => $rows,

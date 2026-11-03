@@ -1036,80 +1036,69 @@ class PropertyAccountingPostingService
 
     public static function postMaintenanceExpense(PmMaintenanceJob $job, ?User $actor = null): void
     {
-        if (! self::ledgerReady()) {
-            return;
-        }
-        $amount = (float) ($job->quote_amount ?? 0);
-        if ($amount <= 0) {
-            return;
-        }
-        if (! in_array($job->status, ['approved', 'in_progress', 'done'], true)) {
-            return;
-        }
+        if (! self::ledgerReady() || $job->status !== 'done' || $job->actual_amount === null) return;
+        $amount = (float) $job->actual_amount;
+        if ($amount < 0) return;
 
-        $job->loadMissing('request.unit');
-        $propertyId = optional($job->request?->unit)->property_id;
-        $agentUserId = optional(optional($job->request?->unit)->property)->agent_user_id;
+        $job->loadMissing('request.unit.property');
+        $unit = $job->request?->unit;
+        $propertyId = $unit?->property_id;
+        $agentUserId = $unit?->property?->agent_user_id;
         $reference = 'MNT-'.$job->id;
-        $entryDate = $job->completed_at?->toDateString() ?? now()->toDateString();
-
         $journal = app(PropertyJournalService::class);
+        $expenseAccountId = $journal->accountIdByCode(self::ACC_MAINTENANCE_EXPENSE);
+        $postedAmount = (float) \App\Models\AccountingJournalLine::query()
+            ->join('accounting_journal_batches as batches', 'batches.id', '=', 'accounting_journal_lines.batch_id')
+            ->where('batches.source_type', 'pm_maintenance_job')
+            ->where('batches.source_id', (int) $job->id)
+            ->where('batches.event_type', 'like', 'maintenance_expense%')
+            ->where('accounting_journal_lines.account_id', $expenseAccountId)
+            ->selectRaw('COALESCE(SUM(accounting_journal_lines.debit - accounting_journal_lines.credit), 0) as total')
+            ->value('total');
+        $delta = round($amount - $postedAmount, 2);
+        if (abs($delta) < 0.01) return;
+
+        $entryDate = $job->completed_at?->toDateString() ?? now()->toDateString();
+        $hasPriorExpenseBatch = \App\Models\AccountingJournalBatch::query()
+            ->where('source_type', 'pm_maintenance_job')
+            ->where('source_id', (int) $job->id)
+            ->where(function ($query) {
+                $query->where('event_type', 'maintenance_expense')->orWhere('event_type', 'like', 'maintenance_expense_adj_%');
+            })
+            ->exists();
+        $isAdjustment = abs($postedAmount) >= 0.01 || $hasPriorExpenseBatch;
+        $adjustmentNumber = $isAdjustment ? \App\Models\AccountingJournalBatch::query()->where('source_type', 'pm_maintenance_job')->where('source_id', (int) $job->id)->where('event_type', 'like', 'maintenance_expense_adj_%')->count() + 1 : 0;
+        $eventType = $isAdjustment ? 'maintenance_expense_adj_'.$adjustmentNumber : 'maintenance_expense';
+        $adjustmentReference = $isAdjustment ? $reference.'-ADJ-'.substr(sha1($eventType), 0, 8) : $reference;
+        $magnitude = abs($delta);
         $journal->postBatch([
             'date' => $entryDate,
-            'description' => 'Maintenance expense',
+            'description' => $isAdjustment ? 'Maintenance actual cost adjustment' : 'Maintenance expense',
             'source_type' => 'pm_maintenance_job',
             'source_id' => (int) $job->id,
-            'event_type' => 'maintenance_expense',
-            'source_key' => 'pm_maintenance_job:'.$job->id.':expense',
+            'event_type' => $eventType,
+            'source_key' => 'pm_maintenance_job:'.$job->id.':'.$eventType,
             'agent_user_id' => $agentUserId,
             'created_by' => $actor?->id,
             'posted_by' => $actor?->id,
-        ], [
-            [
-                'account_id' => $journal->accountIdByCode(self::ACC_MAINTENANCE_EXPENSE),
-                'debit' => $amount,
-                'credit' => 0,
-                'reference' => $reference,
-                'property_id' => $propertyId,
-                'unit_id' => optional($job->request)->property_unit_id,
-                'agent_user_id' => $agentUserId,
-            ],
-            [
-                'account_id' => $journal->accountIdByCode(self::ACC_ACCOUNTS_PAYABLE),
-                'debit' => 0,
-                'credit' => $amount,
-                'reference' => $reference,
-                'property_id' => $propertyId,
-                'unit_id' => optional($job->request)->property_unit_id,
-                'agent_user_id' => $agentUserId,
-            ],
+        ], $delta > 0 ? [
+            ['account_id' => $expenseAccountId, 'debit' => $magnitude, 'credit' => 0, 'reference' => $adjustmentReference, 'property_id' => $propertyId, 'unit_id' => $unit?->id, 'agent_user_id' => $agentUserId],
+            ['account_id' => $journal->accountIdByCode(self::ACC_ACCOUNTS_PAYABLE), 'debit' => 0, 'credit' => $magnitude, 'reference' => $adjustmentReference, 'property_id' => $propertyId, 'unit_id' => $unit?->id, 'agent_user_id' => $agentUserId],
+        ] : [
+            ['account_id' => $journal->accountIdByCode(self::ACC_ACCOUNTS_PAYABLE), 'debit' => $magnitude, 'credit' => 0, 'reference' => $adjustmentReference, 'property_id' => $propertyId, 'unit_id' => $unit?->id, 'agent_user_id' => $agentUserId],
+            ['account_id' => $expenseAccountId, 'debit' => 0, 'credit' => $magnitude, 'reference' => $adjustmentReference, 'property_id' => $propertyId, 'unit_id' => $unit?->id, 'agent_user_id' => $agentUserId],
         ]);
 
-        self::firstOrCreateEntry([
-            'entry_date' => $entryDate,
-            'property_id' => $propertyId,
-            'recorded_by_user_id' => $actor?->id,
-            'account_name' => self::accountName('maintenance_expense', 'Maintenance Expense'),
-            'category' => PmAccountingEntry::CATEGORY_EXPENSE,
-            'entry_type' => PmAccountingEntry::TYPE_DEBIT,
-            'amount' => $amount,
-            'reference' => $reference,
-            'description' => 'Maintenance job '.$job->status,
-            'source_key' => 'maintenance_expense',
-        ]);
+        if ($isAdjustment) {
+            $debitType = $delta > 0 ? PmAccountingEntry::TYPE_DEBIT : PmAccountingEntry::TYPE_CREDIT;
+            $creditType = $delta > 0 ? PmAccountingEntry::TYPE_CREDIT : PmAccountingEntry::TYPE_DEBIT;
+            self::firstOrCreateEntry(['entry_date' => $entryDate, 'property_id' => $propertyId, 'recorded_by_user_id' => $actor?->id, 'account_name' => self::accountName('maintenance_expense', 'Maintenance Expense'), 'category' => PmAccountingEntry::CATEGORY_EXPENSE, 'entry_type' => $debitType, 'amount' => $magnitude, 'reference' => $adjustmentReference, 'description' => 'Maintenance actual cost adjustment', 'source_key' => 'maintenance_expense_adjustment']);
+            self::firstOrCreateEntry(['entry_date' => $entryDate, 'property_id' => $propertyId, 'recorded_by_user_id' => $actor?->id, 'account_name' => self::accountName('accounts_payable', 'Accounts Payable'), 'category' => PmAccountingEntry::CATEGORY_LIABILITY, 'entry_type' => $creditType, 'amount' => $magnitude, 'reference' => $adjustmentReference, 'description' => 'Maintenance liability adjustment', 'source_key' => 'maintenance_expense_adjustment']);
+            return;
+        }
 
-        self::firstOrCreateEntry([
-            'entry_date' => $entryDate,
-            'property_id' => $propertyId,
-            'recorded_by_user_id' => $actor?->id,
-            'account_name' => self::accountName('accounts_payable', 'Accounts Payable'),
-            'category' => PmAccountingEntry::CATEGORY_LIABILITY,
-            'entry_type' => PmAccountingEntry::TYPE_CREDIT,
-            'amount' => $amount,
-            'reference' => $reference,
-            'description' => 'Maintenance liability',
-            'source_key' => 'maintenance_expense',
-        ]);
+        self::firstOrCreateEntry(['entry_date' => $entryDate, 'property_id' => $propertyId, 'recorded_by_user_id' => $actor?->id, 'account_name' => self::accountName('maintenance_expense', 'Maintenance Expense'), 'category' => PmAccountingEntry::CATEGORY_EXPENSE, 'entry_type' => PmAccountingEntry::TYPE_DEBIT, 'amount' => $amount, 'reference' => $reference, 'description' => 'Maintenance job completed', 'source_key' => 'maintenance_expense']);
+        self::firstOrCreateEntry(['entry_date' => $entryDate, 'property_id' => $propertyId, 'recorded_by_user_id' => $actor?->id, 'account_name' => self::accountName('accounts_payable', 'Accounts Payable'), 'category' => PmAccountingEntry::CATEGORY_LIABILITY, 'entry_type' => PmAccountingEntry::TYPE_CREDIT, 'amount' => $amount, 'reference' => $reference, 'description' => 'Maintenance liability', 'source_key' => 'maintenance_expense']);
     }
 
     public static function postUnmatchedPaymentToSuspense(PmPayment $payment, ?User $actor = null): ?AccountingJournalBatch

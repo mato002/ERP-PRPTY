@@ -34,6 +34,9 @@
                                 </span>
                             </div>
                             <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">{{ \Illuminate\Support\Str::limit((string) $r->description, 120) }}</p>
+                            @if ($r->files->isNotEmpty())
+                                <div class="mt-2 flex flex-wrap gap-2">@foreach ($r->files as $file)<a href="{{ route('property.tenant.maintenance.files.show', [$r, $file]) }}" target="_blank" rel="noopener" class="rounded-lg border px-2 py-1 text-xs text-teal-700">View {{ $file->isVideo() ? 'video' : 'photo' }}: {{ $file->original_name }}</a>@endforeach</div>
+                            @endif
                             <p class="mt-2 text-xs text-slate-500">
                                 Last update: {{ optional($r->updated_at)->format('Y-m-d H:i') }}
                                 @if ($job)

@@ -74,6 +74,8 @@
                     <input type="number" name="quote_amount" value="{{ old('quote_amount') }}" step="0.01" min="0" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
                     @error('quote_amount')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                 </div>
+                <div><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Scheduled visit</label><input type="date" name="scheduled_for" value="{{ old('scheduled_for') }}" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm dark:bg-gray-900" /></div>
+                <div><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Final actual cost (KES)</label><input type="number" name="actual_amount" value="{{ old('actual_amount') }}" step="0.01" min="0" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm dark:bg-gray-900" />@error('actual_amount')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror<p class="mt-1 text-xs text-slate-500">Enter after work is complete. Blank uses the quote.</p></div>
                 <div>
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Status</label>
                     <select name="status" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
@@ -98,6 +100,9 @@
                 <textarea name="notes" rows="2" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">{{ old('notes') }}</textarea>
                 @error('notes')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
             </div>
+            <div class="grid gap-3 sm:grid-cols-2"><div><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Labor time (minutes)</label><input type="number" min="0" name="labor_minutes" value="{{ old('labor_minutes') }}" class="mt-1 w-full rounded-lg border px-3 py-2 text-sm dark:bg-gray-900" /></div><div><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Materials used</label><textarea name="materials_used" rows="2" class="mt-1 w-full rounded-lg border px-3 py-2 text-sm dark:bg-gray-900">{{ old('materials_used') }}</textarea></div></div>
+            <div><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Completion notes</label><textarea name="completion_notes" rows="2" class="mt-1 w-full rounded-lg border px-3 py-2 text-sm dark:bg-gray-900">{{ old('completion_notes') }}</textarea></div>
+            <fieldset class="rounded-lg border p-3"><legend class="px-1 text-xs font-semibold">Completion checklist</legend>@foreach (['work_completed' => 'Work completed', 'site_cleaned' => 'Site cleaned', 'tenant_informed' => 'Tenant informed'] as $key => $label)<label class="mr-4 inline-flex items-center gap-2 text-sm"><input type="checkbox" name="completion_checklist[]" value="{{ $key }}" @checked(in_array($key, old('completion_checklist', []), true)) />{{ $label }}</label>@endforeach</fieldset>
             <button type="submit" class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">Save job</button>
         </form>
         </x-property.modal>

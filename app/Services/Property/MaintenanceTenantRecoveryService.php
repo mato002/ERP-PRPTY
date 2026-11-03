@@ -13,7 +13,7 @@ final class MaintenanceTenantRecoveryService
 {
     public function issueForCompletedJob(PmMaintenanceJob $job, ?User $actor = null): ?PmInvoice
     {
-        if (! $job->recoverable || $job->status !== 'done' || (float) ($job->quote_amount ?? 0) <= 0) {
+        if (! $job->recoverable || $job->status !== 'done' || $job->actual_amount === null || (float) $job->actual_amount <= 0) {
             return null;
         }
 
@@ -32,7 +32,7 @@ final class MaintenanceTenantRecoveryService
                 ]);
             }
 
-            $amount = round((float) $locked->quote_amount, 2);
+            $amount = round((float) $locked->actual_amount, 2);
             $invoice = PmInvoice::query()->create([
                 'property_unit_id' => (int) $unit->id,
                 'pm_tenant_id' => (int) $tenant->id,

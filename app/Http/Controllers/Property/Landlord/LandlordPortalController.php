@@ -726,7 +726,7 @@ class LandlordPortalController extends Controller
         $jobsForApproval = $jobs->filter(fn (PmMaintenanceJob $j) => (float) ($j->quote_amount ?? 0) >= $threshold);
         $stats = [
             ['label' => 'Awaiting your approval', 'value' => (string) $jobsForApproval->whereIn('status', ['quoted', 'approved'])->count(), 'hint' => 'Over threshold'],
-            ['label' => 'Spend (YTD)', 'value' => PropertyMoney::kes((float) $jobs->where('completed_at', '>=', now()->startOfYear())->sum(fn ($j) => (float) ($j->quote_amount ?? 0))), 'hint' => 'Quoted jobs'],
+            ['label' => 'Spend (YTD)', 'value' => PropertyMoney::kes((float) $jobs->where('completed_at', '>=', now()->startOfYear())->sum(fn ($j) => (float) ($j->actual_amount ?? 0))), 'hint' => 'Completed jobs, actual cost'],
             ['label' => 'Open jobs', 'value' => (string) $jobs->whereNotIn('status', ['done', 'cancelled'])->count(), 'hint' => 'In progress'],
         ];
 

@@ -2,6 +2,9 @@
     <x-slot name="header">Maintenance</x-slot>
 
     <x-property.page title="Maintenance">
+        <div x-data="{ showThresholdForm: @js($errors->has('approval_threshold')), showRequestForm: @js($errors->hasAny(['property_unit_id', 'category', 'description', 'urgency'])) }" class="space-y-4">
+        <button type="button" @click="showThresholdForm = true" class="rounded-lg border px-3 py-2 text-sm">Edit approval threshold</button>
+        <x-property.modal show="showThresholdForm" close="showThresholdForm = false" name="landlord-maintenance-threshold" title="Approval threshold" max-width="md">
         <form method="post" action="{{ route('property.landlord.maintenance.threshold.store') }}" class="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/70 p-4 flex flex-wrap items-end gap-3" data-swal-confirm="Save this approval threshold setting?">
             @csrf
             <div>
@@ -14,8 +17,11 @@
             </label>
             <button type="submit" class="rounded-xl border border-slate-200 dark:border-slate-600 px-3 py-2 text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-700/60">Save + apply</button>
         </form>
+        </x-property.modal>
 
         @if (($units ?? collect())->isNotEmpty())
+            <button type="button" @click="showRequestForm = true" class="rounded-lg bg-emerald-600 px-4 py-2 text-sm text-white">New maintenance request</button>
+            <x-property.modal show="showRequestForm" close="showRequestForm = false" name="landlord-maintenance-request" title="New maintenance request" max-width="2xl">
             <form method="post" action="{{ route('property.landlord.maintenance.requests.store') }}" class="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/70 p-4 space-y-3 mb-4">
                 @csrf
                 <h3 class="text-sm font-semibold">New request</h3>
@@ -30,15 +36,17 @@
                     </div>
                     <div>
                         <label class="block text-xs text-slate-500 mb-1">Category</label>
-                        <input name="category" required class="w-full rounded-lg border px-3 py-2 text-sm" placeholder="Plumbing, electrical…" />
+                        <select name="category" required class="w-full rounded-lg border px-3 py-2 text-sm">@foreach (config('property_maintenance.categories', []) as $key => $label)<option value="{{ $key }}">{{ $label }}</option>@endforeach</select>
                     </div>
                     <div class="col-span-2">
                         <label class="block text-xs text-slate-500 mb-1">Description</label>
                         <textarea name="description" rows="2" required class="w-full rounded-lg border px-3 py-2 text-sm"></textarea>
                     </div>
                 </div>
+                <div><label class="block text-xs text-slate-500 mb-1">Urgency</label><select name="urgency" class="w-full rounded-lg border px-3 py-2 text-sm"><option value="normal">Normal</option><option value="urgent">Urgent</option><option value="emergency">Emergency</option></select></div>
                 <button type="submit" class="rounded-lg bg-emerald-600 text-white px-4 py-2 text-sm">Submit request</button>
             </form>
+            </x-property.modal>
         @endif
 
         <x-property.landlord.kpi-grid cols="3">
@@ -62,7 +70,7 @@
                                 <th class="py-2 pr-3 whitespace-normal break-words">Job</th>
                                 <th class="py-2 pr-3 whitespace-normal break-words">Property / unit</th>
                                 <th class="py-2 pr-3 whitespace-normal break-words">Vendor</th>
-                                <th class="py-2 pr-3 whitespace-normal break-words">Quote</th>
+                                <th class="py-2 pr-3 whitespace-normal break-words">Quote / actual</th>
                                 <th class="py-2 pr-3 whitespace-normal break-words">Status</th>
                                 <th class="py-2 whitespace-normal break-words">Action</th>
                             </tr>
@@ -73,7 +81,7 @@
                                     <td class="py-2 pr-3 font-medium"><a href="{{ route('property.landlord.maintenance.jobs.show', $job) }}" class="text-emerald-700 hover:underline">#{{ $job->id }}</a></td>
                                     <td class="py-2 pr-3">{{ $job->request?->unit?->property?->name ?? '—' }} / {{ $job->request?->unit?->label ?? '—' }}</td>
                                     <td class="py-2 pr-3">{{ $job->vendor?->name ?? '—' }}</td>
-                                    <td class="py-2 pr-3">{{ \App\Services\Property\PropertyMoney::kes((float) ($job->quote_amount ?? 0)) }}</td>
+                                    <td class="py-2 pr-3"><span>{{ \App\Services\Property\PropertyMoney::kes((float) ($job->quote_amount ?? 0)) }}</span><span class="block text-xs text-slate-500">Actual: {{ $job->actual_amount !== null ? \App\Services\Property\PropertyMoney::kes((float) $job->actual_amount) : 'Pending' }}</span></td>
                                     <td class="py-2 pr-3">{{ ucfirst(str_replace('_', ' ', (string) $job->status)) }}</td>
                                     <td class="py-2">
                                         <form method="post" action="{{ route('property.landlord.maintenance.jobs.approval', $job) }}" class="flex flex-wrap items-center gap-2" data-swal-confirm="Confirm this maintenance decision?">
@@ -90,6 +98,7 @@
                     </table>
                 </div>
             @endif
+        </div>
         </div>
     </x-property.page>
 </x-property-layout>

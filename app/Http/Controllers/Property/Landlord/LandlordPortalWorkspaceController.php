@@ -376,7 +376,7 @@ class LandlordPortalWorkspaceController extends Controller
     {
         $data = $request->validate([
             'property_unit_id' => ['required', 'integer'],
-            'category' => ['required', 'string', 'max:80'],
+            'category' => ['required', 'string', \Illuminate\Validation\Rule::in(array_keys(config('property_maintenance.categories', [])))],
             'description' => ['required', 'string', 'max:2000'],
             'urgency' => ['nullable', 'in:low,normal,high,urgent'],
         ]);

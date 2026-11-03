@@ -79,6 +79,7 @@ Route::middleware(['property.portal:tenant'])->prefix('property/tenant')->name('
     Route::get('/maintenance', [TenantPortalController::class, 'maintenanceIndex'])->name('maintenance.index');
     Route::get('/maintenance/report', [TenantPortalController::class, 'maintenanceReport'])->name('maintenance.report');
     Route::post('/maintenance/report', [TenantPortalController::class, 'maintenanceReportSubmit'])->name('maintenance.report.store');
+    Route::get('/maintenance/requests/{requestItem}/files/{file}', [TenantPortalController::class, 'maintenanceFile'])->whereNumber(['requestItem', 'file'])->name('maintenance.files.show');
     Route::get('/requests', [TenantPortalController::class, 'requestsPage'])->name('requests');
     Route::post('/requests', [TenantPortalController::class, 'storePortalRequest'])->name('requests.store');
     Route::get('/notifications', [TenantPortalController::class, 'notifications'])->name('notifications');
