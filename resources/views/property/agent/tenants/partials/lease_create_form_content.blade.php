@@ -55,10 +55,13 @@
                         </select>
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Unit</label>
-                        <select id="lease-unit-select" name="property_unit_ids[]" data-property-searchable="true" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
-                            <option value="">Loading units…</option>
-                        </select>
+                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Units <span class="font-normal text-slate-400">(select all that belong to this lease)</span></label>
+                        <select id="lease-unit-select" name="property_unit_ids[]" multiple class="hidden" aria-hidden="true" tabindex="-1"></select>
+                        <div id="lease-unit-options" class="mt-1 max-h-40 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white p-2 dark:border-slate-600 dark:bg-gray-900" role="group" aria-label="Select lease units">
+                            <p class="text-sm text-slate-500">Loading units…</p>
+                        </div>
+                        <p id="lease-unit-selection-error" class="mt-1 hidden text-xs text-red-600" role="alert"></p>
+                        <p class="mt-1 text-[11px] text-slate-500">Choose multiple units in the same property. Monthly rent will start as the sum of their unit rents; you can adjust it.</p>
                         @error('property_unit_ids')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                         @error('property_unit_ids.*')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                     </div>

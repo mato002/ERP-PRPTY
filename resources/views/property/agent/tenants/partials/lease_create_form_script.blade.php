@@ -23,6 +23,8 @@
             const leaseFormEndpoints = @json($leaseFormEndpoints ?? []);
             const leaseFormSelectedTenantId = @json((int) ($leaseFormSelectedTenantId ?? 0));
             const leaseFormSelectedUnitId = @json((int) ($leaseFormSelectedUnitId ?? 0));
+            const leaseFormSelectedUnitIds = @json(array_values((array) ($leaseFormSelectedUnitIds ?? [])));
+            let leaseFormPendingUnitIds = leaseFormSelectedUnitIds.map(String);
             const leaseFormSelectedPropertyId = @json((string) ($selectedPropertyId ?? $leaseFormSelectedPropertyId ?? ''));
             let utilityTemplatesByProperty = {};
             let depositDefinitionsByProperty = {};
@@ -31,6 +33,8 @@
             const leaseFormToggleLabel = document.getElementById('toggle-lease-form-label');
             const propertySelect = document.getElementById('lease-property-select');
             const unitSelect = document.getElementById('lease-unit-select');
+            const unitOptionsEl = document.getElementById('lease-unit-options');
+            const unitSelectionErrorEl = document.getElementById('lease-unit-selection-error');
             const monthlyRentInput = document.getElementById('lease-monthly-rent');
             const additionalDepositsWrap = document.getElementById('additional-deposits-rows');
             const rentDepositInput = document.getElementById('lease-rent-deposit');
@@ -127,15 +131,20 @@
                 }
             };
 
-            const populateUnitSelect = (units, selectedUnitId = 0) => {
-                const previousValue = unitSelect.value;
-                unitSelect.innerHTML = '<option value="">Select unit...</option>';
+            const populateUnitSelect = (units, selectedUnitIds = []) => {
+                const previousValues = new Set([
+                    ...Array.from(unitSelect.selectedOptions || []).map((option) => String(option.value)),
+                    ...(Array.isArray(selectedUnitIds) ? selectedUnitIds.map(String) : []),
+                ].filter(Boolean));
+                unitSelect.replaceChildren();
+                unitOptionsEl?.replaceChildren();
                 if (!Array.isArray(units) || units.length === 0) {
-                    const emptyOption = document.createElement('option');
-                    emptyOption.value = '';
-                    emptyOption.disabled = true;
-                    emptyOption.textContent = 'No vacant units';
-                    unitSelect.appendChild(emptyOption);
+                    if (unitOptionsEl) {
+                        const empty = document.createElement('p');
+                        empty.className = 'text-sm text-slate-500';
+                        empty.textContent = 'No vacant units';
+                        unitOptionsEl.appendChild(empty);
+                    }
                     return;
                 }
                 units.forEach((unit) => {
@@ -144,16 +153,45 @@
                     option.setAttribute('data-property-id', String(unit.property_id ?? ''));
                     option.setAttribute('data-rent', String(unit.rent_amount ?? 0));
                     option.textContent = `${unit.property_name ?? 'Property'} / ${unit.label ?? unit.id ?? ''}`;
-                    if (selectedUnitId > 0 && String(unit.id) === String(selectedUnitId)) {
-                        option.selected = true;
-                    }
+                    option.selected = previousValues.has(option.value);
                     unitSelect.appendChild(option);
+
+                    const label = document.createElement('label');
+                    label.className = 'flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800';
+                    const checkbox = document.createElement('input');
+                    checkbox.type = 'checkbox';
+                    checkbox.value = option.value;
+                    checkbox.checked = option.selected;
+                    checkbox.className = 'h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500';
+                    checkbox.dataset.unitId = option.value;
+                    const caption = document.createElement('span');
+                    caption.textContent = option.textContent;
+                    label.append(checkbox, caption);
+                    unitOptionsEl?.appendChild(label);
                 });
-                if (previousValue !== '') {
-                    unitSelect.value = previousValue;
-                } else if (selectedUnitId > 0) {
-                    unitSelect.value = String(selectedUnitId);
-                }
+                unitOptionsEl?.querySelectorAll('input[data-unit-id]').forEach((checkbox) => {
+                    checkbox.addEventListener('change', () => {
+                        const option = Array.from(unitSelect.options).find((item) => item.value === checkbox.dataset.unitId);
+                        if (!option) return;
+                        const firstSelected = getSelectedUnitOptions()[0];
+                        const selectedPropertyId = firstSelected?.dataset.propertyId || '';
+                        const optionPropertyId = option.dataset.propertyId || '';
+                        if (checkbox.checked && selectedPropertyId && optionPropertyId !== selectedPropertyId) {
+                            checkbox.checked = false;
+                            if (unitSelectionErrorEl) {
+                                unitSelectionErrorEl.textContent = 'Choose units from the same property in one lease.';
+                                unitSelectionErrorEl.classList.remove('hidden');
+                            }
+                            return;
+                        }
+                        option.selected = checkbox.checked;
+                        if (unitSelectionErrorEl) {
+                            unitSelectionErrorEl.textContent = '';
+                            unitSelectionErrorEl.classList.add('hidden');
+                        }
+                        unitSelect.dispatchEvent(new Event('change', { bubbles: true }));
+                    });
+                });
                 console.log('populateUnitSelect: Units loaded', units.length, 'first unit rent:', units[0]?.rent_amount);
             };
 
@@ -180,14 +218,17 @@
                 if (propertyId !== '') {
                     params.set('property_id', propertyId);
                 }
-                if (leaseFormSelectedUnitId > 0) {
-                    params.set('selected_unit_id', String(leaseFormSelectedUnitId));
-                }
+                const selectedUnitIds = Array.from(unitSelect.selectedOptions || []).map((option) => option.value);
+                const initialUnitIds = selectedUnitIds.length
+                    ? selectedUnitIds
+                    : (unitSelect.options.length === 0 ? leaseFormPendingUnitIds : []);
+                initialUnitIds.forEach((id) => params.append('selected_unit_ids[]', id));
                 const data = await fetchLeaseFormJson(`${leaseFormEndpoints.vacantUnits}?${params.toString()}`);
                 if (refreshProperties) {
                     populatePropertySelect(data.properties || [], leaseFormSelectedPropertyId);
                 }
-                populateUnitSelect(data.units || [], leaseFormSelectedUnitId);
+                populateUnitSelect(data.units || [], initialUnitIds);
+                leaseFormPendingUnitIds = [];
             };
 
             const loadPropertyRules = async (propertyId = '') => {
@@ -216,11 +257,8 @@
                 .replace(/>/g, '&gt;')
                 .replace(/"/g, '&quot;')
                 .replace(/'/g, '&#39;');
-            const getSelectedUnitOption = () => {
-                if (unitSelect.selectedIndex < 0) return null;
-                const selected = unitSelect.options[unitSelect.selectedIndex];
-                return selected && selected.value !== '' ? selected : null;
-            };
+            const getSelectedUnitOptions = () => Array.from(unitSelect.selectedOptions || []).filter((option) => option.value !== '');
+            const getSelectedUnitOption = () => getSelectedUnitOptions()[0] || null;
             const getCurrentPropertyId = () => {
                 const selectedUnit = getSelectedUnitOption();
                 if (selectedUnit) {
@@ -348,8 +386,7 @@
                 .map((row) => `<option value="${row.value}">${row.label}</option>`)
                 .join('');
             const syncOptionalSectionState = () => {
-                const selectedUnit = getSelectedUnitOption();
-                const enabled = !!selectedUnit;
+                const enabled = getSelectedUnitOptions().length > 0;
                 if (openOptionalFieldsCreateModalButton) {
                     openOptionalFieldsCreateModalButton.disabled = !enabled;
                 }
@@ -503,6 +540,8 @@
                     const selected = opt.selected;
                     const shouldShow = propertyId === '' || optPropertyId === propertyId || selected;
                     opt.hidden = !shouldShow;
+                    const checkbox = unitOptionsEl ? Array.from(unitOptionsEl.querySelectorAll('input[data-unit-id]')).find((input) => input.dataset.unitId === opt.value) : null;
+                    if (checkbox) checkbox.closest('label')?.classList.toggle('hidden', !shouldShow);
                     if (shouldShow) visibleCount++;
                 });
 
@@ -514,13 +553,14 @@
             };
 
             const syncMonthlyRentFromUnit = async () => {
-                const selected = unitSelect.options[unitSelect.selectedIndex];
-                console.log('syncMonthlyRentFromUnit: selected', selected, 'selectedIndex', unitSelect.selectedIndex);
-                if (!selected) return;
-                const rent = selected.getAttribute('data-rent');
-                console.log('syncMonthlyRentFromUnit: rent from data-rent', rent, 'selected.value', selected.value);
-                if (!rent || selected.value === '') return;
-                monthlyRentInput.value = Number(rent).toFixed(2);
+                const selectedUnits = getSelectedUnitOptions();
+                const selected = selectedUnits[0];
+                if (!selected) {
+                    syncOptionalSectionState();
+                    return;
+                }
+                const totalRent = selectedUnits.reduce((total, option) => total + Math.max(0, Number(option.dataset.rent || 0)), 0);
+                monthlyRentInput.value = totalRent.toFixed(2);
                 console.log('syncMonthlyRentFromUnit: set monthly rent to', monthlyRentInput.value);
                 const selectedPropertyId = (selected.getAttribute('data-property-id') || '').toString();
                 if (selectedPropertyId !== '' && propertySelect.value !== selectedPropertyId) {
@@ -634,7 +674,7 @@
             const runVisibleFormSetup = () => {
                 filterUnits();
                 syncOptionalSectionState();
-                if (getSelectedUnitOption()) {
+                if (getSelectedUnitOptions().length > 0) {
                     syncMonthlyRentFromUnit();
                 }
                 // Always sync deposit rules after setup to ensure they render

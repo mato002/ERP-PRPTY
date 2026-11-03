@@ -397,9 +397,14 @@ SQL;
     {
         $propertyId = max(0, (int) $request->query('property_id', 0));
         $selectedUnitId = max(0, (int) $request->query('selected_unit_id', 0));
+        $selectedUnitIds = array_values(array_unique(array_filter(array_map('intval', (array) $request->query('selected_unit_ids', [])))));
+        if ($selectedUnitId > 0) {
+            $selectedUnitIds[] = $selectedUnitId;
+            $selectedUnitIds = array_values(array_unique($selectedUnitIds));
+        }
         $limit = min(500, max(1, (int) $request->query('limit', 250)));
 
-        $unitsQuery = $this->leaseFormVacantUnitsQuery($selectedUnitId)
+        $unitsQuery = $this->leaseFormVacantUnitsQuery($selectedUnitIds)
             ->with('property:id,name')
             ->orderBy('property_id')
             ->orderBy('label');
@@ -466,17 +471,17 @@ SQL;
             ->all();
     }
 
-    private function leaseFormVacantUnitsQuery(int $selectedUnitId = 0): Builder
+    private function leaseFormVacantUnitsQuery(array $selectedUnitIds = []): Builder
     {
         return PropertyUnit::query()
-            ->where(function (Builder $query) use ($selectedUnitId): void {
+            ->where(function (Builder $query) use ($selectedUnitIds): void {
                 $query->where(function (Builder $vacantQuery): void {
                     $vacantQuery->where('property_units.status', PropertyUnit::STATUS_VACANT)
                         ->whereDoesntHave('leases', fn (Builder $leaseQuery) => $leaseQuery->where('pm_leases.status', PmLease::STATUS_ACTIVE));
                 });
 
-                if ($selectedUnitId > 0) {
-                    $query->orWhere('property_units.id', $selectedUnitId);
+                if ($selectedUnitIds !== []) {
+                    $query->orWhereIn('property_units.id', $selectedUnitIds);
                 }
             });
     }
@@ -1098,6 +1103,18 @@ SQL;
         return array_slice($normalized, 0, 1);
     }
 
+    /**
+     * @param array<int, int|string> $unitIds
+     * @return array<int, int>
+     */
+    private function normalizeUnitSelection(array $unitIds): array
+    {
+        return array_values(array_unique(array_filter(
+            array_map('intval', $unitIds),
+            fn (int $id): bool => $id > 0
+        )));
+    }
+
     private function leaseCarryForwardTotal(PmLease|array $source): float
     {
         $rows = $source instanceof PmLease
@@ -1601,9 +1618,13 @@ SQL;
     {
         $request ??= request();
         $selectedTenantId = max(0, (int) old('pm_tenant_id', $request->query('pm_tenant_id', 0)));
-        $selectedUnitId = max(0, (int) collect(old('property_unit_ids', []))->first());
+        $selectedUnitIds = $this->normalizeUnitSelection((array) old('property_unit_ids', []));
+        $selectedUnitId = max(0, (int) ($selectedUnitIds[0] ?? 0));
         if ($selectedUnitId <= 0) {
             $selectedUnitId = max(0, (int) $request->query('unit_id', 0));
+            if ($selectedUnitId > 0) {
+                $selectedUnitIds = [$selectedUnitId];
+            }
         }
         $selectedPropertyId = max(0, (int) old('property_id', $request->query('property_id', 0)));
         if ($selectedPropertyId <= 0 && $selectedUnitId > 0) {
@@ -1619,6 +1640,7 @@ SQL;
             'leaseFormEndpoints' => $this->leaseFormEndpointUrls(),
             'leaseFormSelectedTenantId' => $selectedTenantId,
             'leaseFormSelectedUnitId' => $selectedUnitId,
+            'leaseFormSelectedUnitIds' => $selectedUnitIds,
             'leaseFormSelectedPropertyId' => $selectedPropertyId,
         ]);
     }
@@ -1698,8 +1720,8 @@ SQL;
             'status' => [Rule::requiredIf($this->isFieldRequired($cfg, 'status')), 'nullable', 'in:draft,active,expired,terminated'],
             'terms_summary' => ['nullable', 'string', 'max:5000'],
             ...$this->leaseRegisterFieldRules(),
-            'property_unit_ids' => [Rule::requiredIf($this->isFieldRequired($cfg, 'property_unit_id')), 'nullable', 'array', 'max:1'],
-            'property_unit_ids.*' => ['integer', 'exists:property_units,id'],
+            'property_unit_ids' => [Rule::requiredIf($this->isFieldRequired($cfg, 'property_unit_id')), 'nullable', 'array', 'max:100'],
+            'property_unit_ids.*' => ['integer', 'distinct', 'exists:property_units,id'],
             'additional_deposits' => ['nullable', 'array', 'max:20'],
             'additional_deposits.*.label' => ['nullable', 'string', 'max:100'],
             'additional_deposits.*.amount' => ['nullable', 'numeric', 'min:0'],
@@ -1722,7 +1744,13 @@ SQL;
         ]);
 
         $data['status'] = (string) ($data['status'] ?? PmLease::STATUS_ACTIVE);
-        $unitIds = $this->normalizeSingleUnitSelection((array) ($data['property_unit_ids'] ?? []));
+        $unitIds = $this->normalizeUnitSelection((array) ($data['property_unit_ids'] ?? []));
+        $unitPropertyIds = PropertyUnit::query()->whereIn('id', $unitIds)->distinct()->pluck('property_id')->map(static fn ($id): int => (int) $id);
+        if ($unitPropertyIds->count() > 1) {
+            throw ValidationException::withMessages([
+                'property_unit_ids' => 'Select units from one property for each lease. You can create another lease for a different property.',
+            ]);
+        }
         $property = app(\App\Services\Property\PropertyManagementGuardService::class)->propertyForUnitIds($unitIds);
         if ($property) {
             app(\App\Services\Property\PropertyManagementGuardService::class)->assertCanCreateLease($property);
