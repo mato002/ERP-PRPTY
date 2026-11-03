@@ -28,7 +28,7 @@
     @endif
 
     @if ($canManage)
-        <a href="{{ $editUrl }}" data-turbo-frame="property-main" class="block px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700/50">Edit</a>
+        <x-property.form-modal-link :href="$editUrl" title="Edit employee" class="block px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700/50">Edit</x-property.form-modal-link>
     @endif
 
     @if (! empty($isFieldOfficer) && ! empty($portfolioUrl))
@@ -37,7 +37,7 @@
 
     @if ($canManage)
         @if ($status !== 'terminated')
-            <a href="{{ route('property.hr.leaves.create', ['employee_id' => $employee->id], false) }}" data-turbo-frame="property-main" class="block px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700/50">Request leave</a>
+            <x-property.form-modal-link :href="route('property.hr.leaves.create', ['employee_id' => $employee->id], false)" title="Request leave" class="block px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700/50">Request leave</x-property.form-modal-link>
         @endif
         @if ($hasLogin && $status !== 'terminated')
             <form method="post" action="{{ route('property.hr.employees.revoke_login', $employee) }}" data-turbo-frame="_top" data-swal-title="Revoke portal access?" data-swal-confirm="They will not be able to sign in to the property workspace until you restore access." data-swal-confirm-text="Revoke access">

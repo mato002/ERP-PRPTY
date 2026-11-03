@@ -16,7 +16,7 @@
 >
     <x-slot name="actions">
         @if (\App\Support\Property\PropertyHrAccess::canManage(auth()->user()))
-            <a href="{{ route('property.hr.employees.create', ($isFieldOfficerList ?? false) ? ['field_officer' => 1, 'job_title' => 'Field Officer'] : [], false) }}" data-turbo-frame="property-main" class="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-emerald-800">{{ ($isFieldOfficerList ?? false) ? 'Add field officer' : 'Add employee' }}</a>
+            <x-property.form-modal-link :href="route('property.hr.employees.create', ($isFieldOfficerList ?? false) ? ['field_officer' => 1, 'job_title' => 'Field Officer'] : [], false)" :title="($isFieldOfficerList ?? false) ? 'Add field officer' : 'Add employee'" class="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-emerald-800">{{ ($isFieldOfficerList ?? false) ? 'Add field officer' : 'Add employee' }}</x-property.form-modal-link>
         @endif
     </x-slot>
 

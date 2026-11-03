@@ -21,7 +21,7 @@
 
 @php
     $filterCascadeCatalogJson = (string) ($attributes->get('data-filter-cascade-catalog') ?? '');
-    $filterToolbarAttributes = $attributes->except('data-filter-cascade-catalog', 'collapsible-secondary', 'more-filter-keys');
+    $filterToolbarAttributes = $attributes->except(['data-filter-cascade-catalog', 'collapsible-secondary', 'more-filter-keys']);
 @endphp
 
 <div

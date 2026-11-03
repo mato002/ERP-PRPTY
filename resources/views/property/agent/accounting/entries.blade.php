@@ -351,7 +351,19 @@
             const mappingSelects = document.querySelectorAll('.mapping-select');
             const accountOptionsHtml = @json(($accounts ?? collect())->map(fn ($acc) => '<option value="'.$acc->id.'">'.$acc->code.' - '.e($acc->name).'</option>')->implode(''));
             const propertyOptionsHtml = @json(($properties ?? collect())->map(fn ($property) => '<option value="'.$property->id.'">'.e($property->name).'</option>')->implode(''));
-            const allocationProperties = @json(($properties ?? collect())->map(fn ($property) => ['id' => (int) $property->id, 'name' => (string) $property->name, 'units' => (int) ($property->units_count ?? 0), 'area' => (float) ($property->net_lettable_area ?: $property->gross_lettable_area ?: 0), 'areaUnit' => (string) ($property->area_unit ?? '')])->values());
+@php
+    $allocationPropertiesForJs = ($properties ?? collect())->map(static function ($property) {
+        return [
+            'id' => (int) $property->id,
+            'name' => (string) $property->name,
+            'units' => (int) ($property->units_count ?? 0),
+            'area' => (float) ($property->net_lettable_area ?: $property->gross_lettable_area ?: 0),
+            'areaUnit' => (string) ($property->area_unit ?? ''),
+        ];
+    })->values()->all();
+@endphp
+
+            const allocationProperties = @json($allocationPropertiesForJs);
 
             const ensureRowHint = (row) => {
                 let hint = row.querySelector('.line-hint');

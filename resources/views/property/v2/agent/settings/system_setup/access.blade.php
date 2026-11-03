@@ -174,7 +174,7 @@
                                     <button type="button" @click="userModal = 'permissions'" class="rounded border border-indigo-300 px-2 py-1 text-xs font-medium text-indigo-700 hover:bg-indigo-50 dark:border-indigo-700 dark:text-indigo-200 dark:hover:bg-indigo-950/40">Direct overrides</button>
                                 </div>
 
-                                <x-property.modal show="userModal !== ''" close="userModal = ''" :name="'access-user-' . $u->id" max-width="2xl" :z-index="7110">
+                                <x-property.modal show="userModal !== ''" close="userModal = ''" :name="'access-user-' . $u->id" max-width="2xl" :z-index="7110" :teleport="false">
                                     <x-slot name="header">
                                         <h4 class="text-base font-semibold text-slate-900 dark:text-white" x-text="userModal === 'roles' ? 'Edit roles for {{ $u->name }}' : 'Direct permission overrides for {{ $u->name }}'"></h4>
                                     </x-slot>
