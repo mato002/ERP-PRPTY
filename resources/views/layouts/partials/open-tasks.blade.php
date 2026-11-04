@@ -29,6 +29,40 @@
             scrollbar-width: thin;
         }
         .open-tasks[hidden] { display: none !important; }
+        .open-tasks.is-collapsed {
+            min-height: 0;
+            align-items: center;
+            padding: 2px 8px;
+        }
+        .open-tasks__controls {
+            display: flex;
+            align-items: center;
+            flex: 0 0 auto;
+            margin-left: auto;
+            padding: 0 2px 4px 8px;
+        }
+        .open-tasks.is-collapsed .open-tasks__controls { padding: 0; }
+        .open-tasks__toggle {
+            min-height: 30px;
+            padding: 4px 10px;
+            border: 1px solid #cbd5e1;
+            border-radius: 7px;
+            background: #fff;
+            color: #475569;
+            font-size: 12px;
+            font-weight: 600;
+            white-space: nowrap;
+            cursor: pointer;
+        }
+        .open-tasks__toggle:hover { background: #f8fafc; }
+        .dark .open-tasks__toggle,
+        html.dark .open-tasks__toggle {
+            border-color: #475569;
+            background: #1e293b;
+            color: #e2e8f0;
+        }
+        .dark .open-tasks__toggle:hover,
+        html.dark .open-tasks__toggle:hover { background: #334155; }
         .open-tasks__tab {
             display: inline-flex;
             align-items: stretch;
@@ -120,6 +154,21 @@
 
             function storageKey(bar) {
                 return 'ph.openTasks.v1.' + (bar.getAttribute('data-open-tasks-scope') || 'app') + '.' + (bar.getAttribute('data-open-tasks-user') || '0');
+            }
+
+            function isCollapsed(bar) {
+                try {
+                    return localStorage.getItem(storageKey(bar) + '.collapsed') === '1';
+                } catch (error) {
+                    return false;
+                }
+            }
+
+            function setCollapsed(bar, collapsed) {
+                try {
+                    localStorage.setItem(storageKey(bar) + '.collapsed', collapsed ? '1' : '0');
+                } catch (error) {}
+                render(bar, load(bar), (currentMeta(bar) || {}).key || '');
             }
 
             function currentHistoryIndex() {
@@ -331,7 +380,27 @@
 
             function render(bar, list, activeKey) {
                 bar.hidden = list.length === 0;
+                bar.classList.toggle('is-collapsed', list.length > 0 && isCollapsed(bar));
                 bar.replaceChildren();
+                if (list.length === 0) {
+                    return;
+                }
+
+                if (isCollapsed(bar)) {
+                    var collapsedControls = document.createElement('div');
+                    collapsedControls.className = 'open-tasks__controls';
+                    collapsedControls.setAttribute('role', 'listitem');
+                    var showButton = document.createElement('button');
+                    showButton.type = 'button';
+                    showButton.className = 'open-tasks__toggle';
+                    showButton.textContent = 'Show open pages (' + list.length + ')';
+                    showButton.setAttribute('aria-expanded', 'false');
+                    showButton.addEventListener('click', function () { setCollapsed(bar, false); });
+                    collapsedControls.appendChild(showButton);
+                    bar.appendChild(collapsedControls);
+                    return;
+                }
+
                 list.forEach(function (task) {
                     var tab = document.createElement('div');
                     tab.className = 'open-tasks__tab' + (task.key === activeKey ? ' is-active' : '');
@@ -373,6 +442,17 @@
                     tab.appendChild(close);
                     bar.appendChild(tab);
                 });
+                var controls = document.createElement('div');
+                controls.className = 'open-tasks__controls';
+                controls.setAttribute('role', 'listitem');
+                var hideButton = document.createElement('button');
+                hideButton.type = 'button';
+                hideButton.className = 'open-tasks__toggle';
+                hideButton.textContent = 'Hide open pages';
+                hideButton.setAttribute('aria-expanded', 'true');
+                hideButton.addEventListener('click', function () { setCollapsed(bar, true); });
+                controls.appendChild(hideButton);
+                bar.appendChild(controls);
                 var active = bar.querySelector('.open-tasks__tab.is-active');
                 if (active && typeof active.scrollIntoView === 'function') {
                     active.scrollIntoView({ block: 'nearest', inline: 'nearest' });
