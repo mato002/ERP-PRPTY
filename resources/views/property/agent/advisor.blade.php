@@ -6,6 +6,7 @@
         subtitle="Rule-based answers from your live portfolio counts, with quick prompts and recent chat memory."
     >
         <div class="max-w-2xl w-full min-w-0 space-y-6">
+            <div class="property-form-modal-content">
             <form method="post" action="{{ route('property.advisor.ask') }}" class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-4 sm:p-5 shadow-sm space-y-3">
                 @csrf
                 <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400" for="ai-q">Your question</label>
@@ -18,10 +19,10 @@
                     placeholder="e.g. What is outstanding in arrears? How many unmatched payments?"
                 >{{ old('question', $lastQuestion ?? '') }}</textarea>
                 <div class="flex flex-wrap gap-2">
-                    <button type="button" class="pm-advisor-prompt rounded-lg border border-slate-300 px-2.5 py-1 text-xs text-slate-700 hover:bg-slate-50" data-prompt="How many unmatched payments do we have?">Unmatched payments</button>
-                    <button type="button" class="pm-advisor-prompt rounded-lg border border-slate-300 px-2.5 py-1 text-xs text-slate-700 hover:bg-slate-50" data-prompt="How many open maintenance requests do we have?">Open maintenance</button>
-                    <button type="button" class="pm-advisor-prompt rounded-lg border border-slate-300 px-2.5 py-1 text-xs text-slate-700 hover:bg-slate-50" data-prompt="How many failed communication logs do we have?">Failed communications</button>
-                    <button type="button" class="pm-advisor-prompt rounded-lg border border-slate-300 px-2.5 py-1 text-xs text-slate-700 hover:bg-slate-50" data-prompt="What should I check for rent collection report?">Rent collection report</button>
+                    <button type="button" class="pm-advisor-prompt rounded-lg border border-slate-300 px-2.5 py-1 text-xs text-slate-700 hover:bg-slate-50" data-prompt="How many unmatched payments do we have?" onclick="const input=this.closest('form')?.querySelector('[name=question]'); if(input){input.value=this.dataset.prompt;input.focus();}">Unmatched payments</button>
+                    <button type="button" class="pm-advisor-prompt rounded-lg border border-slate-300 px-2.5 py-1 text-xs text-slate-700 hover:bg-slate-50" data-prompt="How many open maintenance requests do we have?" onclick="const input=this.closest('form')?.querySelector('[name=question]'); if(input){input.value=this.dataset.prompt;input.focus();}">Open maintenance</button>
+                    <button type="button" class="pm-advisor-prompt rounded-lg border border-slate-300 px-2.5 py-1 text-xs text-slate-700 hover:bg-slate-50" data-prompt="How many failed communication logs do we have?" onclick="const input=this.closest('form')?.querySelector('[name=question]'); if(input){input.value=this.dataset.prompt;input.focus();}">Failed communications</button>
+                    <button type="button" class="pm-advisor-prompt rounded-lg border border-slate-300 px-2.5 py-1 text-xs text-slate-700 hover:bg-slate-50" data-prompt="What should I check for rent collection report?" onclick="const input=this.closest('form')?.querySelector('[name=question]'); if(input){input.value=this.dataset.prompt;input.focus();}">Rent collection report</button>
                 </div>
                 @error('question')<p class="text-xs text-red-600">{{ $message }}</p>@enderror
                 <button type="submit" class="rounded-xl bg-violet-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-violet-700">Get answer</button>
@@ -33,6 +34,7 @@
                     <p class="mt-2 leading-relaxed">{{ session('advisor_answer') }}</p>
                 </div>
             @endif
+            </div>
 
             @if (!empty($history))
                 <div class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-5">

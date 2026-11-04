@@ -463,6 +463,8 @@
             <x-property.listing-publish-modal-host />
             <a
                 href="{{ route('property.advisor') }}"
+                data-property-form-modal="1"
+                data-property-form-modal-title="Ask AI"
                 data-turbo-frame="property-main"
                 class="property-print-hide fixed z-30 flex items-center justify-center gap-2 rounded-full bg-violet-600 text-sm font-semibold text-white shadow-lg shadow-violet-900/40 ring-2 ring-white/20 hover:bg-violet-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-300 transition-colors bottom-[max(4.5rem,calc(env(safe-area-inset-bottom)+3.5rem))] right-3 h-11 w-11 sm:bottom-5 sm:right-5 sm:h-auto sm:w-auto sm:px-4 sm:py-3"
                 title="AI advisor"

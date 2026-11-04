@@ -16,7 +16,7 @@
                 $cloneScope = request()->query('clone_scope', old('portal_scope', 'agent'));
                 $cloneName = request()->query('clone_name', old('name'));
             @endphp
-            <div x-data="{ modal: @js($cloneFrom > 0 ? 'clone-role' : '') }" class="space-y-4">
+            <div x-data="{ modal: @js($cloneFrom > 0 ? 'clone-role' : '') }" @keydown.escape.window="modal = ''" class="space-y-4">
                 <div class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-4 shadow-sm">
                     <div class="flex flex-wrap items-center gap-2">
                         <button type="button" @click="modal = 'add-role'" class="rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700">Add role</button>
@@ -25,7 +25,7 @@
                     </div>
                 </div>
 
-                <div x-show="modal !== ''" x-cloak class="fixed inset-0 z-[7000] flex items-center justify-center bg-slate-900/50 p-4">
+                <div x-show="modal !== ''" x-cloak @click.self="modal = ''" class="fixed inset-0 z-[7000] flex items-center justify-center bg-slate-900/50 p-4">
                     <div class="w-full max-w-xl rounded-2xl bg-white dark:bg-gray-800 shadow-2xl ring-1 ring-slate-200 dark:ring-slate-700" @click.stop>
                         <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 px-5 py-3">
                             <h3 class="text-base font-semibold text-slate-900 dark:text-white" x-text="modal === 'add-role' ? 'Add role' : (modal === 'clone-role' ? 'Clone role' : 'Add permission')"></h3>
