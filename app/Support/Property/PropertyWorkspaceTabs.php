@@ -667,6 +667,7 @@ final class PropertyWorkspaceTabs
                 'label' => 'System setup',
                 'tabs' => [
                     ['key' => 'hub', 'label' => 'Overview', 'route' => 'property.settings.system_setup', 'active' => ['property.settings.system_setup']],
+                    ['key' => 'application', 'label' => 'Navigation & layout', 'route' => 'property.settings.system_setup.application', 'active' => ['property.settings.system_setup.application', 'property.settings.system_setup.application.*']],
                     ['key' => 'forms', 'label' => 'Form switches', 'route' => 'property.settings.system_setup.forms', 'active' => ['property.settings.system_setup.forms', 'property.settings.system_setup.forms.*']],
                     ['key' => 'workflows', 'label' => 'Workflows', 'route' => 'property.settings.system_setup.workflows', 'active' => ['property.settings.system_setup.workflows', 'property.settings.system_setup.workflows.*']],
                     ['key' => 'templates', 'label' => 'Templates', 'route' => 'property.settings.system_setup.templates', 'active' => ['property.settings.system_setup.templates', 'property.settings.system_setup.templates.*']],

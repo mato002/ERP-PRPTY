@@ -16,19 +16,23 @@
                 $cloneScope = request()->query('clone_scope', old('portal_scope', 'agent'));
                 $cloneName = request()->query('clone_name', old('name'));
             @endphp
-            <div x-data="{ modal: @js($cloneFrom > 0 ? 'clone-role' : '') }" class="space-y-4">
+            <div x-data="{ modal: @js($cloneFrom > 0 ? 'clone-role' : '') }" @keydown.escape.window="modal = ''" class="space-y-4">
                 <div class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-4 shadow-sm">
                     <div class="flex flex-wrap items-center gap-2">
-                        <button type="button" @click="modal = 'add-role'" class="rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700">Add role</button>
-                        <button type="button" @click="modal = 'clone-role'" class="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/50">Clone role</button>
-                        <button type="button" @click="modal = 'add-permission'" class="rounded-lg border border-indigo-300 px-3 py-2 text-sm font-medium text-indigo-700 hover:bg-indigo-50">Add permission</button>
+                        <button type="button" @click="$dispatch('access-modal-open'); modal = 'add-role'" class="rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700">Add role</button>
+                        <button type="button" @click="$dispatch('access-modal-open'); modal = 'clone-role'" class="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/50">Clone role</button>
+                        <button type="button" @click="$dispatch('access-modal-open'); modal = 'add-permission'" class="rounded-lg border border-indigo-300 px-3 py-2 text-sm font-medium text-indigo-700 hover:bg-indigo-50">Add permission</button>
                     </div>
                 </div>
 
-                <x-property.modal show="modal !== ''" close="modal = ''" name="access-control" max-width="xl" :z-index="7010">
-                    <x-slot name="header">
-                        <h3 class="text-base font-semibold text-slate-900 dark:text-white" x-text="modal === 'add-role' ? 'Add role' : (modal === 'clone-role' ? 'Clone role' : 'Add permission')"></h3>
-                    </x-slot>
+                <div x-show="modal !== ''" x-cloak @click.self="modal = ''" class="fixed inset-0 z-[7000] flex items-center justify-center bg-slate-900/50 p-4">
+                    <div class="w-full max-w-xl rounded-2xl bg-white dark:bg-gray-800 shadow-2xl ring-1 ring-slate-200 dark:ring-slate-700" @click.stop>
+                        <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 px-5 py-3">
+                            <h3 class="text-base font-semibold text-slate-900 dark:text-white" x-text="modal === 'add-role' ? 'Add role' : (modal === 'clone-role' ? 'Clone role' : 'Add permission')"></h3>
+                            <button type="button" class="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800" aria-label="Close" @click="modal = ''">
+                                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                            </button>
+                        </div>
 
                         <form x-show="modal === 'add-role'" method="post" action="{{ route('property.settings.system_setup.access.roles.store') }}" class="p-5 space-y-3" data-turbo="false">
                             @csrf
@@ -70,7 +74,8 @@
                             <textarea name="description" rows="2" class="w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="Optional description">{{ old('description') }}</textarea>
                             <div class="flex justify-end"><button type="submit" class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">Create permission</button></div>
                         </form>
-                </x-property.modal>
+                    </div>
+                </div>
             </div>
 
             <div class="mt-6 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-4 shadow-sm">
@@ -159,7 +164,7 @@
                     <div class="divide-y divide-slate-100 bg-white dark:divide-slate-700 dark:bg-gray-900/30">
                         @foreach ($portalUsers as $u)
                             @php $s = $portalUserRbacSummaries[$u->id] ?? ['from_roles_count' => 0, 'direct_count' => 0, 'effective_count' => 0]; @endphp
-                            <div x-data="{ userModal: '' }" class="relative px-3 py-3 hover:bg-slate-50/80 dark:hover:bg-slate-800/50 md:grid md:grid-cols-12 md:items-center md:gap-2 md:py-2">
+                            <div x-data="{ userModal: '' }" @access-modal-open.window="userModal = ''" class="relative px-3 py-3 hover:bg-slate-50/80 dark:hover:bg-slate-800/50 md:grid md:grid-cols-12 md:items-center md:gap-2 md:py-2">
                                 <div class="md:col-span-3">
                                     <p class="font-medium text-slate-900 dark:text-slate-100">{{ $u->name }}</p>
                                     <p class="text-xs text-slate-500">({{ $u->property_portal_role }})</p>
@@ -170,8 +175,8 @@
                                 <div class="mt-1 text-xs font-medium text-indigo-700 dark:text-indigo-300 md:col-span-1 md:mt-0 md:text-center"><span class="text-slate-400 md:hidden">Direct: </span>{{ $s['direct_count'] }}</div>
                                 <div class="mt-1 text-xs font-semibold text-slate-900 dark:text-slate-100 md:col-span-1 md:mt-0 md:text-center"><span class="text-slate-400 md:hidden">Effective: </span>{{ $s['effective_count'] }}</div>
                                 <div class="mt-2 flex justify-end gap-2 md:col-span-2 md:mt-0">
-                                    <button type="button" @click="userModal = 'roles'" class="rounded border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700/50">Edit roles</button>
-                                    <button type="button" @click="userModal = 'permissions'" class="rounded border border-indigo-300 px-2 py-1 text-xs font-medium text-indigo-700 hover:bg-indigo-50 dark:border-indigo-700 dark:text-indigo-200 dark:hover:bg-indigo-950/40">Direct overrides</button>
+                                    <button type="button" @click="$dispatch('access-modal-open'); userModal = 'roles'" class="rounded border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700/50">Edit roles</button>
+                                    <button type="button" @click="$dispatch('access-modal-open'); userModal = 'permissions'" class="rounded border border-indigo-300 px-2 py-1 text-xs font-medium text-indigo-700 hover:bg-indigo-50 dark:border-indigo-700 dark:text-indigo-200 dark:hover:bg-indigo-950/40">Direct overrides</button>
                                 </div>
 
                                 <x-property.modal show="userModal !== ''" close="userModal = ''" :name="'access-user-' . $u->id" max-width="2xl" :z-index="7110" :teleport="false">
