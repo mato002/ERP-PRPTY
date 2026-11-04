@@ -137,6 +137,108 @@
     position: relative;
   }
 
+  .property-row-action-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+    width: 100%;
+    min-width: 0;
+    margin: 0.4rem 0 0.6rem;
+    padding: 0.65rem 0.75rem;
+    border: 1px solid rgb(203 213 225);
+    border-radius: 0.75rem;
+    background: rgb(248 250 252);
+  }
+  .dark .property-row-action-toolbar {
+    border-color: rgb(51 65 85);
+    background: rgb(15 23 42 / 0.55);
+  }
+  .property-row-action-toolbar__label {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: rgb(51 65 85);
+  }
+  .dark .property-row-action-toolbar__label { color: rgb(226 232 240); }
+  .property-row-action-toolbar__select {
+    max-width: min(28rem, 72vw);
+    min-height: 2.5rem;
+    border: 1px solid rgb(203 213 225);
+    border-radius: 0.6rem;
+    background: white;
+    padding: 0.4rem 2rem 0.4rem 0.65rem;
+    font-size: 0.8rem;
+  }
+  .dark .property-row-action-toolbar__select {
+    border-color: rgb(71 85 105);
+    background: rgb(15 23 42);
+    color: rgb(241 245 249);
+  }
+  .property-row-action-toolbar__items {
+    display: flex;
+    flex: 1 1 20rem;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+    min-width: 0;
+    font-size: 0.8rem;
+    color: rgb(100 116 139);
+  }
+  .property-row-action-toolbar__menu-copy {
+    position: static !important;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+    width: auto !important;
+    overflow: visible !important;
+    border: 0 !important;
+    background: transparent !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+  }
+  .property-row-action-toolbar__items > a,
+  .property-row-action-toolbar__items > button,
+  .property-row-action-toolbar__items > form,
+  .property-row-action-toolbar__items > div > a,
+  .property-row-action-toolbar__items > div > button,
+  .property-row-action-toolbar__items > div > form {
+    flex: 0 0 auto;
+  }
+  .property-row-action-toolbar__items a,
+  .property-row-action-toolbar__items button {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.5rem;
+    width: auto !important;
+    border: 1px solid rgb(203 213 225);
+    border-radius: 0.6rem;
+    background: white;
+    padding: 0.45rem 0.7rem !important;
+    font-size: 0.8rem;
+    line-height: 1.2;
+    text-align: center;
+    text-decoration: none;
+  }
+  .dark .property-row-action-toolbar__items a,
+  .dark .property-row-action-toolbar__items button {
+    border-color: rgb(71 85 105);
+    background: rgb(30 41 59);
+    color: rgb(226 232 240);
+  }
+  @media (min-width: 768px) {
+    table.property-erp-table-actions-lifted thead th[data-lifted-actions-column],
+    table.property-erp-table-actions-lifted tbody td[data-lifted-actions-column],
+    table.property-erp-table-actions-lifted tfoot td[data-lifted-actions-column] {
+      display: none;
+    }
+  }
+
   /* Keep wide data tables readable while making the desktop horizontal
      scrollbar available before the first row, where users can see it. */
   .property-table-scroll-top {
