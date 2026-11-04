@@ -440,7 +440,9 @@
                     @include('layouts.property_header_v2')
                 </div>
 
-                @include('layouts.partials.open-tasks', ['openTasksScope' => 'property', 'openTasksFrame' => 'property-main'])
+                @if (\App\Models\PropertyPortalSetting::getGlobalValue('property_open_tasks_enabled', '1') === '1')
+                    @include('layouts.partials.open-tasks', ['openTasksScope' => 'property', 'openTasksFrame' => 'property-main'])
+                @endif
 
                 <!-- Scrollable Content Area (Header/Footer remain constant) -->
                 <main

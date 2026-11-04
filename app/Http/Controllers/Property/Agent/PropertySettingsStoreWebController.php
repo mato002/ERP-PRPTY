@@ -91,6 +91,7 @@ class PropertySettingsStoreWebController extends Controller
                 (string) config('property.navigation.mode', 'classic')
             ),
             'navigationPlacement' => PropertyNavPlacement::current(),
+            'openTasksEnabled' => PropertyPortalSetting::getGlobalValue('property_open_tasks_enabled', '1'),
             'uiV2Enabled' => PropertyPortalSetting::getGlobalValue('property_ui_v2')
                 ?? (config('property.ui_v2', false) ? '1' : '0'),
         ]);
@@ -101,11 +102,13 @@ class PropertySettingsStoreWebController extends Controller
         $data = $request->validate([
             'property_nav_mode' => ['required', Rule::in(['classic', 'workspace', 'hybrid'])],
             'property_nav_placement' => ['required', Rule::in(['sidebar', 'header', 'both'])],
+            'property_open_tasks_enabled' => ['required', Rule::in(['0', '1'])],
             'property_ui_v2' => ['required', Rule::in(['0', '1'])],
         ]);
 
         PropertyPortalSetting::setGlobalValue('property_nav_mode', $data['property_nav_mode']);
         PropertyPortalSetting::setGlobalValue('property_nav_placement', $data['property_nav_placement']);
+        PropertyPortalSetting::setGlobalValue('property_open_tasks_enabled', $data['property_open_tasks_enabled']);
         PropertyPortalSetting::setGlobalValue('property_ui_v2', $data['property_ui_v2']);
 
         return back()->with('success', __('Application settings saved.'));

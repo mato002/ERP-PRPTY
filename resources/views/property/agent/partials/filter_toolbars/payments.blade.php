@@ -12,6 +12,9 @@
     data-filter-cascade="property-unit-tenant"
     data-filter-cascade-catalog="{!! \Illuminate\Support\Js::from($filterCascadeCatalog ?? ['units' => [], 'tenants' => []]) !!}"
     data-filter-cascade-auto-apply="true"
+    collapsible-secondary
+    more-label="Advanced filters"
+    :more-filter-keys="['status', 'reversal_status', 'channel', 'ref', 'sort', 'dir', 'per_page']"
     :chip-labels="[
         'q' => 'Search',
         'property_id' => 'Property',
@@ -44,6 +47,9 @@
             'units' => $units ?? [],
             'tenantsForFilter' => $tenantsForFilter ?? [],
         ])
+    </x-slot>
+
+    <x-slot name="secondary">
         <x-property.filter-field type="select"
             name="status"
             label="Status"

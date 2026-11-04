@@ -16,12 +16,13 @@
     $filterSingleRow = $attributes->has('single-row');
     $collapseSecondary = $attributes->has('collapsible-secondary');
     $moreFilterKeys = (array) ($attributes->get('more-filter-keys') ?? []);
+    $moreLabel = trim((string) ($attributes->get('more-label') ?? 'More filters')) ?: 'More filters';
     $moreActiveCount = $chips->whereIn('key', $moreFilterKeys)->count();
 @endphp
 
 @php
     $filterCascadeCatalogJson = (string) ($attributes->get('data-filter-cascade-catalog') ?? '');
-    $filterToolbarAttributes = $attributes->except(['data-filter-cascade-catalog', 'collapsible-secondary', 'more-filter-keys']);
+    $filterToolbarAttributes = $attributes->except(['data-filter-cascade-catalog', 'collapsible-secondary', 'more-filter-keys', 'more-label']);
 @endphp
 
 <div
@@ -50,7 +51,7 @@
             ])
             data-property-filter-form-desktop
         >
-            @include('components.property.partials.filter-toolbar-fields', ['layout' => 'desktop', 'fieldFormId' => $formId, 'filterSingleRow' => $filterSingleRow, 'collapseSecondary' => $collapseSecondary, 'moreActiveCount' => $moreActiveCount])
+            @include('components.property.partials.filter-toolbar-fields', ['layout' => 'desktop', 'fieldFormId' => $formId, 'filterSingleRow' => $filterSingleRow, 'collapseSecondary' => $collapseSecondary, 'moreActiveCount' => $moreActiveCount, 'moreLabel' => $moreLabel])
             <button type="submit" class="inline-flex min-h-[38px] items-center rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700 shrink-0">Apply</button>
             @if ($resetUrl)
                 <a
@@ -68,7 +69,7 @@
         </div>
     @elseif ($showDesktopToolbar && $hasFields)
         <div class="property-filter-toolbar__static hidden max-md:!hidden md:flex flex-row flex-wrap items-end gap-x-2 gap-y-2 w-full min-w-0">
-            @include('components.property.partials.filter-toolbar-fields', ['layout' => 'desktop', 'collapseSecondary' => $collapseSecondary, 'moreActiveCount' => $moreActiveCount])
+            @include('components.property.partials.filter-toolbar-fields', ['layout' => 'desktop', 'collapseSecondary' => $collapseSecondary, 'moreActiveCount' => $moreActiveCount, 'moreLabel' => $moreLabel])
             @if ($hasBulk)
                 <div class="flex flex-wrap items-center gap-2 md:ml-auto" data-filter-bulk>
                     {{ $bulk }}
@@ -89,6 +90,7 @@
             'revenueDateFilter' => $revenueDateFilter,
             'resetUrl' => $resetUrl,
             'drawerLabel' => $drawerLabel,
+            'moreLabel' => $moreLabel,
             'activeFilterCount' => $activeFilterCount(),
             'chips' => $chips,
         ])

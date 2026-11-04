@@ -2,6 +2,7 @@
     $layout = $layout ?? 'desktop';
     $isMobile = $layout === 'mobile';
     $collapseSecondary = (bool) ($collapseSecondary ?? false);
+    $moreLabel = (string) ($moreLabel ?? 'More filters');
     $moreActiveCount = (int) ($moreActiveCount ?? 0);
     $hasPrimary = isset($primary) && ! $primary->isEmpty();
     $hasSecondary = isset($secondary) && ! $secondary->isEmpty();
@@ -36,7 +37,7 @@
 
         @if ($hasSecondary)
             <div class="w-full min-w-0 space-y-2 pt-2 border-t border-slate-200 dark:border-slate-700" data-filter-secondary>
-                <p class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">More filters</p>
+                <p class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{{ $moreLabel }}</p>
                 <div class="flex flex-col gap-2 w-full">
                     {{ $secondary }}
                 </div>
@@ -73,7 +74,7 @@
                 @if ($collapseSecondary)
                     <details @if ($moreActiveCount > 0) open @endif class="relative shrink-0" data-filter-secondary-disclosure>
                         <summary class="inline-flex min-h-[38px] cursor-pointer list-none items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 dark:border-slate-600 dark:bg-gray-800 dark:text-slate-100 dark:hover:bg-gray-700 [&::-webkit-details-marker]:hidden">
-                            <span>More filters</span>
+                            <span>{{ $moreLabel }}</span>
                             @if ($moreActiveCount > 0)
                                 <span class="inline-flex min-w-5 items-center justify-center rounded-full bg-emerald-100 px-1.5 py-0.5 text-xs font-semibold text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200">{{ $moreActiveCount }}</span>
                             @endif

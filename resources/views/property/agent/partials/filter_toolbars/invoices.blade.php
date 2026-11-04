@@ -12,6 +12,9 @@
     data-filter-cascade="property-unit-tenant"
     data-filter-cascade-catalog="{!! \Illuminate\Support\Js::from($filterCascadeCatalog ?? ['units' => [], 'tenants' => []]) !!}"
     data-filter-cascade-auto-apply="true"
+    collapsible-secondary
+    more-label="Advanced filters"
+    :more-filter-keys="['status', 'type', 'sort', 'dir', 'per_page', 'period', 'due_from', 'due_to']"
     :chip-labels="[
         'q' => 'Search',
         'property_id' => 'Property',
@@ -45,6 +48,9 @@
             'units' => $units ?? [],
             'tenantsForFilter' => $tenantsForFilter ?? [],
         ])
+    </x-slot>
+
+    <x-slot name="secondary">
         <x-property.filter-field type="select"
             name="status"
             label="Status"
@@ -66,6 +72,9 @@
             :options="collect(\App\Models\PmInvoice::createTypeOptions())->map(fn ($label, $value) => ['value' => $value, 'label' => $label])->values()->all()"
             :value="$filters['type'] ?? ''"
         />
+        <x-property.filter-field type="month" name="period" label="Bill month on invoice" :value="$filters['period'] ?? ''" />
+        <x-property.filter-field type="date" name="due_from" label="Due from" :value="$filters['due_from'] ?? ''" />
+        <x-property.filter-field type="date" name="due_to" label="Due to" :value="$filters['due_to'] ?? ''" />
         <x-property.filter-field type="select"
             name="sort"
             label="Sort"
@@ -92,12 +101,6 @@
             :options="collect([10, 30, 50, 100, 200])->map(fn ($n) => ['value' => (string) $n, 'label' => (string) $n])->all()"
             :value="(string) ($filters['per_page'] ?? 100)"
         />
-    </x-slot>
-
-    <x-slot name="secondary">
-        <x-property.filter-field type="month" name="period" label="Bill month on invoice" :value="$filters['period'] ?? ''" />
-        <x-property.filter-field type="date" name="due_from" label="Due from" :value="$filters['due_from'] ?? ''" />
-        <x-property.filter-field type="date" name="due_to" label="Due to" :value="$filters['due_to'] ?? ''" />
     </x-slot>
 
     <x-slot name="export">

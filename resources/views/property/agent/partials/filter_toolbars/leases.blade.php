@@ -28,6 +28,11 @@
     :reset-url="$leasesUrl"
     :drawer-label="$drawerLabel"
     :chip-labels="$chipLabels"
+    collapsible-secondary
+    more-label="Advanced filters"
+    :more-filter-keys="$activeTab === 'expiry'
+        ? ['from', 'to', 'sort', 'dir', 'per_page']
+        : ['from', 'to', 'expiring', 'term', 'carry_forward', 'sort', 'dir', 'per_page']"
 >
     <x-slot name="primary">
         <x-property.filter-field type="search" name="q" placeholder="Search tenant, unit, lease #…" :value="$filters['q'] ?? ''" wide />
@@ -56,6 +61,20 @@
                 ]"
                 :value="$filters['status'] ?? ''"
             />
+        @endif
+        @include('property.agent.partials.filter_toolbars.partials.property_unit_tenant_fields', [
+            'filters' => $filters,
+            'properties' => $properties ?? collect($filterOptions['properties'] ?? [])->map(fn ($option) => (object) ['id' => (int) $option['value'], 'name' => $option['label']]),
+            'units' => $units ?? [],
+            'tenantsForFilter' => $tenantsForFilter ?? collect($filterOptions['tenants'] ?? [])->map(fn ($option) => (object) ['id' => (int) $option['value'], 'name' => $option['label']]),
+            'tenantField' => 'pm_tenant_id',
+        ])
+    </x-slot>
+
+    <x-slot name="secondary">
+        <x-property.filter-field type="date" name="from" :label="$activeTab === 'expiry' ? 'End from' : 'Start from'" :value="$filters['from'] ?? ''" />
+        <x-property.filter-field type="date" name="to" :label="$activeTab === 'expiry' ? 'End to' : 'Start to'" :value="$filters['to'] ?? ''" />
+        @if ($activeTab === 'leases')
             <x-property.filter-field type="select"
                 name="expiring"
                 label="Expiring"
@@ -68,16 +87,6 @@
                 :value="$filters['expiring'] ?? ''"
             />
         @endif
-        @include('property.agent.partials.filter_toolbars.partials.property_unit_tenant_fields', [
-            'filters' => $filters,
-            'properties' => $properties ?? collect($filterOptions['properties'] ?? [])->map(fn ($option) => (object) ['id' => (int) $option['value'], 'name' => $option['label']]),
-            'units' => $units ?? [],
-            'tenantsForFilter' => $tenantsForFilter ?? collect($filterOptions['tenants'] ?? [])->map(fn ($option) => (object) ['id' => (int) $option['value'], 'name' => $option['label']]),
-            'tenantField' => 'pm_tenant_id',
-        ])
-    </x-slot>
-
-    <x-slot name="secondary">
         @if ($activeTab === 'leases')
             <x-property.filter-field type="select"
                 name="term"
@@ -134,11 +143,6 @@
             label="Rows"
             :value="(string) ($filters['per_page'] ?? 100)"
         />
-    </x-slot>
-
-    <x-slot name="dateRange">
-        <x-property.filter-field type="date" name="from" :label="$activeTab === 'expiry' ? 'End from' : 'From'" :value="$filters['from'] ?? ''" />
-        <x-property.filter-field type="date" name="to" :label="$activeTab === 'expiry' ? 'End to' : 'To'" :value="$filters['to'] ?? ''" />
     </x-slot>
 
     <x-slot name="export">

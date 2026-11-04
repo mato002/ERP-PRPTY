@@ -323,8 +323,6 @@ function initPropertyTableTopScroll(root = document) {
         const table = wrapper.querySelector('table');
         if (!table || wrapper.dataset.topScrollReady === '1') return;
         wrapper.dataset.topScrollReady = '1';
-        wrapper.classList.add('property-table-scroll-desktop-fit');
-
         const top = document.createElement('div');
         top.className = 'property-table-scroll-top';
         top.setAttribute('aria-label', 'Scroll table horizontally');

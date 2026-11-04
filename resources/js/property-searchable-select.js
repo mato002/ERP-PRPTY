@@ -79,7 +79,10 @@ function shouldEnhance(select) {
     if (flag === 'true' || flag === '1' || flag === 'on') {
         return true;
     }
-    if (select.closest('[data-property-modal]') && optionCount(select) >= 2) {
+    // Keep selects inside dialogs on the same picker UI, even when the only
+    // available choice is the empty/default option. Native select popups can
+    // appear as a second browser-level dialog above the property modal.
+    if (select.closest('[data-property-modal]') && optionCount(select) >= 1) {
         return true;
     }
 

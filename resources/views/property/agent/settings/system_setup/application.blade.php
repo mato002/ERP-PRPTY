@@ -33,6 +33,16 @@
             </section>
 
             <section>
+                <label for="property_open_tasks_enabled" class="block text-sm font-semibold text-slate-900 dark:text-white">Open pages bar</label>
+                <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Show or hide the horizontal row of open pages.</p>
+                <select id="property_open_tasks_enabled" name="property_open_tasks_enabled" class="mt-2 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-gray-900 dark:text-white">
+                    <option value="1" @selected(old('property_open_tasks_enabled', $openTasksEnabled) === '1')>Show</option>
+                    <option value="0" @selected(old('property_open_tasks_enabled', $openTasksEnabled) === '0')>Hide</option>
+                </select>
+                @error('property_open_tasks_enabled')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+            </section>
+
+            <section>
                 <label for="property_ui_v2" class="block text-sm font-semibold text-slate-900 dark:text-white">Property interface</label>
                 <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Select the current or redesigned property page layouts.</p>
                 <select id="property_ui_v2" name="property_ui_v2" class="mt-2 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-gray-900 dark:text-white">

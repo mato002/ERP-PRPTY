@@ -48,7 +48,17 @@
             title="Add units"
             max-width="4xl"
         >
-            <div class="grid gap-4 xl:grid-cols-2 items-start">
+            <div x-data="{ unitEntryMode: '{{ old('mixed_units_mode') || $errors->has('unit_groups') ? 'mixed' : 'single' }}' }">
+                <div class="mb-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-gray-900/40 p-3">
+                    <p class="text-sm font-semibold text-slate-900 dark:text-white">Choose how you want to add units</p>
+                    <div class="mt-2 flex flex-wrap gap-2" role="group" aria-label="Unit entry mode">
+                        <button type="button" @click="unitEntryMode = 'single'" :aria-pressed="unitEntryMode === 'single'" :class="unitEntryMode === 'single' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-700 border-slate-300 dark:bg-gray-800 dark:text-slate-200 dark:border-slate-600'" class="rounded-lg border px-3 py-2 text-sm font-semibold">Single / similar units</button>
+                        <button type="button" @click="unitEntryMode = 'mixed'" :aria-pressed="unitEntryMode === 'mixed'" :class="unitEntryMode === 'mixed' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-700 border-slate-300 dark:bg-gray-800 dark:text-slate-200 dark:border-slate-600'" class="rounded-lg border px-3 py-2 text-sm font-semibold">Mixed unit groups</button>
+                    </div>
+                    <p class="mt-2 text-xs text-slate-500 dark:text-slate-400" x-text="unitEntryMode === 'single' ? 'Use one form for one unit or many similar units.' : 'Use groups when the property has different unit types, rents, or statuses.'"></p>
+                </div>
+            <div class="grid gap-4 items-start">
+                <div x-show="unitEntryMode === 'single'" x-cloak>
 <form
             method="post"
             action="{{ route('property.units.store') }}"
@@ -184,8 +194,9 @@
             </div>
             <button type="submit" class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">Save unit(s)</button>
         </form>
+                </div>
 
-        <div
+        <div x-show="unitEntryMode === 'mixed'" x-cloak
             x-data="{
                 rows: [
                     { unit_count: 1, label_prefix: 'A', label_start: 1, unit_type: '', bedrooms: '', rent_amount: '', market_rent: '', floor: '', legacy_area: '', available_from: '', furnished: '0', status: 'vacant', public_listing_description: '' }
@@ -340,6 +351,7 @@
                 <button type="submit" class="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700">Save all groups</button>
             </form>
         </div>
+            </div>
             </div>
         </x-property.modal>
     </x-slot>

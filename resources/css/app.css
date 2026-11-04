@@ -260,14 +260,14 @@
       height: 1px;
     }
 
-    .property-table-scroll.property-table-scroll-desktop-fit table {
+    .property-table-scroll table {
       width: 100%;
       table-layout: fixed;
       font-size: 0.75rem;
     }
 
-    .property-table-scroll.property-table-scroll-desktop-fit th,
-    .property-table-scroll.property-table-scroll-desktop-fit td {
+    .property-table-scroll th,
+    .property-table-scroll td {
       padding: 0.45rem 0.5rem;
       overflow-wrap: anywhere;
     }
