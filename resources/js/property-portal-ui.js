@@ -380,7 +380,7 @@ function initPropertyTableActionToolbars(root = document) {
         host.setAttribute('aria-label', 'Selected row actions');
         const label = document.createElement('label');
         label.className = 'property-row-action-toolbar__label';
-        label.textContent = 'Actions for';
+        label.textContent = 'Actions for property';
         const select = document.createElement('select');
         select.className = 'property-row-action-toolbar__select';
         select.setAttribute('aria-label', 'Choose a record for actions');
@@ -393,7 +393,10 @@ function initPropertyTableActionToolbars(root = document) {
             const option = document.createElement('option');
             option.value = String(index);
             const labelCell = [...tr.children].find((cell, cellIndex) => cellIndex !== actionIndex && (cell.textContent || '').trim() !== '');
-            const rowLabel = (labelCell?.textContent || `Record ${index + 1}`).trim().replace(/\s+/g, ' ');
+            const rowLabel = (labelCell?.innerText || labelCell?.textContent || `Record ${index + 1}`)
+                .trim()
+                .replace(/\s*\n+\s*/g, ' · ')
+                .replace(/\s+/g, ' ');
             option.textContent = rowLabel.length > 90 ? `${rowLabel.slice(0, 87)}…` : rowLabel;
             select.appendChild(option);
             tr.dataset.globalActionIndex = String(index);
