@@ -547,5 +547,6 @@
                 };
             });
         </script>
+        @include('layouts.partials.subscription-expired-gate')
     </body>
 </html>

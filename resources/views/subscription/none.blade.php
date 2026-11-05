@@ -68,7 +68,7 @@
         <section class="resume-form-card" aria-labelledby="workspace-subscription-title">
             <h2 id="workspace-subscription-title">{{ $activeSubscription ? 'Your login is covered' : 'Ask your workspace owner to activate a plan' }}</h2>
             @if ($activeSubscription)
-                <p class="mt-2">The {{ $activeSubscription->subscriptionPackage?->name ?? 'workspace' }} plan covers employee logins through {{ $activeSubscription->ends_at?->format('F j, Y') ?? 'the current billing period' }}. No employee payment is required.</p>
+                <p class="mt-2">The {{ $activeSubscription->subscriptionPackage?->name ?? 'workspace' }} plan covers employee logins through {{ $activeSubscription->ends_at?->format('F j, Y') ?? 'the current billing period' }}. No employee payment is required. Some features may require the workspace owner to upgrade the plan.</p>
             @else
                 <p class="mt-2">{{ $workspaceOwnerName ? $workspaceOwnerName.' manages this workspace subscription.' : 'Your workspace owner manages its subscription.' }} Please contact them to activate or renew the workspace plan. Do not purchase a separate employee plan.</p>
             @endif
@@ -83,7 +83,7 @@
                     <div><h2 id="resume-form-title">{{ $activeSubscription ? 'Set your next plan' : 'Set your plan' }}</h2><p>Match the package to your portfolio.</p></div>
                 </div>
 
-                <form method="post" action="{{ route('platform.checkout.resume') }}" id="resume-checkout-form">
+                <form method="post" action="{{ route('platform.checkout.resume') }}" id="resume-checkout-form" @if(request()->boolean('embed')) target="_top" @endif>
                     @csrf
                     <div class="resume-fields">
                         <div class="resume-field full">

@@ -75,16 +75,18 @@
                                 <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600">No active plan</span>
                             @endif
                         </div>
-                        <p class="mt-1 text-sm text-slate-500">Plan access, renewal date, and payment status.</p>
+                <p class="mt-1 text-sm text-slate-500">{{ ($subscriptionManagedByWorkspace ?? false) ? 'Your employee login is covered by the workspace owner’s plan.' : 'Plan access, renewal date, and payment status.' }}</p>
                     </div>
-                    @if ($latestCheckout && in_array($latestCheckout->status, ['pending', 'initiating', 'failed'], true) && $subscriptionCheckoutUrl)
+                    @if ($subscriptionManagedByWorkspace ?? false)
+                        <span class="text-sm font-semibold text-slate-600">Managed by workspace owner</span>
+                    @elseif ($latestCheckout && in_array($latestCheckout->status, ['pending', 'initiating', 'failed'], true) && $subscriptionCheckoutUrl)
                         <a href="{{ $subscriptionCheckoutUrl }}" data-turbo-frame="_top" class="inline-flex items-center justify-center rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800">{{ in_array($latestCheckout->status, ['pending', 'initiating'], true) ? 'Continue payment' : 'Retry payment' }}</a>
                     @else
                         <a href="{{ $renewalUrl }}" data-turbo-frame="_top" class="inline-flex items-center justify-center rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800">{{ $subscriptionIsCurrent ? 'Renew or change plan' : 'Choose a plan' }}</a>
                     @endif
                 </div>
 
-                <div class="grid gap-4 px-5 py-5 sm:grid-cols-2 lg:grid-cols-5 sm:px-6">
+                <div class="grid gap-4 px-5 py-5 sm:grid-cols-2 {{ ($subscriptionManagedByWorkspace ?? false) ? 'lg:grid-cols-4' : 'lg:grid-cols-5' }} sm:px-6">
                     <div>
                         <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Current plan</p>
                         <p class="mt-1 text-sm font-semibold text-slate-900">{{ $currentSubscription?->subscriptionPackage?->name ?? ($latestCheckout?->package?->name ?? 'Not subscribed') }}</p>
@@ -107,24 +109,27 @@
                         <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Access through</p>
                         <p class="mt-1 text-sm font-semibold text-slate-900">{{ $currentSubscription?->ends_at?->format('M j, Y') ?? '—' }}</p>
                     </div>
-                    <div>
-                        <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Last payment</p>
-                        <p class="mt-1 text-sm font-semibold text-slate-900">
-                            @if ($currentSubscription)
-                                KES {{ number_format((float) $currentSubscription->price_paid, 2) }}
-                            @elseif ($latestCheckout)
-                                KES {{ number_format((float) $latestCheckout->amount, 2) }} · {{ ucfirst($latestCheckout->status) }}
-                            @else
-                                —
-                            @endif
-                        </p>
-                    </div>
+                    @unless ($subscriptionManagedByWorkspace ?? false)
+                        <div>
+                            <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Last payment</p>
+                            <p class="mt-1 text-sm font-semibold text-slate-900">
+                                @if ($currentSubscription)
+                                    KES {{ number_format((float) $currentSubscription->price_paid, 2) }}
+                                @elseif ($latestCheckout)
+                                    KES {{ number_format((float) $latestCheckout->amount, 2) }} · {{ ucfirst($latestCheckout->status) }}
+                                @else
+                                    —
+                                @endif
+                            </p>
+                        </div>
+                    @endunless
                 </div>
                 @if ($subscriptionIsCurrent)
-                    <div class="border-t border-slate-100 bg-slate-50 px-5 py-3 text-xs text-slate-600 sm:px-6">Renewals are paid manually. If you renew before the access-through date, the next plan starts when your current plan ends.</div>
+                    <div class="border-t border-slate-100 bg-slate-50 px-5 py-3 text-xs text-slate-600 sm:px-6">{{ ($subscriptionManagedByWorkspace ?? false) ? 'Subscription changes and payments are managed by the workspace owner.' : 'Renewals are paid manually. If you renew before the access-through date, the next plan starts when your current plan ends.' }}</div>
                 @endif
             </section>
 
+            @unless ($subscriptionManagedByWorkspace ?? false)
             <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm" aria-labelledby="profile-billing-history-heading">
                 <div class="border-b border-slate-100 px-5 py-4 sm:px-6">
                     <h2 id="profile-billing-history-heading" class="text-lg font-bold text-[#0f2744]">Subscription billing history</h2>
@@ -162,6 +167,7 @@
                     <div class="border-t border-slate-100 px-5 py-3 sm:px-6">{{ $billingHistory->links() }}</div>
                 @endif
             </section>
+            @endunless
         @endif
 
         <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">

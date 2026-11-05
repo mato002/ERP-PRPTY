@@ -53,6 +53,18 @@ class CheckAgentSubscription
                 ->orderByDesc('id')
                 ->first();
             if ($latestSubscription?->isExpired()) {
+                // Keep safe workspace pages visible behind the renewal gate. The layout
+                // renders a blocking modal; mutations remain blocked until renewal.
+                if ($request->isMethodSafe() && str_starts_with($request->path(), 'property/')) {
+                    $request->attributes->set('subscription_expired', $latestSubscription);
+                    $response = $next($request);
+                    if ($request->headers->has('Turbo-Frame')) {
+                        $response->headers->set('Turbo-Visit-Control', 'reload');
+                    }
+
+                    return $response;
+                }
+
                 $packageName = $latestSubscription->subscriptionPackage?->name ?? 'Your subscription';
 
                 return redirect()->route('subscription.required')
