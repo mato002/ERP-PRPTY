@@ -20,6 +20,18 @@ final class PropertyBrandPalette
 
     public const CLEAN_LIGHT_MONOCHROME = 'clean-light-monochrome';
 
+    public const EXECUTIVE_NAVY_GOLD = 'executive-navy-gold';
+
+    public const CLINICAL_AZURE_MINT = 'clinical-azure-mint';
+
+    public const FOREST_EARTH = 'forest-earth';
+
+    public const CYBER_VIOLET_NEON = 'cyber-violet-neon';
+
+    public const INDUSTRIAL_STEEL_AMBER = 'industrial-steel-amber';
+
+    public const VELVET_ROSE_CHAMPAGNE = 'velvet-rose-champagne';
+
     private const SUPERADMIN_PALETTE_SETTING = 'superadmin_property_brand_palette';
 
     /** @var list<string> */
@@ -29,6 +41,12 @@ final class PropertyBrandPalette
         self::SLATE_ROYAL_BLUE,
         self::CHARCOAL_INDIGO,
         self::CLEAN_LIGHT_MONOCHROME,
+        self::EXECUTIVE_NAVY_GOLD,
+        self::CLINICAL_AZURE_MINT,
+        self::FOREST_EARTH,
+        self::CYBER_VIOLET_NEON,
+        self::INDUSTRIAL_STEEL_AMBER,
+        self::VELVET_ROSE_CHAMPAGNE,
     ];
 
     /**
@@ -139,6 +157,108 @@ final class PropertyBrandPalette
                 'highlight' => '#64748B',
                 'on_primary' => '#ffffff',
                 'canvas' => '#FAFAFA',
+            ],
+            self::EXECUTIVE_NAVY_GOLD => [
+                'label' => 'Executive Navy & Gold',
+                'hint' => 'Deep navy, slate, and a restrained gold accent for finance, legal, and corporate teams.',
+                'primary' => '#17365D',
+                'primary_hover' => '#102844',
+                'primary_dark' => '#0B1F38',
+                'primary_soft' => '#F4F1E8',
+                'cta' => '#8A651A',
+                'cta_hover' => '#705114',
+                'gold' => '#B58A36',
+                'navy' => '#101C2C',
+                'navy_hover' => '#1B2B40',
+                'navy_border' => '#2C3C52',
+                'highlight' => '#D7BC78',
+                'on_primary' => '#ffffff',
+                'canvas' => '#F5F6F8',
+            ],
+            self::CLINICAL_AZURE_MINT => [
+                'label' => 'Clinical Azure & Mint',
+                'hint' => 'Clear medical blue with soft mint and calm gray-white surfaces for healthcare and wellness.',
+                'primary' => '#1677B8',
+                'primary_hover' => '#115F94',
+                'primary_dark' => '#0E4A73',
+                'primary_soft' => '#EAF7F4',
+                'cta' => '#147A63',
+                'cta_hover' => '#105F4D',
+                'gold' => '#58B9A4',
+                'navy' => '#17364A',
+                'navy_hover' => '#214B61',
+                'navy_border' => '#315A6E',
+                'highlight' => '#9DE1D0',
+                'on_primary' => '#ffffff',
+                'canvas' => '#F4F8FA',
+            ],
+            self::FOREST_EARTH => [
+                'label' => 'Forest & Earth',
+                'hint' => 'Forest green, olive, and warm sand for agriculture, land, and nature-focused property teams.',
+                'primary' => '#286044',
+                'primary_hover' => '#1F4B35',
+                'primary_dark' => '#173B2A',
+                'primary_soft' => '#F2F0E5',
+                'cta' => '#596B37',
+                'cta_hover' => '#46552B',
+                'gold' => '#A8895E',
+                'navy' => '#24352B',
+                'navy_hover' => '#34483A',
+                'navy_border' => '#405447',
+                'highlight' => '#B8C58A',
+                'on_primary' => '#ffffff',
+                'canvas' => '#F4F1E8',
+            ],
+            self::CYBER_VIOLET_NEON => [
+                'label' => 'Cyber Violet & Neon',
+                'hint' => 'Electric violet and cyan on a deep slate shell for technology, SaaS, and modern teams.',
+                'primary' => '#7C3AED',
+                'primary_hover' => '#6D28D9',
+                'primary_dark' => '#4C1D95',
+                'primary_soft' => '#F3EFFF',
+                'cta' => '#7C3AED',
+                'cta_hover' => '#6D28D9',
+                'gold' => '#22D3EE',
+                'navy' => '#11121B',
+                'navy_hover' => '#1D2030',
+                'navy_border' => '#303448',
+                'highlight' => '#67E8F9',
+                'on_primary' => '#ffffff',
+                'canvas' => '#F7F6FB',
+            ],
+            self::INDUSTRIAL_STEEL_AMBER => [
+                'label' => 'Industrial Steel & Amber',
+                'hint' => 'Charcoal steel, clear amber actions, and high-contrast surfaces for logistics and manufacturing.',
+                'primary' => '#3F4A56',
+                'primary_hover' => '#303943',
+                'primary_dark' => '#252D35',
+                'primary_soft' => '#FFF4DF',
+                'cta' => '#D97706',
+                'cta_hover' => '#B45309',
+                'gold' => '#D97706',
+                'navy' => '#252B31',
+                'navy_hover' => '#343C44',
+                'navy_border' => '#444E58',
+                'highlight' => '#FBBF24',
+                'on_primary' => '#ffffff',
+                'canvas' => '#F1F3F5',
+            ],
+            self::VELVET_ROSE_CHAMPAGNE => [
+                'label' => 'Velvet Rose & Champagne',
+                'hint' => 'Deep burgundy and champagne on soft cream for hospitality, luxury living, and boutique portfolios.',
+                'primary' => '#7A2946',
+                'primary_hover' => '#642039',
+                'primary_dark' => '#4D182B',
+                'primary_soft' => '#F8EEF1',
+                'cta' => '#80602F',
+                'cta_hover' => '#684D26',
+                'gold' => '#B08D57',
+                'navy' => '#34242D',
+                'navy_hover' => '#49333E',
+                'navy_border' => '#5A414D',
+                'highlight' => '#D9C29A',
+                'on_primary' => '#ffffff',
+                'canvas' => '#FBF7F0',
             ],
         ];
     }

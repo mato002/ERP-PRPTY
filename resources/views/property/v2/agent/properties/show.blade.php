@@ -141,39 +141,7 @@
 
     <div>
     @if ($activeTab === 'overview')
-    <div class="profile-beside-cards">
-        <div class="profile-beside-cards__main rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-            <h3 class="text-sm font-semibold text-slate-900">Property profile</h3>
-            <div class="mt-2 text-sm text-slate-700 space-y-1">
-                <p><span class="text-slate-500">Name:</span> {{ $property->name }}</p>
-                <p><span class="text-slate-500">Code:</span> {{ $property->code ?: '—' }}</p>
-                <p><span class="text-slate-500">City:</span> {{ $property->city ?: '—' }}</p>
-                <p><span class="text-slate-500">Address:</span> {{ $property->address_line ?: '—' }}</p>
-                <p><span class="text-slate-500">LR / title:</span> {{ $property->lr_number ?: '—' }}</p>
-                <p><span class="text-slate-500">Category:</span> {{ $property->category ?: '—' }}{{ $property->property_type ? ' · '.$property->property_type : '' }}</p>
-                <p><span class="text-slate-500">Estate / zone:</span> {{ trim(collect([$property->estate, $property->zone])->filter()->implode(' · ')) ?: '—' }}</p>
-                <p><span class="text-slate-500">Let / manage:</span> {{ $property->management_mode === 'letting' ? 'Letting' : 'Managing' }}</p>
-                <p>
-                    <span class="text-slate-500">Linked landlord{{ count($ownerRows) === 1 ? '' : 's' }}:</span>
-                    @if (count($ownerRows) > 0)
-                        @foreach ($ownerRows as $linkedOwner)
-                            @if (! empty($linkedOwner['id']))
-                                <a href="{{ route('property.landlords.show', $linkedOwner['id'], false) }}" class="font-medium text-indigo-600 hover:text-indigo-700 hover:underline">{{ $linkedOwner['name'] }}</a>@if (! $loop->last), @endif
-                            @else
-                                {{ $linkedOwner['name'] }}@if (! $loop->last), @endif
-                            @endif
-                        @endforeach
-                    @else
-                        <span class="text-amber-700">None linked</span>
-                    @endif
-                </p>
-                <p><span class="text-slate-500">Active leases:</span> {{ (int) ($activeLeasesCount ?? 0) }} ({{ \App\Services\Property\PropertyMoney::kes((float) ($activeLeaseRent ?? 0)) }} / month)</p>
-            </div>
-        </div>
-        <div class="profile-beside-cards__aside auto-fit-cards">
-            @include('property.agent.properties.partials.overview_rate_cards')
-        </div>
-    </div>
+    @include('property.agent.properties.partials.overview_profile')
     @include('property.agent.properties.partials.record_details')
     @include('property.agent.properties.partials.overview_snapshot')
     @endif

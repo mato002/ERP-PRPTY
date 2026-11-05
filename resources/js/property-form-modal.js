@@ -36,6 +36,25 @@ function clearPropertyFormModalHostApi() {
     window.__propertyFormModalHostApi = null;
 }
 
+/**
+ * Find the form returned by a modal request. Full page redirects also contain
+ * the permanent, empty modal host frame, so selecting the first matching frame
+ * can make the host render itself as a successful (but blank) response.
+ */
+function findPropertyFormModalResponse(doc) {
+    const content = doc.querySelector('.property-form-modal-content');
+    if (content) {
+        return content;
+    }
+
+    return [...doc.querySelectorAll(`turbo-frame#${FRAME_ID}`)].find(
+        (frame) =>
+            !frame.classList.contains('property-form-modal-frame-host') &&
+            !frame.closest(`#${HOST_ROOT_ID}`) &&
+            frame.textContent.trim().length > 0,
+    ) ?? null;
+}
+
 /** Re-bind Alpine on the layout edit/create shell when the host lost its component after Turbo. */
 function ensurePropertyFormModalHost() {
     if (propertyFormModalHostApi?.handleOpen) {
@@ -370,10 +389,14 @@ function registerPropertyFormModalAlpine() {
 
                     const html = await response.text();
                     const doc = new DOMParser().parseFromString(html, 'text/html');
-                    let source = doc.querySelector(`turbo-frame#${FRAME_ID}`);
+                    const source = findPropertyFormModalResponse(doc);
 
                     if (!source) {
-                        source = doc.querySelector('.property-form-modal-content');
+                        // A redirect or stale route can return a normal page with
+                        // this layout's empty permanent frame. Do not leave that
+                        // response showing as a blank dialog after login.
+                        this.handleClose();
+                        return;
                     }
 
                     this.renderSource(source);
@@ -424,10 +447,7 @@ function registerPropertyFormModalAlpine() {
                         return;
                     }
 
-                    let source = doc.querySelector(`turbo-frame#${FRAME_ID}`);
-                    if (!source) {
-                        source = doc.querySelector('.property-form-modal-content');
-                    }
+                    const source = findPropertyFormModalResponse(doc);
 
                     if (!source) {
                         throw new Error(
