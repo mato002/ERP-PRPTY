@@ -512,7 +512,7 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::get('/financials/cash-flow', [FinancialsController::class, 'cashFlow'])->name('financials.cash_flow');
     Route::get('/financials/owner-balances', [FinancialsController::class, 'ownerBalances'])->name('financials.owner_balances');
     Route::get('/financials/commission', [FinancialsController::class, 'commission'])->name('financials.commission');
-    Route::view('/financials', 'property.agent.financials.index')->name('financials.index');
+    Route::get('/financials', [FinancialsController::class, 'overview'])->name('financials.index');
 
     Route::get('/accounting', [PropertyAccountingController::class, 'index'])->name('accounting.index');
     Route::get('/accounting/entries', [PropertyAccountingController::class, 'entries'])->name('accounting.entries');

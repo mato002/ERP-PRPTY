@@ -107,6 +107,14 @@ function bindPropertyFormModalHostEventsOnce() {
 
     document.addEventListener('turbo:load', () => {
         ensurePropertyFormModalHost();
+        (propertyFormModalHostApi ?? window.__propertyFormModalHostApi)?.resetIfEmpty?.();
+    });
+
+    // The host is data-turbo-permanent. Clear an empty open dialog before
+    // Turbo snapshots the page, otherwise that stale state can reappear after
+    // the next login/navigation.
+    document.addEventListener('turbo:before-cache', () => {
+        propertyFormModalHostApi?.handleClose?.();
     });
 
     document.addEventListener('DOMContentLoaded', () => {
@@ -507,11 +515,18 @@ function registerPropertyFormModalAlpine() {
                 }
                 window.PropertyModalManager?.unregister?.(PropertyFormModalConfig.HOST_MODAL_ID);
             },
+            resetIfEmpty() {
+                const frame = this.$refs.frameHost;
+                if (this.open && !this.loading && (!frame || !frame.textContent.trim())) {
+                    this.handleClose();
+                }
+            },
             init() {
                 registerPropertyFormModalHostApi({
                     handleOpen: (detail) => this.handleOpen(detail),
                     handleClose: () => this.handleClose(),
                     submitForm: (form) => this.submitForm(form),
+                    resetIfEmpty: () => this.resetIfEmpty(),
                 });
             },
             destroy() {

@@ -1,16 +1,10 @@
 @php
-    $expectedColumns = $expectedColumns ?? [];
     $lastImportStats = $lastImportStats ?? session('property_register_import_stats');
     $lastImportWarnings = $lastImportWarnings ?? session('property_register_import_warnings', []);
     $lastImportErrors = $lastImportErrors ?? session('property_register_import_errors', []);
 @endphp
 
 <div class="space-y-4">
-    <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
-        <p class="font-semibold">Legacy export tip</p>
-        <p class="mt-1">If the old system's Property Register report fails to export (BIRT/Excel error), ask for a <strong>CSV export</strong> or copy the grid into Excel and save as CSV. Required columns: <strong>property_name</strong> and <strong>unit_label</strong>.</p>
-    </div>
-
     @if (! empty($lastImportStats))
         <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-100">
             <div class="font-semibold">Last import</div>
@@ -65,11 +59,6 @@
     >
         @csrf
         <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Upload CSV</h3>
-
-        <div class="text-sm text-slate-600 dark:text-slate-300">
-            Expected columns (aliases accepted):
-            <span class="font-semibold text-slate-900 dark:text-white">{{ implode(', ', $expectedColumns) }}</span>
-        </div>
 
         <div>
             <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">CSV file</label>

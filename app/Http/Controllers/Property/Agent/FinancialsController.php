@@ -25,6 +25,50 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class FinancialsController extends Controller
 {
+    public function overview(Request $request): View
+    {
+        [$monthValue, $fyValue, $start, $end, $periodLabel] = $this->resolvePeriod($request);
+        $formulas = app(FinancialReportingFormulaService::class);
+
+        $billed = $formulas->billedForPeriod($start, $end);
+        $collected = $formulas->collectionsForPeriod($start, $end);
+        $maintenance = (float) PmMaintenanceJob::query()
+            ->whereNotNull('completed_at')
+            ->whereBetween('completed_at', [$start, $end])
+            ->sum('quote_amount');
+        $utilities = (float) PmUnitUtilityCharge::query()
+            ->whereBetween('created_at', [$start, $end])
+            ->sum('amount');
+        $outstanding = $formulas->outstandingGlobal();
+        $monthly = array_map(static fn (array $row) => [
+            'label' => $row['label'],
+            'a' => $row['in'],
+            'b' => $row['out'],
+        ], PropertyChartSeries::agentCashFlowMonthly(6));
+
+        return property_view('property.agent.financials.index', [
+            'periodLabel' => $periodLabel,
+            'monthValue' => $monthValue,
+            'fyValue' => $fyValue,
+            'stats' => [
+                ['label' => 'Rent billed', 'value' => PropertyMoney::kes($billed), 'hint' => $periodLabel],
+                ['label' => 'Collected', 'value' => PropertyMoney::kes($collected), 'hint' => $periodLabel],
+                ['label' => 'Outstanding', 'value' => PropertyMoney::kes($outstanding), 'hint' => 'Open invoices'],
+                ['label' => 'Operating costs', 'value' => PropertyMoney::kes($maintenance + $utilities), 'hint' => 'Maintenance + utilities'],
+                ['label' => 'Operating balance', 'value' => PropertyMoney::kes($collected - $maintenance - $utilities), 'hint' => 'Collections less costs'],
+            ],
+            'breakdown' => [
+                ['item' => 'Rent billed', 'amount' => $billed, 'basis' => 'Invoices issued in period'],
+                ['item' => 'Payments collected', 'amount' => $collected, 'basis' => 'Completed payment allocations'],
+                ['item' => 'Maintenance costs', 'amount' => $maintenance, 'basis' => 'Completed jobs in period'],
+                ['item' => 'Utility charges', 'amount' => $utilities, 'basis' => 'Charges recorded in period'],
+                ['item' => 'Operating balance estimate', 'amount' => $collected - $maintenance - $utilities, 'basis' => 'Collections less maintenance and utilities'],
+                ['item' => 'Outstanding receivables', 'amount' => $outstanding, 'basis' => 'Open invoice balances'],
+            ],
+            'cashFlowSeries' => $monthly,
+        ]);
+    }
+
     public function incomeExpenses(Request $request): View|StreamedResponse
     {
         [$monthValue, $fyValue, $start, $end, $periodLabel] = $this->resolvePeriod($request);
