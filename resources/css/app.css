@@ -3045,7 +3045,14 @@ html[data-brand-palette='velvet-rose-champagne'] button.bg-indigo-600,
 html[data-brand-palette='velvet-rose-champagne'] button.bg-blue-600,
 html[data-brand-palette='velvet-rose-champagne'] button.bg-violet-600,
 html[data-brand-palette='velvet-rose-champagne'] a.bg-emerald-600,
-html[data-brand-palette='velvet-rose-champagne'] a.bg-emerald-700 {
+html[data-brand-palette='velvet-rose-champagne'] a.bg-emerald-700,
+html[data-brand-palette='cpanel-blue-slate'] button.bg-emerald-600,
+html[data-brand-palette='cpanel-blue-slate'] button.bg-emerald-700,
+html[data-brand-palette='cpanel-blue-slate'] button.bg-indigo-600,
+html[data-brand-palette='cpanel-blue-slate'] button.bg-blue-600,
+html[data-brand-palette='cpanel-blue-slate'] button.bg-violet-600,
+html[data-brand-palette='cpanel-blue-slate'] a.bg-emerald-600,
+html[data-brand-palette='cpanel-blue-slate'] a.bg-emerald-700 {
   background-color: var(--brand-cta) !important;
   border-color: var(--brand-cta) !important;
 }
@@ -3061,7 +3068,9 @@ html[data-brand-palette='cyber-violet-neon'] button.hover\:bg-indigo-700:hover,
 html[data-brand-palette='industrial-steel-amber'] button.hover\:bg-emerald-700:hover,
 html[data-brand-palette='industrial-steel-amber'] button.hover\:bg-indigo-700:hover,
 html[data-brand-palette='velvet-rose-champagne'] button.hover\:bg-emerald-700:hover,
-html[data-brand-palette='velvet-rose-champagne'] button.hover\:bg-indigo-700:hover {
+html[data-brand-palette='velvet-rose-champagne'] button.hover\:bg-indigo-700:hover,
+html[data-brand-palette='cpanel-blue-slate'] button.hover\:bg-emerald-700:hover,
+html[data-brand-palette='cpanel-blue-slate'] button.hover\:bg-indigo-700:hover {
   background-color: var(--brand-cta-hover) !important;
 }
 
@@ -3070,7 +3079,8 @@ html[data-brand-palette='clinical-azure-mint'] .property-workspace-tab[aria-curr
 html[data-brand-palette='forest-earth'] .property-workspace-tab[aria-current='page'],
 html[data-brand-palette='cyber-violet-neon'] .property-workspace-tab[aria-current='page'],
 html[data-brand-palette='industrial-steel-amber'] .property-workspace-tab[aria-current='page'],
-html[data-brand-palette='velvet-rose-champagne'] .property-workspace-tab[aria-current='page'] {
+html[data-brand-palette='velvet-rose-champagne'] .property-workspace-tab[aria-current='page'],
+html[data-brand-palette='cpanel-blue-slate'] .property-workspace-tab[aria-current='page'] {
   background-color: var(--brand-primary) !important;
   border-color: var(--brand-primary) !important;
   color: var(--brand-on-primary) !important;
@@ -3087,7 +3097,9 @@ html[data-brand-palette='cyber-violet-neon'] .text-blue-600,
 html[data-brand-palette='industrial-steel-amber'] .text-indigo-600,
 html[data-brand-palette='industrial-steel-amber'] .text-blue-600,
 html[data-brand-palette='velvet-rose-champagne'] .text-indigo-600,
-html[data-brand-palette='velvet-rose-champagne'] .text-blue-600 {
+html[data-brand-palette='velvet-rose-champagne'] .text-blue-600,
+html[data-brand-palette='cpanel-blue-slate'] .text-indigo-600,
+html[data-brand-palette='cpanel-blue-slate'] .text-blue-600 {
   color: var(--brand-primary) !important;
 }
 

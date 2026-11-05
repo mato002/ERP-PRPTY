@@ -32,6 +32,8 @@ final class PropertyBrandPalette
 
     public const VELVET_ROSE_CHAMPAGNE = 'velvet-rose-champagne';
 
+    public const CPANEL_BLUE_SLATE = 'cpanel-blue-slate';
+
     private const SUPERADMIN_PALETTE_SETTING = 'superadmin_property_brand_palette';
 
     /** @var list<string> */
@@ -47,6 +49,7 @@ final class PropertyBrandPalette
         self::CYBER_VIOLET_NEON,
         self::INDUSTRIAL_STEEL_AMBER,
         self::VELVET_ROSE_CHAMPAGNE,
+        self::CPANEL_BLUE_SLATE,
     ];
 
     /**
@@ -259,6 +262,23 @@ final class PropertyBrandPalette
                 'highlight' => '#D9C29A',
                 'on_primary' => '#ffffff',
                 'canvas' => '#FBF7F0',
+            ],
+            self::CPANEL_BLUE_SLATE => [
+                'label' => 'cPanel Blue & Slate',
+                'hint' => 'Dark blue-gray shell, crisp white workspace, familiar cPanel blue controls, and a restrained orange accent.',
+                'primary' => '#1769AA',
+                'primary_hover' => '#12588F',
+                'primary_dark' => '#263B4E',
+                'primary_soft' => '#EAF3FA',
+                'cta' => '#1769AA',
+                'cta_hover' => '#12588F',
+                'gold' => '#E87924',
+                'navy' => '#202A50',
+                'navy_hover' => '#29365F',
+                'navy_border' => '#35416A',
+                'highlight' => '#63A5D7',
+                'on_primary' => '#ffffff',
+                'canvas' => '#F3F5F7',
             ],
         ];
     }
