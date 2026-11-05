@@ -4,7 +4,7 @@
 
     <x-property.page
         title="Payment configs"
-        subtitle="Equity STK Push API fields and notes. Treat secrets as sensitive — this build stores plain text in the portal settings table."
+        subtitle="Safaricom Daraja M-Pesa STK Push API fields and notes. Treat secrets as sensitive — this build stores plain text in the portal settings table."
     >
         @include('property.agent.settings.partials.subnav', ['active' => 'property.settings.payments'])
 
@@ -29,7 +29,7 @@
         <div class="grid gap-6 lg:grid-cols-2 w-full min-w-0">
             <form method="post" action="{{ route('property.settings.payments.store') }}" class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-4 sm:p-6 shadow-sm space-y-4 min-w-0">
                 @csrf
-                <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Equity STK Push (collection)</h2>
+                <h2 class="text-sm font-semibold text-slate-900 dark:text-white">M-Pesa STK Push (collection)</h2>
                 <div>
                     <label class="block text-xs font-medium text-slate-500 dark:text-slate-400">Shortcode / paybill / till</label>
                     <input type="text" name="mpesa_shortcode" value="{{ old('mpesa_shortcode', $shortcode) }}" class="mt-1 w-full min-w-0 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900/50 text-sm px-3 py-2" />
@@ -95,9 +95,10 @@
         </div>
 
         <div class="mt-6 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-4 sm:p-6 shadow-sm">
-            <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Tenant payment channel</h2>
-            <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">Tenants are restricted to a single method: <span class="font-semibold text-slate-900 dark:text-white">Equity STK Push</span>.</p>
-            <p class="mt-2 text-xs text-slate-500">Backend channel remains mapped to the existing STK integration for processing and reconciliation.</p>
+            <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Tenant payment channels</h2>
+            <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">M-Pesa STK Push is available now. Equity, Co-operative Bank, KCB, I&amp;M, NCBA, DTB, Stanbic and Absa bank collection integrations can be prepared from bank settings.</p>
+            <p class="mt-2 text-xs text-slate-500">Bank choices are onboarding profiles; tenant checkout will show a bank only after its provider-specific connection and reconciliation flow is implemented and verified.</p>
+            <a href="{{ route('property.settings.bank') }}" class="mt-3 inline-flex rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white">Manage bank integrations</a>
         </div>
 
         <div class="mt-6">

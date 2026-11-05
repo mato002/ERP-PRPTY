@@ -3,10 +3,15 @@
 
 @section('content')
 <div x-data="{ userCreateModalOpen: @js($errors->any() || request()->boolean('create')) }" @open-user-create-modal.window="userCreateModalOpen = true" @keydown.escape.window="userCreateModalOpen = false">
-    <div class="mb-6">
+    <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
             <h1 class="text-2xl font-black tracking-tight text-slate-900">People</h1>
             <p class="text-sm text-slate-600 mt-1">Platform operators sit outside the agent companies. Everyone else is an agent company, or an employee, landlord, or tenant of one company.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            <x-superadmin.export-dropdown route-name="superadmin.users.index" label="Export" :formats="['csv' => 'Export CSV', 'xls' => 'Export Excel', 'pdf' => 'Export PDF']" />
+            <a href="{{ route('superadmin.audit_trail') }}" data-turbo-frame="superadmin-main" class="inline-flex min-h-[42px] items-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">View audit log</a>
+            <button type="button" @click="$dispatch('open-user-create-modal')" class="inline-flex min-h-[42px] items-center rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-800">+ Add user</button>
         </div>
     </div>
 

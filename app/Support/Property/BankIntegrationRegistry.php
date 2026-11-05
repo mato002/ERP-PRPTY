@@ -15,7 +15,7 @@ final class BankIntegrationRegistry
     }
 
     /**
-     * @return list<array{id:string,label:string,auth_type:string,sync_driver:?string,supports_webhook:bool,has_auto_sync:bool}>
+     * @return list<array{id:string,label:string,auth_type:string,sync_driver:?string,supports_webhook:bool,has_auto_sync:bool,setup_stage:string,connection_model:string,onboarding_note:string}>
      */
     public static function optionsForUi(): array
     {
@@ -32,6 +32,9 @@ final class BankIntegrationRegistry
                 'sync_driver' => is_string($syncDriver) && $syncDriver !== '' ? $syncDriver : null,
                 'supports_webhook' => (bool) ($meta['supports_webhook'] ?? true),
                 'has_auto_sync' => is_string($syncDriver) && $syncDriver !== '',
+                'setup_stage' => (string) ($meta['setup_stage'] ?? 'onboarding_required'),
+                'connection_model' => (string) ($meta['connection_model'] ?? 'Bank API onboarding'),
+                'onboarding_note' => (string) ($meta['onboarding_note'] ?? 'Bank-issued integration details are required.'),
             ];
         }
 

@@ -4,7 +4,7 @@
 
     <x-property.page
         title="Payment configs"
-        subtitle="Equity STK Push API fields and notes. Treat secrets as sensitive — this build stores plain text in the portal settings table."
+        subtitle="Safaricom Daraja M-Pesa STK Push API fields and notes. Treat secrets as sensitive — this build stores plain text in the portal settings table."
     >
         @include('property.agent.settings.partials.subnav', ['active' => 'property.settings.payments'])
 
@@ -17,7 +17,7 @@
         <div class="grid gap-6 lg:grid-cols-2 w-full min-w-0">
             <form method="post" action="{{ route('property.settings.payments.store') }}" class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-4 sm:p-6 shadow-sm space-y-4 min-w-0">
                 @csrf
-                <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Equity STK Push (collection)</h2>
+                <h2 class="text-sm font-semibold text-slate-900 dark:text-white">M-Pesa STK Push (collection)</h2>
                 <div>
                     <label class="block text-xs font-medium text-slate-500 dark:text-slate-400">Shortcode / paybill / till</label>
                     <input type="text" name="mpesa_shortcode" value="{{ old('mpesa_shortcode', $shortcode) }}" class="mt-1 w-full min-w-0 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900/50 text-sm px-3 py-2" />
@@ -80,9 +80,26 @@
         </div>
 
         <div class="mt-6 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-4 sm:p-6 shadow-sm">
-            <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Tenant payment channel</h2>
-            <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">Tenants are restricted to a single method: <span class="font-semibold text-slate-900 dark:text-white">Equity STK Push</span>.</p>
-            <p class="mt-2 text-xs text-slate-500">Backend channel remains mapped to the existing STK integration for processing and reconciliation.</p>
+            <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                <div>
+                    <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Tenant payment channels</h2>
+                    <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">M-Pesa STK Push is available now. Bank collection options can be prepared here as each bank provides its integration pack.</p>
+                </div>
+                <a href="{{ route('property.settings.bank') }}" class="inline-flex shrink-0 items-center justify-center rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700">Manage bank integrations</a>
+            </div>
+            <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                @foreach(($bankProviders ?? []) as $bank)
+                    <a href="{{ route('property.settings.bank', ['provider' => $bank['id']]) }}" class="rounded-xl border border-slate-200 dark:border-slate-700 p-4 hover:border-blue-400 dark:hover:border-blue-500">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-semibold text-slate-900 dark:text-white">{{ $bank['label'] }}</span>
+                            <span class="rounded-full px-2 py-1 text-[11px] font-semibold {{ $bank['configured'] ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' : 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300' }}">{{ $bank['configured'] ? 'Credentials saved' : 'Awaiting bank setup' }}</span>
+                        </div>
+                        <p class="mt-2 text-xs font-medium text-slate-600 dark:text-slate-300">{{ $bank['connection_model'] }}</p>
+                        <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ $bank['onboarding_note'] }}</p>
+                    </a>
+                @endforeach
+            </div>
+            <p class="mt-3 text-xs text-slate-500 dark:text-slate-400">Saving credentials does not activate tenant checkout. Each bank still needs its bank-specific connection, callback, and reconciliation flow configured and verified.</p>
         </div>
 
         <div class="mt-6">

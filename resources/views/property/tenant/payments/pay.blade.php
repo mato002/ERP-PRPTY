@@ -22,7 +22,7 @@
 
     <x-property.page
         title="Pay bills"
-        subtitle="Pay rent and water with Equity STK Push (prompt to phone)."
+        subtitle="Pay rent and water with M-Pesa STK Push (prompt to phone)."
     >
         <div class="max-w-2xl mx-auto">
             <!-- Main Payment Card -->
@@ -111,7 +111,7 @@
                         
                         <div class="rounded-xl border border-gray-200 bg-white p-4">
                             <p class="text-sm font-semibold text-gray-700">Payment method</p>
-                            <p class="mt-1 text-sm text-gray-900">Equity STK Push</p>
+                            <p class="mt-1 text-sm text-gray-900">M-Pesa STK Push</p>
                         </div>
 
                         <!-- M-Pesa STK Section -->
@@ -125,7 +125,7 @@
                                     </div>
                                 </div>
                                 <div class="flex-1">
-                                    <p class="text-sm font-semibold text-teal-900">Equity STK Push</p>
+                                    <p class="text-sm font-semibold text-teal-900">M-Pesa STK Push</p>
                                     <p class="text-xs text-teal-700 mt-1">
                                         We'll send a payment prompt directly to your phone. No reference number required.
                                     </p>

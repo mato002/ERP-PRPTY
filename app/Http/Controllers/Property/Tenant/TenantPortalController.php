@@ -843,7 +843,7 @@ class TenantPortalController extends Controller
         }
 
         if ($data['payment_method'] === 'mpesa_stk' && empty($data['payer_phone'])) {
-            return back()->withErrors(['payer_phone' => 'Phone number is required for Equity STK Push.'])->withInput();
+            return back()->withErrors(['payer_phone' => 'Phone number is required for M-Pesa STK Push.'])->withInput();
         }
 
         $isPending = $data['payment_method'] === 'mpesa_stk';
@@ -909,7 +909,7 @@ class TenantPortalController extends Controller
 
                         return redirect()
                             ->route('property.tenant.payments.pending', $payment)
-                            ->with('success', 'Equity STK Push sent to '.$msisdn.'. Check your phone to complete payment.');
+                            ->with('success', 'M-Pesa STK Push sent to '.$msisdn.'. Check your phone to complete payment.');
                     }
 
                     $meta = is_array($payment->meta) ? $payment->meta : [];
@@ -934,7 +934,7 @@ class TenantPortalController extends Controller
                 ])->withInput();
             }
 
-            return back()->with('success', 'Equity STK request queued for '.PropertyMoney::kes($amount).'. Complete prompt on phone to finalize.');
+            return back()->with('success', 'M-Pesa STK request queued for '.PropertyMoney::kes($amount).'. Complete prompt on phone to finalize.');
         }
 
         return back()->with('success', 'Payment recorded as completed and allocated across open invoices.');
@@ -958,12 +958,12 @@ class TenantPortalController extends Controller
     private function tenantPaymentMethods(): array
     {
         $select = [
-            'mpesa_stk' => 'Equity STK Push',
+            'mpesa_stk' => 'M-Pesa STK Push',
         ];
 
         $details = [
             [
-                'label' => 'Equity STK Push',
+                'label' => 'M-Pesa STK Push',
                 'provider' => 'Equity',
                 'account' => '',
                 'instructions' => 'Prompt-to-phone checkout.',

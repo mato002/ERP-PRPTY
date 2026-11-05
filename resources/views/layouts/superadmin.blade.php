@@ -160,7 +160,6 @@
             x-data="{
                 saSidebarOpen: false,
                 saProfileOpen: false,
-                saQuickActionsOpen: false,
                 saNotificationsOpen: false,
                 saSidebarDesktopOpen: true,
                 init() {
@@ -468,39 +467,12 @@
                             </div>
                         </div>
 
-                        @if (request()->routeIs('superadmin.users.index'))
-                            <form method="GET" action="{{ route('superadmin.users.index') }}" class="order-3 w-full md:order-none md:w-auto md:flex-1 md:max-w-[34rem]">
-                                @foreach (request()->except(['q', 'page', 'export']) as $key => $value)
-                                    @if (is_scalar($value))<input type="hidden" name="{{ $key }}" value="{{ $value }}">@endif
-                                @endforeach
-                                <label for="superadmin-global-search" class="sr-only">Search overall platform, users, or settings</label>
-                                <div class="relative">
-                                    <input id="superadmin-global-search" name="q" value="{{ request('q') }}" type="search" placeholder="Search overall platform, users, or settings..." class="w-full rounded-xl border-slate-200 py-2.5 pl-10 pr-4 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
-                                    <svg class="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke-width="2"/><path d="m16 16 4 4" stroke-width="2" stroke-linecap="round"/></svg>
-                                </div>
-                            </form>
-                        @endif
-
                         <div class="ml-auto flex items-center gap-1.5 sm:gap-2 shrink-0">
-                            @if (request()->routeIs('superadmin.users.index'))
-                                <div class="relative">
-                                    <button type="button" @click="saQuickActionsOpen = !saQuickActionsOpen" :aria-expanded="saQuickActionsOpen" aria-haspopup="menu" class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-50 shadow-sm">
-                                        <span class="hidden sm:inline">Quick actions</span><span class="sm:hidden">Actions</span>
-                                        <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5.22 7.47a.75.75 0 0 1 1.06 0L10 11.19l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 8.53a.75.75 0 0 1 0-1.06Z" clip-rule="evenodd"/></svg>
-                                    </button>
-                                    <div x-show="saQuickActionsOpen" x-cloak @click.outside="saQuickActionsOpen = false" @keydown.escape.window="saQuickActionsOpen = false" class="absolute right-0 z-50 mt-2 w-52 rounded-xl border border-slate-200 bg-white p-1 shadow-xl" role="menu">
-                                        <a href="{{ route('superadmin.audit_trail') }}" data-turbo-frame="superadmin-main" role="menuitem" class="block rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50">View audit log</a>
-                                        <a href="{{ route('superadmin.users.index', ['create' => 1]) }}" data-turbo-frame="superadmin-main" role="menuitem" class="block rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-50">Add a user</a>
-                                    </div>
-                                </div>
-                                <x-superadmin.export-dropdown route-name="superadmin.users.index" label="Export" :formats="['csv' => 'Export CSV', 'xls' => 'Export Excel', 'pdf' => 'Export PDF']" />
-                                <a href="{{ route('superadmin.audit_trail') }}" data-turbo-frame="superadmin-main" class="hidden xl:inline-flex items-center whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">View audit log</a>
-                                <a href="{{ route('superadmin.users.index', array_merge(request()->except(['page', 'export']), ['export' => 'csv'])) }}" data-turbo="false" class="hidden lg:inline-flex items-center whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Export CSV</a>
-                                <span class="hidden 2xl:inline-flex rounded-lg bg-slate-50 px-2.5 py-2 text-xs font-semibold text-slate-600" title="Application timezone">{{ now()->format('T') }}</span>
-                                <a href="{{ route('superadmin.roles_permissions') }}" data-turbo-frame="superadmin-main" aria-label="System settings" title="System settings" class="hidden sm:inline-flex rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-50">
+                            <span class="hidden 2xl:inline-flex rounded-lg bg-slate-50 px-2.5 py-2 text-xs font-semibold text-slate-600" title="Application timezone">{{ now()->format('T') }}</span>
+                            <a href="{{ route('superadmin.roles_permissions') }}" data-turbo-frame="superadmin-main" aria-label="System settings" title="System settings" class="hidden sm:inline-flex rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-50">
                                     <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="m19.4 15 .1.1a1.7 1.7 0 0 1-2.4 2.4l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a1.7 1.7 0 0 1-3.4 0v-.2a1.7 1.7 0 0 0-2.9-1.2l-.1.1a1.7 1.7 0 0 1-2.4-2.4l.1-.1a1.7 1.7 0 0 0-1.2-2.9H4a1.7 1.7 0 0 1 0-3.4h.2a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a1.7 1.7 0 0 1 2.4-2.4l.1.1a1.7 1.7 0 0 0 2.9-1.2V2a1.7 1.7 0 0 1 3.4 0v.2a1.7 1.7 0 0 0 2.9 1.2l.1-.1a1.7 1.7 0 0 1 2.4 2.4l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a1.7 1.7 0 0 1 0 3.4h-.2a1.7 1.7 0 0 0-1.2 2.9Z"/></svg>
-                                </a>
-                                @php($saUnreadNotifications = auth()->user()?->unreadNotifications()->latest()->limit(5)->get() ?? collect())
+                            </a>
+                            @php($saUnreadNotifications = auth()->user()?->unreadNotifications()->latest()->limit(5)->get() ?? collect())
                                 <div class="relative">
                                     <button type="button" @click="saNotificationsOpen = !saNotificationsOpen" :aria-expanded="saNotificationsOpen" aria-label="Notifications" title="Notifications" class="relative inline-flex rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-50">
                                         <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12h4"/></svg>
@@ -523,13 +495,6 @@
                                         <a href="{{ route('superadmin.audit_trail') }}" data-turbo-frame="superadmin-main" class="block border-t border-slate-100 px-4 py-3 text-sm font-semibold text-indigo-700 hover:bg-slate-50">Open audit log</a>
                                     </div>
                                 </div>
-                            @endif
-
-                            @if (request()->routeIs('superadmin.users.index'))
-                                <a href="{{ route('superadmin.users.index', ['create' => 1]) }}" data-turbo-frame="superadmin-main" class="inline-flex items-center whitespace-nowrap rounded-xl bg-emerald-700 text-white px-3 py-2 sm:px-4 sm:py-2.5 text-xs sm:text-sm font-bold hover:bg-emerald-800 shadow-sm">
-                                    <span class="sm:hidden">+</span><span class="hidden sm:inline">+ Add user</span>
-                                </a>
-                            @endif
 
                             <div class="relative">
                                 <button

@@ -354,122 +354,116 @@ function initPropertyTableTopScroll(root = document) {
     });
 }
 
-/** Lift per-row action menus out of wide tables so users do not have to scroll
- * horizontally to the final column. Row actions remain associated with the
- * selected record; inline/mobile action rendering stays in each row. */
-function initPropertyTableActionToolbars(root = document) {
-    const scope = root.querySelector?.('#property-main') ?? root;
-    if (!scope || typeof scope.querySelectorAll !== 'function') return;
+/** Keep row action menus above table scroll containers instead of letting the
+ * table's overflow clipping hide them at the bottom or sides of a scrolled row. */
+function initPropertyTableActionMenus() {
+    if (window.__propertyTableActionMenuManager) return;
 
-    scope.querySelectorAll('table:not([data-skip-row-action-toolbar])').forEach((table) => {
-        if (table.dataset.rowActionsToolbarReady === '1') return;
-        const headers = [...table.querySelectorAll('thead tr:first-child th')];
-        const actionIndex = headers.findIndex((th) => /^(actions?|action menu)$/i.test((th.textContent || '').trim()));
-        if (actionIndex < 0) return;
+    const openMenus = new Set();
+    const originalStyles = new WeakMap();
+    let updateQueued = false;
 
-        const rows = [...table.querySelectorAll('tbody tr')].filter((tr) => tr.children.length > actionIndex && !tr.querySelector('[colspan]'));
-        const actionableRows = rows.filter((tr) => {
-            const cell = tr.children[actionIndex];
-            return cell && cell.querySelector('details, a, button, form, input, select');
-        });
-        if (!actionableRows.length) return;
+    const actionDetailsFor = (target) => {
+        const details = target instanceof HTMLDetailsElement ? target : target.closest?.('details');
+        const table = details?.closest('table');
+        const cell = details?.closest('td');
+        const row = cell?.closest('tr');
+        if (!details || !table || !table.closest('.property-table-scroll') || !cell || !row) return null;
 
-        const host = document.createElement('div');
-        host.className = 'property-row-action-toolbar print-hide';
-        host.setAttribute('role', 'region');
-        host.setAttribute('aria-label', 'Selected row actions');
-        const label = document.createElement('label');
-        label.className = 'property-row-action-toolbar__label';
-        label.textContent = 'Actions for property';
-        const select = document.createElement('select');
-        select.className = 'property-row-action-toolbar__select';
-        select.setAttribute('aria-label', 'Choose a record for actions');
-        const placeholder = document.createElement('option');
-        placeholder.value = '';
-        placeholder.textContent = 'Select a row';
-        select.appendChild(placeholder);
+        const columnIndex = [...row.children].indexOf(cell);
+        const heading = table.querySelectorAll('thead tr:first-child th')[columnIndex];
+        return /^actions?$/i.test((heading?.textContent || '').trim()) ? details : null;
+    };
 
-        actionableRows.forEach((tr, index) => {
-            const option = document.createElement('option');
-            option.value = String(index);
-            const labelCell = [...tr.children].find((cell, cellIndex) => cellIndex !== actionIndex && (cell.textContent || '').trim() !== '');
-            const rowLabel = (labelCell?.innerText || labelCell?.textContent || `Record ${index + 1}`)
-                .trim()
-                .replace(/\s*\n+\s*/g, ' · ')
-                .replace(/\s+/g, ' ');
-            option.textContent = rowLabel.length > 90 ? `${rowLabel.slice(0, 87)}…` : rowLabel;
-            select.appendChild(option);
-            tr.dataset.globalActionIndex = String(index);
-        });
-        label.appendChild(select);
+    const menuPanelFor = (details) => [...details.children].find((child) =>
+        child instanceof HTMLElement && child.tagName.toLowerCase() !== 'summary'
+    ) || null;
 
-        const content = document.createElement('div');
-        content.className = 'property-row-action-toolbar__items';
-        content.setAttribute('aria-live', 'polite');
-        content.textContent = 'Choose a row to show its actions.';
-        host.append(label, content);
+    const restore = (details) => {
+        const panel = menuPanelFor(details);
+        if (!panel) return;
+        panel.classList.remove('property-table-action-menu-floating');
+        if (originalStyles.has(panel)) {
+            const style = originalStyles.get(panel);
+            if (style === null) panel.removeAttribute('style');
+            else panel.setAttribute('style', style);
+            originalStyles.delete(panel);
+        }
+        openMenus.delete(details);
+    };
 
-        const scrollHost = table.closest('.property-table-scroll');
-        const topScroll = scrollHost?.previousElementSibling?.classList.contains('property-table-scroll-top')
-            ? scrollHost.previousElementSibling
-            : null;
-        (topScroll || scrollHost || table).parentNode.insertBefore(host, topScroll || scrollHost || table);
-
-        table.dataset.rowActionsToolbarReady = '1';
-        table.dataset.rowActionsColumn = String(actionIndex);
-        table.classList.add('property-erp-table-actions-lifted');
-        headers[actionIndex]?.setAttribute('data-lifted-actions-column', '1');
-        table.querySelectorAll('tbody tr, tfoot tr').forEach((tr) => {
-            tr.children[actionIndex]?.setAttribute('data-lifted-actions-column', '1');
-        });
-    });
-}
-
-if (!window.__propertyRowActionsToolbarListener) {
-    window.__propertyRowActionsToolbarListener = true;
-    document.addEventListener('change', (event) => {
-        const select = event.target.closest('.property-row-action-toolbar__select');
-        if (!select) return;
-        const toolbar = select.closest('.property-row-action-toolbar');
-        const table = toolbar?.nextElementSibling?.matches('.property-table-scroll-top')
-            ? toolbar.nextElementSibling.nextElementSibling?.querySelector('table.property-erp-table-actions-lifted')
-            : toolbar?.nextElementSibling?.querySelector('table.property-erp-table-actions-lifted')
-                ?? toolbar?.parentElement?.querySelector('table.property-erp-table-actions-lifted');
-        const content = toolbar?.querySelector('.property-row-action-toolbar__items');
-        if (!table || !content) return;
-        content.replaceChildren();
-        if (select.value === '') {
-            content.textContent = 'Choose a row to show its actions.';
+    const position = (details) => {
+        if (!details.isConnected || !details.open) {
+            restore(details);
             return;
         }
-        const row = table.querySelector(`tbody tr[data-global-action-index="${CSS.escape(select.value)}"]`);
-        const actionIndex = Number(table.dataset.rowActionsColumn);
-        const cell = row?.children?.[actionIndex];
-        if (!cell) return;
+        const summary = details.querySelector(':scope > summary');
+        const panel = menuPanelFor(details);
+        if (!summary || !panel) return;
 
-        const menus = [...cell.querySelectorAll('details')];
-        if (menus.length) {
-            menus.forEach((menu) => {
-                [...menu.children].filter((child) => child.tagName.toLowerCase() !== 'summary').forEach((source) => {
-                    const clone = source.cloneNode(true);
-                    clone.classList.remove('absolute', 'right-0', 'left-0', 'mt-1', 'mt-2', 'z-10', 'z-20', 'z-30');
-                    clone.classList.add('property-row-action-toolbar__menu-copy');
-                    clone.querySelectorAll('a, button').forEach((control) => {
-                        control.classList.remove('block', 'w-full', 'text-left', 'px-2', 'px-3', 'px-4', 'py-1', 'py-2', 'py-3');
-                    });
-                    content.appendChild(clone);
-                });
-            });
-        } else {
-            [...cell.children].forEach((child) => content.appendChild(child.cloneNode(true)));
+        if (!originalStyles.has(panel)) originalStyles.set(panel, panel.getAttribute('style'));
+        panel.classList.add('property-table-action-menu-floating');
+        panel.style.setProperty('position', 'fixed', 'important');
+        panel.style.setProperty('right', 'auto', 'important');
+        panel.style.setProperty('bottom', 'auto', 'important');
+        panel.style.setProperty('overflow-y', 'auto', 'important');
+        panel.style.setProperty('max-height', 'min(70vh, calc(100dvh - 1rem))', 'important');
+
+        const anchor = summary.getBoundingClientRect();
+        if (anchor.bottom < 0 || anchor.top > window.innerHeight || anchor.right < 0 || anchor.left > window.innerWidth) {
+            details.open = false;
+            restore(details);
+            return;
         }
-    });
+        const width = panel.getBoundingClientRect().width || 176;
+        const height = Math.min(panel.scrollHeight, Math.max(96, window.innerHeight - 16));
+        const below = window.innerHeight - anchor.bottom - 8;
+        const placeAbove = below < Math.min(height, 180) && anchor.top > below;
+        const top = placeAbove ? anchor.top - height - 4 : anchor.bottom + 4;
+        const left = Math.max(8, Math.min(anchor.right - width, window.innerWidth - width - 8));
+
+        panel.style.setProperty('top', `${Math.max(8, Math.min(top, window.innerHeight - height - 8))}px`, 'important');
+        panel.style.setProperty('left', `${left}px`, 'important');
+        openMenus.add(details);
+    };
+
+    const updateOpenMenus = () => {
+        updateQueued = false;
+        [...openMenus].forEach(position);
+    };
+    const queueUpdate = () => {
+        if (updateQueued) return;
+        updateQueued = true;
+        window.requestAnimationFrame(updateOpenMenus);
+    };
+
+    document.addEventListener('toggle', (event) => {
+        const details = actionDetailsFor(event.target);
+        if (details) position(details);
+    }, true);
+
+    document.addEventListener('click', (event) => {
+        const details = actionDetailsFor(event.target);
+        if (details && event.target.closest('summary')) {
+            window.requestAnimationFrame(() => position(details));
+        }
+        [...openMenus].forEach((openDetails) => {
+            if (openDetails !== details && !openDetails.contains(event.target)) {
+                openDetails.open = false;
+                restore(openDetails);
+            }
+        });
+    }, true);
+
+    document.addEventListener('scroll', queueUpdate, true);
+    window.addEventListener('resize', queueUpdate, { passive: true });
+    window.__propertyTableActionMenuManager = { position, restore };
 }
 
 const initPropertyTables = (root = document) => {
     initPropertyBareTableScroll(root);
     initPropertyTableTopScroll(root);
-    initPropertyTableActionToolbars(root);
+    initPropertyTableActionMenus();
 };
 document.addEventListener('DOMContentLoaded', () => initPropertyTables(document));
 document.addEventListener('turbo:load', () => initPropertyTables(document));

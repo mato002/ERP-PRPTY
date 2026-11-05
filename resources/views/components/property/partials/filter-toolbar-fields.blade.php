@@ -80,7 +80,7 @@
                             @endif
                             <i class="fa-solid fa-chevron-down text-[10px]" aria-hidden="true"></i>
                         </summary>
-                        <div class="absolute right-0 top-full z-40 flex w-[min(42rem,95vw)] flex-wrap items-end gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-xl dark:border-slate-700 dark:bg-gray-900" data-filter-secondary>
+                        <div class="absolute left-0 top-full z-40 flex w-[min(42rem,95vw)] max-w-[calc(100vw-2rem)] flex-wrap items-end gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-xl dark:border-slate-700 dark:bg-gray-900" data-filter-secondary>
                             {{ $secondary }}
                         </div>
                     </details>

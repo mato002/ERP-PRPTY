@@ -1222,6 +1222,11 @@ class PropertySettingsStoreWebController extends Controller
             'hasB2cSecurityCredential' => (bool) strlen((string) PropertyPortalSetting::getValue('mpesa_b2c_security_credential', '')),
             'b2cConfigured' => app(\App\Services\Integrations\MpesaDarajaService::class)->isB2cConfigured(),
             'stkConfigured' => app(\App\Services\Integrations\MpesaDarajaService::class)->isConfigured(),
+            'bankProviders' => array_map(static function (array $bank): array {
+                $bank['configured'] = BankIntegrationConfig::isConfigured($bank['id']);
+                $bank['selected'] = BankIntegrationConfig::selectedProvider() === $bank['id'];
+                return $bank;
+            }, BankIntegrationRegistry::optionsForUi()),
             'autoReceiptEnabled' => PropertyPortalSetting::getValue('payment_auto_receipt_enabled', '1') === '1',
             'autoReceiptChannel' => PropertyPortalSetting::getValue('payment_auto_receipt_channel', 'sms') ?: 'sms',
         ]);

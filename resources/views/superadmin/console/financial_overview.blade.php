@@ -2,6 +2,7 @@
 @extends('layouts.superadmin', ['title' => $title])
 
 @section('content')
+<div x-data="{ expenseModalOpen: @js($errors->has('title') || $errors->has('category') || $errors->has('amount') || $errors->has('expense_date') || $errors->has('payment_method') || $errors->has('reference') || $errors->has('notes')) }" @keydown.escape.window="expenseModalOpen = false">
     <div class="mb-6 flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
         <div>
             <p class="text-xs font-black uppercase tracking-[0.2em] text-emerald-700">Platform administration</p>
@@ -13,6 +14,9 @@
             <label class="text-xs font-semibold text-slate-600">To<input type="date" name="to" value="{{ $periodEnd->toDateString() }}" class="mt-1 block rounded-lg border border-slate-300 px-3 py-2 text-sm"></label>
             <button class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-bold text-white">Apply</button>
         </form>
+        @if($expensesAvailable)
+            <button type="button" @click="expenseModalOpen = true" class="inline-flex items-center justify-center rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-800">+ Record expense</button>
+        @endif
     </div>
 
     @if(session('success'))<div class="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">{{ session('success') }}</div>@endif
@@ -67,26 +71,9 @@
     </div>
 
     <div class="mt-6 grid gap-6 xl:grid-cols-2">
-        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <h2 class="text-lg font-black text-slate-900">Record a company expense</h2>
-            <p class="mb-4 mt-1 text-sm text-slate-500">Add operating costs to make the net result more useful.</p>
-            @if($expensesAvailable)
-                <form method="POST" action="{{ route('superadmin.financials.expenses.store') }}" data-turbo-frame="_top" class="grid gap-3 sm:grid-cols-2">
-                    @csrf<input type="hidden" name="from" value="{{ $periodStart->toDateString() }}"><input type="hidden" name="to" value="{{ $periodEnd->toDateString() }}">
-                    <label class="text-xs font-semibold text-slate-600 sm:col-span-2">Expense name<input name="title" required maxlength="255" value="{{ old('title') }}" placeholder="e.g. Hosting and infrastructure" class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"></label>
-                    <label class="text-xs font-semibold text-slate-600">Category<input name="category" maxlength="120" value="{{ old('category') }}" placeholder="Hosting, payroll, marketing…" class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"></label>
-                    <label class="text-xs font-semibold text-slate-600">Amount (KSh)<input type="number" name="amount" required min="0.01" step="0.01" value="{{ old('amount') }}" class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"></label>
-                    <label class="text-xs font-semibold text-slate-600">Date<input type="date" name="expense_date" required value="{{ old('expense_date', now()->toDateString()) }}" class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"></label>
-                    <label class="text-xs font-semibold text-slate-600">Paid by<select name="payment_method" required class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"><option value="bank">Bank</option><option value="mpesa">M-Pesa</option><option value="cash">Cash</option><option value="card">Card</option><option value="other">Other</option></select></label>
-                    <label class="text-xs font-semibold text-slate-600 sm:col-span-2">Reference (optional)<input name="reference" maxlength="120" value="{{ old('reference') }}" class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"></label>
-                    <label class="text-xs font-semibold text-slate-600 sm:col-span-2">Notes (optional)<textarea name="notes" rows="2" maxlength="2000" class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">{{ old('notes') }}</textarea></label>
-                    <div class="sm:col-span-2"><button class="rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-800">Save expense</button></div>
-                </form>
-            @else
-                <div class="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">Company expense tracking is unavailable until the accounting migrations are applied.</div>
-            @endif
-        </section>
-
+        @unless($expensesAvailable)
+            <section class="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">Company expense tracking is unavailable until the accounting migrations are applied.</section>
+        @endunless
         <section class="space-y-6">
             <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <h2 class="text-lg font-black text-slate-900">Recent subscription income</h2>
@@ -113,4 +100,34 @@
     </section>
 
     <p class="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs leading-relaxed text-slate-600">This is an operational estimate, not an audited profit statement. It counts successfully recorded platform subscription payments and company expense entries in KSh. It excludes unrecorded costs, tax, payment processor fees, and rental money collected for property owners or agents.</p>
+
+    @if($expensesAvailable)
+        <div x-show="expenseModalOpen" x-cloak class="fixed inset-0 z-[7000] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="expense-modal-title">
+            <button type="button" class="absolute inset-0 bg-slate-950/60" aria-label="Close dialog" @click="expenseModalOpen = false"></button>
+            <div class="relative max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl sm:p-7">
+                <div class="mb-5 flex items-start justify-between gap-4">
+                    <div>
+                        <h2 id="expense-modal-title" class="text-xl font-black tracking-tight text-slate-900">Record a company expense</h2>
+                        <p class="mt-1 text-sm text-slate-600">Add operating costs to make the net result more useful.</p>
+                    </div>
+                    <button type="button" @click="expenseModalOpen = false" class="rounded-lg px-3 py-2 text-slate-500 hover:bg-slate-100" aria-label="Close">✕</button>
+                </div>
+                <form method="POST" action="{{ route('superadmin.financials.expenses.store') }}" data-turbo-frame="_top" class="grid gap-4 sm:grid-cols-2">
+                    @csrf<input type="hidden" name="from" value="{{ $periodStart->toDateString() }}"><input type="hidden" name="to" value="{{ $periodEnd->toDateString() }}">
+                    <label class="text-sm font-semibold text-slate-700 sm:col-span-2">Expense name<input name="title" required maxlength="255" value="{{ old('title') }}" placeholder="e.g. Hosting and infrastructure" class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"></label>
+                    <label class="text-sm font-semibold text-slate-700">Category<input name="category" maxlength="120" value="{{ old('category') }}" placeholder="Hosting, payroll, marketing…" class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"></label>
+                    <label class="text-sm font-semibold text-slate-700">Amount (KSh)<input type="number" name="amount" required min="0.01" step="0.01" value="{{ old('amount') }}" class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"></label>
+                    <label class="text-sm font-semibold text-slate-700">Date<input type="date" name="expense_date" required value="{{ old('expense_date', now()->toDateString()) }}" class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"></label>
+                    <label class="text-sm font-semibold text-slate-700">Paid by<select name="payment_method" required class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"><option value="bank" @selected(old('payment_method', 'bank') === 'bank')>Bank</option><option value="mpesa" @selected(old('payment_method') === 'mpesa')>M-Pesa</option><option value="cash" @selected(old('payment_method') === 'cash')>Cash</option><option value="card" @selected(old('payment_method') === 'card')>Card</option><option value="other" @selected(old('payment_method') === 'other')>Other</option></select></label>
+                    <label class="text-sm font-semibold text-slate-700 sm:col-span-2">Reference (optional)<input name="reference" maxlength="120" value="{{ old('reference') }}" class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"></label>
+                    <label class="text-sm font-semibold text-slate-700 sm:col-span-2">Notes (optional)<textarea name="notes" rows="3" maxlength="2000" class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">{{ old('notes') }}</textarea></label>
+                    <div class="flex justify-end gap-3 sm:col-span-2">
+                        <button type="button" @click="expenseModalOpen = false" class="rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50">Cancel</button>
+                        <button type="submit" class="rounded-xl bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white hover:bg-emerald-800">Save expense</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    @endif
+</div>
 @endsection
