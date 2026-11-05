@@ -49,7 +49,7 @@ final class EnsureSubscriptionPackageFeature
                 continue;
             }
 
-            $subscription = AgentSubscription::getActiveSubscriptionForUser((int) $user->id);
+            $subscription = AgentSubscription::getActiveSubscriptionForUser($user->subscriptionOwnerId());
             $package = $subscription?->subscriptionPackage;
             if (! $package || (int) ($package->min_units ?? 0) < $feature['minimum_units']) {
                 return redirect()->route('subscription.required')->with(
@@ -62,10 +62,10 @@ final class EnsureSubscriptionPackageFeature
         }
 
         if (in_array($routeName, ['property.properties.store', 'property.properties.store_json', 'property.properties.register_import.store'], true)) {
-            $subscription = AgentSubscription::getActiveSubscriptionForUser((int) $user->id);
+            $subscription = AgentSubscription::getActiveSubscriptionForUser($user->subscriptionOwnerId());
             $package = $subscription?->subscriptionPackage;
             if ($package && (int) ($package->min_units ?? 0) < 51 && DB::getSchemaBuilder()->hasTable('properties')) {
-                $existingProperties = (int) DB::table('properties')->where('agent_user_id', $user->id)->count();
+                $existingProperties = (int) DB::table('properties')->where('agent_user_id', $user->subscriptionOwnerId())->count();
                 if (in_array($routeName, ['property.properties.store', 'property.properties.store_json'], true) && $existingProperties >= 1) {
                     return redirect()->route('subscription.required')->with('error', 'Managing multiple properties is included from the Business package. Your current plan already has one property.');
                 }

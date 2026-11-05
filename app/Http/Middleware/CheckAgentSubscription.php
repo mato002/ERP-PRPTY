@@ -26,13 +26,20 @@ class CheckAgentSubscription
             return $next($request);
         }
 
-        // Get active subscription for the agent
-        $activeSubscription = AgentSubscription::getActiveSubscriptionForUser($user->id);
+        // Employee logins are covered by the subscription owned by their workspace.
+        $subscriptionOwnerId = $user->subscriptionOwnerId();
+        $activeSubscription = AgentSubscription::getActiveSubscriptionForUser($subscriptionOwnerId);
 
         if (!$activeSubscription) {
+            if ($user->isScopedStaffLogin()) {
+                return redirect()->route('subscription.required')
+                    ->with('error', 'Your workspace needs an active subscription. Ask the workspace owner to activate or renew its plan.')
+                    ->with('subscription_type', 'workspace_owner_required');
+            }
+
             $pendingCheckout = Schema::hasTable('agent_subscription_checkouts')
                 ? AgentSubscriptionCheckout::query()
-                    ->where('user_id', $user->id)->whereIn('status', ['pending', 'initiating'])
+                    ->where('user_id', $subscriptionOwnerId)->whereIn('status', ['pending', 'initiating'])
                     ->latest('id')->first()
                 : null;
             if ($pendingCheckout && ($pendingCheckout->checkout_request_id || $pendingCheckout->paystack_reference)) {
@@ -41,7 +48,7 @@ class CheckAgentSubscription
 
             $latestSubscription = AgentSubscription::query()
                 ->with('subscriptionPackage')
-                ->forUser($user->id)
+                ->forUser($subscriptionOwnerId)
                 ->orderByDesc('ends_at')
                 ->orderByDesc('id')
                 ->first();

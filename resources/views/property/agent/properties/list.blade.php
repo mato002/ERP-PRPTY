@@ -40,6 +40,7 @@
     ></x-slot>
 
     <x-slot name="actions">
+        @if (auth()->user()?->hasPmPermission('properties.create') || auth()->user()?->hasPmPermission('properties.manage'))
         <button
             type="button"
             class="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700"
@@ -48,6 +49,8 @@
             <i class="fa-solid fa-building-circle-plus" aria-hidden="true"></i>
             <span>Add property</span>
         </button>
+        @endif
+        @if (auth()->user()?->hasPmPermission('properties.update') || auth()->user()?->hasPmPermission('properties.manage'))
         <button
             type="button"
             class="inline-flex items-center justify-center gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200"
@@ -56,6 +59,8 @@
             <i class="fa-solid fa-link" aria-hidden="true"></i>
             <span>Link landlord</span>
         </button>
+        @endif
+        @if (auth()->user()?->hasPmPermission('properties.create') || auth()->user()?->hasPmPermission('properties.manage'))
         <button
             type="button"
             class="inline-flex items-center justify-center gap-2 rounded-lg border border-indigo-300 bg-indigo-50 px-3 py-2 text-sm font-semibold text-indigo-800 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/40 dark:text-indigo-200"
@@ -64,6 +69,7 @@
             <i class="fa-solid fa-file-import" aria-hidden="true"></i>
             <span>Import register</span>
         </button>
+        @endif
     </x-slot>
 
     <x-slot name="modals">

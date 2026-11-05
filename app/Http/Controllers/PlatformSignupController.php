@@ -127,6 +127,7 @@ class PlatformSignupController extends Controller
     {
         $user = $request->user();
         abort_unless($user && $user->property_portal_role === 'agent', 403);
+        abort_if($user->isScopedStaffLogin(), 403, 'Workspace employees use their employer’s subscription.');
 
         $data = $request->validate([
             'package_id' => ['required', 'integer', 'exists:subscription_packages,id'],
@@ -179,11 +180,12 @@ class PlatformSignupController extends Controller
     {
         $user = $request->user();
         abort_unless($user && $user->property_portal_role === 'agent', 403);
+        abort_if($user->isScopedStaffLogin(), 403, 'Workspace employees cannot purchase unit capacity for a workspace.');
         $subscription = AgentSubscription::query()->with('subscriptionPackage')
-            ->active()->forUser((int) $user->id)->orderByDesc('ends_at')->firstOrFail();
+            ->active()->forUser($user->subscriptionOwnerId())->orderByDesc('ends_at')->firstOrFail();
         $allowance = $this->paidUnitAllowance($subscription);
         $currentUnits = Schema::hasTable('properties') && Schema::hasTable('property_units')
-            ? DB::table('property_units')->join('properties', 'properties.id', '=', 'property_units.property_id')->where('properties.agent_user_id', $user->id)->count()
+            ? DB::table('property_units')->join('properties', 'properties.id', '=', 'property_units.property_id')->where('properties.agent_user_id', $user->subscriptionOwnerId())->count()
             : 0;
         $billingTerm = $this->subscriptionBillingTerm($subscription);
         $remainingDays = max(1, now()->startOfDay()->diffInDays($subscription->ends_at->copy()->startOfDay()) + 1);
@@ -204,12 +206,13 @@ class PlatformSignupController extends Controller
     {
         $user = $request->user();
         abort_unless($user && $user->property_portal_role === 'agent', 403);
+        abort_if($user->isScopedStaffLogin(), 403, 'Workspace employees cannot purchase unit capacity for a workspace.');
         $data = $request->validate(['additional_units' => ['required', 'integer', 'min:1', 'max:10000']]);
         if (! Schema::hasTable('agent_subscription_checkouts') || ! Schema::hasTable('subscription_usage')) {
             throw ValidationException::withMessages(['additional_units' => 'Billing is not ready for unit top-ups. Contact the platform team.']);
         }
         $subscription = AgentSubscription::query()->with('subscriptionPackage')
-            ->active()->forUser((int) $user->id)->orderByDesc('ends_at')->firstOrFail();
+            ->active()->forUser($user->subscriptionOwnerId())->orderByDesc('ends_at')->firstOrFail();
         if (! $paystack->isConfigured()) {
             throw ValidationException::withMessages(['payment' => 'Secure checkout is temporarily unavailable. Please contact the platform team.']);
         }

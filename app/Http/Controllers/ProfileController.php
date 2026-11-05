@@ -56,32 +56,35 @@ class ProfileController extends Controller
         $latestCheckout = null;
         $unitCapacity = ['used' => null, 'allowed' => null];
         $billingHistory = $this->emptyBillingHistory();
+        $subscriptionManagedByWorkspace = false;
 
         if (($user->property_portal_role ?? null) === 'agent' && Schema::hasTable('agent_subscriptions')) {
+            $subscriptionOwnerId = $user->subscriptionOwnerId();
+            $subscriptionManagedByWorkspace = $user->isScopedStaffLogin();
             $currentSubscription = AgentSubscription::query()
                 ->with('subscriptionPackage')
                 ->active()
-                ->forUser($user->id)
+                ->forUser($subscriptionOwnerId)
                 ->orderByDesc('ends_at')
                 ->first();
 
             $currentSubscription ??= AgentSubscription::query()
                 ->with('subscriptionPackage')
-                ->forUser($user->id)
+                ->forUser($subscriptionOwnerId)
                 ->orderByDesc('starts_at')
                 ->orderByDesc('id')
                 ->first();
 
-            if (Schema::hasTable('agent_subscription_checkouts')) {
+            if (! $subscriptionManagedByWorkspace && Schema::hasTable('agent_subscription_checkouts')) {
                 $latestCheckout = AgentSubscriptionCheckout::query()
                     ->with('package')
-                    ->where('user_id', $user->id)
+                    ->where('user_id', $subscriptionOwnerId)
                     ->latest('id')
                     ->first();
 
                 if ($currentSubscription && filled($currentSubscription->payment_reference)) {
                     $subscriptionCheckout = AgentSubscriptionCheckout::query()
-                        ->where('user_id', $user->id)
+                        ->where('user_id', $subscriptionOwnerId)
                         ->where('paystack_reference', $currentSubscription->payment_reference)
                         ->first();
                 }
@@ -90,7 +93,7 @@ class ProfileController extends Controller
             if ($currentSubscription?->isActive() && Schema::hasTable('property_units') && Schema::hasTable('properties')) {
                 $unitCapacity['used'] = (int) DB::table('property_units')
                     ->join('properties', 'properties.id', '=', 'property_units.property_id')
-                    ->where('properties.agent_user_id', $user->id)
+                    ->where('properties.agent_user_id', $subscriptionOwnerId)
                     ->count();
 
                 if (Schema::hasTable('subscription_usage')) {
@@ -104,7 +107,7 @@ class ProfileController extends Controller
 
                 if ($unitCapacity['allowed'] === null && $currentSubscription->payment_reference && Schema::hasTable('agent_subscription_checkouts')) {
                     $unitCapacity['allowed'] = AgentSubscriptionCheckout::query()
-                        ->where('user_id', $user->id)
+                        ->where('user_id', $subscriptionOwnerId)
                         ->where('paystack_reference', $currentSubscription->payment_reference)
                         ->where('status', 'paid')
                         ->value('units_count');
@@ -117,7 +120,9 @@ class ProfileController extends Controller
                 }
             }
 
-            $billingHistory = $this->agentBillingHistory((int) $user->id);
+            if (! $subscriptionManagedByWorkspace) {
+                $billingHistory = $this->agentBillingHistory($subscriptionOwnerId);
+            }
         }
 
         return view(($user->is_super_admin ?? false) ? 'superadmin.profile' : 'profile.edit', [
@@ -130,6 +135,7 @@ class ProfileController extends Controller
             'latestCheckout' => $latestCheckout,
             'unitCapacity' => $unitCapacity,
             'billingHistory' => $billingHistory,
+            'subscriptionManagedByWorkspace' => $subscriptionManagedByWorkspace,
         ]);
     }
 

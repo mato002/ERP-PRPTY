@@ -79,7 +79,7 @@ class PropertyHrEmployeesController extends Controller
             $query->where('agent_user_id', $filters['agent_user_id']);
         }
 
-        $employees = $query->with(['fieldOfficerProfile', 'user.pmRoles'])->get();
+        $employees = $query->with(['agentUser:id,name,email', 'fieldOfficerProfile', 'user.pmRoles'])->get();
         $fieldOfficerCount = $employees->filter(fn (Employee $e) => $this->hr->isFieldOfficerEmployee($e))->count();
 
         $isFieldOfficerList = $filters['role_type'] === 'field_officer';
@@ -93,6 +93,11 @@ class PropertyHrEmployeesController extends Controller
         foreach ($employees as $employee) {
             $showUrl = route('property.hr.employees.show', ['employee' => $employee->id], false);
             $roleLabel = $employee->user?->pmRoles?->pluck('name')->filter()->join(', ') ?: '—';
+            $agentLabel = $employee->agentUser?->name ?: 'Unassigned';
+            $agentCell = new HtmlString(
+                '<div class="font-medium text-slate-800 dark:text-slate-200">'.e($agentLabel).'</div>'.
+                ($employee->agentUser?->email ? '<div class="text-xs text-slate-500 dark:text-slate-400">'.e($employee->agentUser->email).'</div>' : '')
+            );
             $isFieldOfficer = $this->hr->isFieldOfficerEmployee($employee);
             $portfolioStats = $employee->fieldOfficerProfile?->portfolioStats() ?? [];
             $loginState = $this->hr->loginActionState($employee);
@@ -124,6 +129,7 @@ class PropertyHrEmployeesController extends Controller
                         e($employee->full_name).
                         '</a>'
                     ),
+                    $agentCell,
                     $roleLabel,
                     (string) ($portfolioStats['properties'] ?? 0),
                     (string) ($portfolioStats['units'] ?? 0),
@@ -154,6 +160,7 @@ class PropertyHrEmployeesController extends Controller
                         '</a>'.
                         ($isFieldOfficer ? '<div class="mt-0.5"><span class="property-status-pill property-status-pill--notice text-[10px]">Field officer</span></div>' : '')
                     ),
+                    $agentCell,
                     (string) ($employee->department ?: '—'),
                     (string) ($employee->job_title ?: '—'),
                     $roleLabel,
@@ -163,7 +170,7 @@ class PropertyHrEmployeesController extends Controller
                 ];
             }
 
-            $tableRowFilters[] = mb_strtolower($employee->employee_number.' '.$employee->full_name.' '.$employee->email.' '.$employee->phone.' '.$roleLabel);
+            $tableRowFilters[] = mb_strtolower($employee->employee_number.' '.$employee->full_name.' '.$employee->email.' '.$employee->phone.' '.$roleLabel.' '.$agentLabel.' '.($employee->agentUser?->email ?? ''));
         }
 
         $stats = $isFieldOfficerList
@@ -181,8 +188,8 @@ class PropertyHrEmployeesController extends Controller
             ];
 
         $columns = $isFieldOfficerList
-            ? ['Number', 'Name', 'Role', 'Properties', 'Units', 'Tenants', 'Rent portfolio', 'Contact', 'Actions']
-            : ['Number', 'Name', 'Department', 'Job title', 'Role', 'Status', 'Contact', 'Actions'];
+            ? ['Number', 'Name', 'Company / Agent', 'Role', 'Properties', 'Units', 'Tenants', 'Rent portfolio', 'Contact', 'Actions']
+            : ['Number', 'Name', 'Company / Agent', 'Department', 'Job title', 'Role', 'Status', 'Contact', 'Actions'];
 
         $bulkAgentId = (int) (AgentWorkspaceScope::currentAgentUserId()
             ?: $filters['agent_user_id']

@@ -54,7 +54,7 @@
         <div class="mb-4 rounded-xl border border-slate-300 bg-slate-100 px-4 py-3 text-sm text-slate-800">
             <span class="font-semibold">{{ $managementStatusLabel ?? $property->managementStatusLabel() }}</span>
             — This property is read-only. Operational actions are disabled; history, statements, and accounting remain available.
-            @if (auth()->user()?->hasPmPermission('properties.manage') || auth()->user()?->hasPmPermission('property.archive.view'))
+            @if (auth()->user()?->hasPmPermission('properties.view') || auth()->user()?->hasPmPermission('properties.manage') || auth()->user()?->hasPmPermission('property.archive.view'))
                 <a href="{{ route('property.properties.show', ['property' => $property->id, 'tab' => 'offboarding'], false) }}" data-turbo-frame="property-main" class="ml-2 font-medium text-indigo-700 hover:underline">Open Offboarding tab</a>
             @endif
         </div>
@@ -274,7 +274,7 @@
                     @endphp
                     <tr class="border-t border-slate-100 {{ $cellStyle === '' ? 'hover:bg-slate-50/70' : '' }} {{ \App\Support\Property\WorkspaceRowAlert::trClass($rowTone) }}" @if ($cellStyle !== '') data-row-tone="{{ $rowTone }}" @endif>
                         <td class="px-4 py-3" @if ($cellStyle !== '') style="{{ $cellStyle }}" @endif>
-                            @if (auth()->user()?->hasPmPermission('properties.manage'))
+                            @if (auth()->user()?->hasPmPermission('properties.update') || auth()->user()?->hasPmPermission('properties.manage'))
                                 <a href="{{ route('property.units.edit', $unitModel, false) }}" data-turbo="false" class="font-medium text-indigo-600 hover:text-indigo-700">{{ $unitModel->label }}</a>
                             @else
                                 <span class="font-medium text-slate-900">{{ $unitModel->label }}</span>
@@ -296,7 +296,7 @@
         <div class="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
             <h3 class="text-sm font-semibold text-slate-900">Maintenance requests</h3>
             <div class="flex flex-wrap gap-2">
-                @if (auth()->user()?->hasPmPermission('properties.manage') && ! $property->isManagementReadOnly())
+                @if ((auth()->user()?->hasPmPermission('maintenance.create') || auth()->user()?->hasPmPermission('maintenance.manage')) && ! $property->isManagementReadOnly())
                     <button type="button" class="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700" data-property-modal-open="showHubMaintenanceForm" @click="showHubMaintenanceForm = true">New request</button>
                 @endif
                 <a href="{{ route('property.maintenance.requests', ['property_id' => $property->id], false) }}" data-turbo-frame="property-main" class="text-xs font-semibold text-slate-700 hover:underline self-center">Open maintenance workspace</a>
@@ -377,7 +377,7 @@
             'unitSnapshots' => $unitSnapshots,
         ])
 
-        @if (auth()->check() && auth()->user()?->hasPmPermission('properties.manage'))
+        @if (auth()->check() && (auth()->user()?->hasPmPermission('properties.create') || auth()->user()?->hasPmPermission('properties.manage')))
             @php
                 $unitFieldCfg = $unitFields ?? [];
                 $unitEnabled = fn (string $k, bool $d = true) => (bool) (($unitFieldCfg[$k]['enabled'] ?? $d));

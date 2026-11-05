@@ -15,7 +15,7 @@ final class PropertyModuleAccess
      * @var array<string, list<string>>
      */
     private const WORKSPACES = [
-        'portfolio' => ['properties.manage', 'property.archive.view'],
+        'portfolio' => ['properties.manage', 'properties.view', 'properties.create', 'properties.update', 'properties.delete', 'property.archive.view'],
         'tenants' => ['tenants.manage', 'leases.manage'],
         'collections' => ['invoices.manage', 'payments.record', 'payments.settle', 'revenue.utilities.manage', 'utilities.readings.capture', 'revenue.penalties.manage'],
         'maintenance' => ['maintenance.manage', 'maintenance.resolve', 'maintenance.approve_high_value'],
@@ -65,9 +65,9 @@ final class PropertyModuleAccess
         ['property.payments', ['payments.record', 'payments.settle', 'invoices.manage']],
         ['property.equity', ['payments.record', 'payments.settle']],
         ['property.invoices', ['invoices.manage', 'payments.record', 'payments.settle']],
-        ['property.properties', ['properties.manage', 'property.archive.view']],
-        ['property.landlords', ['properties.manage']],
-        ['property.units', ['properties.manage']],
+        ['property.properties', ['properties.manage', 'properties.view', 'properties.create', 'properties.update', 'properties.delete', 'property.archive.view']],
+        ['property.landlords', ['properties.manage', 'properties.view', 'properties.create', 'properties.update', 'properties.delete']],
+        ['property.units', ['properties.manage', 'properties.view', 'properties.create', 'properties.update', 'properties.delete']],
         ['property.tenants', ['tenants.manage', 'leases.manage']],
         ['property.leases', ['leases.manage', 'tenants.manage']],
         ['property.maintenance', ['maintenance.manage', 'maintenance.resolve', 'maintenance.approve_high_value']],

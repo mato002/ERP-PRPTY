@@ -350,7 +350,7 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
         ->name('properties.register_import.store');
     Route::post('/properties', [PropertyPortfolioController::class, 'storeProperty'])->middleware('property.permission:properties.manage')->name('properties.store');
     Route::post('/properties/create-json', [PropertyPortfolioController::class, 'storePropertyJson'])->middleware('property.permission:properties.manage')->name('properties.store_json');
-    Route::get('/properties/{property}/edit', [PropertyPortfolioController::class, 'editProperty'])->whereNumber('property')->name('properties.edit');
+    Route::get('/properties/{property}/edit', [PropertyPortfolioController::class, 'editProperty'])->whereNumber('property')->middleware('property.permission:properties.manage')->name('properties.edit');
     Route::patch('/properties/{property}', [PropertyPortfolioController::class, 'updateProperty'])->whereNumber('property')->middleware('property.permission:properties.manage')->name('properties.update');
     Route::delete('/properties/{property}', [PropertyPortfolioController::class, 'destroyProperty'])->whereNumber('property')->middleware('property.permission:properties.manage')->name('properties.destroy');
     Route::get('/properties/{property}/offboarding', [PropertyOffboardingController::class, 'show'])->whereNumber('property')->middleware('property.permission:properties.manage')->name('properties.offboarding');
@@ -360,11 +360,11 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::post('/properties/{property}/offboarding/restore', [PropertyOffboardingController::class, 'restore'])->whereNumber('property')->middleware('property.permission:property.archive.restore')->name('properties.offboarding.restore');
     Route::get('/properties/{property}/offboarding/handover-export', [PropertyOffboardingController::class, 'exportHandover'])->whereNumber('property')->middleware('property.permission:properties.manage')->name('properties.offboarding.handover_export');
     Route::post('/properties/{property}/offboarding/leases/{lease}/schedule-termination', [PropertyOffboardingController::class, 'scheduleLeaseTermination'])->whereNumber(['property', 'lease'])->middleware('property.permission:properties.manage')->name('properties.offboarding.schedule_lease');
-    Route::post('/landlords/onboard', [PropertyPortfolioController::class, 'onboardLandlord'])->name('landlords.onboard');
-    Route::post('/landlords/onboard-json', [PropertyPortfolioController::class, 'onboardLandlordJson'])->name('landlords.onboard_json');
-    Route::post('/properties/landlords', [PropertyPortfolioController::class, 'attachLandlord'])->name('properties.landlords.attach');
-    Route::post('/properties/landlords/detach', [PropertyPortfolioController::class, 'detachLandlord'])->name('properties.landlords.detach');
-    Route::post('/properties/landlords/ownership', [PropertyPortfolioController::class, 'updateLandlordOwnership'])->name('properties.landlords.ownership');
+    Route::post('/landlords/onboard', [PropertyPortfolioController::class, 'onboardLandlord'])->middleware('property.permission:properties.manage')->name('landlords.onboard');
+    Route::post('/landlords/onboard-json', [PropertyPortfolioController::class, 'onboardLandlordJson'])->middleware('property.permission:properties.manage')->name('landlords.onboard_json');
+    Route::post('/properties/landlords', [PropertyPortfolioController::class, 'attachLandlord'])->middleware('property.permission:properties.update')->name('properties.landlords.attach');
+    Route::post('/properties/landlords/detach', [PropertyPortfolioController::class, 'detachLandlord'])->middleware('property.permission:properties.update')->name('properties.landlords.detach');
+    Route::post('/properties/landlords/ownership', [PropertyPortfolioController::class, 'updateLandlordOwnership'])->middleware('property.permission:properties.update')->name('properties.landlords.ownership');
     Route::get('/landlords', [PropertyPortfolioController::class, 'landlordsIndex'])->name('landlords.index');
     Route::get('/field/readings', [PropertyFieldReadingsController::class, 'index'])->name('field.readings');
     Route::get('/field/readings/pack', [PropertyFieldReadingsController::class, 'pack'])->name('field.readings.pack');

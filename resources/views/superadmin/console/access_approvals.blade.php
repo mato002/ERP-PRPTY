@@ -88,8 +88,8 @@
         </form>
 
         <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-            <div class="flex flex-col gap-2 border-b border-slate-100 bg-slate-50/90 px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-                <p class="text-xs font-semibold text-slate-600">Bulk actions — selected rows</p>
+            <div id="access-approvals-bulk-toolbar" class="hidden flex flex-col gap-2 border-b border-slate-100 bg-slate-50/90 px-4 py-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+                <p id="access-approvals-selection-count" class="text-xs font-semibold text-slate-600" aria-live="polite"></p>
                 <div class="flex flex-wrap items-center gap-2">
                     <button
                         type="button"
@@ -240,10 +240,18 @@
                 const form = document.getElementById('access-approvals-selected-bulk');
                 const actionInput = document.getElementById('access-approvals-selected-action');
                 const idsWrap = document.getElementById('access-approvals-selected-ids');
-                if (!master || !form || !actionInput || !idsWrap) return;
+                const toolbar = document.getElementById('access-approvals-bulk-toolbar');
+                const selectionCount = document.getElementById('access-approvals-selection-count');
+                if (!master || !form || !actionInput || !idsWrap || !toolbar) return;
 
                 function rowCheckboxes() {
                     return document.querySelectorAll('.access-approvals-row-cb');
+                }
+
+                function syncSelectionVisibility() {
+                    const checked = Array.from(rowCheckboxes()).filter(function (cb) { return cb.checked; });
+                    toolbar.classList.toggle('hidden', checked.length === 0);
+                    if (selectionCount) selectionCount.textContent = checked.length + ' selected';
                 }
 
                 master.addEventListener('change', function () {
@@ -251,6 +259,7 @@
                     rowCheckboxes().forEach(function (cb) {
                         cb.checked = master.checked;
                     });
+                    syncSelectionVisibility();
                 });
 
                 rowCheckboxes().forEach(function (cb) {
@@ -262,8 +271,10 @@
                         master.indeterminate = all.some(function (x) {
                             return x.checked;
                         }) && !master.checked;
+                        syncSelectionVisibility();
                     });
                 });
+                syncSelectionVisibility();
 
                 document.querySelectorAll('.access-approvals-bulk-selected').forEach(function (btn) {
                     btn.addEventListener('click', function () {

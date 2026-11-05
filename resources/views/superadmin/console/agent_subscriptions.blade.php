@@ -180,21 +180,21 @@
                     <p class="mt-1 text-sm text-slate-500">Get started by creating your first agent subscription.</p>
                 </div>
             @else
-                <form id="subs-bulk-form" method="post" action="{{ route('superadmin.console.subscriptions.bulk') }}" class="border-b border-slate-200 bg-slate-50/60 px-6 py-4">
+                <form id="subs-bulk-form" method="post" action="{{ route('superadmin.console.subscriptions.bulk') }}" class="hidden border-b border-slate-200 bg-slate-50/60 px-4 py-2">
                     @csrf
                     <div id="subs-bulk-ids"></div>
-                    <p class="text-xs font-semibold text-slate-600 mb-3">Bulk actions — selected rows on this page</p>
-                    <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+                    <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+                        <span id="subs-bulk-selection-count" class="text-xs font-semibold text-slate-600" aria-live="polite"></span>
                         <div>
-                            <label for="subs-bulk-action" class="block text-xs font-medium text-slate-600">Action</label>
-                            <select name="bulk_action" id="subs-bulk-action" class="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <label for="subs-bulk-action" class="sr-only">Bulk action</label>
+                            <select name="bulk_action" id="subs-bulk-action" class="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
                                 <option value="set_status">Set status</option>
                                 <option value="delete">Delete</option>
                             </select>
                         </div>
                         <div id="subs-bulk-status-wrap">
-                            <label for="subs-bulk-status" class="block text-xs font-medium text-slate-600">Status</label>
-                            <select name="status" id="subs-bulk-status" class="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <label for="subs-bulk-status" class="sr-only">Status</label>
+                            <select name="status" id="subs-bulk-status" class="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
                                 <option value="active">Active</option>
                                 <option value="inactive">Inactive</option>
                                 <option value="suspended">Suspended</option>
@@ -306,6 +306,7 @@
                         const statusWrap = document.getElementById('subs-bulk-status-wrap');
                         const master = document.getElementById('subs-select-page');
                         const applyBtn = document.getElementById('subs-bulk-apply');
+                        const selectionCount = document.getElementById('subs-bulk-selection-count');
                         if (!form || !idsWrap || !actionEl || !statusWrap || !master || !applyBtn) return;
 
                         function rowCheckboxes() {
@@ -327,6 +328,12 @@
                             }
                         }
 
+                        function syncSelectionVisibility() {
+                            const checked = Array.from(rowCheckboxes()).filter(function (cb) { return cb.checked; });
+                            form.classList.toggle('hidden', checked.length === 0);
+                            if (selectionCount) selectionCount.textContent = checked.length + ' selected';
+                        }
+
                         actionEl.addEventListener('change', syncStatusVisibility);
                         syncStatusVisibility();
 
@@ -335,6 +342,7 @@
                             rowCheckboxes().forEach(function (cb) {
                                 cb.checked = master.checked;
                             });
+                            syncSelectionVisibility();
                         });
 
                         rowCheckboxes().forEach(function (cb) {
@@ -342,8 +350,10 @@
                                 const all = Array.from(rowCheckboxes());
                                 master.checked = all.length > 0 && all.every(function (x) { return x.checked; });
                                 master.indeterminate = all.some(function (x) { return x.checked; }) && !master.checked;
+                                syncSelectionVisibility();
                             });
                         });
+                        syncSelectionVisibility();
 
                         applyBtn.addEventListener('click', function () {
                             const checked = Array.from(rowCheckboxes()).filter(function (cb) { return cb.checked; });

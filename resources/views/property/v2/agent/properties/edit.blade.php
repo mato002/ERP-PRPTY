@@ -9,7 +9,7 @@
     :columns="[]"
 >
     <x-slot name="above">
-        @if (auth()->user()?->hasPmPermission('properties.manage'))
+        @if (auth()->user()?->hasPmPermission('properties.manage') || auth()->user()?->hasPmPermission('property.offboarding.start'))
             <div class="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
                 <span>End management for this property? Use the offboarding wizard — no financial records are deleted.</span>
                 <a href="{{ route('property.properties.offboarding', $property, false) }}" data-turbo-frame="property-main" class="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700">

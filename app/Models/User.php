@@ -35,6 +35,8 @@ class User extends Authenticatable implements MustVerifyEmailContract
 
     private ?bool $scopedStaffLogin = null;
 
+    private ?int $subscriptionOwnerId = null;
+
     private ?bool $terminatedEmployee = null;
 
     private static ?bool $pmPermissionTablesReady = null;
@@ -571,6 +573,22 @@ class User extends Authenticatable implements MustVerifyEmailContract
         return $this->scopedStaffLogin = true;
     }
 
+    /** Workspace employees use the employer's subscription; only workspace owners pay. */
+    public function subscriptionOwnerId(): int
+    {
+        if ($this->subscriptionOwnerId !== null) {
+            return $this->subscriptionOwnerId;
+        }
+
+        if (! $this->isScopedStaffLogin()) {
+            return $this->subscriptionOwnerId = (int) $this->id;
+        }
+
+        $ownerId = (int) (Employee::query()->where('user_id', $this->id)->value('agent_user_id') ?? 0);
+
+        return $this->subscriptionOwnerId = $ownerId > 0 ? $ownerId : (int) $this->id;
+    }
+
     private function loadRolePermissionState(): void
     {
         if ($this->rolePermissionKeys !== null) {
@@ -685,7 +703,7 @@ class User extends Authenticatable implements MustVerifyEmailContract
             return null;
         }
 
-        return AgentSubscription::getActiveSubscriptionForUser($this->id);
+        return AgentSubscription::getActiveSubscriptionForUser($this->subscriptionOwnerId());
     }
 
     public function hasActiveSubscription(): bool

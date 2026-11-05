@@ -24,10 +24,16 @@ class SubscriptionGracePeriod
             return $next($request);
         }
 
-        // Get active subscription for agent
-        $activeSubscription = AgentSubscription::getActiveSubscriptionForUser($user->id);
+        // Employee logins are covered by their workspace owner's subscription.
+        $activeSubscription = AgentSubscription::getActiveSubscriptionForUser($user->subscriptionOwnerId());
 
         if (!$activeSubscription) {
+            if ($user->isScopedStaffLogin()) {
+                return redirect()->route('subscription.required')
+                    ->with('error', 'Your workspace needs an active subscription. Ask the workspace owner to activate or renew its plan.')
+                    ->with('subscription_type', 'workspace_owner_required');
+            }
+
             // No subscription at all
             return redirect()->route('subscription.required')
                 ->with('error', 'A subscription is required to access this feature. Please choose a package to continue.')

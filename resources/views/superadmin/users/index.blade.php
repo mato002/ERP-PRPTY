@@ -89,14 +89,14 @@
     </form>
     </div>
 
-    <form id="users-bulk-form" method="post" action="{{ route('superadmin.users.bulk') }}" class="mb-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+    <form id="users-bulk-form" method="post" action="{{ route('superadmin.users.bulk') }}" class="hidden mb-2 rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-sm">
         @csrf
         <div id="users-bulk-ids"></div>
-        <p class="text-xs font-semibold text-slate-600 mb-3">Bulk actions — selected rows on this page</p>
-        <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+        <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+            <span id="users-bulk-selection-count" class="text-xs font-semibold text-slate-600" aria-live="polite"></span>
             <div>
-                <label for="users-bulk-kind" class="block text-xs font-semibold text-slate-600">Action</label>
-                <select name="bulk_kind" id="users-bulk-kind" class="mt-1 w-full min-w-[14rem] rounded-lg border-slate-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                <label for="users-bulk-kind" class="sr-only">Bulk action</label>
+                <select name="bulk_kind" id="users-bulk-kind" class="w-full min-w-[14rem] rounded-lg border-slate-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
                     <option value="property_role">Set property portal role</option>
                     @if ($hasModuleAccessTable ?? false)
                         <option value="module_property">Set Property module access</option>
@@ -104,8 +104,8 @@
                 </select>
             </div>
             <div>
-                <label for="users-bulk-value" class="block text-xs font-semibold text-slate-600">Value</label>
-                <select name="bulk_value" id="users-bulk-value" class="mt-1 w-full min-w-[12rem] rounded-lg border-slate-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500"></select>
+                <label for="users-bulk-value" class="sr-only">Value</label>
+                <select name="bulk_value" id="users-bulk-value" class="w-full min-w-[12rem] rounded-lg border-slate-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500"></select>
             </div>
             <button type="button" id="users-bulk-apply" class="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-indigo-700">
                 Apply to selected
@@ -198,6 +198,7 @@
             const idsWrap = document.getElementById('users-bulk-ids');
             const master = document.getElementById('users-select-page');
             const applyBtn = document.getElementById('users-bulk-apply');
+            const selectionCount = document.getElementById('users-bulk-selection-count');
             if (!kindEl || !valueEl || !form || !idsWrap || !master || !applyBtn) return;
 
             const optionsByKind = {
@@ -216,6 +217,12 @@
 
             function rowCheckboxes() {
                 return document.querySelectorAll('.users-row-cb');
+            }
+
+            function syncSelectionVisibility() {
+                const checked = Array.from(rowCheckboxes()).filter(function (cb) { return cb.checked; });
+                form.classList.toggle('hidden', checked.length === 0);
+                if (selectionCount) selectionCount.textContent = checked.length + ' selected';
             }
 
             function refillValues() {
@@ -238,6 +245,7 @@
                 rowCheckboxes().forEach(function (cb) {
                     cb.checked = master.checked;
                 });
+                syncSelectionVisibility();
             });
 
             rowCheckboxes().forEach(function (cb) {
@@ -245,8 +253,10 @@
                     const all = Array.from(rowCheckboxes());
                     master.checked = all.length > 0 && all.every(function (x) { return x.checked; });
                     master.indeterminate = all.some(function (x) { return x.checked; }) && !master.checked;
+                    syncSelectionVisibility();
                 });
             });
+            syncSelectionVisibility();
 
             applyBtn.addEventListener('click', function () {
                 const checked = Array.from(rowCheckboxes()).filter(function (cb) { return cb.checked; });

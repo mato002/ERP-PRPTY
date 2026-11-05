@@ -5,7 +5,6 @@
     <div class="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
             <h1 class="text-2xl font-black tracking-tight text-slate-900">Subscription Packages</h1>
-            <p class="mt-1 text-sm text-slate-600">Manage subscription packages for agents based on unit capacity.</p>
         </div>
         @if ($tablesReady)
             <button type="button" @click="$dispatch('open-package-modal')" class="shrink-0 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-indigo-700">Add package</button>
@@ -92,9 +91,6 @@
 
         {{-- Packages List --}}
         <div class="rounded-2xl bg-white shadow-sm">
-            <div class="px-6 py-4 border-b border-slate-200">
-                <h2 class="text-lg font-bold tracking-tight text-slate-900">Current Packages</h2>
-            </div>
             @if ($packages->isEmpty())
                 <div class="p-12 text-center">
                     <svg class="mx-auto h-12 w-12 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -104,21 +100,21 @@
                     <p class="mt-1 text-sm text-slate-500">Get started by creating your first subscription package.</p>
                 </div>
             @else
-                <form id="packages-bulk-form" method="post" action="{{ route('superadmin.console.packages.bulk') }}" class="border-b border-slate-200 bg-slate-50/60 px-4 py-3">
+                <form id="packages-bulk-form" method="post" action="{{ route('superadmin.console.packages.bulk') }}" class="hidden border-b border-slate-200 bg-slate-50/60 px-4 py-2">
                     @csrf
                     <div id="packages-bulk-ids"></div>
-                    <p class="mb-2 text-xs font-semibold text-slate-600">Bulk actions — selected rows on this page</p>
-                    <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+                    <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+                        <span id="packages-bulk-selection-count" class="text-xs font-semibold text-slate-600" aria-live="polite"></span>
                         <div>
-                            <label for="packages-bulk-action" class="block text-xs font-medium text-slate-600">Action</label>
-                            <select name="bulk_action" id="packages-bulk-action" class="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <label for="packages-bulk-action" class="sr-only">Bulk action</label>
+                            <select name="bulk_action" id="packages-bulk-action" class="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
                                 <option value="set_active">Set active / inactive</option>
                                 <option value="delete">Delete</option>
                             </select>
                         </div>
                         <div id="packages-bulk-active-wrap">
-                            <label for="packages-bulk-is-active" class="block text-xs font-medium text-slate-600">Active</label>
-                            <select name="is_active" id="packages-bulk-is-active" class="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <label for="packages-bulk-is-active" class="sr-only">Set active status</label>
+                            <select name="is_active" id="packages-bulk-is-active" class="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
                                 <option value="1">Yes (active)</option>
                                 <option value="0">No (inactive)</option>
                             </select>
@@ -201,6 +197,7 @@
                         const activeSelect = document.getElementById('packages-bulk-is-active');
                         const master = document.getElementById('packages-select-page');
                         const applyBtn = document.getElementById('packages-bulk-apply');
+                        const selectionCount = document.getElementById('packages-bulk-selection-count');
                         if (!form || !idsWrap || !actionEl || !activeWrap || !master || !applyBtn) return;
 
                         function rowCheckboxes() {
@@ -220,6 +217,12 @@
                             }
                         }
 
+                        function syncSelectionVisibility() {
+                            const checked = Array.from(rowCheckboxes()).filter(function (cb) { return cb.checked; });
+                            form.classList.toggle('hidden', checked.length === 0);
+                            if (selectionCount) selectionCount.textContent = checked.length + ' selected';
+                        }
+
                         actionEl.addEventListener('change', syncActiveVisibility);
                         syncActiveVisibility();
 
@@ -228,6 +231,7 @@
                             rowCheckboxes().forEach(function (cb) {
                                 cb.checked = master.checked;
                             });
+                            syncSelectionVisibility();
                         });
 
                         rowCheckboxes().forEach(function (cb) {
@@ -235,8 +239,10 @@
                                 const all = Array.from(rowCheckboxes());
                                 master.checked = all.length > 0 && all.every(function (x) { return x.checked; });
                                 master.indeterminate = all.some(function (x) { return x.checked; }) && !master.checked;
+                                syncSelectionVisibility();
                             });
                         });
+                        syncSelectionVisibility();
 
                         applyBtn.addEventListener('click', function () {
                             const checked = Array.from(rowCheckboxes()).filter(function (cb) { return cb.checked; });

@@ -16,7 +16,11 @@
         <a
             href="{{ route('property.accounting.payables.property_commissions', request()->only(['property_id', 'landlord_id'])) }}"
             class="inline-flex items-center justify-center rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900 hover:bg-amber-100"
-        >Property commissions</a>
+        >Commission detail</a>
+        <a
+            href="{{ route('property.accounting.payables.landlord_payables', request()->only(['property_id'])) }}"
+            class="inline-flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-600 px-3 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/50"
+        >Ledger balances</a>
         <a
             href="{{ route('property.accounting.payables.landlord_advances') }}"
             class="inline-flex items-center justify-center rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-sm font-medium text-indigo-800 hover:bg-indigo-100"

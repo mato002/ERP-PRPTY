@@ -48,8 +48,12 @@
 <main class="wrap resume-page resume-wrap">
     <header class="resume-intro">
         <span class="eyebrow">Welcome to Property ERP</span>
-            <h1>{{ $activeSubscription ? 'Choose your next package.' : 'Choose a plan to open your workspace.' }}</h1>
-            <p class="lead">{{ $activeSubscription ? 'Your current '.$activeSubscription->subscriptionPackage?->name.' plan remains active until '.($activeSubscription->ends_at?->format('F j, Y') ?? 'its end date').'. A plan purchased here starts after that period ends. For more units right now, purchase an immediate prorated capacity top-up.' : 'Your account is ready. Select a package and paid unit capacity to finish setup. Higher packages include additional tools for growing property teams.' }}</p>
+            <h1>{{ ($isWorkspaceStaff ?? false) ? 'Workspace subscription' : ($activeSubscription ? 'Choose your next package.' : 'Choose a plan to open your workspace.') }}</h1>
+            @if ($isWorkspaceStaff ?? false)
+                <p class="lead">Subscription access is managed by your workspace owner. Employee accounts do not need a separate plan.</p>
+            @else
+                <p class="lead">{{ $activeSubscription ? 'Your current '.$activeSubscription->subscriptionPackage?->name.' plan remains active until '.($activeSubscription->ends_at?->format('F j, Y') ?? 'its end date').'. A plan purchased here starts after that period ends. For more units right now, purchase an immediate prorated capacity top-up.' : 'Your account is ready. Select a package and paid unit capacity to finish setup. Higher packages include additional tools for growing property teams.' }}</p>
+            @endif
             @if($activeSubscription)<a class="checkout-secondary" href="{{ route('platform.capacity') }}">Add paid unit capacity now →</a>@endif
     </header>
 
@@ -60,7 +64,16 @@
         <div class="notice error resume-alert" role="alert">{{ $errors->first() }}</div>
     @endif
 
-    @if ($packages->isEmpty())
+    @if ($isWorkspaceStaff ?? false)
+        <section class="resume-form-card" aria-labelledby="workspace-subscription-title">
+            <h2 id="workspace-subscription-title">{{ $activeSubscription ? 'Your login is covered' : 'Ask your workspace owner to activate a plan' }}</h2>
+            @if ($activeSubscription)
+                <p class="mt-2">The {{ $activeSubscription->subscriptionPackage?->name ?? 'workspace' }} plan covers employee logins through {{ $activeSubscription->ends_at?->format('F j, Y') ?? 'the current billing period' }}. No employee payment is required.</p>
+            @else
+                <p class="mt-2">{{ $workspaceOwnerName ? $workspaceOwnerName.' manages this workspace subscription.' : 'Your workspace owner manages its subscription.' }} Please contact them to activate or renew the workspace plan. Do not purchase a separate employee plan.</p>
+            @endif
+        </section>
+    @elseif ($packages->isEmpty())
         <div class="notice error" role="alert">No subscription packages are available right now. Please contact the platform team.</div>
     @else
         <div class="resume-grid" data-resume-pricing>

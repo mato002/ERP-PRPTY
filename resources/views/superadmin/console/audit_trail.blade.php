@@ -57,14 +57,14 @@
             </section>
         @endif
 
-        <form id="audit-export-form" method="post" action="{{ route('superadmin.audit_trail.export_selected') }}" class="mb-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <form id="audit-export-form" method="post" action="{{ route('superadmin.audit_trail.export_selected') }}" class="hidden mb-2 rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-sm">
             @csrf
             <div id="audit-export-ids"></div>
-            <p class="text-xs font-semibold text-slate-600 mb-3">Bulk export — selected rows on this page</p>
-            <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+            <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+                <span id="audit-export-selection-count" class="text-xs font-semibold text-slate-600" aria-live="polite"></span>
                 <div>
-                    <label for="audit-export-format" class="block text-xs font-semibold text-slate-600">Format</label>
-                    <select name="format" id="audit-export-format" class="mt-1 rounded-lg border-slate-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                    <label for="audit-export-format" class="sr-only">Export format</label>
+                    <select name="format" id="audit-export-format" class="rounded-lg border-slate-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
                         <option value="csv">CSV</option>
                         <option value="xls">Excel</option>
                         <option value="pdf">PDF</option>
@@ -125,10 +125,17 @@
                 const idsWrap = document.getElementById('audit-export-ids');
                 const master = document.getElementById('audit-select-page');
                 const applyBtn = document.getElementById('audit-export-apply');
+                const selectionCount = document.getElementById('audit-export-selection-count');
                 if (!form || !idsWrap || !master || !applyBtn) return;
 
                 function rowCheckboxes() {
                     return document.querySelectorAll('.audit-row-cb');
+                }
+
+                function syncSelectionVisibility() {
+                    const checked = Array.from(rowCheckboxes()).filter(function (cb) { return cb.checked; });
+                    form.classList.toggle('hidden', checked.length === 0);
+                    if (selectionCount) selectionCount.textContent = checked.length + ' selected';
                 }
 
                 master.addEventListener('change', function () {
@@ -136,6 +143,7 @@
                     rowCheckboxes().forEach(function (cb) {
                         cb.checked = master.checked;
                     });
+                    syncSelectionVisibility();
                 });
 
                 rowCheckboxes().forEach(function (cb) {
@@ -143,8 +151,10 @@
                         const all = Array.from(rowCheckboxes());
                         master.checked = all.length > 0 && all.every(function (x) { return x.checked; });
                         master.indeterminate = all.some(function (x) { return x.checked; }) && !master.checked;
+                        syncSelectionVisibility();
                     });
                 });
+                syncSelectionVisibility();
 
                 applyBtn.addEventListener('click', function () {
                     const checked = Array.from(rowCheckboxes()).filter(function (cb) { return cb.checked; });

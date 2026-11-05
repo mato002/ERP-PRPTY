@@ -49,14 +49,14 @@
     <x-superadmin.export-dropdown route-name="superadmin.agent_workspaces" label="Export all" />
     </div>
 
-    <form id="workspaces-bulk-form" method="post" action="{{ route('superadmin.agent_workspaces.bulk') }}" class="mb-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+    <form id="workspaces-bulk-form" method="post" action="{{ route('superadmin.agent_workspaces.bulk') }}" class="hidden mb-2 rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-sm">
         @csrf
         <div id="workspaces-bulk-ids"></div>
-        <p class="text-xs font-semibold uppercase tracking-wide text-slate-500 mb-3">Bulk workspace actions</p>
-        <div class="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-end">
+        <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+            <span id="workspaces-bulk-selection-count" class="text-xs font-semibold text-slate-600" aria-live="polite"></span>
             <div>
-                <label for="workspaces-bulk-action" class="block text-xs font-semibold text-slate-600">Action</label>
-                <select name="bulk_action" id="workspaces-bulk-action" class="mt-1 w-full min-w-[14rem] rounded-lg border-slate-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                <label for="workspaces-bulk-action" class="sr-only">Bulk action</label>
+                <select name="bulk_action" id="workspaces-bulk-action" class="w-full min-w-[14rem] rounded-lg border-slate-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
                     <option value="export">Export selected (CSV/Excel/PDF)</option>
                     @if ($hasSubscriptions && $packages->isNotEmpty())
                         <option value="change_package">Change subscription package (bulk)</option>
@@ -66,8 +66,8 @@
                 </select>
             </div>
             <div id="workspaces-bulk-format-wrap">
-                <label for="workspaces-bulk-format" class="block text-xs font-semibold text-slate-600">Format</label>
-                <select name="format" id="workspaces-bulk-format" class="mt-1 rounded-lg border-slate-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                <label for="workspaces-bulk-format" class="sr-only">Export format</label>
+                <select name="format" id="workspaces-bulk-format" class="rounded-lg border-slate-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
                     <option value="csv">CSV</option>
                     <option value="xls">Excel</option>
                     <option value="pdf">PDF</option>
@@ -75,8 +75,8 @@
             </div>
             @if ($hasSubscriptions && $packages->isNotEmpty())
                 <div id="workspaces-bulk-package-wrap" class="hidden">
-                    <label for="workspaces-bulk-package" class="block text-xs font-semibold text-slate-600">Package</label>
-                    <select name="subscription_package_id" id="workspaces-bulk-package" class="mt-1 min-w-[12rem] rounded-lg border-slate-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                    <label for="workspaces-bulk-package" class="sr-only">Subscription package</label>
+                    <select name="subscription_package_id" id="workspaces-bulk-package" class="min-w-[12rem] rounded-lg border-slate-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
                         @foreach ($packages as $packageId => $packageName)
                             <option value="{{ $packageId }}">{{ $packageName }}</option>
                         @endforeach
@@ -283,6 +283,7 @@
             const actionSelect = document.getElementById('workspaces-bulk-action');
             const formatWrap = document.getElementById('workspaces-bulk-format-wrap');
             const packageWrap = document.getElementById('workspaces-bulk-package-wrap');
+            const selectionCount = document.getElementById('workspaces-bulk-selection-count');
             if (!form || !idsWrap || !master || !applyBtn || !actionSelect) return;
 
             function rowCheckboxes() {
@@ -295,12 +296,19 @@
                 if (packageWrap) packageWrap.classList.toggle('hidden', action !== 'change_package');
             }
 
+            function syncSelectionVisibility() {
+                const checked = Array.from(rowCheckboxes()).filter(function (cb) { return cb.checked; });
+                form.classList.toggle('hidden', checked.length === 0);
+                if (selectionCount) selectionCount.textContent = checked.length + ' selected';
+            }
+
             actionSelect.addEventListener('change', syncBulkFields);
             syncBulkFields();
 
             master.addEventListener('change', function () {
                 master.indeterminate = false;
                 rowCheckboxes().forEach(function (cb) { cb.checked = master.checked; });
+                syncSelectionVisibility();
             });
 
             rowCheckboxes().forEach(function (cb) {
@@ -308,8 +316,10 @@
                     const all = Array.from(rowCheckboxes());
                     master.checked = all.length > 0 && all.every(function (x) { return x.checked; });
                     master.indeterminate = all.some(function (x) { return x.checked; }) && !master.checked;
+                    syncSelectionVisibility();
                 });
             });
+            syncSelectionVisibility();
 
             document.querySelectorAll('[data-workspace-row]').forEach(function (row) {
                 row.addEventListener('click', function (event) {

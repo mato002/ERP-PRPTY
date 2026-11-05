@@ -8,6 +8,8 @@
     :action="$arrearsUrl"
     :reset-url="$arrearsUrl"
     :drawer-label="$drawerLabel"
+    collapsible-secondary
+    more-label="Advanced filters"
     data-filter-cascade="property-unit-tenant"
     data-filter-cascade-catalog="{!! \Illuminate\Support\Js::from($filterCascadeCatalog ?? ['units' => [], 'tenants' => []]) !!}"
     data-filter-cascade-auto-apply="true"
@@ -37,6 +39,9 @@
             'units' => $units ?? [],
             'tenantsForFilter' => $tenantsForFilter ?? [],
         ])
+    </x-slot>
+
+    <x-slot name="secondary">
         <x-property.filter-field type="select"
             name="aging"
             label="Aging"

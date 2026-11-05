@@ -2,13 +2,21 @@
     $checklist = $onboardingChecklist ?? [];
     $doneCount = collect($checklist)->where('done', true)->count();
     $canManage = $canManage ?? false;
+    $lifecycleStatus = $employee->employmentStatusKey();
+    $lifecycleSteps = ['Onboard', 'Employment', 'Offboard'];
+    $currentLifecycleStep = match ($lifecycleStatus) {
+        'onboarding' => 0,
+        'terminated' => 2,
+        default => 1,
+    };
+    $lifecycleProgress = ($currentLifecycleStep / (count($lifecycleSteps) - 1)) * 100;
 @endphp
 
 <div class="lg:col-span-2 property-compact-panel rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-4 sm:p-5 shadow-sm">
     <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
             <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Employment lifecycle</h3>
-            <p class="mt-1 text-xs text-slate-500">Onboard → active / leave → offboard. Portal login and field-officer properties are handled at each step.</p>
+            <p class="mt-1 text-xs text-slate-500">Track onboarding, employment, and offboarding.</p>
         </div>
         <span class="inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold
             @if ($employee->isOnboarding()) bg-amber-50 text-amber-900 border border-amber-200
@@ -18,12 +26,33 @@
             @endif">{{ $employee->employmentStatusLabel() }}</span>
     </div>
 
-    <div class="mt-4 grid gap-2 sm:grid-cols-4 text-xs">
-        @foreach (['onboarding' => '1. Onboard', 'active' => '2. Active', 'on_leave' => '3. Leave', 'terminated' => '4. Offboard'] as $key => $label)
-            <div @class([
-                'rounded-lg border px-3 py-2',
-                $employee->employmentStatusKey() === $key ? 'border-indigo-300 bg-indigo-50 text-indigo-900 font-semibold' : 'border-slate-200 text-slate-500',
-            ])>{{ $label }}</div>
+    <div class="relative mt-5 grid grid-cols-3 text-xs" role="list" aria-label="Employment progress">
+        <div class="absolute left-[16.666%] right-[16.666%] top-4 h-0.5 bg-slate-200 dark:bg-slate-600" aria-hidden="true">
+            <div class="h-full bg-emerald-500 transition-[width]" style="width: {{ $lifecycleProgress }}%"></div>
+        </div>
+        @foreach ($lifecycleSteps as $index => $label)
+            @php($completed = $index < $currentLifecycleStep)
+            @php($current = $index === $currentLifecycleStep)
+            <div role="listitem" @if ($current) aria-current="step" @endif class="relative flex flex-col items-center gap-2 text-center">
+                <span @class([
+                    'z-10 flex h-8 w-8 items-center justify-center rounded-full border-2 bg-white font-bold dark:bg-gray-800',
+                    'border-emerald-600 bg-emerald-600 text-white dark:bg-emerald-600' => $completed,
+                    'border-indigo-600 text-indigo-700 ring-4 ring-indigo-100 dark:text-indigo-300 dark:ring-indigo-950' => $current,
+                    'border-slate-300 text-slate-400 dark:border-slate-600 dark:text-slate-500' => !$completed && !$current,
+                ])>
+                    @if ($completed)
+                        <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M16.704 5.29a1 1 0 010 1.42l-7.2 7.2a1 1 0 01-1.415.005l-3.79-3.75a1 1 0 011.407-1.425l3.083 3.05 6.495-6.5a1 1 0 011.42 0z" clip-rule="evenodd"/></svg>
+                    @else
+                        {{ $index + 1 }}
+                    @endif
+                </span>
+                <span @class([
+                    'font-medium',
+                    'text-emerald-700 dark:text-emerald-300' => $completed,
+                    'font-bold text-indigo-800 dark:text-indigo-200' => $current,
+                    'text-slate-500 dark:text-slate-400' => !$completed && !$current,
+                ])>{{ $label }}</span>
+            </div>
         @endforeach
     </div>
 

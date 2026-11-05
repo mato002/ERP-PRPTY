@@ -230,12 +230,20 @@ Route::middleware(['auth', 'auth.session', 'verified'])->group(function () {
         ->name('module.switch');
 
     Route::get('/subscription/required', function () {
-        $activeSubscription = auth()->user()?->property_portal_role === 'agent'
-            ? \App\Models\AgentSubscription::query()->with('subscriptionPackage')->active()->forUser((int) auth()->id())->orderByDesc('ends_at')->first()
+        $user = auth()->user();
+        $isWorkspaceStaff = (bool) ($user?->isScopedStaffLogin() ?? false);
+        $subscriptionOwnerId = $user?->subscriptionOwnerId() ?? (int) auth()->id();
+        $activeSubscription = $user?->property_portal_role === 'agent'
+            ? \App\Models\AgentSubscription::query()->with('subscriptionPackage')->active()->forUser($subscriptionOwnerId)->orderByDesc('ends_at')->first()
+            : null;
+        $workspaceOwnerName = $isWorkspaceStaff
+            ? \App\Models\Employee::query()->with('agentUser')->where('user_id', $user->id)->first()?->agentUser?->name
             : null;
         return view('subscription.none', [
             'packages' => \App\Models\SubscriptionPackage::query()->active()->ordered()->get(),
             'activeSubscription' => $activeSubscription,
+            'isWorkspaceStaff' => $isWorkspaceStaff,
+            'workspaceOwnerName' => $workspaceOwnerName,
         ]);
     })->name('subscription.required');
     Route::post('/subscription/checkout', [\App\Http\Controllers\PlatformSignupController::class, 'resume'])

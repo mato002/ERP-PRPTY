@@ -18,7 +18,8 @@ class EnsurePropertyUnitCapacity
         if (! $user || $user->property_portal_role !== 'agent' || ! Schema::hasTable('agent_subscriptions')) {
             return $next($request);
         }
-        $subscription = AgentSubscription::getActiveSubscriptionForUser((int) $user->id);
+        $workspaceOwnerId = $user->subscriptionOwnerId();
+        $subscription = AgentSubscription::getActiveSubscriptionForUser($workspaceOwnerId);
         if (! $subscription) {
             return $next($request); // The subscription middleware provides the access gate.
         }
@@ -36,7 +37,7 @@ class EnsurePropertyUnitCapacity
         }
         if ($allowance === null && $subscription->payment_reference && Schema::hasTable('agent_subscription_checkouts')) {
             $checkout = AgentSubscriptionCheckout::query()
-                ->where('user_id', $user->id)
+                ->where('user_id', $workspaceOwnerId)
                 ->where('paystack_reference', $subscription->payment_reference)
                 ->where('status', 'paid')
                 ->first(['units_count']);
@@ -54,7 +55,7 @@ class EnsurePropertyUnitCapacity
 
         $currentUnits = DB::table('property_units')
             ->join('properties', 'properties.id', '=', 'property_units.property_id')
-            ->where('properties.agent_user_id', $user->id)
+            ->where('properties.agent_user_id', $workspaceOwnerId)
             ->count();
         $requestedUnits = $this->requestedUnitCount($request);
         if ($requestedUnits <= 0) {

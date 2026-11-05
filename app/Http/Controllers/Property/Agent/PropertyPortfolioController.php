@@ -269,16 +269,18 @@ class PropertyPortfolioController extends Controller
                     })->implode('').
                     '</div>'
                 );
-            $actionHtml =
-                '<a href="'.route('property.properties.units', ['property_id' => $p->id], absolute: false).'" data-turbo-frame="property-main" data-turbo-prefetch="true" class="block px-3 py-2 text-xs text-slate-700 hover:bg-slate-50">Units</a>'.
-                '<a href="'.route('property.properties.list', ['property_id' => $p->id], absolute: false).'#link-landlord-form" data-turbo-frame="property-main" data-turbo-prefetch="true" class="block px-3 py-2 text-xs text-slate-700 hover:bg-slate-50">Link landlord</a>';
+            $actionHtml = '<a href="'.route('property.properties.units', ['property_id' => $p->id], absolute: false).'" data-turbo-frame="property-main" data-turbo-prefetch="true" class="block px-3 py-2 text-xs text-slate-700 hover:bg-slate-50">Units</a>';
+            if (auth()->user()?->hasPmPermission('properties.update') || auth()->user()?->hasPmPermission('properties.manage')) {
+                $actionHtml .= '<a href="'.route('property.properties.list', ['property_id' => $p->id], absolute: false).'#link-landlord-form" data-turbo-frame="property-main" data-turbo-prefetch="true" class="block px-3 py-2 text-xs text-slate-700 hover:bg-slate-50">Link landlord</a>';
+                $actionHtml .= '<a href="'.route('property.properties.edit', $p, absolute: false).'" data-turbo-frame="property-main" data-turbo-prefetch="true" class="block px-3 py-2 text-xs text-indigo-700 hover:bg-indigo-50">Edit</a>';
+            }
             if ($mgmtStatus === Property::MANAGEMENT_ACTIVE && $this->userCanAccessOffboarding()) {
                 $actionHtml .= '<a href="'.route('property.properties.offboarding', $p).'" data-turbo-frame="property-main" data-turbo-prefetch="true" class="block px-3 py-2 text-xs text-amber-700 hover:bg-amber-50">Start offboarding</a>';
             }
             if (in_array($mgmtStatus, [Property::MANAGEMENT_OFFBOARDING, Property::MANAGEMENT_ARCHIVED, Property::MANAGEMENT_ENDED], true) && $this->userCanAccessOffboarding()) {
                 $actionHtml .= '<a href="'.route('property.properties.offboarding', $p).'" data-turbo-frame="property-main" data-turbo-prefetch="true" class="block px-3 py-2 text-xs text-slate-700 hover:bg-slate-50">View offboarding</a>';
             }
-            if (! $p->isManagementReadOnly() && auth()->user()?->hasPmPermission('properties.manage')) {
+            if (! $p->isManagementReadOnly() && (auth()->user()?->hasPmPermission('properties.delete') || auth()->user()?->hasPmPermission('properties.manage'))) {
                 $actionHtml .= '<form method="POST" action="'.route('property.properties.destroy', $p).'" data-swal-title="Delete property?" data-swal-confirm="This will permanently delete this property if it has no units." data-swal-confirm-text="Yes, delete">'.
                 csrf_field().method_field('DELETE').
                 '<button type="submit" class="block w-full px-3 py-2 text-left text-xs text-rose-700 hover:bg-rose-50">Delete</button>'.
@@ -292,7 +294,6 @@ class PropertyPortfolioController extends Controller
                 '</summary>'.
                 '<div class="absolute right-0 z-30 mt-1 w-44 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg">'.
                 '<a href="'.route('property.properties.show', $p).'" data-turbo-frame="property-main" data-turbo-prefetch="true" class="block px-3 py-2 text-xs text-slate-700 hover:bg-slate-50">View</a>'.
-                '<a href="'.route('property.properties.edit', $p).'" data-turbo-frame="property-main" data-turbo-prefetch="true" class="block px-3 py-2 text-xs text-indigo-700 hover:bg-indigo-50">Edit</a>'.
                 $actionHtml.
                 '</div>'.
                 '</details>'.
@@ -963,37 +964,45 @@ class PropertyPortfolioController extends Controller
 
         $firstVacantUnit = $units->firstWhere('status', PropertyUnit::STATUS_VACANT);
         $quickActions = [];
-        if ($request->user()?->hasPmPermission('properties.manage') && ! $property->isManagementReadOnly()) {
-            $quickActions[] = [
-                'label' => 'Add unit',
-                'modal' => 'addUnitOpen',
-                'icon' => 'fa-plus',
-                'tone' => 'primary',
-            ];
-            $quickActions[] = [
-                'label' => 'Assign lease',
-                'modal' => 'showLeaseCreateForm',
-                'icon' => 'fa-key',
-            ];
-            $quickActions[] = [
-                'label' => 'Log maintenance',
-                'modal' => 'showHubMaintenanceForm',
-                'icon' => 'fa-wrench',
-            ];
-            if (($property->landlords?->count() ?? 0) === 0) {
+        if (! $property->isManagementReadOnly()) {
+            if ($request->user()?->hasPmPermission('properties.create') || $request->user()?->hasPmPermission('properties.manage')) {
+                $quickActions[] = [
+                    'label' => 'Add unit',
+                    'modal' => 'addUnitOpen',
+                    'icon' => 'fa-plus',
+                    'tone' => 'primary',
+                ];
+            }
+            if ($request->user()?->hasPmPermission('leases.create') || $request->user()?->hasPmPermission('leases.manage') || $request->user()?->hasPmPermission('tenants.create') || $request->user()?->hasPmPermission('tenants.manage')) {
+                $quickActions[] = [
+                    'label' => 'Assign lease',
+                    'modal' => 'showLeaseCreateForm',
+                    'icon' => 'fa-key',
+                ];
+            }
+            if ($request->user()?->hasPmPermission('maintenance.create') || $request->user()?->hasPmPermission('maintenance.manage')) {
+                $quickActions[] = [
+                    'label' => 'Log maintenance',
+                    'modal' => 'showHubMaintenanceForm',
+                    'icon' => 'fa-wrench',
+                ];
+            }
+            if (($request->user()?->hasPmPermission('properties.update') || $request->user()?->hasPmPermission('properties.manage')) && ($property->landlords?->count() ?? 0) === 0) {
                 $quickActions[] = [
                     'label' => 'Link landlord',
                     'modal' => 'showHubLinkLandlord',
                     'icon' => 'fa-user-tie',
                 ];
             }
-            $quickActions[] = [
-                'label' => 'Edit property',
-                'route' => 'property.properties.edit',
-                'params' => ['property' => $property->id],
-                'icon' => 'fa-pen-to-square',
-                'tone' => 'muted',
-            ];
+            if ($request->user()?->hasPmPermission('properties.update') || $request->user()?->hasPmPermission('properties.manage')) {
+                $quickActions[] = [
+                    'label' => 'Edit property',
+                    'route' => 'property.properties.edit',
+                    'params' => ['property' => $property->id],
+                    'icon' => 'fa-pen-to-square',
+                    'tone' => 'muted',
+                ];
+            }
         }
 
         $alerts = [];
