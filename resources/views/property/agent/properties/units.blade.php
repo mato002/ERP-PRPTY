@@ -782,7 +782,7 @@
             syncSplitValidation();
 
             if (window.__unitMetaDelegatedClickHandler) {
-                document.removeEventListener('click', window.__unitMetaDelegatedClickHandler);
+                document.removeEventListener('click', window.__unitMetaDelegatedClickHandler, true);
             }
             window.__unitMetaDelegatedClickHandler = (event) => {
                 const target = event.target;
@@ -804,7 +804,9 @@
                     closeMetaModal();
                 }
             };
-            document.addEventListener('click', window.__unitMetaDelegatedClickHandler);
+            // The form is inside a property modal whose panel stops bubbling clicks.
+            // Capture these controls before that handler can stop the event.
+            document.addEventListener('click', window.__unitMetaDelegatedClickHandler, true);
         };
 
         // Prevent duplicate global listeners when Turbo re-renders this frame.
