@@ -819,5 +819,10 @@
                 }
             });
         }
+
+        // The add-units form can be inserted into the page after DOMContentLoaded
+        // (for example, when the workspace opens it as a modal). Bind its controls
+        // immediately as well as on full-page and Turbo navigation events.
+        window.initUnitTypeBedroomsDependency();
     </script>
 </x-property.workspace>
