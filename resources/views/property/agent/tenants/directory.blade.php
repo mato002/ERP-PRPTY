@@ -118,15 +118,15 @@
                 </div>
             @endif
             <h3 class="property-attention-title dark:text-white">Add Tenant</h3>
-            <p class="property-attention-hint dark:text-slate-300">{{ ($conversionApplication ?? null) ? 'Confirm the applicant details. The next screen will open a lease with the approved unit selected.' : 'Create the tenant profile first, then move to lease allocation in the next step.' }}</p>
+            <p class="property-attention-hint dark:text-slate-300">{{ ($conversionApplication ?? null) ? 'Confirm the applicant details. The next screen will open a lease with the approved unit selected.' : 'Add the tenant profile and verified next of kin details before lease allocation.' }}</p>
             <div>
-                <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Surname / display name</label>
+                <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Full legal name</label>
                 <input type="text" name="name" value="{{ old('name', $conversionApplication?->applicant_name ?? '') }}" @required($tenantRequired('name', true)) class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
                 @error('name')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
             </div>
             <div class="grid gap-3 sm:grid-cols-2">
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Phone</label>
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Primary phone / WhatsApp</label>
                     <input type="text" name="phone" value="{{ old('phone', $conversionApplication?->applicant_phone ?? '') }}" @required($tenantRequired('phone', true)) class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
                     @error('phone')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                 </div>
@@ -136,30 +136,19 @@
                     @error('email')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                 </div>
             </div>
+            <div>
+                <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Alternative phone / WhatsApp (optional)</label>
+                <input type="text" name="secondary_phone" value="{{ old('secondary_phone') }}" maxlength="64" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
+                @error('secondary_phone')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+            </div>
             <div class="grid gap-3 sm:grid-cols-2">
                 <div>
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">National ID / ref</label>
                     <input type="text" name="national_id" value="{{ old('national_id') }}" @required($tenantRequired('id_number', false)) class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
                     @error('national_id')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                 </div>
-                <div>
-                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Ac/No (Tenant Payment Account)</label>
-                    <input type="text" name="account_number" value="{{ old('account_number') }}" @required($tenantRequired('account_number', false)) class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="Next TNT number if blank" />
-                    @error('account_number')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
-                </div>
             </div>
             @include('property.agent.tenants.partials.tenant_record_fields')
-            <div class="grid gap-3 sm:grid-cols-2">
-                <div>
-                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Risk</label>
-                    <select name="risk_level" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
-                        <option value="normal" @selected(old('risk_level', 'normal') === 'normal')>Normal</option>
-                        <option value="medium" @selected(old('risk_level') === 'medium')>Medium</option>
-                        <option value="high" @selected(old('risk_level') === 'high')>High</option>
-                    </select>
-                    @error('risk_level')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
-                </div>
-            </div>
             <button
                 type="button"
                 @click="showOpeningArrearsSection = !showOpeningArrearsSection"
@@ -245,7 +234,10 @@
                     <span class="block text-slate-500 dark:text-slate-400 mt-0.5">Requires a unique email. The tenant receives sign-in instructions and a temporary password.</span>
                 </span>
             </label>
-            <button type="submit" class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">Save tenant</button>
+            <div class="flex flex-wrap gap-2">
+                <button type="submit" class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Save tenant</button>
+                <button type="submit" name="allocate_immediately" value="1" class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">Save &amp; allocate unit immediately</button>
+            </div>
         </form>
         </x-property.modal>
             <div

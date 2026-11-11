@@ -88,7 +88,7 @@ final class RentInvoiceGenerator
 
         $invoices = $this->rentChargeQueryForBillingMonth($leaseId, $unitId, $billingYm, $bounds)
             ->with('items')
-            ->get(['id', 'amount']);
+            ->get(['id', 'amount', 'invoice_type']);
 
         $total = (float) $invoices->sum(function (PmInvoice $invoice): float {
             if ($invoice->items->isEmpty()) {

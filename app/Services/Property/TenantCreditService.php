@@ -831,7 +831,7 @@ class TenantCreditService
         $guard = 0;
         while ($guard < 40) {
             $guard++;
-            $room = round(min($this->storedBalance($tenantId), $this->cashStillAvailableForInvoices($tenantId)), 2);
+            $room = round(min($this->automaticCreditAvailableForTenant($tenantId), $this->cashStillAvailableForInvoices($tenantId)), 2);
             if ($room <= 0.009) {
                 break;
             }
@@ -856,6 +856,21 @@ class TenantCreditService
         }
 
         return $applied;
+    }
+
+    private function automaticCreditAvailableForTenant(int $tenantId): float
+    {
+        $automatic = fn ($query) => $query->where('pm_tenant_id', $tenantId)
+            ->where(function ($mode): void {
+                $mode->where('application_mode', PmTenantCreditTransaction::MODE_AUTO)
+                    ->orWhereNull('application_mode');
+            });
+        $created = (float) $automatic(PmTenantCreditTransaction::query()->where('type', PmTenantCreditTransaction::TYPE_CREDIT_CREATED))->sum('amount');
+        $applied = (float) $automatic(PmTenantCreditTransaction::query()->where('type', PmTenantCreditTransaction::TYPE_CREDIT_APPLIED))->sum('amount');
+        $reversed = (float) $automatic(PmTenantCreditTransaction::query()->where('type', PmTenantCreditTransaction::TYPE_CREDIT_REVERSED))->sum('amount');
+        $refunded = (float) $automatic(PmTenantCreditTransaction::query()->where('type', PmTenantCreditTransaction::TYPE_CREDIT_REFUNDED))->sum('amount');
+
+        return round(max(0.0, $created - $applied - $reversed - $refunded), 2);
     }
 
     private function nextOpenInvoiceForCredit(int $tenantId, ?int $prioritizeInvoiceId): ?PmInvoice

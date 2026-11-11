@@ -8,7 +8,7 @@
     <div>
         <h4 class="text-xs font-semibold uppercase tracking-wide text-slate-500">Lease register</h4>
     </div>
-    <div class="grid gap-3 sm:grid-cols-2 md:grid-cols-4">
+    <div class="grid gap-3 sm:grid-cols-2 md:grid-cols-3">
         <div>
             <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Lease variation</label>
             <select name="lease_variation_type" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
@@ -28,14 +28,38 @@
             @error('escalation_review_start')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
         </div>
         <div>
-            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Lease period (days)</label>
-            <input type="number" name="lease_period_days" value="{{ old('lease_period_days', $lease?->lease_period_days) }}" min="0" max="65535" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="e.g. 365" />
-            @error('lease_period_days')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Annual rent escalation (%)</label>
+            <input type="number" name="escalation_rate_percent" value="{{ old('escalation_rate_percent', $lease?->escalation_rate_percent) }}" min="0" max="100" step="0.01" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="e.g. 10" />
+            @error('escalation_rate_percent')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
         </div>
         <div>
-            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Days to expire</label>
-            <input type="number" name="days_to_expire" value="{{ old('days_to_expire', $lease?->days_to_expire) }}" min="0" max="65535" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="Auto from end date if blank" />
-            @error('days_to_expire')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Maximum occupants</label>
+            <input type="number" name="max_occupants" value="{{ old('max_occupants', $lease?->max_occupants) }}" min="1" max="1000" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
+            @error('max_occupants')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+        </div>
+        <div>
+            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Maximum adults</label>
+            <input type="number" name="max_adults" value="{{ old('max_adults', $lease?->max_adults) }}" min="0" max="1000" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
+        </div>
+        <div>
+            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Maximum children</label>
+            <input type="number" name="max_children" value="{{ old('max_children', $lease?->max_children) }}" min="0" max="1000" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
+        </div>
+        <div>
+            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Guarantor name</label>
+            <input type="text" name="guarantor_name" value="{{ old('guarantor_name', $lease?->guarantor_name) }}" maxlength="160" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
+        </div>
+        <div>
+            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Guarantor phone</label>
+            <input type="text" name="guarantor_phone" value="{{ old('guarantor_phone', $lease?->guarantor_phone) }}" maxlength="64" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
+        </div>
+        <div>
+            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Witness name</label>
+            <input type="text" name="witness_name" value="{{ old('witness_name', $lease?->witness_name) }}" maxlength="160" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
+        </div>
+        <div>
+            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Witness phone</label>
+            <input type="text" name="witness_phone" value="{{ old('witness_phone', $lease?->witness_phone) }}" maxlength="64" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
         </div>
     </div>
 </div>

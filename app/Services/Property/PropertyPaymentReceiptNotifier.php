@@ -218,7 +218,7 @@ class PropertyPaymentReceiptNotifier
             $allocated += (float) ($allocation->amount ?? 0);
         }
 
-        $credit = (float) data_get($payment->meta, 'tenant_credit_amount', 0);
+        $credit = (float) data_get($payment->meta, 'tenant_credit_amount', data_get($payment->meta, 'tenant_credit_created', 0));
         $posted = round($allocated + max(0, $credit), 2);
         if ($posted <= 0.009) {
             return false;
@@ -303,9 +303,13 @@ class PropertyPaymentReceiptNotifier
         $account = trim((string) ($tenant->account_number ?? ''));
         $paidAt = $payment->paid_at?->format('d M Y H:i') ?? now()->format('d M Y H:i');
         $brand = trim((string) (\App\Support\Property\PropertyWorkspaceBranding::get('company_name', config('app.name')) ?? config('app.name')));
-        $forWhat = (string) data_get($payment->meta, 'advance_type') === 'held_security_deposit'
-            ? 'held security deposit'
-            : $this->allocationSummary($payment);
+        $advanceType = (string) data_get($payment->meta, 'advance_type');
+        $forWhat = match ($advanceType) {
+            'held_security_deposit' => 'held security deposit',
+            'general_credit' => 'general tenant credit',
+            'prepaid_rent' => $this->allocationSummary($payment) ?: 'advance rent credit',
+            default => $this->allocationSummary($payment),
+        };
 
         return app(ScheduledMessageTemplateService::class)->render('payment_receipt', 'body', [
             'tenant_name' => (string) ($tenant->name ?? 'Tenant'),

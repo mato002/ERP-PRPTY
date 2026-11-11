@@ -786,6 +786,11 @@ class PmPaymentController extends Controller
             return back()->withErrors(['external_ref' => 'Reference is required for non-cash payments.'])->withInput();
         }
 
+        if ($data['advance_type'] === 'held_security_deposit'
+            && (! Schema::hasTable('pm_tenant_deposits') || ! Schema::hasColumn('pm_tenant_deposits', 'pm_payment_id'))) {
+            return back()->withErrors(['advance_type' => 'Held deposits require the tenant-deposit payment-link migration. Apply pending database migrations and retry.'])->withInput();
+        }
+
         $paymentId = null;
 
         $tenant = PmTenant::query()->findOrFail((int) $data['pm_tenant_id']);
@@ -841,7 +846,10 @@ class PmPaymentController extends Controller
             $parts[] = PropertyMoney::kes($allocated).' applied to open invoice(s)'.($allocationDetails ? ' ('.$allocationDetails.')' : '').'.';
         }
         if ($credit > 0) {
-            $parts[] = PropertyMoney::kes($credit).' held as tenant advance credit.';
+            $creditLabel = (string) data_get($payment?->meta, 'advance_type') === 'general_credit'
+                ? ' held as general tenant credit for manual application.'
+                : ' held as tenant advance credit.';
+            $parts[] = PropertyMoney::kes($credit).$creditLabel;
         }
 
         $message = implode(' ', $parts);

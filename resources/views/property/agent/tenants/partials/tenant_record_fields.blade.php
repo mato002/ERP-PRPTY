@@ -41,11 +41,6 @@
         @error('tenant_type')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
     </div>
     <div>
-        <label class="{{ $labelClass }}">Other name(s)</label>
-        <input type="text" name="other_names" value="{{ old('other_names', $t?->other_names) }}" maxlength="255" class="{{ $inputClass }}" placeholder="Given names" />
-        @error('other_names')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
-    </div>
-    <div>
         <label class="{{ $labelClass }}">Gender</label>
         <select name="gender" class="{{ $inputClass }}">
             <option value="">—</option>
@@ -62,8 +57,8 @@
     </div>
 </div>
 
-<details class="sm:col-span-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50/70 dark:bg-slate-900/40 p-3" {{ $t ? 'open' : '' }}>
-    <summary class="cursor-pointer text-xs font-semibold text-slate-700 dark:text-slate-200">Address, photo, and emergency contacts</summary>
+<details class="sm:col-span-2 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50/70 dark:bg-amber-900/20 p-3" open>
+    <summary class="cursor-pointer text-xs font-semibold text-amber-900 dark:text-amber-200">Next of kin / emergency contact (strongly recommended) · address and photo</summary>
     <div class="mt-3 grid gap-3 sm:grid-cols-2">
         <div class="sm:col-span-2">
             <label class="{{ $labelClass }}">Postal address</label>

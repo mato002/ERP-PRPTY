@@ -35,6 +35,9 @@ class Employee extends Model
         'bank_account_number',
         'nhif_number',
         'nssf_number',
+        'pay_basis',
+        'pay_rate',
+        'pay_frequency',
         'employment_contract_scan',
         'hire_date',
         'probation_ends_on',
@@ -68,6 +71,7 @@ class Employee extends Model
             'probation_ends_on' => 'date',
             'onboarding_completed_at' => 'datetime',
             'exit_date' => 'date',
+            'pay_rate' => 'decimal:2',
         ];
     }
 

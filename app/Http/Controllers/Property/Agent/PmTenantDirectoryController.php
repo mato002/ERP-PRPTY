@@ -1081,7 +1081,8 @@ class PmTenantDirectoryController extends Controller
                 'max:64',
                 Rule::unique('pm_tenants', 'national_id')->where(fn ($q) => $q->where('agent_user_id', $this->tenantWorkspaceOwnerId())),
             ],
-            'risk_level' => ['required', 'in:normal,medium,high'],
+            'risk_level' => ['nullable', 'in:normal,medium,high'],
+            'secondary_phone' => ['nullable', 'string', 'max:64'],
             'opening_arrears_items' => ['nullable', 'array'],
             'opening_arrears_items.*.type' => ['required_with:opening_arrears_items', Rule::in(array_keys($this->openingArrearsTypeOptions()))],
             'opening_arrears_items.*.period' => ['required_with:opening_arrears_items', 'date_format:Y-m'],
@@ -1104,7 +1105,6 @@ class PmTenantDirectoryController extends Controller
                 'max:255',
             ],
             'account_number' => [
-                Rule::requiredIf($this->isFieldRequired($cfg, 'account_number')),
                 'nullable',
                 'string',
                 'max:32',
@@ -1146,11 +1146,12 @@ class PmTenantDirectoryController extends Controller
             'agent_user_id' => $this->tenantWorkspaceOwnerId(),
             'name' => $data['name'],
             'phone' => $data['phone'] ?? null,
+            'secondary_phone' => $data['secondary_phone'] ?? null,
             'email' => $createPortal ? Str::lower($data['email']) : ($data['email'] ?? null),
             'national_id' => $data['national_id'] ?? null,
             'emergency_contact' => $this->normalizeTenantEmergencyContact($data['emergency_contact'] ?? null),
             'account_number' => $this->normalizeTenantAccountNumber($data['account_number'] ?? null),
-            'risk_level' => $data['risk_level'],
+            'risk_level' => $data['risk_level'] ?? 'normal',
             ...$openingArrearsPayload,
             'notes' => $data['notes'] ?? null,
             ...$this->extractTenantRecordAttributes($request, $data),
@@ -1168,6 +1169,13 @@ class PmTenantDirectoryController extends Controller
                 'unit_id' => $application->property_unit_id,
                 'open_create' => 1,
             ])->with('success', 'Approved applicant saved as a tenant. Complete the prefilled lease details.');
+        }
+
+        if ($request->boolean('allocate_immediately')) {
+            return redirect()->route('property.tenants.leases', [
+                'pm_tenant_id' => $tenant->id,
+                'open_create' => 1,
+            ])->with('success', 'Tenant saved. Complete the lease details to allocate a unit.');
         }
 
         $nextSteps = [
@@ -1298,6 +1306,7 @@ class PmTenantDirectoryController extends Controller
                 Rule::unique('pm_tenants', 'national_id')->where(fn ($q) => $q->where('agent_user_id', $this->tenantWorkspaceOwnerId())),
             ],
             'risk_level' => ['nullable', 'in:normal,medium,high'],
+            'secondary_phone' => ['nullable', 'string', 'max:64'],
             'notes' => ['nullable', 'string', 'max:2000'],
             'create_portal_login' => ['nullable'],
             'emergency_contact' => [
@@ -1338,6 +1347,7 @@ class PmTenantDirectoryController extends Controller
             'agent_user_id' => $this->tenantWorkspaceOwnerId(),
             'name' => $data['name'],
             'phone' => $data['phone'] ?? null,
+            'secondary_phone' => $data['secondary_phone'] ?? null,
             'email' => isset($data['email']) && trim((string) $data['email']) !== '' ? Str::lower((string) $data['email']) : null,
             'national_id' => $data['national_id'] ?? null,
             'emergency_contact' => $this->normalizeTenantEmergencyContact($data['emergency_contact'] ?? null),

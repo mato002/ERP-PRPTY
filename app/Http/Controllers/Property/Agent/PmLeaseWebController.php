@@ -1182,8 +1182,16 @@ SQL;
         return [
             'lease_variation_type' => ['nullable', 'string', 'max:64'],
             'lease_period_days' => ['nullable', 'integer', 'min:0', 'max:65535'],
-            'days_to_expire' => ['nullable', 'integer', 'min:0', 'max:65535'],
+            'days_to_expire' => ['prohibited'],
             'escalation_review_start' => ['nullable', 'date'],
+            'escalation_rate_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'max_occupants' => ['nullable', 'integer', 'min:1', 'max:1000'],
+            'max_adults' => ['nullable', 'integer', 'min:0', 'max:1000'],
+            'max_children' => ['nullable', 'integer', 'min:0', 'max:1000'],
+            'guarantor_name' => ['nullable', 'string', 'max:160'],
+            'guarantor_phone' => ['nullable', 'string', 'max:64'],
+            'witness_name' => ['nullable', 'string', 'max:160'],
+            'witness_phone' => ['nullable', 'string', 'max:64'],
         ];
     }
 
@@ -1199,8 +1207,11 @@ SQL;
         }
 
         if (Schema::hasColumn('pm_leases', 'lease_period_days')) {
-            $period = $data['lease_period_days'] ?? null;
-            $payload['lease_period_days'] = ($period === null || $period === '') ? null : (int) $period;
+            $start = $data['start_date'] ?? ($payload['start_date'] ?? null);
+            $end = $data['end_date'] ?? ($payload['end_date'] ?? null);
+            $payload['lease_period_days'] = ($start && $end)
+                ? max(0, (int) \Illuminate\Support\Carbon::parse($start)->diffInDays(\Illuminate\Support\Carbon::parse($end)))
+                : null;
         }
 
         if (Schema::hasColumn('pm_leases', 'escalation_review_start')) {
@@ -1208,14 +1219,13 @@ SQL;
             $payload['escalation_review_start'] = ($review === null || $review === '') ? null : $review;
         }
 
-        if (! Schema::hasColumn('pm_leases', 'days_to_expire')) {
-            return;
+        foreach (['escalation_rate_percent', 'max_occupants', 'max_adults', 'max_children', 'guarantor_name', 'guarantor_phone', 'witness_name', 'witness_phone'] as $field) {
+            if (Schema::hasColumn('pm_leases', $field)) {
+                $payload[$field] = filled($data[$field] ?? null) ? $data[$field] : null;
+            }
         }
 
-        $days = $data['days_to_expire'] ?? null;
-        if ($days !== null && $days !== '') {
-            $payload['days_to_expire'] = (int) $days;
-
+        if (! Schema::hasColumn('pm_leases', 'days_to_expire')) {
             return;
         }
 

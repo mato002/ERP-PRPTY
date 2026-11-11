@@ -136,6 +136,11 @@
                         <strong>Method:</strong> {{ $method }}<br>
                         <strong>Reference:</strong> <span class="mono">{{ $ref }}</span><br>
                         <strong>Paid at:</strong> {{ $payment->paid_at?->format('Y-m-d H:i') ?? '—' }}<br>
+                        <strong>Payer:</strong> {{ data_get($payment->meta, 'sender_name') ?: ($payment->tenant?->name ?? '—') }}<br>
+                        <strong>Payer phone:</strong> {{ data_get($payment->meta, 'sender_phone') ?: ($payment->tenant?->phone ?? '—') }}<br>
+                        @if ((string) data_get($payment->meta, 'advance_type') === 'held_security_deposit')
+                            <strong>Advance type:</strong> Restricted held security deposit<br>
+                        @endif
                         <strong>Origin:</strong> {{ \App\Support\Property\PmPaymentPresentation::originLabel($payment) }}
                     </div>
                 </div>
@@ -172,10 +177,16 @@
                         <span class="mono">{{ $ref }}</span>
                     </div>
                 </div>
+                @if (data_get($payment->meta, 'proof_path'))
+                    <div class="summary"><div class="label">Proof file</div><div class="text">Attached slip / receipt is available in the payment record.</div></div>
+                @endif
                 <div class="amount-card">
                     <div class="row"><span>Allocated</span><span>{{ \App\Services\Property\PropertyMoney::kes((float) ($allocatedTotal ?? $payment->allocations->sum('amount'))) }}</span></div>
                     @if (($creditCreated ?? 0) > 0)
                         <div class="row"><span>Tenant credit</span><span>{{ \App\Services\Property\PropertyMoney::kes((float) $creditCreated) }}</span></div>
+                    @endif
+                    @if ((float) data_get($payment->meta, 'tenant_deposit_amount', 0) > 0)
+                        <div class="row"><span>Held security deposit</span><span>{{ \App\Services\Property\PropertyMoney::kes((float) data_get($payment->meta, 'tenant_deposit_amount')) }}</span></div>
                     @endif
                     <div class="grand">
                         <span>Grand total</span>

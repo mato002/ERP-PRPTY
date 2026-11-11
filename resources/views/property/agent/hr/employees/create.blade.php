@@ -6,7 +6,7 @@
     :stats="[]"
     :columns="[]"
 >
-    <form method="post" action="{{ route('property.hr.employees.store', absolute: false) }}" class="property-compact-panel rounded-xl sm:rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-4 sm:p-5 shadow-sm space-y-4 max-w-3xl w-full min-w-0">
+    <form method="post" enctype="multipart/form-data" action="{{ route('property.hr.employees.store', absolute: false) }}" class="property-compact-panel rounded-xl sm:rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-4 sm:p-5 shadow-sm space-y-4 max-w-3xl w-full min-w-0">
         @csrf
         @include('property.agent.hr.employees.partials.form_fields')
         <div class="flex flex-col sm:flex-row gap-2 pt-1">

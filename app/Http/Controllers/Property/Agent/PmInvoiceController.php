@@ -550,7 +550,7 @@ class PmInvoiceController extends Controller
             'items.*.description' => ['nullable', 'string', 'max:255'],
             'items.*.quantity' => ['required_with:items', 'numeric', 'gt:0', 'max:1000000'],
             'items.*.unit_price' => ['required_with:items', 'numeric', 'min:0', 'max:1000000000'],
-            'items.*.water_reading_id' => ['nullable', 'integer', 'exists:pm_water_readings,id'],
+            'items.*.water_reading_id' => ['nullable', 'integer', 'distinct', 'exists:pm_water_readings,id'],
             'description' => ['nullable', 'string', 'max:500'],
             'notes' => ['nullable', 'string', 'max:5000'],
             'status' => ['required', 'in:draft,sent'],
@@ -589,9 +589,22 @@ class PmInvoiceController extends Controller
                     }
 
                     $waterReadings[] = $reading;
+                    if (empty($data['billing_period'])) {
+                        $data['billing_period'] = (string) $reading->billing_month;
+                    } elseif ((string) $data['billing_period'] !== (string) $reading->billing_month) {
+                        return back()->withErrors(['billing_period' => 'All meter readings on one invoice must use the same billing month.'])->withInput();
+                    }
                     $quantity = 1.0;
                     $unitPrice = round((float) $reading->amount, 2);
-                    $description = $description !== '' ? $description : 'Water '.$reading->billing_month;
+                    $description = sprintf(
+                        'Water %s: previous %s, current %s, %s units × KES %s%s',
+                        $reading->billing_month,
+                        number_format((float) $reading->previous_reading, 3),
+                        number_format((float) $reading->current_reading, 3),
+                        number_format((float) $reading->units_used, 3),
+                        number_format((float) $reading->rate_per_unit, 2),
+                        (float) $reading->fixed_charge > 0 ? ' + fixed KES '.number_format((float) $reading->fixed_charge, 2) : '',
+                    );
                     $lineAmount = $unitPrice;
                 } else {
                     $lineAmount = round($quantity * $unitPrice, 2);
@@ -732,6 +745,20 @@ class PmInvoiceController extends Controller
         }
 
         $invoice = DB::transaction(function () use ($data, $request, $unit, $invoiceType, $invoiceItems, $waterReadings, $lineSubtotal) {
+            if ($waterReadings !== []) {
+                $lockedReadings = PmWaterReading::query()
+                    ->where('property_unit_id', (int) $data['property_unit_id'])
+                    ->whereNull('pm_invoice_id')
+                    ->whereIn('id', collect($waterReadings)->pluck('id'))
+                    ->lockForUpdate()
+                    ->get();
+                if ($lockedReadings->count() !== count($waterReadings)) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'items' => 'One of the selected meter readings has just been invoiced. Refresh the form and choose a remaining reading.',
+                    ]);
+                }
+                $waterReadings = $lockedReadings;
+            }
             $invoiceNo = PmInvoice::nextInvoiceNumber();
             $amount = (float) $data['amount'];
 

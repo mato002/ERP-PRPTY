@@ -43,6 +43,14 @@ class PmLease extends Model
         'lease_period_days',
         'days_to_expire',
         'escalation_review_start',
+        'escalation_rate_percent',
+        'max_occupants',
+        'max_adults',
+        'max_children',
+        'guarantor_name',
+        'guarantor_phone',
+        'witness_name',
+        'witness_phone',
         'terms_summary',
     ];
 
@@ -64,6 +72,10 @@ class PmLease extends Model
             'escalation_review_start' => 'date',
             'lease_period_days' => 'integer',
             'days_to_expire' => 'integer',
+            'escalation_rate_percent' => 'decimal:2',
+            'max_occupants' => 'integer',
+            'max_adults' => 'integer',
+            'max_children' => 'integer',
         ];
     }
 

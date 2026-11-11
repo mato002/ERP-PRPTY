@@ -21,6 +21,7 @@ class PmTenant extends Model
         'agent_user_id',
         'name',
         'phone',
+        'secondary_phone',
         'email',
         'national_id',
         'emergency_contact',

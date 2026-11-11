@@ -95,6 +95,9 @@
                 @if (data_get($payment->meta, 'proof_path'))
                     <a href="{{ route('property.payments.proof.download', $payment) }}" class="mt-2 inline-flex text-sm font-semibold text-indigo-700 hover:underline">Download attached proof</a>
                 @endif
+                @if ((string) data_get($payment->meta, 'advance_type') === 'held_security_deposit')
+                    <p class="mt-2 text-sm font-semibold text-amber-800">Restricted held security deposit — not available for rent allocation.</p>
+                @endif
                 <p class="text-sm text-slate-500">Origin: {{ \App\Support\Property\PmPaymentPresentation::originLabel($payment) }}</p>
             </div>
         </div>
@@ -139,6 +142,12 @@
                     <div class="mt-2 flex items-center justify-between text-sm text-slate-600">
                         <span>Tenant credit</span>
                         <span class="tabular-nums">{{ \App\Services\Property\PropertyMoney::kes((float) $creditCreated) }}</span>
+                    </div>
+                @endif
+                @if ((float) data_get($payment->meta, 'tenant_deposit_amount', 0) > 0)
+                    <div class="mt-2 flex items-center justify-between text-sm text-amber-800">
+                        <span>Held security deposit</span>
+                        <span class="tabular-nums">{{ \App\Services\Property\PropertyMoney::kes((float) data_get($payment->meta, 'tenant_deposit_amount')) }}</span>
                     </div>
                 @endif
                 <div class="mt-3 flex items-center justify-between border-t pt-3"

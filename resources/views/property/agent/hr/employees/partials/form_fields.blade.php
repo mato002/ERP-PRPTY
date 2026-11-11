@@ -140,11 +140,74 @@
         <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">NSSF number</label>
         <input type="text" name="nssf_number" value="{{ old('nssf_number', $employeeModel->nssf_number ?? '') }}" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
     </div>
+    <div class="sm:col-span-2 rounded-xl border border-slate-200 dark:border-slate-700 p-4 space-y-3">
+        <h4 class="text-sm font-semibold text-slate-900 dark:text-white">Compensation</h4>
+        <div class="grid gap-3 sm:grid-cols-3">
+            <div>
+                <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Pay basis</label>
+                <select name="pay_basis" data-property-searchable="false" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
+                    <option value="">Not set</option>
+                    @foreach (['salary' => 'Basic salary', 'hourly' => 'Hourly rate', 'commission_only' => 'Commission only'] as $value => $label)
+                        <option value="{{ $value }}" @selected(old('pay_basis', $employeeModel->pay_basis ?? '') === $value)>{{ $label }}</option>
+                    @endforeach
+                </select>
+                @error('pay_basis')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Amount (KES)</label>
+                <input type="number" name="pay_rate" min="0" step="0.01" value="{{ old('pay_rate', $employeeModel->pay_rate ?? '') }}" placeholder="Salary or hourly rate" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
+                @error('pay_rate')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Payment frequency</label>
+                <select name="pay_frequency" data-property-searchable="false" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
+                    <option value="">Not set</option>
+                    @foreach (['monthly' => 'Monthly', 'biweekly' => 'Bi-weekly', 'weekly' => 'Weekly'] as $value => $label)
+                        <option value="{{ $value }}" @selected(old('pay_frequency', $employeeModel->pay_frequency ?? '') === $value)>{{ $label }}</option>
+                    @endforeach
+                </select>
+                @error('pay_frequency')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+            </div>
+        </div>
+        <p class="text-xs text-slate-500">Commission-only staff can leave amount and frequency blank. Commission rules are configured separately.</p>
+    </div>
     <div class="sm:col-span-2">
         <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Assigned tools / assets</label>
         <textarea name="assigned_tools" rows="2" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">{{ old('assigned_tools', $employeeModel->assigned_tools ?? '') }}</textarea>
     </div>
 </div>
+
+@if (($propertiesForForm ?? collect())->isNotEmpty())
+    @php($selectedPropertyIds = collect(old('property_ids', $employeeModel?->assignedProperties?->pluck('id')->all() ?? []))->map(fn ($id) => (int) $id)->all())
+    <fieldset class="rounded-xl border border-slate-200 dark:border-slate-700 p-4">
+        <legend class="px-1 text-sm font-semibold text-slate-900 dark:text-white">Assigned properties</legend>
+        <p class="text-xs text-slate-500 mb-2">Choose properties in this company’s portfolio for operational access and tracking.</p>
+        <div class="grid gap-2 sm:grid-cols-2">
+            @foreach ($propertiesForForm as $property)
+                <label class="flex min-h-[42px] items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-700 px-3 py-2 text-sm">
+                    <input type="checkbox" name="property_ids[]" value="{{ $property->id }}" @checked(in_array((int) $property->id, $selectedPropertyIds, true)) class="rounded border-slate-300 text-emerald-700" />
+                    <span>{{ $property->name }}{{ $property->city ? ' · '.$property->city : '' }}</span>
+                </label>
+            @endforeach
+        </div>
+        @error('property_ids')<p class="text-xs text-red-600 mt-2">{{ $message }}</p>@enderror
+        @error('property_ids.*')<p class="text-xs text-red-600 mt-2">{{ $message }}</p>@enderror
+    </fieldset>
+@endif
+
+<fieldset class="rounded-xl border border-slate-200 dark:border-slate-700 p-4 space-y-3">
+    <legend class="px-1 text-sm font-semibold text-slate-900 dark:text-white">Contracts and identity documents</legend>
+    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Document type</label>
+    <select name="document_category" data-property-searchable="false" class="w-full min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
+        @foreach (['contract' => 'Employment contract', 'identity' => 'National ID / Passport', 'certificate' => 'Code of conduct / Certificate', 'other' => 'Other'] as $value => $label)
+            <option value="{{ $value }}" @selected(old('document_category', 'contract') === $value)>{{ $label }}</option>
+        @endforeach
+    </select>
+    <input type="file" name="documents[]" multiple accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" class="block w-full text-sm text-slate-700 dark:text-slate-200" />
+    <p class="text-xs text-slate-500">Optional. PDF, image, or Word files up to 10 MB each; documents are stored privately.</p>
+    @error('documents')<p class="text-xs text-red-600">{{ $message }}</p>@enderror
+    @error('documents.*')<p class="text-xs text-red-600">{{ $message }}</p>@enderror
+</fieldset>
 
 @if ($rolesReady ?? false)
     @php

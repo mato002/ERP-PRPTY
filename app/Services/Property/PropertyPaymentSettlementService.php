@@ -360,6 +360,8 @@ class PropertyPaymentSettlementService
                 );
                 $meta['tenant_deposit_amount'] = round((float) $payment->amount, 2);
                 $payment->update(['meta' => $meta]);
+            } elseif ((string) data_get($payment->meta, 'advance_type') === 'general_credit') {
+                $this->finalizeIdentifiedPayment($payment, $actor, round((float) $payment->amount, 2));
             } else {
                 $remaining = $this->allocatePaymentToOpenInvoices($payment);
                 $this->finalizeIdentifiedPayment($payment, $actor, $remaining);
@@ -375,7 +377,7 @@ class PropertyPaymentSettlementService
                     }
                     try {
                         SendPaymentReceiptJob::dispatch($paymentId);
-                    } catch (\\Throwable $exception) {
+                    } catch (\Throwable $exception) {
                         Log::warning('Failed to queue advance payment receipt', [
                             'pm_payment_id' => $paymentId,
                             'error' => $exception->getMessage(),

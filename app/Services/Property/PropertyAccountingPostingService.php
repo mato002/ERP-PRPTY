@@ -736,7 +736,7 @@ class PropertyAccountingPostingService
         // journal batch table doesn't collide with the now-reversed
         // original. The original "invoice_issued" row stays in the audit
         // trail; reports should sum over all non-reversed batches anyway.
-        $invoice->loadMissing('unit.property');
+        $invoice->loadMissing(['unit.property', 'items']);
         $propertyId = optional($invoice->unit)->property_id;
         $agentUserId = (int) ($invoice->agent_user_id
             ?? optional(optional($invoice->unit)->property)->agent_user_id
@@ -763,7 +763,29 @@ class PropertyAccountingPostingService
 
         $journal = app(PropertyJournalService::class);
         $receivableCode = self::receivableAccountCodeForInvoice($invoice);
-        $incomeCode = self::incomeAccountCodeForInvoice($invoice);
+        $incomeDistribution = self::incomeDistributionForInvoice($invoice);
+        $journalLines = [[
+            'account_id' => $journal->accountIdByCode($receivableCode),
+            'debit' => (float) $invoice->amount,
+            'credit' => 0,
+            'reference' => $invoice->invoice_no,
+            'property_id' => $propertyId,
+            'tenant_id' => $invoice->pm_tenant_id,
+            'unit_id' => $invoice->property_unit_id,
+            'agent_user_id' => $agentUserId,
+        ]];
+        foreach ($incomeDistribution as $income) {
+            $journalLines[] = [
+                'account_id' => $journal->accountIdByCode($income['code']),
+                'debit' => 0,
+                'credit' => $income['amount'],
+                'reference' => $invoice->invoice_no,
+                'property_id' => $propertyId,
+                'tenant_id' => $invoice->pm_tenant_id,
+                'unit_id' => $invoice->property_unit_id,
+                'agent_user_id' => $agentUserId,
+            ];
+        }
         $journal->postBatch([
             'date' => $date,
             'description' => 'Invoice '.$invoice->invoice_no.' re-issued (rev '.$eventVersion.')',
@@ -774,28 +796,7 @@ class PropertyAccountingPostingService
             'agent_user_id' => $agentUserId,
             'created_by' => $actor?->id,
             'posted_by' => $actor?->id,
-        ], [
-            [
-                'account_id' => $journal->accountIdByCode($receivableCode),
-                'debit' => (float) $invoice->amount,
-                'credit' => 0,
-                'reference' => $invoice->invoice_no,
-                'property_id' => $propertyId,
-                'tenant_id' => $invoice->pm_tenant_id,
-                'unit_id' => $invoice->property_unit_id,
-                'agent_user_id' => $agentUserId,
-            ],
-            [
-                'account_id' => $journal->accountIdByCode($incomeCode),
-                'debit' => 0,
-                'credit' => (float) $invoice->amount,
-                'reference' => $invoice->invoice_no,
-                'property_id' => $propertyId,
-                'tenant_id' => $invoice->pm_tenant_id,
-                'unit_id' => $invoice->property_unit_id,
-                'agent_user_id' => $agentUserId,
-            ],
-        ]);
+        ], $journalLines);
     }
 
     public static function postPaymentReceived(PmPayment $payment, ?User $actor = null): void

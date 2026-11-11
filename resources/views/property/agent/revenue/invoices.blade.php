@@ -53,7 +53,7 @@
         <form method="post" action="{{ route('property.invoices.store') }}" class="space-y-3" data-lease-info-url="{{ route('property.invoices.lease_info', ['lease' => 'LEASE_ID'], false) }}" data-initial-tenant-id="{{ old('pm_tenant_id') }}">
             @csrf
             <h3 class="property-attention-title dark:text-white">Create Invoice</h3>
-            <p class="property-attention-hint dark:text-slate-300">Generate the rent bill for tenant + unit; payment status will auto-update after collection.</p>
+            <p class="property-attention-hint dark:text-slate-300">Create a draft or issued bill with separate rent, utility, and service charge lines.</p>
             <div class="grid gap-3 sm:grid-cols-2">
                 <div class="sm:col-span-2">
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Lease (required for rent)</label>
@@ -156,10 +156,28 @@
                         });
                     })();
                 </script>
-                <div>
-                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Amount (KES)</label>
-                    <input id="invoice-amount" type="number" name="amount" value="{{ old('amount') }}" step="0.01" min="0.01" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
-                    @error('amount')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                <div class="sm:col-span-2 rounded-xl border border-slate-200 p-3 dark:border-slate-700" data-invoice-lines data-reading-url="{{ route('property.invoices.water_reading_options', [], false) }}">
+                    <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                        <div><h4 class="text-sm font-semibold text-slate-800 dark:text-slate-100">Charge lines</h4><p class="text-xs text-slate-500">Add each rent, utility, or service charge separately.</p></div>
+                        <button type="button" data-add-invoice-line class="rounded-lg border border-blue-200 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-50">+ Add charge line</button>
+                    </div>
+                    @php($invoiceLineRows = old('items', [['type' => old('invoice_type', 'rent'), 'description' => '', 'quantity' => 1, 'unit_price' => old('amount', ''), 'water_reading_id' => '']]))
+                    <div class="space-y-3" data-invoice-line-list>
+                        @foreach ($invoiceLineRows as $lineIndex => $line)
+                            <div class="grid gap-2 rounded-lg bg-slate-50 p-2 dark:bg-gray-900/60 sm:grid-cols-12" data-invoice-line>
+                                <label class="text-xs sm:col-span-3">Charge type<select name="items[{{ $lineIndex }}][type]" data-line-type data-invoice-type-select required class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm dark:border-slate-600 dark:bg-gray-900">@foreach (\App\Models\PmInvoice::createTypeOptions() as $typeValue => $typeLabel)<option value="{{ $typeValue }}" @selected(($line['type'] ?? 'rent') === $typeValue)>{{ $typeLabel }}</option>@endforeach</select><button type="button" data-invoice-type-add data-endpoint="{{ route('property.invoices.types.store') }}" class="mt-1 text-[11px] font-semibold text-blue-700">+ New type</button></label>
+                                <label class="text-xs sm:col-span-4">Description<input name="items[{{ $lineIndex }}][description]" value="{{ $line['description'] ?? '' }}" maxlength="255" placeholder="e.g. Monthly rent" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm dark:border-slate-600 dark:bg-gray-900"></label>
+                                <label class="text-xs sm:col-span-2">Quantity<input name="items[{{ $lineIndex }}][quantity]" data-line-quantity value="{{ $line['quantity'] ?? 1 }}" type="number" min="0.001" step="0.001" required class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm dark:border-slate-600 dark:bg-gray-900"></label>
+                                <label class="text-xs sm:col-span-2">Rate (KES)<input name="items[{{ $lineIndex }}][unit_price]" data-line-price value="{{ $line['unit_price'] ?? '' }}" type="number" min="0.01" step="0.01" required class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm dark:border-slate-600 dark:bg-gray-900"></label>
+                                <button type="button" data-remove-invoice-line class="self-end rounded-lg px-2 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 sm:col-span-1" aria-label="Remove charge line">Remove</button>
+                                <label class="hidden text-xs sm:col-span-12" data-reading-field>Attach an uninvoiced water reading<select name="items[{{ $lineIndex }}][water_reading_id]" data-reading-select data-selected-reading="{{ $line['water_reading_id'] ?? '' }}" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm dark:border-slate-600 dark:bg-gray-900"><option value="">Manual amount (no meter reading)</option></select><span class="mt-1 block text-[11px] text-slate-500" data-reading-detail></span></label>
+                            </div>
+                        @endforeach
+                    </div>
+                    <div class="mt-3 flex flex-wrap justify-end gap-5 border-t border-slate-200 pt-3 text-sm dark:border-slate-700"><span>Subtotal: <strong>KES <span data-invoice-subtotal>0.00</span></strong></span><span>Invoice total: <strong>KES <span data-invoice-total>0.00</span></strong></span></div>
+                    <p class="mt-1 text-right text-[11px] text-slate-500">Totals are recalculated and validated when you save.</p>
+                    @error('items')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+                    @error('amount')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">When to issue</label>
@@ -170,12 +188,119 @@
                     <p class="mt-1 text-[11px] leading-snug text-slate-500">Issuing does not email the tenant immediately. After saving, use <span class="font-medium">Send to tenant</span>, or enable <span class="font-medium">Deliver issued invoices</span> under System setup → Workflows for daily automatic delivery.</p>
                     @error('status')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                 </div>
-                @include('property.agent.revenue.partials.invoice_type_field', ['selected' => old('invoice_type', 'rent')])
                 <div>
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Billing period (YYYY-MM, optional)</label>
                     <input type="month" name="billing_period" value="{{ old('billing_period') }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
                 </div>
             </div>
+            <script>
+                (() => {
+                    const initializeInvoiceLines = () => {
+                        const root = document.querySelector('[data-invoice-lines]');
+                        if (!root || root.dataset.initialized === '1') return;
+                        root.dataset.initialized = '1';
+                        const list = root.querySelector('[data-invoice-line-list]');
+                        const unitSelect = document.getElementById('invoice-unit');
+                        const leaseSelect = document.getElementById('invoice-lease');
+                        let nextIndex = list.querySelectorAll('[data-invoice-line]').length;
+                        const typeOptions = @json(\App\Models\PmInvoice::createTypeOptions());
+                        const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[char]));
+                        const updateTotal = () => {
+                            let total = 0;
+                            list.querySelectorAll('[data-invoice-line]').forEach((line) => {
+                                const qty = Math.max(0, Number(line.querySelector('[data-line-quantity]').value) || 0);
+                                const rate = Math.max(0, Number(line.querySelector('[data-line-price]').value) || 0);
+                                total += Math.round(qty * rate * 100) / 100;
+                            });
+                            root.querySelector('[data-invoice-subtotal]').textContent = total.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                            root.querySelector('[data-invoice-total]').textContent = total.toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                        };
+                        const fillRentDefault = (rent, divisor = 1) => {
+                            const firstRentLine = [...list.querySelectorAll('[data-invoice-line]')].find((line) => line.querySelector('[data-line-type]').value === 'rent');
+                            const price = firstRentLine?.querySelector('[data-line-price]');
+                            if (price && (!price.value || Number(price.value) <= 0) && Number(rent) > 0) {
+                                price.value = (Number(rent) / Math.max(1, Number(divisor) || 1)).toFixed(2);
+                                updateTotal();
+                            }
+                        };
+                        const loadReadings = async (line) => {
+                            const select = line.querySelector('[data-reading-select]');
+                            const readingField = line.querySelector('[data-reading-field]');
+                            const isWater = line.querySelector('[data-line-type]').value === 'water';
+                            readingField.classList.toggle('hidden', !isWater);
+                            select.replaceChildren(new Option('Manual amount (no meter reading)', ''));
+                            line.querySelector('[data-reading-detail]').textContent = '';
+                            if (!isWater || !unitSelect?.value) return;
+                            try {
+                                const url = new URL(root.dataset.readingUrl, window.location.origin);
+                                url.searchParams.set('property_unit_id', unitSelect.value);
+                                const response = await fetch(url, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' });
+                                if (!response.ok) return;
+                                const payload = await response.json();
+                                payload.items.forEach((reading) => {
+                                    const option = new Option(`${reading.billing_month} · ${reading.units_used} units · KES ${Number(reading.amount).toLocaleString('en-KE', { minimumFractionDigits: 2 })}`, String(reading.id));
+                                    option.dataset.reading = JSON.stringify(reading);
+                                    select.add(option);
+                                });
+                                const wanted = select.dataset.selectedReading;
+                                if (wanted && [...select.options].some((option) => option.value === wanted)) select.value = wanted;
+                                select.dispatchEvent(new Event('change', { bubbles: true }));
+                            } catch (error) {
+                                line.querySelector('[data-reading-detail]').textContent = 'Could not load readings. You can enter the water amount manually.';
+                            }
+                        };
+                        const renumber = () => list.querySelectorAll('[data-invoice-line]').forEach((line, index) => {
+                            line.querySelectorAll('[name]').forEach((field) => { field.name = field.name.replace(/items\[\d+\]/, `items[${index}]`); });
+                        });
+                        const bindLine = (line) => {
+                            line.querySelector('[data-line-type]').addEventListener('change', () => loadReadings(line));
+                            line.querySelector('[data-reading-select]').addEventListener('change', (event) => {
+                                const option = event.target.selectedOptions[0];
+                                if (!option?.dataset.reading) { updateTotal(); return; }
+                                const reading = JSON.parse(option.dataset.reading);
+                                line.querySelector('[data-line-quantity]').value = '1';
+                                line.querySelector('[data-line-price]').value = Number(reading.amount).toFixed(2);
+                                line.querySelector('[data-reading-detail]').textContent = `Previous ${reading.previous_reading} · Current ${reading.current_reading} · ${reading.units_used} units × KES ${Number(reading.rate_per_unit).toFixed(2)}${Number(reading.fixed_charge) ? ` + KES ${Number(reading.fixed_charge).toFixed(2)} fixed charge` : ''}`;
+                                const description = line.querySelector('input[name$="[description]"]');
+                                if (description && !description.value.trim()) description.value = `Water ${reading.billing_month} — previous ${reading.previous_reading}, current ${reading.current_reading}, ${reading.units_used} units at KES ${Number(reading.rate_per_unit).toFixed(2)}${Number(reading.fixed_charge) ? ` + fixed KES ${Number(reading.fixed_charge).toFixed(2)}` : ''}`;
+                                updateTotal();
+                            });
+                            line.querySelectorAll('[data-line-quantity], [data-line-price]').forEach((field) => field.addEventListener('input', updateTotal));
+                            line.querySelector('[data-remove-invoice-line]').addEventListener('click', () => {
+                                if (list.querySelectorAll('[data-invoice-line]').length <= 1) return;
+                                line.remove(); renumber(); updateTotal();
+                            });
+                            loadReadings(line);
+                        };
+                        list.querySelectorAll('[data-invoice-line]').forEach(bindLine);
+                        root.querySelector('[data-add-invoice-line]').addEventListener('click', () => {
+                            const index = nextIndex++;
+                            const options = Object.entries(typeOptions).map(([value, label]) => `<option value="${escapeHtml(value)}">${escapeHtml(label)}</option>`).join('');
+                            const line = document.createElement('div');
+                            line.className = 'grid gap-2 rounded-lg bg-slate-50 p-2 dark:bg-gray-900/60 sm:grid-cols-12';
+                            line.setAttribute('data-invoice-line', '');
+                            line.innerHTML = `<label class="text-xs sm:col-span-3">Charge type<select name="items[${index}][type]" data-line-type data-invoice-type-select required class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm dark:border-slate-600 dark:bg-gray-900">${options}</select><button type="button" data-invoice-type-add data-endpoint="{{ route('property.invoices.types.store') }}" class="mt-1 text-[11px] font-semibold text-blue-700">+ New type</button></label><label class="text-xs sm:col-span-4">Description<input name="items[${index}][description]" maxlength="255" placeholder="e.g. Monthly rent" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm dark:border-slate-600 dark:bg-gray-900"></label><label class="text-xs sm:col-span-2">Quantity<input name="items[${index}][quantity]" data-line-quantity value="1" type="number" min="0.001" step="0.001" required class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm dark:border-slate-600 dark:bg-gray-900"></label><label class="text-xs sm:col-span-2">Rate (KES)<input name="items[${index}][unit_price]" data-line-price type="number" min="0.01" step="0.01" required class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm dark:border-slate-600 dark:bg-gray-900"></label><button type="button" data-remove-invoice-line class="self-end rounded-lg px-2 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 sm:col-span-1">Remove</button><label class="hidden text-xs sm:col-span-12" data-reading-field>Attach an uninvoiced water reading<select name="items[${index}][water_reading_id]" data-reading-select class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm dark:border-slate-600 dark:bg-gray-900"><option value="">Manual amount (no meter reading)</option></select><span class="mt-1 block text-[11px] text-slate-500" data-reading-detail></span></label>`;
+                            list.append(line); bindLine(line); updateTotal();
+                        });
+                        unitSelect?.addEventListener('change', () => {
+                            list.querySelectorAll('[data-invoice-line]').forEach(loadReadings);
+                            const option = unitSelect.options?.[unitSelect.selectedIndex];
+                            fillRentDefault(option?.dataset.rent || 0);
+                        });
+                        leaseSelect?.addEventListener('change', () => {
+                            const option = leaseSelect.options?.[leaseSelect.selectedIndex];
+                            const unitCount = String(option?.dataset.unitIds || '').split(',').filter(Boolean).length || 1;
+                            fillRentDefault(option?.dataset.rent || 0, unitCount);
+                        });
+                        const selectedUnit = unitSelect?.options?.[unitSelect.selectedIndex];
+                        fillRentDefault(selectedUnit?.dataset.rent || 0);
+                        updateTotal();
+                    };
+                    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initializeInvoiceLines, { once: true });
+                    else initializeInvoiceLines();
+                    document.addEventListener('turbo:load', initializeInvoiceLines);
+                })();
+            </script>
             <div>
                 <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Description</label>
                 <input id="invoice-description" type="text" name="description" value="{{ old('description') }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
