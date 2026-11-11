@@ -608,7 +608,7 @@ SQL;
     /**
      * @param  array<string, mixed>  $filters
      */
-    private function leaseListExportResponse(string $activeTab, array $filters, string $export): StreamedResponse
+    private function leaseListExportResponse(string $activeTab, array $filters, string $export): StreamedResponse|RedirectResponse
     {
         $leaseQuery = PmLease::query()->with(['pmTenant', 'units.property']);
 

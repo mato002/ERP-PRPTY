@@ -26,6 +26,7 @@ use App\Models\PmUnitMovement;
 use App\Models\PmUnitUtilityCharge;
 use App\Models\PmVendor;
 use Illuminate\Http\Request;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\HtmlString;
@@ -217,7 +218,7 @@ class PropertyReportsController extends Controller
     /**
      * @param array<int,array<int,string>> $rows
      */
-    private function exportTenantStatements(array $rows, string $format): StreamedResponse
+    private function exportTenantStatements(array $rows, string $format): StreamedResponse|RedirectResponse
     {
         $columns = ['Tenant', 'Account Number', 'Phone', 'Email', 'Invoice Count', 'Payment Count', 'Invoiced', 'Collected', 'Pending Payments', 'Outstanding', 'Last Invoice Date', 'Last Payment Date'];
         $stamp = now()->format('Ymd_His');
@@ -544,7 +545,7 @@ class PropertyReportsController extends Controller
     /**
      * @param array<int,array<int,string>> $rows
      */
-    private function exportLandlordStatements(array $rows, string $format): StreamedResponse
+    private function exportLandlordStatements(array $rows, string $format): StreamedResponse|RedirectResponse
     {
         $columns = ['Landlord', 'Properties', 'IncomeCollected', 'Commission', 'GrossPayable', 'ExpenseShare', 'NetPayable'];
         $stamp = now()->format('Ymd_His');
@@ -597,7 +598,7 @@ class PropertyReportsController extends Controller
     /**
      * @param array<int,array<int,string>> $rows
      */
-    private function exportLandlordExpenseBreakdown(array $rows, string $format, string $landlordName): StreamedResponse
+    private function exportLandlordExpenseBreakdown(array $rows, string $format, string $landlordName): StreamedResponse|RedirectResponse
     {
         $columns = ['Property', 'OwnershipPercent', 'Utilities', 'Maintenance', 'Other', 'TotalPropertyExpenses', 'OwnerShareExpense'];
         $stamp = now()->format('Ymd_His');
@@ -788,7 +789,7 @@ class PropertyReportsController extends Controller
         ))->withQueryString();
     }
 
-    public function exportReportCsv(Request $request, string $reportKey): StreamedResponse
+    public function exportReportCsv(Request $request, string $reportKey): StreamedResponse|RedirectResponse
     {
         $reports = $this->reportDefinitions();
         abort_unless(isset($reports[$reportKey]), 404);

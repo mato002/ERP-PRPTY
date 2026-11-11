@@ -59,7 +59,7 @@ use App\Http\Controllers\Property\Tenant\TenantPortalController;
 use App\Http\Controllers\Property\Tenant\TenantWorkspaceFormController;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['property.portal:agent', 'property.module', 'property.subscription', 'property.package_feature'])->prefix('property')->name('property.')->group(function () {
+Route::middleware(['property.portal:agent', 'property.module', 'property.subscription', 'property.package_feature', \App\Http\Middleware\QueueReportExportRequests::class])->prefix('property')->name('property.')->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'commandCenter'])->name('dashboard');
     Route::get('/dashboard/metrics', [DashboardController::class, 'metricsFrame'])->name('dashboard.metrics');
     Route::get('/search', [PropertySearchController::class, 'index'])->name('search');
