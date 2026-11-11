@@ -97,6 +97,10 @@ class PradytecBulkSmsWebhookService
 
     private function handleMessageStatus(array $data, string $status): void
     {
+        if (\App\Models\PropertyPortalSetting::getGlobalValue('sms_log_delivery_reports', '1') !== '1') {
+            return;
+        }
+
         $messageId = trim((string) Arr::get($data, 'message_id', Arr::get($data, 'provider_message_id', '')));
         if ($messageId === '') {
             return;

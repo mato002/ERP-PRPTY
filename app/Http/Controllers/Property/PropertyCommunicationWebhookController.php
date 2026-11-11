@@ -8,6 +8,7 @@ use App\Models\PmConversationMessage;
 use App\Models\PmListingLead;
 use App\Models\PmTenant;
 use App\Models\PmVendor;
+use App\Models\PropertyPortalSetting;
 use App\Models\PmMessageRecipient;
 use App\Models\Employee;
 use App\Models\User;
@@ -20,13 +21,32 @@ use Illuminate\Support\Facades\Log;
 
 class PropertyCommunicationWebhookController extends Controller
 {
-    public function smsDelivery(Request $request, PropertyCommunicationService $service): Response
+    public function smsDelivery(Request $request, PropertyCommunicationService $service, BulkSmsService $bulkSms): Response
     {
+        if (PropertyPortalSetting::getGlobalValue('sms_log_delivery_reports', '1') !== '1') {
+            return response(['ok' => true, 'logged' => false]);
+        }
+
+        $secret = $bulkSms->deliveryReportSecret();
+        $providedSecret = (string) $request->header('X-Delivery-Report-Secret', '');
+        if ($secret !== '' && ! hash_equals($secret, $providedSecret)) {
+            return response(['ok' => false, 'error' => 'Invalid delivery report secret'], 401);
+        }
+
         $payload = $request->all();
-        $providerId = (string) ($payload['provider_message_id'] ?? $payload['message_id'] ?? '');
+        $providerId = (string) ($payload['provider_message_id'] ?? $payload['message_id'] ?? $payload['id'] ?? '');
         if ($providerId === '') {
             return response(['ok' => false, 'error' => 'provider_message_id is required'], 422);
         }
+
+        $status = strtolower(trim((string) ($payload['status'] ?? $payload['delivery_status'] ?? '')));
+        $status = match ($status) {
+            'success', 'successful' => 'delivered',
+            'failed', 'failure' => 'failed',
+            default => $status,
+        };
+        $payload['status'] = $status;
+        $payload['failure_reason'] = $payload['failure_reason'] ?? $payload['failureReason'] ?? null;
 
         $service->markProviderCallback('bulksms', $providerId, $payload);
 

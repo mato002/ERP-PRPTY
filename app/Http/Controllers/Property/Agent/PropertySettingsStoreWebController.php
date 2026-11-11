@@ -901,6 +901,9 @@ class PropertySettingsStoreWebController extends Controller
 
     public function smsSettings(): View
     {
+        $bulkSms = app(\App\Services\BulkSmsService::class);
+        $topupConfig = $bulkSms->topupUiConfig();
+        $canTopup = ($topupConfig['enabled'] ?? false) && (auth()->user()?->hasPmPermission('communications.manage') ?? false);
         $currentDriver = PropertyPortalSetting::getGlobalValue('bulksms_driver');
         $envDriver = config('bulksms.driver', 'pradytec');
         $usingDatabaseSetting = $currentDriver !== null && trim($currentDriver) !== '';
@@ -911,6 +914,21 @@ class PropertySettingsStoreWebController extends Controller
             'envDriver' => $envDriver,
             'usingDatabaseSetting' => $usingDatabaseSetting,
             'effectiveDriver' => $effectiveDriver,
+            'senderId' => PropertyPortalSetting::getGlobalValue('bulksms_sender_id', (string) config('bulksms.provider.sender_id', '')),
+            'africaTalkingUsername' => PropertyPortalSetting::getGlobalValue('bulksms_africastalking_username', (string) config('bulksms.africastalking.username', '')),
+            'hasAfricaTalkKey' => PropertyPortalSetting::getGlobalValue('bulksms_africastalking_api_key') !== null || filled(config('bulksms.africastalking.api_key')),
+            'hasWebhookSecret' => PropertyPortalSetting::getGlobalValue('bulksms_webhook_secret') !== null || filled(config('bulksms.webhook_secret')),
+            'lowBalanceAmount' => PropertyPortalSetting::getGlobalValue('sms_low_balance_threshold_amount', '500'),
+            'logDeliveryReports' => PropertyPortalSetting::getGlobalValue('sms_log_delivery_reports', '1') === '1',
+            'fallbackEmailOnSmsFailure' => PropertyPortalSetting::getGlobalValue('sms_fallback_email_on_failure', '0') === '1',
+            'smsWallet' => $bulkSms->walletStatusForUi(),
+            'smsTopup' => [
+                'config' => $topupConfig,
+                'can_topup' => $canTopup,
+                'default_phone' => (string) auth()->user()?->phone,
+            ],
+            'canTopupSms' => $canTopup,
+            'smsDeliveryWebhookUrl' => url('/webhooks/property/communications/sms-delivery'),
         ]);
     }
 
@@ -918,9 +936,38 @@ class PropertySettingsStoreWebController extends Controller
     {
         $data = $request->validate([
             'bulksms_driver' => ['required', 'in:pradytec,africastalking'],
+            'bulksms_sender_id' => ['required', 'string', 'max:11', 'regex:/^[A-Za-z0-9]{1,11}$/'],
+            'bulksms_africastalking_username' => ['nullable', 'string', 'max:120'],
+            'bulksms_africastalking_api_key' => ['nullable', 'string', 'max:500'],
+            'bulksms_webhook_secret' => ['nullable', 'string', 'max:500'],
+            'sms_low_balance_threshold_amount' => ['required', 'numeric', 'min:0', 'max:10000000'],
+            'sms_log_delivery_reports' => ['nullable', 'boolean'],
+            'sms_fallback_email_on_failure' => ['nullable', 'boolean'],
         ]);
 
+        if ($data['bulksms_driver'] === 'africastalking') {
+            $hasStoredKey = filled(PropertyPortalSetting::getGlobalValue('bulksms_africastalking_api_key'))
+                || filled(config('bulksms.africastalking.api_key'));
+            if (! filled($data['bulksms_africastalking_username'] ?? null)) {
+                return back()->withErrors(['bulksms_africastalking_username' => 'Enter your Africa’s Talking username.'])->withInput();
+            }
+            if (! filled($data['bulksms_africastalking_api_key'] ?? null) && ! $hasStoredKey) {
+                return back()->withErrors(['bulksms_africastalking_api_key' => 'Enter your Africa’s Talking API key.'])->withInput();
+            }
+        }
+
         PropertyPortalSetting::setGlobalValue('bulksms_driver', $data['bulksms_driver']);
+        PropertyPortalSetting::setGlobalValue('bulksms_sender_id', $data['bulksms_sender_id']);
+        PropertyPortalSetting::setGlobalValue('bulksms_africastalking_username', trim((string) ($data['bulksms_africastalking_username'] ?? '')) ?: null);
+        PropertyPortalSetting::setGlobalValue('sms_low_balance_threshold_amount', (string) $data['sms_low_balance_threshold_amount']);
+        PropertyPortalSetting::setGlobalValue('sms_log_delivery_reports', $request->boolean('sms_log_delivery_reports') ? '1' : '0');
+        PropertyPortalSetting::setGlobalValue('sms_fallback_email_on_failure', $request->boolean('sms_fallback_email_on_failure') ? '1' : '0');
+        if (filled($data['bulksms_africastalking_api_key'] ?? null)) {
+            PropertyPortalSetting::setGlobalValue('bulksms_africastalking_api_key', encrypt((string) $data['bulksms_africastalking_api_key']));
+        }
+        if (filled($data['bulksms_webhook_secret'] ?? null)) {
+            PropertyPortalSetting::setGlobalValue('bulksms_webhook_secret', encrypt((string) $data['bulksms_webhook_secret']));
+        }
 
         app(\App\Services\BulkSmsService::class)->clearProviderBalanceCache();
 

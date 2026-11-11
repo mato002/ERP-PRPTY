@@ -6,6 +6,7 @@ use App\Models\PmInvoice;
 use App\Models\PmInvoiceEvent;
 use App\Models\PmMessageLog;
 use App\Models\PmMessagePreference;
+use App\Models\PropertyPortalSetting;
 use App\Models\User;
 use App\Services\BulkSmsService;
 use Illuminate\Support\Facades\Mail;
@@ -81,6 +82,15 @@ class InvoiceTenantDeliveryService
             $smsResult = $this->sendSms($invoice, $actor, $body, (string) ($options['override_phone'] ?? ''), $skipIfDelivered);
             $smsedCount += $smsResult['sent'];
             $errors = array_merge($errors, $smsResult['errors']);
+
+            if ($channel === 'sms'
+                && $smsResult['sent'] === 0
+                && $smsResult['errors'] !== []
+                && PropertyPortalSetting::getGlobalValue('sms_fallback_email_on_failure', '0') === '1') {
+                $emailResult = $this->sendEmail($invoice, $actor, $body, (string) ($options['override_email'] ?? ''), false, $templateValues);
+                $emailedCount += $emailResult['sent'];
+                $errors = array_merge($errors, $emailResult['errors']);
+            }
         }
 
         if (($emailedCount + $smsedCount) > 0 && empty($invoice->sent_at)) {

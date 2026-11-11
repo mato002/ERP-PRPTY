@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\SmsLog;
+use App\Models\PropertyPortalSetting;
 use App\Services\Property\SmsDeliveryErrorPresenter;
 use App\Models\SmsSchedule;
 use App\Models\SmsWallet;
@@ -28,6 +29,7 @@ class BulkSmsService
      */
     public function smsDriver(): string
     {
+        $this->applyPortalProviderSettings();
         // Check database setting first, fall back to .env config
         $dbDriver = \App\Models\PropertyPortalSetting::getGlobalValue('bulksms_driver');
         if ($dbDriver !== null && trim($dbDriver) !== '') {
@@ -37,6 +39,43 @@ class BulkSmsService
         }
 
         return in_array($driver, ['pradytec', 'africastalking'], true) ? $driver : 'pradytec';
+    }
+
+    private function applyPortalProviderSettings(): void
+    {
+        $senderId = trim((string) PropertyPortalSetting::getGlobalValue('bulksms_sender_id', ''));
+        if ($senderId !== '') {
+            config(['bulksms.provider.sender_id' => $senderId, 'bulksms.africastalking.sender_id' => $senderId]);
+        }
+
+        $username = trim((string) PropertyPortalSetting::getGlobalValue('bulksms_africastalking_username', ''));
+        if ($username !== '') {
+            config(['bulksms.africastalking.username' => $username]);
+        }
+
+        $apiKey = $this->decryptPortalSecret('bulksms_africastalking_api_key');
+        if ($apiKey !== '') {
+            config(['bulksms.africastalking.api_key' => $apiKey]);
+        }
+
+        $webhookSecret = $this->decryptPortalSecret('bulksms_webhook_secret');
+        if ($webhookSecret !== '') {
+            config(['bulksms.webhook_secret' => $webhookSecret]);
+        }
+    }
+
+    private function decryptPortalSecret(string $key): string
+    {
+        $value = trim((string) PropertyPortalSetting::getGlobalValue($key, ''));
+        if ($value === '') {
+            return '';
+        }
+
+        try {
+            return decrypt($value);
+        } catch (Throwable) {
+            return $value;
+        }
     }
 
     private function isAfricasTalkingDriver(): bool
@@ -382,6 +421,7 @@ class BulkSmsService
 
     public function verifyWebhookSignature(string $rawBody, ?string $signature): bool
     {
+        $this->applyPortalProviderSettings();
         $secret = trim((string) config('bulksms.webhook_secret', ''));
         $skip = (bool) config('bulksms.webhook_skip_signature', false);
 
@@ -396,6 +436,13 @@ class BulkSmsService
         $expected = hash_hmac('sha256', $rawBody, $secret);
 
         return hash_equals($expected, trim($signature));
+    }
+
+    public function deliveryReportSecret(): string
+    {
+        $this->applyPortalProviderSettings();
+
+        return trim((string) config('bulksms.webhook_secret', ''));
     }
 
     /**
@@ -1200,6 +1247,7 @@ class BulkSmsService
         }
         $canSendOne = $maxRecipients === null ? ($providerOk && $balance > 0) : $maxRecipients >= 1;
         $lowThreshold = max(5, (int) config('bulksms.low_balance_recipient_threshold', 10));
+        $lowAmountThreshold = max(0, (float) PropertyPortalSetting::getGlobalValue('sms_low_balance_threshold_amount', '500'));
 
         if (! $balanceKnown) {
             $status = 'unknown';
@@ -1215,7 +1263,8 @@ class BulkSmsService
                 number_format($balance, 2),
                 $currency
             );
-        } elseif ($maxRecipients !== null && $maxRecipients <= $lowThreshold) {
+        } elseif (($maxRecipients !== null && $maxRecipients <= $lowThreshold)
+            || ($lowAmountThreshold > 0 && $balance <= $lowAmountThreshold)) {
             $status = 'low';
             $headline = 'Low SMS balance';
             $detail = sprintf(

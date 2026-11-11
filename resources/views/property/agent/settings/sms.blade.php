@@ -3,11 +3,27 @@
 
     <x-property.page
         title="SMS Provider"
-        subtitle="Switch between Pradytec and Africa's Talking SMS providers."
+        subtitle="Choose a provider, manage your SMS balance, and set delivery options."
     >
         @include('property.agent.settings.partials.subnav', ['active' => 'property.settings.sms'])
 
-        <form method="post" action="{{ route('property.settings.sms.store') }}" class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-5 shadow-sm space-y-4">
+        <div class="mb-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-gray-800/80">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Current provider balance</h3>
+                    <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ $smsWallet['headline'] ?? 'Balance unavailable' }}</p>
+                </div>
+                @if ($effectiveDriver !== 'africastalking' && $canTopupSms)
+                    <a href="#sms-topup-card" class="rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-800">Top up SMS wallet (STK Push)</a>
+                @endif
+            </div>
+            @include('property.agent.communications.partials.sms_wallet_banner', ['compact' => false])
+            @if ($effectiveDriver !== 'africastalking' && $canTopupSms)
+                <div class="mt-4">@include('property.agent.communications.partials.sms_topup_card')</div>
+            @endif
+        </div>
+
+        <form method="post" action="{{ route('property.settings.sms.store') }}" x-data="{ driver: @js(old('bulksms_driver', $effectiveDriver)) }" class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-5 shadow-sm space-y-4">
             @csrf
 
             <div class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/50 p-4">
@@ -23,19 +39,61 @@
 
             <div>
                 <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">SMS Provider</label>
-                <select name="bulksms_driver" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
+                <select name="bulksms_driver" x-model="driver" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
                     <option value="pradytec" @selected(old('bulksms_driver', $effectiveDriver) === 'pradytec')>Pradytec AI CRM</option>
                     <option value="africastalking" @selected(old('bulksms_driver', $effectiveDriver) === 'africastalking')>Africa's Talking</option>
                 </select>
-                <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Saving this choice is what balance and Send SMS use. It replaces the .env driver.</p>
-                <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                    <strong>Pradytec:</strong> Includes in-app M-Pesa top-up, provider balance API, and delivery history.<br>
-                    <strong>Africa's Talking:</strong> Use your Africa's Talking dashboard for top-up and balance management.
-                </p>
                 @error('bulksms_driver')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
             </div>
 
-            <button type="submit" class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">Save SMS provider</button>
+            <div>
+                <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Sender ID / alphanumeric name</label>
+                <input name="bulksms_sender_id" value="{{ old('bulksms_sender_id', $senderId) }}" maxlength="11" pattern="[A-Za-z0-9]{1,11}" title="Use up to 11 letters or numbers." required class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="WISPAY" />
+                <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Use up to 11 letters or numbers.</p>
+                @error('bulksms_sender_id')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+            </div>
+
+            <section x-show="driver === 'africastalking'" x-cloak class="grid gap-4 rounded-xl border border-slate-200 p-4 dark:border-slate-700 sm:grid-cols-2">
+                <h3 class="sm:col-span-2 text-sm font-semibold text-slate-900 dark:text-white">Africa’s Talking account</h3>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Username</label>
+                    <input name="bulksms_africastalking_username" value="{{ old('bulksms_africastalking_username', $africaTalkingUsername ?? '') }}" autocomplete="off" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
+                    @error('bulksms_africastalking_username')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">API key</label>
+                    <input type="password" name="bulksms_africastalking_api_key" autocomplete="new-password" placeholder="{{ $hasAfricaTalkKey ? 'Saved — leave blank to keep' : 'Enter API key' }}" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
+                    @error('bulksms_africastalking_api_key')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                </div>
+            </section>
+
+            <section class="grid gap-4 rounded-xl border border-slate-200 p-4 dark:border-slate-700 sm:grid-cols-2">
+                <h3 class="sm:col-span-2 text-sm font-semibold text-slate-900 dark:text-white">Delivery and balance alerts</h3>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Delivery report webhook secret</label>
+                    <input type="password" name="bulksms_webhook_secret" autocomplete="new-password" placeholder="{{ $hasWebhookSecret ? 'Saved — leave blank to keep' : 'Optional shared secret' }}" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
+                    <p class="mt-1 text-xs text-slate-500">Webhook URL: <code>{{ $smsDeliveryWebhookUrl }}</code>. Configure your provider to send the secret in the <code>X-Delivery-Report-Secret</code> header.</p>
+                    @error('bulksms_webhook_secret')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Low balance alert (KES)</label>
+                    <input type="number" name="sms_low_balance_threshold_amount" min="0" max="10000000" step="1" value="{{ old('sms_low_balance_threshold_amount', $lowBalanceAmount) }}" required class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
+                    <p class="mt-1 text-xs text-slate-500">A system alert appears when the balance falls below this amount.</p>
+                    @error('sms_low_balance_threshold_amount')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                </div>
+                <label class="inline-flex items-start gap-2 text-sm text-slate-700 dark:text-slate-200">
+                    <input type="checkbox" name="sms_log_delivery_reports" value="1" @checked(old('sms_log_delivery_reports', $logDeliveryReports)) class="mt-1 rounded border-slate-300" />
+                    <span>Log delivery reports (DLR)</span>
+                </label>
+                <label class="inline-flex items-start gap-2 text-sm text-slate-700 dark:text-slate-200">
+                    <input type="checkbox" name="sms_fallback_email_on_failure" value="1" @checked(old('sms_fallback_email_on_failure', $fallbackEmailOnSmsFailure)) class="mt-1 rounded border-slate-300" />
+                    <span>Send invoice by email if SMS delivery fails</span>
+                </label>
+                @error('sms_log_delivery_reports')<p class="text-xs text-red-600">{{ $message }}</p>@enderror
+                @error('sms_fallback_email_on_failure')<p class="text-xs text-red-600">{{ $message }}</p>@enderror
+            </section>
+
+            <button type="submit" class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">Save SMS settings</button>
         </form>
 
         <div class="mt-6">
