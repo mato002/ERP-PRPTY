@@ -243,7 +243,7 @@ final class BankIntegrationConfig
         return false;
     }
 
-    /** @param array<string,mixed> $payload @return array{number:string,property_id:?int,sub_account:string}|null */
+    /** @param array<string,mixed> $payload @return array{number:string,property_id:?int,bank_account_id:?int}|null */
     public static function paybillMappingForPayload(string $provider, array $payload): ?array
     {
         $shortcode = self::shortcodeFromPayload($payload);
@@ -304,7 +304,7 @@ final class BankIntegrationConfig
             ->map(fn ($row) => [
                 'number' => trim((string) $row['number']),
                 'property_id' => isset($row['property_id']) && is_numeric($row['property_id']) ? (int) $row['property_id'] : null,
-                'sub_account' => trim((string) ($row['sub_account'] ?? '')),
+                'bank_account_id' => isset($row['bank_account_id']) && is_numeric($row['bank_account_id']) ? (int) $row['bank_account_id'] : null,
             ])->values()->all();
     }
 

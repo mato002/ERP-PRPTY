@@ -44,7 +44,7 @@ final class BankCollectionReconciliationService
         if ($mapping !== null) {
             $tx['property_id'] = $mapping['property_id'];
             $tx['raw_payload']['_property_id'] = $mapping['property_id'];
-            $tx['raw_payload']['_bank_sub_account'] = $mapping['sub_account'];
+            $tx['raw_payload']['_bank_account_id'] = $mapping['bank_account_id'];
         }
         if ($tx['external_transaction_reference'] === '' || $tx['amount'] <= 0) {
             $this->audit($provider, 'ingest_rejected', $tx, null, null, 'rejected', 'Missing transaction reference or amount.');
@@ -93,6 +93,9 @@ final class BankCollectionReconciliationService
         ];
         if ($agentUserId !== null && $agentUserId > 0) {
             $options['agent_user_id'] = $agentUserId;
+        }
+        if (! empty($mapping['bank_account_id'])) {
+            $options['bank_account_id'] = (int) $mapping['bank_account_id'];
         }
 
         $legacyTx = [

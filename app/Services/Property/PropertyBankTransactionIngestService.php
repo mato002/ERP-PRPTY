@@ -44,7 +44,7 @@ class PropertyBankTransactionIngestService
         if ($mapping !== null) {
             $tx['property_id'] = $mapping['property_id'];
             $tx['raw_payload']['_property_id'] = $mapping['property_id'];
-            $tx['raw_payload']['_bank_sub_account'] = $mapping['sub_account'];
+            $tx['raw_payload']['_bank_account_id'] = $mapping['bank_account_id'];
         }
         if ($tx['transaction_id'] === '' || $tx['amount'] <= 0) {
             return ['ok' => false, 'message' => 'Missing transaction_id or amount.'];
@@ -75,6 +75,9 @@ class PropertyBankTransactionIngestService
         ];
         if ($agentUserId !== null && $agentUserId > 0) {
             $options['agent_user_id'] = $agentUserId;
+        }
+        if (! empty($mapping['bank_account_id'])) {
+            $options['bank_account_id'] = (int) $mapping['bank_account_id'];
         }
 
         try {

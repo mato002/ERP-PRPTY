@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Property\Agent;
 
 use App\Http\Controllers\Controller;
 use App\Models\DepositDefinition;
+use App\Models\AccountingChartAccount;
 use App\Models\ExpenseDefinition;
 use App\Models\PmPermission;
 use App\Models\PmRole;
@@ -1398,6 +1399,7 @@ class PropertySettingsStoreWebController extends Controller
             'paybillMappings' => $config['paybill_mappings'] ?? [],
             'webhookAllowedIps' => implode("\n", (array) ($config['webhook_allowed_ips'] ?? [])),
             'propertiesForBankMapping' => Property::query()->orderBy('name')->get(['id', 'name']),
+            'bankAccountsForMapping' => $this->bankCashAccounts(),
             'forwarderDevices' => $this->bankForwarderDevices(),
             'matchMode' => (string) (($meta['match_mode'] ?? '') ?: 'legacy'),
             'providerGuide' => (string) ($meta['notes'] ?? ''),
@@ -1426,6 +1428,19 @@ class PropertySettingsStoreWebController extends Controller
             ->limit(20)->get($columns);
     }
 
+    private function bankCashAccounts(): \Illuminate\Support\Collection
+    {
+        if (! Schema::hasTable('accounting_chart_accounts') || ! Schema::hasColumn('accounting_chart_accounts', 'is_cash_account')) {
+            return collect();
+        }
+        $query = AccountingChartAccount::query()->where('is_cash_account', true)->orderBy('name');
+        if (Schema::hasColumn('accounting_chart_accounts', 'is_active')) {
+            $query->where(fn ($inner) => $inner->where('is_active', true)->orWhereNull('is_active'));
+        }
+
+        return $query->get(['id', 'code', 'name']);
+    }
+
     public function storeBank(Request $request, EquityBankService $equityBankService): RedirectResponse
     {
         $provider = trim((string) $request->input('collection_bank_provider', BankIntegrationConfig::selectedProvider()));
@@ -1451,7 +1466,7 @@ class PropertySettingsStoreWebController extends Controller
             'bank_paybill_mappings' => ['nullable', 'array', 'max:20'],
             'bank_paybill_mappings.*.number' => ['nullable', 'string', 'max:64', 'distinct:ignore_case'],
             'bank_paybill_mappings.*.property_id' => ['nullable', 'integer', 'exists:properties,id'],
-            'bank_paybill_mappings.*.sub_account' => ['nullable', 'string', 'max:128'],
+            'bank_paybill_mappings.*.bank_account_id' => ['nullable', 'integer', 'exists:accounting_chart_accounts,id'],
             'bank_webhook_secret' => ['nullable', 'string', 'max:255'],
             'bank_webhook_allowed_ips' => ['nullable', 'string', 'max:4000'],
             'bank_sync_interval_minutes' => ['nullable', 'integer', 'min:1', 'max:60'],
@@ -1466,6 +1481,22 @@ class PropertySettingsStoreWebController extends Controller
         }
 
         $data = $request->validate($rules);
+
+        foreach ((array) ($data['bank_paybill_mappings'] ?? []) as $index => $mapping) {
+            $accountId = (int) ($mapping['bank_account_id'] ?? 0);
+            if ($accountId <= 0) {
+                continue;
+            }
+            $accountQuery = AccountingChartAccount::query()->whereKey($accountId)->where('is_cash_account', true);
+            if (Schema::hasColumn('accounting_chart_accounts', 'is_active')) {
+                $accountQuery->where(function ($query): void {
+                    $query->where('is_active', true)->orWhereNull('is_active');
+                });
+            }
+            if (! $accountQuery->exists()) {
+                return back()->withErrors(["bank_paybill_mappings.{$index}.bank_account_id" => 'Choose an active bank or cash ledger account.'])->withInput();
+            }
+        }
 
         foreach (preg_split('/[\r\n,]+/', (string) ($data['bank_webhook_allowed_ips'] ?? '')) ?: [] as $ipRule) {
             $ipRule = trim((string) $ipRule);
@@ -1521,7 +1552,7 @@ class PropertySettingsStoreWebController extends Controller
             ->map(fn ($row) => [
                 'number' => trim((string) $row['number']),
                 'property_id' => filled($row['property_id'] ?? null) ? (int) $row['property_id'] : null,
-                'sub_account' => trim((string) ($row['sub_account'] ?? '')),
+                'bank_account_id' => filled($row['bank_account_id'] ?? null) ? (int) $row['bank_account_id'] : null,
             ])->values()->all();
         PropertyPortalSetting::setValue(BankIntegrationConfig::providerKey($provider, 'paybill_mappings'), json_encode($mappings, JSON_UNESCAPED_SLASHES));
         $ipRules = collect(preg_split('/[\r\n,]+/', (string) ($data['bank_webhook_allowed_ips'] ?? '')) ?: [])

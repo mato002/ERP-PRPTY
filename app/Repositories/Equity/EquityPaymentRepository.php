@@ -112,6 +112,7 @@ class EquityPaymentRepository
                 'source' => $source,
                 'provider' => $provider,
                 'matched_by' => $matchedBy,
+                'bank_account_id' => (int) ($options['bank_account_id'] ?? 0) ?: null,
                 'account_number' => $tx['account_number'] ?? ($tx['tenant_account_number'] ?? null),
                 'tenant_account_number' => $tx['tenant_account_number'] ?? ($tx['account_number'] ?? null),
                 'phone' => $tx['phone'] ?? ($tx['payer_phone'] ?? null),

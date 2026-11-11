@@ -1,12 +1,19 @@
 <x-property-layout>
     <x-slot name="header">Communication automations</x-slot>
+    <div data-property-page-modals x-data="{ showAutomationForm: @js((bool) $editingRule || $errors->any()) }">
     <x-property.page title="Communication automations" subtitle="Send reminders when a lease, rent, or maintenance event meets your rule." workspace="communications">
+        <x-slot name="actions">
+            @if (! $editingRule)
+                <button type="button" data-property-modal-open="showAutomationForm" @click="showAutomationForm = true" class="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800">Add automation</button>
+            @endif
+        </x-slot>
         @if (session('success'))<div class="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">{{ session('success') }}</div>@endif
         @if ($errors->any())<div class="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900">{{ $errors->first() }}</div>@endif
         <div class="mb-4 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900">Rules are checked every five minutes. Each matching lease, invoice, or maintenance status change is sent once per event. Messages respect saved communication preferences.</div>
 
+        <x-property.modal show="showAutomationForm" close="showAutomationForm = false" name="communication-automation" :title="$editingRule ? 'Edit automation' : 'New automation'" max-width="4xl">
         @if($editingRule)
-            <form method="post" action="{{ route('property.communications.automations.update', $editingRule, absolute: false) }}" class="mb-5 grid gap-3 rounded-2xl border border-indigo-200 bg-indigo-50/60 p-4 shadow-sm md:grid-cols-2 xl:grid-cols-3">
+            <form method="post" action="{{ route('property.communications.automations.update', $editingRule, absolute: false) }}" class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                 @csrf @method('PUT')
                 <div class="md:col-span-2 xl:col-span-3 flex items-center justify-between gap-3"><h2 class="font-semibold text-slate-900">Edit automation: {{ $editingRule->name }}</h2><a href="{{ route('property.communications.automations', absolute: false) }}" class="text-sm font-semibold text-slate-600 hover:underline">Cancel</a></div>
                 <label><span class="block text-xs font-semibold text-slate-600">Rule name</span><input name="name" value="{{ old('name', $editingRule->name) }}" required maxlength="120" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"></label>
@@ -19,9 +26,8 @@
                 <label class="md:col-span-2 xl:col-span-3"><span class="block text-xs font-semibold text-slate-600">Message body</span><textarea name="body" rows="3" maxlength="5000" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">{{ old('body', data_get($editingRule->settings, 'body')) }}</textarea></label>
                 <div class="md:col-span-2 xl:col-span-3"><button class="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white">Save automation</button></div>
             </form>
-        @endif
-
-        <form method="post" action="{{ route('property.communications.automations.store', absolute: false) }}" class="mb-5 grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:grid-cols-2 xl:grid-cols-3">
+        @else
+        <form method="post" action="{{ route('property.communications.automations.store', absolute: false) }}" class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             @csrf
             <label><span class="block text-xs font-semibold text-slate-600">Rule name</span><input name="name" value="{{ old('name') }}" required maxlength="120" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="Lease renewal reminder"></label>
             <label><span class="block text-xs font-semibold text-slate-600">Trigger</span><select name="trigger_key" id="comm-trigger" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"><option value="lease_expiring">Lease expires in…</option><option value="rent_overdue">Rent is overdue by…</option><option value="maintenance_status">Maintenance request changes status</option></select></label>
@@ -33,6 +39,8 @@
             <label class="md:col-span-2 xl:col-span-3"><span class="block text-xs font-semibold text-slate-600">Message body</span><textarea name="body" rows="3" maxlength="5000" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="You can use {{ '{{tenant_name}}' }}, {{ '{{lease_end_date}}' }}, {{ '{{invoice_amount}}' }}, {{ '{{property_name}}' }}, or {{ '{{maintenance_status}}' }}">{{ old('body') }}</textarea></label>
             <div class="md:col-span-2 xl:col-span-3"><button class="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white">Create automation</button></div>
         </form>
+        @endif
+        </x-property.modal>
 
         <section class="space-y-3">
             @forelse($rules as $rule)
@@ -69,4 +77,5 @@
             })();
         </script>
     </x-property.page>
+    </div>
 </x-property-layout>
