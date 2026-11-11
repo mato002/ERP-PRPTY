@@ -65,7 +65,7 @@
 <x-property.workspace
     :legacy-toolbar="false"
     :show-search="false"
-    title="Utility bills & readings"
+    title="Utility bills and readings"
     subtitle="Record meter use, create tenant utility bills, review payments, and close each month."
     back-route="property.revenue.index"
     :stats="$stats"

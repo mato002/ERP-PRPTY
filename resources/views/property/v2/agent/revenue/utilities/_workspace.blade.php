@@ -1,3 +1,9 @@
+@php
+    $utilityActiveTab = (string) ($filters['ops_tab'] ?? '');
+    if (! in_array($utilityActiveTab, ['overview', 'readings', 'billing', 'standing', 'charges'], true)) {
+        $utilityActiveTab = $utilityCreateFormHasErrors ? 'readings' : 'overview';
+    }
+@endphp
 <div
             x-data="{
                 activeTab: @js($utilityCreateFormHasErrors ? 'readings' : 'overview'),
@@ -246,14 +252,11 @@
             x-init="try { const allowed = ['overview','readings','billing','standing','charges']; const q = @js($filters['ops_tab'] ?? ''); if (q && allowed.includes(q)) activeTab = q; } catch (e) {} $watch('selectedReadingUnitId', () => { autofillWaterRates(); scheduleFetchWaterPrevious(); }); $watch('selectedWaterMonth', () => scheduleFetchWaterPrevious()); $watch('selectedChargeUnitId', () => syncChargeDefaults()); if (this.waterPrevAutofillOnMount) { $nextTick(() => scheduleFetchWaterPrevious()); }"
             class="utility-ops-shell space-y-4"
         >
-            <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-cyan-200 bg-cyan-50/80 px-3 py-2 text-sm text-cyan-950">
-                <p>The phone install is not on this page. Open the meter app, then tap <strong>Install</strong> in the green bar.</p>
-                <a href="{{ route('property.field.readings', absolute: false) }}" data-turbo="false" class="inline-flex min-h-[40px] items-center rounded-lg bg-cyan-700 px-3 text-sm font-semibold text-white hover:bg-cyan-800">Open meter app</a>
-            </div>
-            <div x-show="activeTab === 'overview'" x-cloak class="space-y-4">
+            @if ($utilityActiveTab === 'overview')
+            <div class="space-y-4">
                 <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-gray-800/80">
-                    <h3 class="text-sm font-semibold text-slate-900 dark:text-white">This month’s utility work</h3>
-                    <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">Start by recording meter readings, then create bills and review what has been charged.</p>
+                    <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Monthly utility tasks</h3>
+                    <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">Record readings, create bills, then review charges and payments.</p>
                     <div class="mt-4 flex flex-wrap gap-2">
                         <a href="{{ route('property.revenue.utilities', ['ops_tab' => 'readings'], false) }}" data-turbo-frame="property-main" class="rounded-lg bg-cyan-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-cyan-800">Record readings</a>
                         <a href="{{ route('property.revenue.utilities', ['ops_tab' => 'billing'], false) }}" data-turbo-frame="property-main" class="rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800">Create utility bills</a>
@@ -262,7 +265,9 @@
                     </div>
                 </div>
             </div>
-            <div x-show="activeTab === 'readings'" x-cloak class="space-y-4">
+            @endif
+            @if ($utilityActiveTab === 'readings')
+            <div class="space-y-4">
         <div class="property-compact-panel rounded-xl sm:rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 shadow-sm space-y-3 md:space-y-4">
             <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Water meter reading</h3>
             <div>
@@ -395,7 +400,9 @@
         </div>
                 @include('property.agent.revenue.utilities._readings_list')
             </div>
-            <div x-show="activeTab === 'billing'" x-cloak class="space-y-4">
+            @endif
+            @if ($utilityActiveTab === 'billing')
+            <div class="space-y-4">
     @if (! empty($opsKpis))
         <x-property.utility.compact-kpi-strip :items="$opsKpis" />
     @endif
@@ -424,10 +431,14 @@
     </div>
     @include('property.agent.revenue.utilities._water_rate_adjustments')
             </div>
-            <div x-show="activeTab === 'standing'" x-cloak class="space-y-4">
+            @endif
+            @if ($utilityActiveTab === 'standing')
+            <div class="space-y-4">
                 @include('property.agent.revenue.utilities._standing_register')
             </div>
-            <div x-show="activeTab === 'charges'" x-cloak class="space-y-4">
+            @endif
+            @if ($utilityActiveTab === 'charges')
+            <div class="space-y-4">
                 <form method="post" action="{{ route('property.revenue.utilities.store') }}" x-ref="addChargeForm" class="property-compact-panel rounded-xl sm:rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 shadow-sm space-y-3">
             @csrf
             <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Add utility charge</h3>
@@ -513,5 +524,6 @@
         </form>
                 @include('property.agent.revenue.utilities._charges_list')
             </div>
+            @endif
             <x-property.utility.penalty-preview-modal />
         </div>
