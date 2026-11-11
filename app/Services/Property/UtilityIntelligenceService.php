@@ -132,7 +132,21 @@ class UtilityIntelligenceService
     private function loadReadings(string $fromMonth, ?int $propertyId): Collection
     {
         return PmWaterReading::query()
-            ->with(['unit.property'])
+            ->select([
+                'id',
+                'property_unit_id',
+                'billing_month',
+                'previous_reading',
+                'current_reading',
+                'units_used',
+                'amount',
+                'is_estimated',
+                'is_meter_reset',
+            ])
+            ->with([
+                'unit:id,property_id,label,unit_type,status',
+                'unit.property:id,name',
+            ])
             ->when($propertyId, fn ($q) => $q->whereHas('unit', fn ($u) => $u->where('property_id', $propertyId)))
             ->where('billing_month', '>=', $fromMonth)
             ->orderBy('billing_month')
