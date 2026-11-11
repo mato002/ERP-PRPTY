@@ -19,9 +19,12 @@ use App\Models\PmPayment;
 use App\Models\Property;
 use App\Models\PropertyPortalSetting;
 use App\Models\PropertyUnit;
+use App\Models\AccountingChartAccount;
 use App\Models\User;
 use App\Support\CsvExport;
 use App\Support\Property\LeaseStandingCharges;
+use App\Support\Property\BankIntegrationConfig;
+use App\Support\Property\BankIntegrationRegistry;
 use App\Support\Property\LandlordWorkspaceScope;
 use App\Support\Property\PhoneLink;
 use App\Support\Property\PropertyEntityHub;
@@ -117,6 +120,38 @@ class PropertyPortfolioController extends Controller
         return redirect()
             ->route('property.landlords.index')
             ->with('success', 'Impersonation ended.');
+    }
+
+    private function propertyPaybillNumberIsMappedElsewhere(string $provider, string $number): bool
+    {
+        foreach ((array) (BankIntegrationConfig::resolve($provider)['paybill_mappings'] ?? []) as $mapping) {
+            if (strcasecmp(trim((string) ($mapping['number'] ?? '')), $number) !== 0) {
+                continue;
+            }
+
+            return true;
+        }
+
+        return false;
+    }
+
+    private function savePropertyPaybillMapping(string $provider, string $number, int $propertyId, ?int $accountId): void
+    {
+        $mappings = collect(BankIntegrationConfig::resolve($provider)['paybill_mappings'] ?? [])
+            ->reject(fn ($mapping) => strcasecmp(trim((string) ($mapping['number'] ?? '')), $number) === 0)
+            ->push([
+                'number' => $number,
+                'property_id' => $propertyId,
+                'bank_account_id' => $accountId,
+            ])
+            ->values()
+            ->all();
+
+        PropertyPortalSetting::setValue(
+            BankIntegrationConfig::providerKey($provider, 'paybill_mappings'),
+            json_encode($mappings, JSON_UNESCAPED_SLASHES),
+        );
+        BankIntegrationConfig::forgetCachedToken($provider);
     }
 
     private function generateUniquePropertyCode(string $name): string
@@ -335,6 +370,15 @@ class PropertyPortfolioController extends Controller
             ->orderBy('name')
             ->get(['id', 'name']);
 
+        $bankAccountsForProperty = collect();
+        if (Schema::hasTable('accounting_chart_accounts') && Schema::hasColumn('accounting_chart_accounts', 'is_cash_account')) {
+            $bankAccountsQuery = AccountingChartAccount::query()->where('is_cash_account', true)->orderBy('name');
+            if (Schema::hasColumn('accounting_chart_accounts', 'is_active')) {
+                $bankAccountsQuery->where(fn ($query) => $query->where('is_active', true)->orWhereNull('is_active'));
+            }
+            $bankAccountsForProperty = $bankAccountsQuery->get(['id', 'code', 'name']);
+        }
+
         return view('property.agent.properties.list', [
             'stats' => $stats,
             'columns' => ['Name / Code', 'Address / City', 'Units', 'Utility charges', 'Landlord(s)', 'Management', 'Occupancy', 'Actions'],
@@ -348,6 +392,9 @@ class PropertyPortfolioController extends Controller
             'perPage' => $perPage,
             'cities' => Property::query()->whereNotNull('city')->where('city', '!=', '')->distinct()->orderBy('city')->pluck('city'),
             'fieldOfficers' => app(PropertyHrEmployeeService::class)->fieldOfficerSelectOptions((int) $request->user()->id),
+            'bankAccountsForProperty' => $bankAccountsForProperty,
+            'collectionBankProviderLabel' => BankIntegrationRegistry::label(BankIntegrationConfig::selectedProvider()),
+            'canManagePropertyCollectionRouting' => $request->user()?->hasPmPermission('settings.manage') ?? false,
             'expectedColumns' => app(PropertyRegisterImportService::class)->templateColumns(),
             'lastImportStats' => session('property_register_import_stats'),
             'lastImportErrors' => session('property_register_import_errors', []),
@@ -3560,6 +3607,9 @@ class PropertyPortfolioController extends Controller
             'rent_due_day' => ['nullable', 'integer', 'min:1', 'max:31'],
             'commission_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'field_officer_id' => ['nullable', 'integer', 'exists:pm_field_officers,id'],
+            'landlord_user_id' => ['nullable', 'integer', 'exists:users,id'],
+            'collection_paybill_number' => ['nullable', 'string', 'max:64', 'required_with:collection_bank_account_id'],
+            'collection_bank_account_id' => ['nullable', 'integer', 'exists:accounting_chart_accounts,id'],
             ...$this->propertyRecordFieldRules(),
             'charge_templates' => ['nullable', 'array', 'max:200'],
             'charge_templates.*.property_unit_id' => ['nullable', 'integer', 'exists:property_units,id'],
@@ -3575,6 +3625,9 @@ class PropertyPortfolioController extends Controller
             'charge_templates.*.escalates_with_rent' => ['nullable', 'in:0,1'],
         ]);
         $commissionPercent = isset($data['commission_percent']) ? (float) $data['commission_percent'] : null;
+        $landlordId = (int) ($data['landlord_user_id'] ?? 0);
+        $collectionPaybill = trim((string) ($data['collection_paybill_number'] ?? ''));
+        $collectionAccountId = filled($data['collection_bank_account_id'] ?? null) ? (int) $data['collection_bank_account_id'] : null;
         $chargeTemplates = $this->normalizePropertyChargeTemplates((array) ($data['charge_templates'] ?? []));
         if (array_key_exists('rent_due_day', $data) && ($data['rent_due_day'] === null || $data['rent_due_day'] === '')) {
             $data['rent_due_day'] = null;
@@ -3582,8 +3635,35 @@ class PropertyPortfolioController extends Controller
             $data['rent_due_day'] = \App\Services\Property\RentDueDayResolver::normalizeDueDay((int) $data['rent_due_day']);
         }
         unset($data['commission_percent']);
+        unset($data['landlord_user_id'], $data['collection_paybill_number'], $data['collection_bank_account_id']);
         unset($data['charge_templates']);
         $data = $this->applyPropertyRecordAttributes($request, $data);
+
+        if ($landlordId > 0 && ! $this->landlordUsersQueryForActor($request->user())->whereKey($landlordId)->exists()) {
+            return back()->withErrors(['landlord_user_id' => 'Choose a landlord in your workspace.'])->withInput();
+        }
+
+        if ($collectionAccountId !== null) {
+            $accountQuery = AccountingChartAccount::query()->whereKey($collectionAccountId)->where('is_cash_account', true);
+            if (Schema::hasColumn('accounting_chart_accounts', 'is_active')) {
+                $accountQuery->where(fn ($query) => $query->where('is_active', true)->orWhereNull('is_active'));
+            }
+            if (! $accountQuery->exists()) {
+                return back()->withErrors(['collection_bank_account_id' => 'Choose an active bank or cash ledger account.'])->withInput();
+            }
+        }
+
+        $provider = BankIntegrationConfig::selectedProvider();
+        if (($collectionPaybill !== '' || $collectionAccountId !== null)
+            && ! ($request->user()?->hasPmPermission('settings.manage') ?? false)) {
+            return back()->withErrors(['collection_paybill_number' => 'You need Settings access to configure collection routing.'])->withInput();
+        }
+        if ($collectionPaybill !== '' && $this->propertyPaybillNumberIsMappedElsewhere($provider, $collectionPaybill)) {
+            return back()->withErrors(['collection_paybill_number' => 'This paybill / till number is already assigned to another property for the active bank provider.'])->withInput();
+        }
+        if ($collectionPaybill !== '' && count((array) (BankIntegrationConfig::resolve($provider)['paybill_mappings'] ?? [])) >= 20) {
+            return back()->withErrors(['collection_paybill_number' => 'The active provider already has 20 paybill mappings. Remove an unused mapping in Bank sync settings first.'])->withInput();
+        }
 
         if (array_key_exists('field_officer_id', $data) && ($data['field_officer_id'] === null || $data['field_officer_id'] === '')) {
             $data['field_officer_id'] = null;
@@ -3600,6 +3680,12 @@ class PropertyPortfolioController extends Controller
         $data['agent_user_id'] = (int) $request->user()->id;
 
         $property = Property::query()->create($data);
+        if ($landlordId > 0) {
+            $property->landlords()->attach($landlordId, ['ownership_percent' => 100]);
+        }
+        if ($collectionPaybill !== '') {
+            $this->savePropertyPaybillMapping($provider, $collectionPaybill, (int) $property->id, $collectionAccountId);
+        }
         $this->setPropertyCommissionOverride((int) $property->id, $commissionPercent);
         $this->setPropertyChargeTemplates((int) $property->id, $chargeTemplates);
         $this->syncExpenseRulesFromUtilityTemplates((int) $property->id, $chargeTemplates);
@@ -3608,7 +3694,9 @@ class PropertyPortfolioController extends Controller
             ->with('success', 'Property saved.')
             ->with('next_steps', [
                 'title' => 'Property saved',
-                'message' => 'Next, add units (doors), then link the landlord user, then publish vacant units under Listings.',
+                'message' => $landlordId > 0
+                    ? 'Next, add units (doors), then publish vacant units under Listings.'
+                    : 'Next, add units (doors), link the landlord, then publish vacant units under Listings.',
                 'actions' => [
                     [
                         'label' => 'Add units',
@@ -3617,13 +3705,13 @@ class PropertyPortfolioController extends Controller
                         'icon' => 'fa-solid fa-building',
                         'turbo_frame' => 'property-main',
                     ],
-                    [
+                    ...($landlordId > 0 ? [] : [[
                         'label' => 'Link landlord user',
                         'href' => route('property.properties.list', ['property_id' => $property->id], absolute: false).'#link-landlord-form',
                         'kind' => 'secondary',
                         'icon' => 'fa-solid fa-user-tie',
                         'turbo_frame' => 'property-main',
-                    ],
+                    ]]),
                     [
                         'label' => 'Go to Listings',
                         'href' => route('property.listings.index', absolute: false),

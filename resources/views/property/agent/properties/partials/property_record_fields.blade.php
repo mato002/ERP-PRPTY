@@ -38,6 +38,7 @@
                 <input type="text" name="lr_number" value="{{ old('lr_number', $p?->lr_number ?? '') }}" class="{{ $inputClass }}" placeholder="e.g. Nakuru/Municipality/123" />
                 @error('lr_number')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
             </div>
+            @if ($includeCategory ?? true)
             <div>
                 <label class="{{ $labelClass }}">Category</label>
                 <select name="category" class="{{ $inputClass }}">
@@ -48,6 +49,7 @@
                 </select>
                 @error('category')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
             </div>
+            @endif
             <div>
                 <label class="{{ $labelClass }}">Property type</label>
                 <input type="text" name="property_type" value="{{ old('property_type', $p?->property_type ?? '') }}" class="{{ $inputClass }}" placeholder="Apartment, offices, shops…" />
@@ -111,7 +113,7 @@
             </div>
         </div>
     </div>
-
+    @if ($includeBuildingMetrics ?? true)
     <div>
         <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Area &amp; costing (building)</p>
         <p class="mt-1 text-xs text-slate-500">Unit-level area and rent stay on Units. These are building totals if you need them.</p>
@@ -143,6 +145,7 @@
             </div>
         </div>
     </div>
+    @endif
 
     <div>
         <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Notes &amp; contact</p>
@@ -161,7 +164,7 @@
     </div>
 
     <div>
-        <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Statement &amp; listing</p>
+        <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Statement preferences</p>
         <div class="mt-2 grid gap-3 sm:grid-cols-2">
             <div>
                 <label class="{{ $labelClass }}">Statement balance cut-off day</label>
@@ -175,6 +178,7 @@
                     Exclude from fee summary reports
                 </label>
             </div>
+            @if ($includeListingFields ?? true)
             <div class="sm:col-span-2">
                 <label class="{{ $labelClass }}">Listing notes</label>
                 <textarea name="listing_notes" rows="2" class="{{ $inputClass }}">{{ old('listing_notes', $p?->listing_notes ?? '') }}</textarea>
@@ -211,8 +215,11 @@
                 <label class="{{ $labelClass }}">Listing max service charge</label>
                 <input type="number" step="0.01" min="0" name="listing_max_service_charge" value="{{ old('listing_max_service_charge', $p?->listing_max_service_charge ?? '') }}" class="{{ $inputClass }}" />
             </div>
+            @endif
         </div>
-        <p class="mt-1 text-xs text-slate-500">Public unit ads (photos, description, featured) stay under Listings. Landlord payout bank details are on the landlord profile.</p>
+        @if ($includeListingFields ?? true)
+            <p class="mt-1 text-xs text-slate-500">Public unit ads (photos, descriptions, and featured placement) are managed in Listings. Landlord payout details stay on the landlord profile.</p>
+        @endif
     </div>
 
     <div>

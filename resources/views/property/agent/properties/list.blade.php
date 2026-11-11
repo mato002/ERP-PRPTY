@@ -5,6 +5,9 @@
         || $errors->has('commission_percent')
         || $errors->has('rent_due_day')
         || $errors->has('field_officer_id')
+        || $errors->has('landlord_user_id')
+        || $errors->has('collection_paybill_number')
+        || $errors->has('collection_bank_account_id')
         || $errors->has('address_line')
         || $errors->has('charge_templates');
     $linkLandlordFormHasErrors = $errors->has('property_id')
@@ -147,19 +150,23 @@
                 class="space-y-3"
             >
                 @csrf
-                <h3 class="property-attention-title dark:text-white">Add Property</h3>
-                <p class="property-attention-hint dark:text-slate-300">Start here: create the property first, then add units and landlord links.</p>
+                <h3 class="property-attention-title dark:text-white">Property basics</h3>
+                <p class="property-attention-hint dark:text-slate-300">Capture the essentials. You can update detailed settings from the property record later.</p>
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Name</label>
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Property name <span class="text-rose-600">*</span></label>
                     <input type="text" name="name" value="{{ old('name') }}" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
                     @error('name')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                 </div>
                 <div class="grid grid-cols-2 gap-3">
                     <div>
-                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Code</label>
-                        <input type="text" name="code" value="{{ old('code') }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
-                        @error('code')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
-                        <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Leave blank to auto-generate.</p>
+                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Property type</label>
+                        <select name="category" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
+                            <option value="">Select type…</option>
+                            @foreach (['residential' => 'Residential', 'commercial' => 'Commercial', 'mixed' => 'Mixed use', 'industrial' => 'Industrial', 'land' => 'Land'] as $value => $label)
+                                <option value="{{ $value }}" @selected(old('category') === $value)>{{ $label }}</option>
+                            @endforeach
+                        </select>
+                        @error('category')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                     </div>
                     <div>
                         <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">City</label>
@@ -173,18 +180,23 @@
                     </div>
                 </div>
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Commission %</label>
-                    <input type="number" name="commission_percent" value="{{ old('commission_percent') }}" min="0" max="100" step="0.01" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="Optional (uses default if empty)" />
-                    @error('commission_percent')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Primary landlord / owner <span class="text-slate-400">(optional)</span></label>
+                    <x-property.quick-create-select
+                        name="landlord_user_id"
+                        select-id="property-create-landlord-select"
+                        :options="collect($landlordUsers ?? [])->map(fn($u) => ['value' => $u->id, 'label' => $u->name.' ('.($u->email ?: ($u->phone ?: 'no contact')).')', 'selected' => (string) old('landlord_user_id') === (string) $u->id])->all()"
+                        :create="\App\Support\Property\PmLandlordQuickCreateFields::config()"
+                    />
+                    @error('landlord_user_id')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                 </div>
-                <div class="grid grid-cols-2 gap-3">
+                <div class="grid gap-3 sm:grid-cols-2">
                     <div>
-                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Rent due day</label>
-                        <input type="number" name="rent_due_day" value="{{ old('rent_due_day') }}" min="1" max="31" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="Blank = system default" />
-                        @error('rent_due_day')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Address <span class="text-slate-400">(optional)</span></label>
+                        <input type="text" name="address_line" value="{{ old('address_line') }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="Building or street address" />
+                        @error('address_line')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Field officer</label>
+                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Field officer <span class="text-slate-400">(optional)</span></label>
                         <select name="field_officer_id" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
                             <option value="">Unassigned</option>
                             @foreach (($fieldOfficers ?? []) as $officer)
@@ -194,28 +206,49 @@
                         @error('field_officer_id')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                     </div>
                 </div>
-                <div>
-                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Address</label>
-                    <input
-                        type="text"
-                        name="address_line"
-                        value="{{ old('address_line') }}"
-                        class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2"
-                        placeholder="Start typing an address…"
-                        autocomplete="off"
-                        data-ke-address-autocomplete
-                        data-ke-address-endpoint="{{ route('property.geo.kenya_addresses', absolute: false) }}"
-                        list="ke-address-suggestions"
-                    />
-                    <datalist id="ke-address-suggestions"></datalist>
-                    @error('address_line')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
-                </div>
-                <details class="rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50/70 dark:bg-slate-900/40 p-3">
-                    <summary class="cursor-pointer text-xs font-semibold text-slate-700 dark:text-slate-200">More records (title, area, listing, alerts)</summary>
-                    <div class="mt-3">
-                        @include('property.agent.properties.partials.property_record_fields')
+                @if ($canManagePropertyCollectionRouting ?? false)
+                <div class="rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50/70 dark:bg-slate-900/40 p-3">
+                    <h4 class="text-sm font-semibold text-slate-800 dark:text-slate-100">Collection routing <span class="font-normal text-slate-500">(optional)</span></h4>
+                    <p class="mt-1 text-xs text-slate-500">For {{ $collectionBankProviderLabel ?? 'the active bank provider' }}. Manage other provider mappings in Settings → Bank sync.</p>
+                    <div class="mt-3 grid gap-3 sm:grid-cols-2">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Paybill / till number</label>
+                            <input type="text" name="collection_paybill_number" value="{{ old('collection_paybill_number') }}" maxlength="64" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="e.g. 247247" />
+                            @error('collection_paybill_number')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                        </div>
+                        @if (collect($bankAccountsForProperty ?? [])->isNotEmpty())
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Bank / cash account</label>
+                            <select name="collection_bank_account_id" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
+                                <option value="">Use configured default</option>
+                                @foreach ($bankAccountsForProperty as $account)
+                                    <option value="{{ $account->id }}" @selected((string) old('collection_bank_account_id') === (string) $account->id)>{{ $account->code }} · {{ $account->name }}</option>
+                                @endforeach
+                            </select>
+                            @error('collection_bank_account_id')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                        </div>
+                        @endif
                     </div>
-                </details>
+                </div>
+                @endif
+                <p class="text-xs text-slate-500">Property code is generated automatically after saving.</p>
+                <details class="rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50/70 dark:bg-slate-900/40 p-3">
+                    <summary class="cursor-pointer text-sm font-semibold text-slate-700 dark:text-slate-200">Additional property settings</summary>
+                    <div class="mt-3">
+                        <div class="mb-4 grid gap-3 sm:grid-cols-2">
+                            <div>
+                                <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Commission override %</label>
+                                <input type="number" name="commission_percent" value="{{ old('commission_percent') }}" min="0" max="100" step="0.01" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="Blank uses system default" />
+                                @error('commission_percent')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Rent due day</label>
+                                <input type="number" name="rent_due_day" value="{{ old('rent_due_day') }}" min="1" max="31" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="Blank uses system default" />
+                                @error('rent_due_day')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                            </div>
+                        </div>
+                        @include('property.agent.properties.partials.property_record_fields', ['includeListingFields' => false, 'includeBuildingMetrics' => false, 'includeCategory' => false])
+                    </div>
                 <div class="rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50/70 dark:bg-slate-900/40 p-3">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div>
@@ -266,6 +299,7 @@
                     </div>
                     @error('charge_templates')<p class="text-xs text-red-600 mt-2">{{ $message }}</p>@enderror
                 </div>
+                </details>
                 <button type="submit" class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">Save property</button>
             </form>
         </x-property.modal>
