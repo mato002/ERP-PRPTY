@@ -1,13 +1,13 @@
 <x-property.workspace
-    title="Water & Utility Operations"
-    subtitle="Standing extras on leases, plus readings, billing, and posted charge lines — utility AR stays separate from core rent."
+    title="Utility bills & readings"
+    subtitle="Record meter use, create tenant utility bills, review payments, and close each month."
     back-route="property.revenue.index"
     :legacy-toolbar="false"
     :show-search="false"
     :stats="[]"
     :columns="[]"
     empty-title="No utility charges"
-    empty-hint="Use the workspace tabs to capture readings and manage charge lines."
+    empty-hint="Use the tabs to record readings, create bills, and review utility payments."
 >
     <x-slot name="above">
         @include('property.agent.revenue.utilities._workspace')

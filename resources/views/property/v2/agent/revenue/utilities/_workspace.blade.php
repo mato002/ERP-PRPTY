@@ -1,6 +1,6 @@
 <div
             x-data="{
-                activeTab: @js($utilityCreateFormHasErrors ? 'readings' : ((((int) ($standingLeaseCount ?? 0) > 0) || ((float) ($standingMonthlyTotal ?? 0) > 0)) ? 'standing' : 'overview')),
+                activeTab: @js($utilityCreateFormHasErrors ? 'readings' : 'overview'),
                 penaltyModalOpen: false,
                 penaltyLoading: false,
                 penaltyRows: [],
@@ -243,26 +243,23 @@
                     return ids.includes(Number(unitId));
                 },
             }"
-            x-init="try { const allowed = ['overview','readings','billing','standing','charges']; const q = @js($filters['ops_tab'] ?? ''); const hasStanding = @json(((int) ($standingLeaseCount ?? 0) > 0) || ((float) ($standingMonthlyTotal ?? 0) > 0)); if (q && allowed.includes(q)) activeTab = q; else if (hasStanding) activeTab = 'standing'; else { const s = sessionStorage.getItem('utility_ops_tab'); if (s && allowed.includes(s)) activeTab = s; } } catch (e) {} $watch('selectedReadingUnitId', () => { autofillWaterRates(); scheduleFetchWaterPrevious(); }); $watch('selectedWaterMonth', () => scheduleFetchWaterPrevious()); $watch('selectedChargeUnitId', () => syncChargeDefaults()); if (this.waterPrevAutofillOnMount) { $nextTick(() => scheduleFetchWaterPrevious()); }"
+            x-init="try { const allowed = ['overview','readings','billing','standing','charges']; const q = @js($filters['ops_tab'] ?? ''); if (q && allowed.includes(q)) activeTab = q; } catch (e) {} $watch('selectedReadingUnitId', () => { autofillWaterRates(); scheduleFetchWaterPrevious(); }); $watch('selectedWaterMonth', () => scheduleFetchWaterPrevious()); $watch('selectedChargeUnitId', () => syncChargeDefaults()); if (this.waterPrevAutofillOnMount) { $nextTick(() => scheduleFetchWaterPrevious()); }"
             class="utility-ops-shell space-y-4"
         >
             <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-cyan-200 bg-cyan-50/80 px-3 py-2 text-sm text-cyan-950">
                 <p>The phone install is not on this page. Open the meter app, then tap <strong>Install</strong> in the green bar.</p>
                 <a href="{{ route('property.field.readings', absolute: false) }}" data-turbo="false" class="inline-flex min-h-[40px] items-center rounded-lg bg-cyan-700 px-3 text-sm font-semibold text-white hover:bg-cyan-800">Open meter app</a>
             </div>
-            <nav class="utility-ops-tabbar" aria-label="Utility operations">
-                <button type="button" class="utility-ops-tab" :class="activeTab === 'standing' ? 'is-active' : ''" @click="setTab('standing')"><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i> Standing register</button>
-                <button type="button" class="utility-ops-tab" :class="activeTab === 'overview' ? 'is-active' : ''" @click="setTab('overview')"><i class="fa-solid fa-gauge-high" aria-hidden="true"></i> Overview</button>
-                <button type="button" class="utility-ops-tab" :class="activeTab === 'readings' ? 'is-active' : ''" @click="setTab('readings')"><i class="fa-solid fa-droplet" aria-hidden="true"></i> Readings</button>
-                <button type="button" class="utility-ops-tab" :class="activeTab === 'billing' ? 'is-active' : ''" @click="setTab('billing')"><i class="fa-solid fa-file-invoice-dollar" aria-hidden="true"></i> Billing</button>
-                <button type="button" class="utility-ops-tab" :class="activeTab === 'charges' ? 'is-active' : ''" @click="setTab('charges')"><i class="fa-solid fa-list" aria-hidden="true"></i> Charge lines</button>
-                <a href="{{ route('property.revenue.utilities.reconciliation', absolute: false) }}" data-turbo-frame="property-main" class="utility-ops-tab"><i class="fa-solid fa-scale-balanced" aria-hidden="true"></i> Reconciliation</a>
-                <a href="{{ route('property.revenue.utilities.periods', absolute: false) }}" data-turbo-frame="property-main" class="utility-ops-tab"><i class="fa-solid fa-calendar-check" aria-hidden="true"></i> Period closing</a>
-            </nav>
             <div x-show="activeTab === 'overview'" x-cloak class="space-y-4">
                 <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-gray-800/80">
-                    <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Utility operations at a glance</h3>
-                    <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">Use Readings to capture meter usage, Billing to review readiness and generate invoices, and Charge lines to manage posted utility costs.</p>
+                    <h3 class="text-sm font-semibold text-slate-900 dark:text-white">This month’s utility work</h3>
+                    <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">Start by recording meter readings, then create bills and review what has been charged.</p>
+                    <div class="mt-4 flex flex-wrap gap-2">
+                        <a href="{{ route('property.revenue.utilities', ['ops_tab' => 'readings'], false) }}" data-turbo-frame="property-main" class="rounded-lg bg-cyan-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-cyan-800">Record readings</a>
+                        <a href="{{ route('property.revenue.utilities', ['ops_tab' => 'billing'], false) }}" data-turbo-frame="property-main" class="rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800">Create utility bills</a>
+                        <a href="{{ route('property.revenue.utilities', ['ops_tab' => 'charges'], false) }}" data-turbo-frame="property-main" class="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50">Add a charge</a>
+                        <a href="{{ route('property.revenue.utilities', ['ops_tab' => 'standing'], false) }}" data-turbo-frame="property-main" class="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50">Manage recurring charges</a>
+                    </div>
                 </div>
             </div>
             <div x-show="activeTab === 'readings'" x-cloak class="space-y-4">
@@ -404,7 +401,7 @@
     @endif
     @include('property.v2.agent.revenue.utilities._tab_overview')
     <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
-        <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Billing actions</h3>
+        <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Create utility bills</h3>
         <div class="grid gap-3 lg:grid-cols-3">
             <form method="post" action="{{ route('property.revenue.utilities.water_invoices.generate') }}" class="flex flex-wrap items-end gap-2 rounded-xl border border-slate-200 p-3">
                 @csrf
@@ -433,7 +430,7 @@
             <div x-show="activeTab === 'charges'" x-cloak class="space-y-4">
                 <form method="post" action="{{ route('property.revenue.utilities.store') }}" x-ref="addChargeForm" class="property-compact-panel rounded-xl sm:rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 shadow-sm space-y-3">
             @csrf
-            <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Add monthly charge line</h3>
+            <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Add utility charge</h3>
             <div class="grid gap-3 sm:grid-cols-2">
                 <div>
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Charge type</label>

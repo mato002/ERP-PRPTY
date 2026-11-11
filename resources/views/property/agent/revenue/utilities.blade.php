@@ -65,13 +65,13 @@
 <x-property.workspace
     :legacy-toolbar="false"
     :show-search="false"
-    title="Utilities"
-    subtitle="Standing extras live on each lease. Readings, billing, and charge lines are the monthly operational work."
+    title="Utility bills & readings"
+    subtitle="Record meter use, create tenant utility bills, review payments, and close each month."
     back-route="property.revenue.index"
     :stats="$stats"
     :columns="[]"
     empty-title="No utility charges"
-    empty-hint="Use the Register, Readings, Billing, and Charge lines tabs."
+    empty-hint="Use the tabs to record readings, create bills, and review utility payments."
 >
     <x-slot name="pageModalsAttributes"
         x-data="utilityRevenuePageModals({!! \Illuminate\Support\Js::from([
@@ -101,12 +101,12 @@
             show="showAddChargeForm"
             close="showAddChargeForm = false"
             name="utility-charge-create"
-            title="Add charge line"
+            title="Add utility charge"
             max-width="2xl"
         >
 <form method="post" action="{{ route('property.revenue.utilities.store') }}" x-ref="addChargeForm" class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-5 shadow-sm space-y-3">
             @csrf
-            <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Add charge line</h3>
+            <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Add utility charge</h3>
             <div class="grid gap-3 sm:grid-cols-2">
                 <div>
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Charge type</label>
@@ -306,7 +306,7 @@
             show="showBillingActionsForm"
             close="showBillingActionsForm = false"
             name="utility-billing-actions"
-            title="Billing actions"
+            title="Create utility bills"
             max-width="3xl"
         >
             <p class="text-sm text-slate-600 mb-3">Garbage, service charge, and other fixed extras become charge lines, then invoices. Water uses meter readings separately.</p>
