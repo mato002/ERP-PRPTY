@@ -4,7 +4,7 @@
 
 <x-property.workspace
     title="Cash flow"
-    subtitle="Completed tenant payments vs maintenance outflows — illustrative operating cash picture."
+    subtitle="Compare tenant payments with maintenance costs for the selected period."
     back-route="property.financials.index"
     :stats="$stats"
     :columns="$columns"

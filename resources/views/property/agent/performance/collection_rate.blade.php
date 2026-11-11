@@ -11,7 +11,7 @@
 
 <x-property.workspace
     title="Rent collection rate"
-    subtitle="Billed vs collected by month; MTD rate vs a 95% target (adjust in reporting rules later)."
+    subtitle="Compare billed and collected amounts by month."
     back-route="property.performance.index"
     :stats="$stats"
     :columns="$columns ?? []"

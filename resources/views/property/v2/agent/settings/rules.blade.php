@@ -4,7 +4,7 @@
 
     <x-property.page
         title="System rules"
-        subtitle="Grace period and late-fee hints for invoicing. Wire these keys into your billing job when you automate penalties."
+        subtitle="Set the grace period and late-fee rules for invoicing."
     >
         @include('property.agent.settings.partials.subnav', ['active' => 'property.settings.rules'])
 

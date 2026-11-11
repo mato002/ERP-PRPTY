@@ -3,6 +3,7 @@
         ['account_id' => '', 'description' => '', 'debit' => '', 'credit' => ''],
         ['account_id' => '', 'description' => '', 'debit' => '', 'credit' => ''],
     ]);
+    $showJournalBatchForm = $errors->any();
 @endphp
 <x-property.workspace
     title="Journal batches"
@@ -16,10 +17,12 @@
         ['label' => 'Reversed Batches', 'value' => (string) ($summary['reversed_batches'] ?? 0), 'hint' => 'Voided with opposite entry'],
     ]"
 >
+    <x-slot name="pageModalsAttributes" x-data="{!! \Illuminate\Support\Js::from(['showJournalBatchForm' => $showJournalBatchForm]) !!}"></x-slot>
+
     <x-slot name="actions">
-        <a href="#new-journal-batch" class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">
+        <button type="button" data-property-modal-open="showJournalBatchForm" @click="showJournalBatchForm = true" class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">
             New Journal Batch
-        </a>
+        </button>
     </x-slot>
 
     <x-slot name="toolbar">
@@ -178,7 +181,7 @@
                             <td colspan="7" class="px-4 py-16 text-center">
                                 <p class="text-sm font-semibold text-slate-800">No journal batches yet.</p>
                                 <p class="mt-2 text-sm text-slate-600">Journal batches group balanced debit and credit postings from invoices, payments, maintenance, payroll, and manual entries.</p>
-                                <a href="#new-journal-batch" class="mt-4 inline-flex rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">Create First Batch</a>
+                                <button type="button" data-property-modal-open="showJournalBatchForm" @click="showJournalBatchForm = true" class="mt-4 inline-flex rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">Create First Batch</button>
                             </td>
                         </tr>
                     @endforelse
@@ -187,7 +190,7 @@
         </div>
     </div>
 
-    <div id="new-journal-batch" class="mt-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
+    <x-property.modal show="showJournalBatchForm" close="showJournalBatchForm = false" name="manual-journal-batch" title="Create manual journal batch" max-width="full">
         <form method="post" action="{{ route('property.accounting.entries.store') }}" id="journal-builder-form">
             @csrf
             <h3 class="text-sm font-semibold text-slate-900">Create manual journal batch</h3>
@@ -260,7 +263,7 @@
             </div>
             <button type="submit" id="submit-journal" class="mt-3 rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-400">Post journal</button>
         </form>
-    </div>
+    </x-property.modal>
 
     <x-slot name="footer">
         @include('property.agent.partials.pagination_controls', ['paginator' => $batches])

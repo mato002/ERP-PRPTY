@@ -84,7 +84,7 @@
             @error('advance')<p class="text-xs text-red-600">{{ $message }}</p>@enderror
             @if (! ($advanceCreditsEnabled ?? false))
                 <div class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-                    Tenant advance credits are not enabled on this database. Run migrations for <code class="text-xs">pm_tenant_credit_*</code> tables, then retry.
+                    Tenant advance credits are currently unavailable. Contact your administrator.
                 </div>
             @else
                 @include('property.agent.revenue.partials.advance_payment_form_fields', [

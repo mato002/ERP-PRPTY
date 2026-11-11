@@ -1,6 +1,6 @@
 <x-property.workspace
     title="Vendor performance"
-    subtitle="On-time completion proxy (done / all jobs) vs quoted volume — bubble size reflects job count."
+    subtitle="Vendor completion and quote activity."
     back-route="property.vendors.index"
     :stats="$stats"
     :columns="$columns"

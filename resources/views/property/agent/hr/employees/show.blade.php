@@ -22,6 +22,11 @@
     :stats="$headerStats"
     :columns="[]"
 >
+    <x-slot name="pageModalsAttributes" x-data="{!! \Illuminate\Support\Js::from([
+        'showPerformanceReviewForm' => old('form_context') === 'employee_review',
+        'showEmployeeDocumentForm' => old('form_context') === 'employee_document',
+        'showTrainingRecordForm' => old('form_context') === 'employee_training',
+    ]) !!}"></x-slot>
     @php
         $loginState = $loginState ?? [
             'has_email' => trim((string) ($employee->email ?? '')) !== '',

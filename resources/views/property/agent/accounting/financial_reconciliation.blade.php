@@ -34,7 +34,7 @@
             Severity: <span class="rounded bg-rose-200 px-1 text-rose-900">critical</span> drift &gt; KES 1,000,
             <span class="rounded bg-amber-200 px-1 text-amber-900">warning</span> &gt; KES 100,
             <span class="rounded bg-sky-200 px-1 text-sky-900">info</span> above tolerance.
-            Run <code class="text-xs">php artisan finance:reconcile --audit</code> on a schedule or manually.
+            Audit scans are managed by your system administrator.
         </p>
 
         @if (($summary['total_mismatches'] ?? 0) === 0 && ($report['ready'] ?? false) === true)
@@ -106,7 +106,7 @@
                 <span class="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">{{ $auditLogs->count() }}</span>
             </summary>
             @if ($auditLogs->isEmpty())
-                <p class="mt-3 text-sm text-slate-600">No financial reconciliation audit logs yet. Run <code class="text-xs">php artisan finance:reconcile --audit</code>.</p>
+                <p class="mt-3 text-sm text-slate-600">No financial reconciliation audit logs yet.</p>
             @else
                 <div class="mt-3 overflow-x-auto">
                     <table class="min-w-full text-left text-sm">

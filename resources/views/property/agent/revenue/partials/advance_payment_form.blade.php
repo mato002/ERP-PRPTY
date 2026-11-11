@@ -17,7 +17,7 @@
     <div id="advance-payment-panel" class="rounded-2xl border border-emerald-200 dark:border-emerald-800 bg-white dark:bg-gray-800/80 p-4 sm:p-5 shadow-sm space-y-3 max-w-3xl">
         @if (! $advanceCreditsEnabled)
             <div class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-                Tenant advance credits are not enabled. Run migrations for <code class="text-xs">pm_tenant_credit_*</code> tables.
+                Tenant advance credits are currently unavailable. Contact your administrator.
             </div>
         @else
             @include('property.agent.revenue.partials.advance_payment_form_fields', [
@@ -48,7 +48,7 @@
 
         @if (! $advanceCreditsEnabled)
             <div class="mx-5 mb-5 mt-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 max-w-3xl">
-                Tenant advance credits are not enabled on this database. Run migrations for <code class="text-xs">pm_tenant_credit_*</code> tables, then retry.
+                    Tenant advance credits are currently unavailable. Contact your administrator.
             </div>
         @else
             <div class="max-w-3xl px-5 pb-5 @if(! $hideSummary) mt-3 @endif">

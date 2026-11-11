@@ -9,19 +9,16 @@
         <div class="mb-4 max-w-3xl rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700 dark:border-slate-600 dark:bg-slate-900/40 dark:text-slate-200">
             <p class="font-medium text-slate-800 dark:text-slate-100">Scheduled automation (production)</p>
             <p class="mt-2 text-xs text-slate-600 dark:text-slate-400">
-                When enabled below (or via <code class="rounded bg-white px-1 py-0.5 text-slate-800 dark:bg-slate-800 dark:text-slate-200">PROPERTY_WORKFLOW_AUTOMATION_ENABLED</code> in <code class="rounded bg-white px-1 py-0.5">.env</code>),
-                the server must run <code class="rounded bg-white px-1 py-0.5 text-slate-800 dark:bg-slate-800 dark:text-slate-200">php artisan schedule:run</code> every minute (see <code class="rounded bg-white px-1 py-0.5">deploy/laravel-scheduler.cron.example</code>).
-                Use the switches below to turn <strong>rent invoices</strong>, <strong>water invoices</strong>, <strong>invoice delivery</strong>, <strong>rent reminders</strong>, and <strong>water penalties</strong> on or off independently. The same switches are on <a href="{{ route('property.communications.schedules', false) }}" class="font-semibold underline">Communications → Schedules</a>. Saving a switch here controls that job even when <code class="rounded bg-white px-1 py-0.5">PROPERTY_WORKFLOW_AUTOMATION_ENABLED=true</code>. Setting that variable to <code class="rounded bg-white px-1 py-0.5">false</code> forces every job off.
+                Scheduled automation requires the server scheduler to be active. Use the switches below to turn <strong>rent invoices</strong>, <strong>water invoices</strong>, <strong>invoice delivery</strong>, <strong>rent reminders</strong>, and <strong>water penalties</strong> on or off independently. The same switches are on <a href="{{ route('property.communications.schedules', false) }}" class="font-semibold underline">Communications → Schedules</a>.
             </p>
             <p class="mt-2 text-xs font-medium {{ ($workflowAutomationEffective ?? false) ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-800 dark:text-amber-300' }}">
                 Automation is currently <strong>{{ ($workflowAutomationEffective ?? false) ? 'ON' : 'OFF' }}</strong> for scheduled commands.
             </p>
             @if (($workflowAutomationEnvIsSet ?? false) && ! ($workflowAutomationEffective ?? false))
                 <p class="mt-2 text-xs text-slate-600 dark:text-slate-400">
-                    <code class="rounded bg-white px-1 py-0.5 dark:bg-slate-800">PROPERTY_WORKFLOW_AUTOMATION_ENABLED=false</code> is forcing every scheduled job off.
+                    A server setting is overriding these switches and disabling scheduled jobs.
                 </p>
             @endif
-            <p class="mt-2 text-xs text-slate-500 dark:text-slate-500">CLI check: <code class="rounded bg-white px-1 py-0.5 text-slate-800 dark:bg-slate-800">php artisan property:workflow-automation-status</code></p>
         </div>
 
         <form method="post" action="{{ route('property.settings.system_setup.workflows.store') }}" class="max-w-3xl rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-5 shadow-sm space-y-4">
@@ -88,7 +85,6 @@
                 <input type="number" name="property_rent_due_day_default" min="1" max="31" value="{{ old('property_rent_due_day_default', $rentDueDayDefault) }}" class="mt-1 w-full sm:max-w-xs rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
                 <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
                     Calendar day of month when recurring rent is due (issue date remains the 1st). Arrears start the day after due date.
-                    Env fallback: <code class="rounded bg-white px-1 py-0.5 dark:bg-slate-800">DEFAULT_RENT_DUE_DAY={{ $rentDueDayEnvDefault }}</code>.
                     If blank here, the system uses the property default on each building; if property default is blank, it uses this system default.
                 </p>
                 @error('property_rent_due_day_default')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror

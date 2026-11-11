@@ -172,8 +172,7 @@
 
                 @unless ($statusQueryConfigured)
                     <p class="mt-3 text-xs text-amber-800">
-                        Set <code class="font-mono">MPESA_STATUS_RESULT_URL</code> (and B2C initiator credentials) then <code class="font-mono">php artisan config:clear</code>.
-                        Missing: {{ implode('; ', $statusQueryMissing ?? []) }}
+                        M-Pesa status verification is not configured. Contact your administrator to complete setup.
                     </p>
                 @endunless
             </div>

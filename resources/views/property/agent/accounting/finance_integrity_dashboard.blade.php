@@ -40,7 +40,7 @@
         @elseif (($summary['critical'] ?? 0) > 0)
             <div class="rounded-xl border border-rose-300 bg-rose-50 p-4 text-sm text-rose-900">
                 <strong>{{ (int) $summary['critical'] }} critical</strong> drift issue(s) require immediate review.
-                Run <code class="text-xs">php artisan finance:reconcile --scope=all --audit --alert</code> or scoped hourly/daily jobs.
+                Ask your system administrator to run or schedule a reconciliation scan.
             </div>
         @endif
 

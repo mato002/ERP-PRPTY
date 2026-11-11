@@ -4,7 +4,7 @@
 
     <x-property.page
         title="Commission settings"
-        subtitle="Default percentage and internal notes. Detailed fee schedules can live in your contracts until you model them in the database."
+        subtitle="Set the default commission rate and property-specific overrides."
     >
         @include('property.agent.settings.partials.subnav', ['active' => 'property.settings.commission'])
 

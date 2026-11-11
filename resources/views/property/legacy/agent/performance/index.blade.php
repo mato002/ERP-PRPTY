@@ -3,7 +3,7 @@
 
     <x-property.page
         title="Analytics"
-        subtitle="Weekly and monthly intelligence — not for daily clutter."
+        subtitle="Weekly and monthly portfolio trends."
     >
         <x-property.module-status label="Analytics" class="mb-4" />
 

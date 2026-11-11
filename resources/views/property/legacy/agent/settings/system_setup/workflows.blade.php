@@ -9,19 +9,16 @@
         <div class="mb-4 max-w-3xl rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700 dark:border-slate-600 dark:bg-slate-900/40 dark:text-slate-200">
             <p class="font-medium text-slate-800 dark:text-slate-100">Scheduled automation (production)</p>
             <p class="mt-2 text-xs text-slate-600 dark:text-slate-400">
-                When enabled below (or via <code class="rounded bg-white px-1 py-0.5 text-slate-800 dark:bg-slate-800 dark:text-slate-200">PROPERTY_WORKFLOW_AUTOMATION_ENABLED</code> in <code class="rounded bg-white px-1 py-0.5">.env</code>),
-                the server must run <code class="rounded bg-white px-1 py-0.5 text-slate-800 dark:bg-slate-800 dark:text-slate-200">php artisan schedule:run</code> every minute (see <code class="rounded bg-white px-1 py-0.5">deploy/laravel-scheduler.cron.example</code>).
-                Use the switches below to turn <strong>rent invoices</strong>, <strong>water invoices</strong>, <strong>rent reminders</strong>, and <strong>water penalties</strong> on or off independently. Until you save this form once per environment, each switch follows the legacy “master” checkbox.
+                Scheduled automation requires the server scheduler to be active. Use the switches below to turn <strong>rent invoices</strong>, <strong>water invoices</strong>, <strong>rent reminders</strong>, and <strong>water penalties</strong> on or off independently.
             </p>
             <p class="mt-2 text-xs font-medium {{ ($workflowAutomationEffective ?? false) ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-800 dark:text-amber-300' }}">
                 Automation is currently <strong>{{ ($workflowAutomationEffective ?? false) ? 'ON' : 'OFF' }}</strong> for scheduled commands.
             </p>
             @if (!empty($workflowAutomationEnvIsSet))
                 <p class="mt-2 text-xs text-slate-600 dark:text-slate-400">
-                    <code class="rounded bg-white px-1 py-0.5 dark:bg-slate-800">PROPERTY_WORKFLOW_AUTOMATION_ENABLED</code> is set in the environment and <strong>overrides</strong> the checkbox for scheduled commands.
+                    A server setting is overriding these switches for scheduled jobs.
                 </p>
             @endif
-            <p class="mt-2 text-xs text-slate-500 dark:text-slate-500">CLI check: <code class="rounded bg-white px-1 py-0.5 text-slate-800 dark:bg-slate-800">php artisan property:workflow-automation-status</code></p>
         </div>
 
         <form method="post" action="{{ route('property.settings.system_setup.workflows.store') }}" class="max-w-3xl rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-5 shadow-sm space-y-4">

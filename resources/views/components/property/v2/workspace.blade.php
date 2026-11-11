@@ -25,7 +25,7 @@
     /** @var list<array<string, mixed>>|null $columnConfig */
     'columnConfig' => null,
     'emptyTitle' => 'No records yet',
-    'emptyHint' => 'Data will load here once this module is connected to your database.',
+    'emptyHint' => 'No records found.',
     'workspace' => null,
     'showWorkspaceTabs' => true,
     /** Table-first layout: title + actions → filters → compact KPIs → table; actions in page header */

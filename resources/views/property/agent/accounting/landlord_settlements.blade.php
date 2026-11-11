@@ -1,5 +1,6 @@
 @php
     $s = $settlement ?? null;
+    $showPayoutModal = $errors->has('allocations');
     $stats = $s ? [
         ['label' => 'Posted ledger due', 'value' => \App\Services\Property\PropertyMoney::kes((float) $s['net_amount_due']), 'hint' => 'Authoritative payable balance'],
         ['label' => 'Rent received', 'value' => \App\Services\Property\PropertyMoney::kes((float) ($s['rent_received'] ?? 0)), 'hint' => 'Period collections'],
@@ -50,6 +51,8 @@
     :empty-title="$s ? 'No units on this property' : 'Choose filters to preview settlement'"
     :empty-hint="$s ? 'Add units to the property to build the statement matrix.' : 'Property + landlord + month.'"
 >
+    <x-slot name="pageModalsAttributes" x-data="{!! \Illuminate\Support\Js::from(['showPayoutModal' => $showPayoutModal]) !!}"></x-slot>
+
     <x-slot name="toolbar">
         <div class="w-full flex flex-wrap items-end justify-between gap-3">
             <form method="get" action="{{ route('property.accounting.payables.landlord_settlements') }}" class="flex flex-wrap items-end gap-2">
@@ -229,30 +232,36 @@
         @endif
 
         @if ((float) ($s['net_amount_due'] ?? 0) > 0)
-            <form method="post" action="{{ route('property.accounting.payables.landlord_settlements.payout') }}" class="rounded-xl border border-indigo-200 bg-indigo-50 p-4 flex flex-wrap items-center justify-between gap-3">
-                @csrf
-                <input type="hidden" name="property_id" value="{{ $s['property_id'] }}" />
-                <input type="hidden" name="landlord_id" value="{{ $s['landlord_id'] }}" />
-                <input type="hidden" name="month" value="{{ $s['period_month'] }}" />
-                <div class="text-sm text-indigo-950">
-                    <p>Create draft payout for <strong>{{ \App\Services\Property\PropertyMoney::kes((float) $s['net_amount_due']) }}</strong>
-                    to {{ $s['landlord_name'] }} ({{ $s['property_name'] }}, {{ $s['period_label'] }}).</p>
-                    <fieldset class="mt-3 space-y-1">
-                        <legend class="text-xs font-semibold">Select property and landlord settlement lines</legend>
+            <div class="rounded-xl border border-indigo-200 bg-indigo-50 p-4 flex flex-wrap items-center justify-between gap-3">
+                <p class="text-sm text-indigo-950">Draft payout available: <strong>{{ \App\Services\Property\PropertyMoney::kes((float) $s['net_amount_due']) }}</strong> to {{ $s['landlord_name'] }} ({{ $s['property_name'] }}, {{ $s['period_label'] }}).</p>
+                <button type="button" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700" data-property-modal-open="showPayoutModal" @click="showPayoutModal = true">Create draft payout</button>
+            </div>
+            <x-property.modal show="showPayoutModal" close="showPayoutModal = false" name="landlord-settlement-payout" title="Create draft payout" max-width="2xl">
+                <p class="mb-4 text-sm text-indigo-950">Create a draft payout for <strong>{{ \App\Services\Property\PropertyMoney::kes((float) $s['net_amount_due']) }}</strong> to {{ $s['landlord_name'] }} ({{ $s['property_name'] }}, {{ $s['period_label'] }}).</p>
+                <form method="post" action="{{ route('property.accounting.payables.landlord_settlements.payout') }}" class="space-y-4">
+                    @csrf
+                    <input type="hidden" name="property_id" value="{{ $s['property_id'] }}" />
+                    <input type="hidden" name="landlord_id" value="{{ $s['landlord_id'] }}" />
+                    <input type="hidden" name="month" value="{{ $s['period_month'] }}" />
+                    <fieldset class="max-h-64 space-y-2 overflow-y-auto rounded-lg border border-slate-200 p-3">
+                        <legend class="px-1 text-xs font-semibold text-slate-700">Select property and landlord settlement lines</legend>
                         @foreach(($payoutAllocations ?? collect()) as $allocation)
-                            <label class="flex items-center gap-2 text-xs">
+                            <label class="flex items-center gap-2 text-sm">
                                 <input type="checkbox" name="allocations[{{ $loop->index }}][selected]" value="1" @checked((int) $allocation['property_id'] === (int) $s['property_id'] && (int) $allocation['landlord_id'] === (int) $s['landlord_id']) />
                                 <input type="hidden" name="allocations[{{ $loop->index }}][property_id]" value="{{ $allocation['property_id'] }}" />
                                 <input type="hidden" name="allocations[{{ $loop->index }}][landlord_id]" value="{{ $allocation['landlord_id'] }}" />
                                 <span>{{ $allocation['landlord_name'] }} / {{ $allocation['property_name'] }}</span>
                             </label>
                         @endforeach
-                        <span class="block text-[11px] text-indigo-700">One draft payout is created per landlord, with separate property items. Each landlord is paid as a separate recipient.</span>
                     </fieldset>
-                </div>
-                @error('allocations')<p class="w-full text-xs text-rose-700">{{ $message }}</p>@enderror
-                <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">Create draft payout</button>
-            </form>
+                    <p class="text-xs text-indigo-700">One draft payout is created per landlord, with separate property items. Each landlord is paid as a separate recipient.</p>
+                    @error('allocations')<p class="text-xs text-rose-700">{{ $message }}</p>@enderror
+                    <div class="flex justify-end gap-2">
+                        <button type="button" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50" @click="showPayoutModal = false">Cancel</button>
+                        <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">Create draft payout</button>
+                    </div>
+                </form>
+            </x-property.modal>
         @else
             <div class="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
                 No remittance due for this period (ledger closing balance is zero or negative).

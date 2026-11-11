@@ -8,9 +8,13 @@
     empty-title="No jobs yet"
     empty-hint="This vendor has not been assigned maintenance work."
 >
+    <x-slot name="pageModalsAttributes" x-data="{!! \Illuminate\Support\Js::from([
+        'showServiceAgreementForm' => $errors->hasAny(['property_id', 'service_name', 'monthly_amount', 'billing_day', 'starts_on', 'ends_on', 'notes']),
+    ]) !!}"></x-slot>
     <x-slot name="actions">
         <a href="{{ route('property.vendors.edit', $vendor, false) }}" class="inline-flex items-center rounded-xl border border-indigo-300 bg-white px-3 py-2 text-sm font-medium text-indigo-700 hover:bg-indigo-50">Edit vendor</a>
         <a href="{{ route('property.vendors.expense_requisitions', ['vendor_id' => $vendor->id], false) }}" data-turbo-frame="property-main" class="inline-flex items-center rounded-xl border border-emerald-300 bg-white px-3 py-2 text-sm font-medium text-emerald-800 hover:bg-emerald-50">Expense requisitions</a>
+        <button type="button" data-property-modal-open="showServiceAgreementForm" @click="showServiceAgreementForm = true" class="inline-flex items-center rounded-xl bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-700">Add recurring agreement</button>
         <form method="post" action="{{ route('property.vendors.pay_outstanding', $vendor, false) }}" class="inline-flex items-center gap-1" data-swal-title="Settle all outstanding payments?" data-swal-confirm="This will mark all eligible allocated jobs for this vendor as paid." data-swal-confirm-text="Yes, settle all">
             @csrf
             <input type="date" name="paid_date" value="{{ now()->toDateString() }}" class="rounded border border-slate-300 px-2 py-1 text-xs text-slate-700" />
@@ -27,6 +31,25 @@
                 <button type="submit" class="rounded-xl border border-teal-300 bg-teal-50 px-3 py-2 text-sm font-medium text-teal-800 hover:bg-teal-100">Pay via M-Pesa B2C</button>
             </form>
         @endif
+    </x-slot>
+
+    <x-slot name="modals">
+        <x-property.modal show="showServiceAgreementForm" close="showServiceAgreementForm = false" name="vendor-service-agreement" title="Add recurring service agreement" max-width="3xl">
+            <form method="post" action="{{ route('property.vendors.service_agreements.store', $vendor, false) }}" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                @csrf
+                <label class="text-xs font-medium text-slate-600 lg:col-span-2">Property
+                    <select name="property_id" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"><option value="">Select property…</option>@foreach ($properties as $property)<option value="{{ $property->id }}" @selected((string) old('property_id') === (string) $property->id)>{{ $property->code ? $property->code.' — ' : '' }}{{ $property->name }}</option>@endforeach</select>
+                </label>
+                <label class="text-xs font-medium text-slate-600 lg:col-span-2">Service<input name="service_name" value="{{ old('service_name') }}" placeholder="e.g. Garbage collection" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" /></label>
+                <label class="text-xs font-medium text-slate-600">Monthly amount (KES)<input type="number" name="monthly_amount" value="{{ old('monthly_amount') }}" min="0.01" step="0.01" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" /></label>
+                <label class="text-xs font-medium text-slate-600">Bill day<input type="number" name="billing_day" value="{{ old('billing_day', 1) }}" min="1" max="28" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" /></label>
+                <label class="text-xs font-medium text-slate-600">Starts<input type="date" name="starts_on" value="{{ old('starts_on', now()->toDateString()) }}" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" /></label>
+                <label class="text-xs font-medium text-slate-600">Ends (optional)<input type="date" name="ends_on" value="{{ old('ends_on') }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" /></label>
+                <label class="text-xs font-medium text-slate-600 sm:col-span-2 lg:col-span-3">Agreement notes<input name="notes" value="{{ old('notes') }}" placeholder="Terms, scope, or reference" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" /></label>
+                @foreach (['property_id', 'service_name', 'monthly_amount', 'billing_day', 'starts_on', 'ends_on', 'notes'] as $field)@error($field)<p class="text-xs text-red-600 sm:col-span-2 lg:col-span-3">{{ $message }}</p>@enderror @endforeach
+                <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 sm:col-span-2 lg:col-span-3">Save agreement</button>
+            </form>
+        </x-property.modal>
     </x-slot>
 
     <x-slot name="above">
@@ -65,39 +88,6 @@
                 <a href="{{ route('property.vendors.bills', ['vendor' => $vendor->name], false) }}" data-turbo-frame="property-main" class="text-sm font-medium text-indigo-700 hover:underline">Open bills</a>
             </div>
 
-            <form method="post" action="{{ route('property.vendors.service_agreements.store', $vendor, false) }}" class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
-                @csrf
-                <label class="text-xs font-medium text-slate-600 lg:col-span-2">Property
-                    <select name="property_id" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
-                        <option value="">Select property…</option>
-                        @foreach ($properties as $property)
-                            <option value="{{ $property->id }}" @selected((string) old('property_id') === (string) $property->id)>{{ $property->code ? $property->code.' — ' : '' }}{{ $property->name }}</option>
-                        @endforeach
-                    </select>
-                </label>
-                <label class="text-xs font-medium text-slate-600 lg:col-span-2">Service
-                    <input name="service_name" value="{{ old('service_name') }}" placeholder="e.g. Garbage collection" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-                </label>
-                <label class="text-xs font-medium text-slate-600">Monthly amount (KES)
-                    <input type="number" name="monthly_amount" value="{{ old('monthly_amount') }}" min="0.01" step="0.01" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-                </label>
-                <label class="text-xs font-medium text-slate-600">Bill day
-                    <input type="number" name="billing_day" value="{{ old('billing_day', 1) }}" min="1" max="28" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-                </label>
-                <label class="text-xs font-medium text-slate-600">Starts
-                    <input type="date" name="starts_on" value="{{ old('starts_on', now()->toDateString()) }}" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-                </label>
-                <label class="text-xs font-medium text-slate-600">Ends (optional)
-                    <input type="date" name="ends_on" value="{{ old('ends_on') }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-                </label>
-                <label class="text-xs font-medium text-slate-600 sm:col-span-2 lg:col-span-3">Agreement notes
-                    <input name="notes" value="{{ old('notes') }}" placeholder="Terms, scope, or reference" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-                </label>
-                <div class="flex items-end"><button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">Save agreement</button></div>
-                @foreach (['property_id', 'service_name', 'monthly_amount', 'billing_day', 'starts_on', 'ends_on', 'notes'] as $field)
-                    @error($field)<p class="text-xs text-red-600 sm:col-span-2 lg:col-span-6">{{ $message }}</p>@enderror
-                @endforeach
-            </form>
 
             @if (($serviceAgreements ?? collect())->isEmpty())
                 <p class="mt-4 rounded-lg bg-slate-50 px-3 py-3 text-sm text-slate-500">No recurring agreements have been added for this provider.</p>

@@ -24,7 +24,7 @@
         ];
     })->all()"
     :empty-title="($rows->total() ?? 0) === 0 ? 'No accounting periods yet' : 'No records'"
-    :empty-hint="($rows->total() ?? 0) === 0 ? 'Open the current month to enable GL postings and payment reversals.' : 'Data will load here once this module is connected to your database.'"
+    :empty-hint="($rows->total() ?? 0) === 0 ? 'Open the current month to enable GL postings and payment reversals.' : 'No accounting periods found.'"
 >
     <x-slot name="actions">
         <form method="post" action="{{ route('property.accounting.controls.periods.initialize', absolute: false) }}" data-turbo-frame="property-main" class="inline">

@@ -84,7 +84,7 @@
                         <div>
                             <h3 class="text-sm font-black text-slate-800 mb-3">Roles</h3>
                             @if ($pmRoles->isEmpty())
-                                <p class="text-sm text-slate-500">No roles found (run migrations/seed for property RBAC).</p>
+                                <p class="text-sm text-slate-500">No roles are configured yet.</p>
                             @else
                                 <div class="space-y-2 max-h-72 overflow-auto rounded-xl border border-slate-200 p-4">
                                     @foreach ($pmRoles as $role)

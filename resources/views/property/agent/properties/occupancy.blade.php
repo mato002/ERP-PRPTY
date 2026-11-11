@@ -1,6 +1,6 @@
 <x-property.workspace
     title="Occupancy view"
-    subtitle="Structural only — vacant vs occupied vs notice, with active tenant when leased."
+    subtitle="View vacant, occupied, and notice units with their current tenants."
     back-route="property.properties.index"
     :stats="$stats"
     :columns="$columns"

@@ -19,61 +19,38 @@
     :columns="[]"
     :table-rows="[]"
 >
+    <x-slot name="pageModalsAttributes" x-data="{!! \Illuminate\Support\Js::from([
+        'showExpenseRequisitionForm' => $errors->hasAny(['pm_vendor_id', 'property_id', 'title', 'amount', 'requested_date', 'due_date', 'vendor_invoice_no', 'pm_maintenance_job_id', 'attachment', 'description']),
+    ]) !!}"></x-slot>
     <x-slot name="actions">
+        <button type="button" data-property-modal-open="showExpenseRequisitionForm" @click="showExpenseRequisitionForm = true" class="rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-700">New expense requisition</button>
         <a href="{{ route($billsRoute, absolute: false) }}" data-turbo-frame="property-main" class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700">Bills listing</a>
         <a href="{{ route('property.vendors.directory', absolute: false) }}" data-turbo-frame="property-main" class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700">Service providers</a>
     </x-slot>
 
-    <x-slot name="above">
-        <form method="post" enctype="multipart/form-data" action="{{ route($vendorWorkspaceRoute ? 'property.vendors.expense_requisitions.store' : 'property.accounting.payables.expense_requisitions.store', absolute: false) }}" class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-            @csrf
-            <h2 class="text-sm font-semibold text-slate-900">New expense requisition</h2>
-            <p class="mt-1 text-xs text-slate-500">An approval creates an unpaid vendor bill. Record the actual payment from that bill to post its expense once.</p>
-            <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <label class="text-xs font-medium text-slate-600">Service provider
-                    <select name="pm_vendor_id" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"><option value="">Select provider…</option>@foreach ($vendors as $vendor)<option value="{{ $vendor->id }}" @selected((string) old('pm_vendor_id', $vendorFilter ?: '') === (string) $vendor->id)>{{ $vendor->name }}</option>@endforeach</select>
-                    @error('pm_vendor_id')<span class="mt-1 block text-red-600">{{ $message }}</span>@enderror
-                </label>
-                <label class="text-xs font-medium text-slate-600">Property
-                    <select name="property_id" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"><option value="">Select property…</option>@foreach ($properties as $property)<option value="{{ $property->id }}" @selected((string) old('property_id') === (string) $property->id)>{{ $property->code ? $property->code.' — ' : '' }}{{ $property->name }}</option>@endforeach</select>
-                    @error('property_id')<span class="mt-1 block text-red-600">{{ $message }}</span>@enderror
-                </label>
-                <label class="text-xs font-medium text-slate-600">Expense / service
-                    <input name="title" value="{{ old('title') }}" required maxlength="191" placeholder="e.g. Garbage collection" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-                    @error('title')<span class="mt-1 block text-red-600">{{ $message }}</span>@enderror
-                </label>
-                <label class="text-xs font-medium text-slate-600">Amount (KES)
-                    <input name="amount" type="number" min="0.01" step="0.01" value="{{ old('amount') }}" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-                    @error('amount')<span class="mt-1 block text-red-600">{{ $message }}</span>@enderror
-                </label>
-                <label class="text-xs font-medium text-slate-600">Request date
-                    <input name="requested_date" type="date" value="{{ old('requested_date', now()->toDateString()) }}" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-                    @error('requested_date')<span class="mt-1 block text-red-600">{{ $message }}</span>@enderror
-                </label>
-                <label class="text-xs font-medium text-slate-600">Due date
-                    <input name="due_date" type="date" value="{{ old('due_date') }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-                    @error('due_date')<span class="mt-1 block text-red-600">{{ $message }}</span>@enderror
-                </label>
-                <label class="text-xs font-medium text-slate-600">Provider invoice no. (optional)
-                    <input name="vendor_invoice_no" value="{{ old('vendor_invoice_no') }}" maxlength="191" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-                    @error('vendor_invoice_no')<span class="mt-1 block text-red-600">{{ $message }}</span>@enderror
-                </label>
-                <label class="text-xs font-medium text-slate-600">Maintenance job (optional)
-                    <select name="pm_maintenance_job_id" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"><option value="">Not linked to a maintenance job</option>@foreach ($maintenanceJobs as $job)<option value="{{ $job->id }}" @selected((string) old('pm_maintenance_job_id') === (string) $job->id)>#{{ $job->id }} · {{ $job->vendor?->name }} · {{ $job->request?->locationLabel() }}</option>@endforeach</select>
-                    @error('pm_maintenance_job_id')<span class="mt-1 block text-red-600">{{ $message }}</span>@enderror
-                </label>
-                <label class="text-xs font-medium text-slate-600">Attachment (optional, max 10 MB)
-                    <input type="file" name="attachment" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-                    @error('attachment')<span class="mt-1 block text-red-600">{{ $message }}</span>@enderror
-                </label>
-                <label class="text-xs font-medium text-slate-600 sm:col-span-2 lg:col-span-4">Description / reason
-                    <textarea name="description" rows="2" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">{{ old('description') }}</textarea>
-                    @error('description')<span class="mt-1 block text-red-600">{{ $message }}</span>@enderror
-                </label>
-            </div>
-            <button class="mt-3 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">Submit for approval</button>
-        </form>
+    <x-slot name="modals">
+        <x-property.modal show="showExpenseRequisitionForm" close="showExpenseRequisitionForm = false" name="expense-requisition-create" title="New expense requisition" max-width="4xl">
+            <form method="post" enctype="multipart/form-data" action="{{ route($vendorWorkspaceRoute ? 'property.vendors.expense_requisitions.store' : 'property.accounting.payables.expense_requisitions.store', absolute: false) }}" class="space-y-3">
+                @csrf
+                <p class="text-xs text-slate-500">An approval creates an unpaid vendor bill. Record the actual payment from that bill to post its expense once.</p>
+                <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    <label class="text-xs font-medium text-slate-600">Service provider<select name="pm_vendor_id" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"><option value="">Select provider…</option>@foreach ($vendors as $vendor)<option value="{{ $vendor->id }}" @selected((string) old('pm_vendor_id', $vendorFilter ?: '') === (string) $vendor->id)>{{ $vendor->name }}</option>@endforeach</select>@error('pm_vendor_id')<span class="mt-1 block text-red-600">{{ $message }}</span>@enderror</label>
+                    <label class="text-xs font-medium text-slate-600">Property<select name="property_id" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"><option value="">Select property…</option>@foreach ($properties as $property)<option value="{{ $property->id }}" @selected((string) old('property_id') === (string) $property->id)>{{ $property->code ? $property->code.' — ' : '' }}{{ $property->name }}</option>@endforeach</select>@error('property_id')<span class="mt-1 block text-red-600">{{ $message }}</span>@enderror</label>
+                    <label class="text-xs font-medium text-slate-600">Expense / service<input name="title" value="{{ old('title') }}" required maxlength="191" placeholder="e.g. Garbage collection" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />@error('title')<span class="mt-1 block text-red-600">{{ $message }}</span>@enderror</label>
+                    <label class="text-xs font-medium text-slate-600">Amount (KES)<input name="amount" type="number" min="0.01" step="0.01" value="{{ old('amount') }}" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />@error('amount')<span class="mt-1 block text-red-600">{{ $message }}</span>@enderror</label>
+                    <label class="text-xs font-medium text-slate-600">Request date<input name="requested_date" type="date" value="{{ old('requested_date', now()->toDateString()) }}" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />@error('requested_date')<span class="mt-1 block text-red-600">{{ $message }}</span>@enderror</label>
+                    <label class="text-xs font-medium text-slate-600">Due date<input name="due_date" type="date" value="{{ old('due_date') }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />@error('due_date')<span class="mt-1 block text-red-600">{{ $message }}</span>@enderror</label>
+                    <label class="text-xs font-medium text-slate-600">Provider invoice no. (optional)<input name="vendor_invoice_no" value="{{ old('vendor_invoice_no') }}" maxlength="191" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />@error('vendor_invoice_no')<span class="mt-1 block text-red-600">{{ $message }}</span>@enderror</label>
+                    <label class="text-xs font-medium text-slate-600">Maintenance job (optional)<select name="pm_maintenance_job_id" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"><option value="">Not linked to a maintenance job</option>@foreach ($maintenanceJobs as $job)<option value="{{ $job->id }}" @selected((string) old('pm_maintenance_job_id') === (string) $job->id)>#{{ $job->id }} · {{ $job->vendor?->name }} · {{ $job->request?->locationLabel() }}</option>@endforeach</select>@error('pm_maintenance_job_id')<span class="mt-1 block text-red-600">{{ $message }}</span>@enderror</label>
+                    <label class="text-xs font-medium text-slate-600">Attachment (optional, max 10 MB)<input type="file" name="attachment" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />@error('attachment')<span class="mt-1 block text-red-600">{{ $message }}</span>@enderror</label>
+                    <label class="text-xs font-medium text-slate-600 sm:col-span-2 lg:col-span-3">Description / reason<textarea name="description" rows="3" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">{{ old('description') }}</textarea>@error('description')<span class="mt-1 block text-red-600">{{ $message }}</span>@enderror</label>
+                </div>
+                <button class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">Submit for approval</button>
+            </form>
+        </x-property.modal>
+    </x-slot>
 
+    <x-slot name="above">
         <form method="get" action="{{ route($requisitionsRoute, absolute: false) }}" class="mt-4 flex flex-wrap items-end gap-2">
             <label class="text-xs font-medium text-slate-600">Status
                 <select name="status" class="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"><option value="">All</option>@foreach (['pending', 'approved', 'rejected'] as $option)<option value="{{ $option }}" @selected($statusFilter === $option)>{{ ucfirst($option) }}</option>@endforeach</select>

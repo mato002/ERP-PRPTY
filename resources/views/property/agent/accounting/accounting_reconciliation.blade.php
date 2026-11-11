@@ -31,9 +31,7 @@
         </form>
 
         <p class="text-xs text-slate-500">
-            Detection only — no posting or chart-of-accounts changes. Run <code class="text-xs">php artisan finance:detect-accounting-drift --audit</code> and <code class="text-xs">php artisan finance:detect-reversal-drift --audit</code> to persist immutable audit logs.
-            Carry-forward GL backfill: <code class="text-xs">php artisan finance:backfill-carry-forward-gl</code>.
-            Landlord subledger backfill: <code class="text-xs">php artisan finance:backfill-landlord-subledger</code>.
+            Read-only checks do not change posted accounting data. Contact your administrator to save audit results or run a backfill.
         </p>
 
         <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Accounting drift</h2>

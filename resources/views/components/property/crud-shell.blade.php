@@ -39,6 +39,9 @@
                 {{ $pageModalsAttributes }}
             </x-slot>
         @endisset
+        @isset($above)
+            <x-slot name="above">{{ $above }}</x-slot>
+        @endisset
         @isset($toolbar)
             <x-slot name="toolbar">{{ $toolbar }}</x-slot>
         @endisset

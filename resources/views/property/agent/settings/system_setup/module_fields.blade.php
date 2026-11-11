@@ -32,7 +32,17 @@
             @csrf
 
             <div class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 shadow-sm overflow-x-auto">
-                <table class="min-w-full text-sm">
+                <table class="w-full min-w-[1240px] table-fixed text-sm">
+                    <colgroup>
+                        <col class="w-[160px]" />
+                        <col class="w-[170px]" />
+                        <col class="w-[130px]" />
+                        <col class="w-[95px]" />
+                        <col class="w-[95px]" />
+                        <col class="w-[230px]" />
+                        <col class="w-[230px]" />
+                        <col class="w-[130px]" />
+                    </colgroup>
                     <thead class="bg-slate-50 dark:bg-slate-900/50 text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
                         <tr>
                             <th class="px-3 py-2 text-left">Field key</th>
@@ -49,13 +59,13 @@
                         <template x-for="(row, index) in rows" :key="index">
                             <tr class="border-t border-slate-100 dark:border-slate-700/80">
                                 <td class="px-3 py-2 align-top">
-                                    <input :name="`fields[${index}][key]`" x-model="row.key" type="text" class="w-40 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 px-2 py-1.5 text-sm" placeholder="e.g. email" />
+                                    <input :name="`fields[${index}][key]`" x-model="row.key" type="text" class="w-full min-w-0 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 px-2 py-1.5 text-sm" placeholder="e.g. email" />
                                 </td>
                                 <td class="px-3 py-2 align-top">
-                                    <input :name="`fields[${index}][label]`" x-model="row.label" type="text" class="w-44 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 px-2 py-1.5 text-sm" placeholder="Email" />
+                                    <input :name="`fields[${index}][label]`" x-model="row.label" type="text" class="w-full min-w-0 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 px-2 py-1.5 text-sm" placeholder="Email" />
                                 </td>
                                 <td class="px-3 py-2 align-top">
-                                    <select :name="`fields[${index}][type]`" x-model="row.type" class="w-32 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 px-2 py-1.5 text-sm">
+                                    <select :name="`fields[${index}][type]`" x-model="row.type" class="w-full min-w-0 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 px-2 py-1.5 text-sm">
                                         <option value="text">Text</option>
                                         <option value="textarea">Textarea</option>
                                         <option value="number">Number</option>
@@ -79,10 +89,10 @@
                                     </label>
                                 </td>
                                 <td class="px-3 py-2 align-top">
-                                    <input :name="`fields[${index}][help_text]`" x-model="row.help_text" type="text" class="w-56 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 px-2 py-1.5 text-sm" placeholder="Helper text under field" />
+                                    <input :name="`fields[${index}][help_text]`" x-model="row.help_text" type="text" class="w-full min-w-0 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 px-2 py-1.5 text-sm" placeholder="Helper text under field" />
                                 </td>
                                 <td class="px-3 py-2 align-top">
-                                    <input :name="`fields[${index}][options]`" x-model="row.options" type="text" class="w-56 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 px-2 py-1.5 text-sm" placeholder="Comma-separated options" />
+                                    <input :name="`fields[${index}][options]`" x-model="row.options" type="text" class="w-full min-w-0 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 px-2 py-1.5 text-sm" placeholder="Comma-separated options" />
                                 </td>
                                 <td class="px-3 py-2 align-top">
                                     <button type="button" @click="confirmRemoveRow(index)" class="rounded border border-rose-300 px-2 py-1 text-xs text-rose-700 hover:bg-rose-50">Remove</button>

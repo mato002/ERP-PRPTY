@@ -1,12 +1,12 @@
 <x-property.workspace
     title="Tenant reliability scoring"
-    subtitle="Directory view with risk flags from tenant profiles — extend with explicit scoring rules when you define them."
+    subtitle="Review tenant profiles and their risk flags."
     back-route="property.performance.index"
     :stats="$stats"
     :columns="$columns"
     :table-rows="$tableRows"
     empty-title="No tenants yet"
-    empty-hint="Add tenants from the Tenants workspace; use risk_level as a manual signal until a model is approved."
+    empty-hint="Tenant risk information will appear here once profiles are available."
 >
     <x-slot name="footer">
         <p class="font-medium text-slate-800 dark:text-slate-200">Ethical checklist</p>

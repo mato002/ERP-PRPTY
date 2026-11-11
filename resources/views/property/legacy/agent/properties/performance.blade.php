@@ -1,6 +1,6 @@
 <x-property.workspace
     title="Unit performance"
-    subtitle="Asking rent on the unit vs contracted rent on the active lease (variance). Vacancy column shows current stretch for vacant units only — not full YTD history."
+    subtitle="Compare unit asking rent with contracted rent on active leases."
     back-route="property.properties.index"
     :stats="$stats"
     :columns="$columns"

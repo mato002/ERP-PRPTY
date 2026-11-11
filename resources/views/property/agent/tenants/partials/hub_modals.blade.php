@@ -194,7 +194,7 @@
 >
     @if (! $advanceCreditsEnabled)
         <div class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-            Tenant advance credits are not enabled on this database yet.
+            Tenant advance credits are currently unavailable. Contact your administrator.
         </div>
     @else
         @include('property.agent.revenue.partials.advance_payment_form_fields', [

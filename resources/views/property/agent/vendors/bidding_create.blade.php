@@ -3,7 +3,7 @@
 
     <x-property.page
         title="Create RFQ"
-        subtitle="Describe scope, access, and deadline. This draft is logged for audit until RFQs are stored as first-class records."
+        subtitle="Describe the work, access requirements, and response deadline."
     >
         <div class="flex flex-wrap items-center gap-3">
             <a
