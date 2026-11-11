@@ -43,6 +43,7 @@ use App\Http\Controllers\Property\Agent\UtilityLedgerController;
 use App\Http\Controllers\Property\Agent\UtilityAnalyticsController;
 use App\Http\Controllers\Property\Agent\UtilityPeriodController;
 use App\Http\Controllers\Property\Agent\PropertyReportsController;
+use App\Http\Controllers\Property\Agent\ReportExportController;
 use App\Http\Controllers\Property\Agent\RevenueController;
 use App\Http\Controllers\Property\Agent\EquitySyncController;
 use App\Http\Controllers\Property\Agent\PropertyStatementImportController;
@@ -294,6 +295,9 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::post('/tenants/notices/{notice}/status', [PropertyTenantsOpsWebController::class, 'updateNoticeStatus'])->middleware('property.permission:tenants.manage')->name('tenants.notices.status');
     Route::get('/tenants', fn () => PropertyWorkspaceTabs::redirectToDefaultEntry('tenants'))->name('tenants.index');
     Route::get('/reports', fn () => redirect()->route('property.reports.tenant'))->name('reports.center');
+    Route::get('/exports', [ReportExportController::class, 'index'])->name('exports.index');
+    Route::post('/exports', [ReportExportController::class, 'queue'])->middleware('throttle:10,1')->name('exports.queue');
+    Route::get('/exports/{export}/download', [ReportExportController::class, 'download'])->whereNumber('export')->name('exports.download');
     Route::view('/reports/tenant', 'property.agent.reports.tenant.index')->name('reports.tenant');
     Route::view('/reports/landlord', 'property.agent.reports.landlord.index')->name('reports.landlord');
     Route::view('/reports/expense', 'property.agent.reports.expense.index')->name('reports.expense');

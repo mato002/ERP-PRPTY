@@ -9,6 +9,11 @@ use Dompdf\Dompdf;
 use Dompdf\Options;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Auth;
+use App\Jobs\GenerateReportExport;
+use App\Models\ReportExport;
+use App\Models\ReportExportAudit;
+use Illuminate\Http\RedirectResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class TabularExport
@@ -36,10 +41,44 @@ class TabularExport
      * @param  Closure(): iterable<array<int, scalar|null>>  $rows
      * @param  array<string,mixed>  $options
      */
-    public static function stream(string $filenameBase, array $headers, Closure $rows, string $format, array $options = []): StreamedResponse
+    public static function stream(string $filenameBase, array $headers, Closure $rows, string $format, array $options = []): StreamedResponse|RedirectResponse
     {
         $format = strtolower(trim($format));
         $options = self::withDocumentContext($filenameBase, $options);
+
+        if (app()->bound('request') && request()->boolean('async_export') && Auth::check()) {
+            $user = Auth::user();
+            $filterSnapshot = request()->query();
+            unset($filterSnapshot['async_export'], $filterSnapshot['export'], $filterSnapshot['format'], $filterSnapshot['_token']);
+            $rowPayload = [];
+            foreach ($rows() as $row) {
+                $rowPayload[] = array_values((array) $row);
+            }
+            $title = trim((string) ($options['title'] ?? Str::headline($filenameBase)));
+            $export = ReportExport::create([
+                'user_id' => $user->id,
+                'title' => $title,
+                'format' => $format === 'xlsx' ? 'xls' : $format,
+                'filters' => $filterSnapshot,
+                'status' => 'queued',
+                'disk' => 'local',
+                'expires_at' => now()->addDays(7),
+            ]);
+            ReportExportAudit::create([
+                'report_export_id' => $export->id,
+                'user_id' => $user->id,
+                'action' => 'requested',
+                'ip_address' => request()->ip(),
+                'details' => ['format' => $format, 'filters' => $filterSnapshot, 'rows' => count($rowPayload)],
+            ]);
+            $options['subtitle'] = trim((string) ($options['subtitle'] ?? ''));
+            if ($options['subtitle'] === '' && ($filterNote = self::activeFilterNote()) !== '') {
+                $options['subtitle'] = 'Filtered · '.$filterNote;
+            }
+            GenerateReportExport::dispatch($export->id, $filenameBase, array_values($headers), $rowPayload, $options);
+
+            return redirect()->route('property.exports.index')->with('success', 'Your report is generating in the background. We will notify you when it is ready.');
+        }
 
         return match ($format) {
             self::FORMAT_PDF => self::streamPdf($filenameBase.'.pdf', $headers, $rows, $options),
@@ -90,6 +129,15 @@ class TabularExport
         $dompdf->loadHtml($html, 'UTF-8');
         $dompdf->setPaper($paper, $orientation);
         $dompdf->render();
+        $canvas = $dompdf->getCanvas();
+        $canvas->page_text(
+            $canvas->get_width() - 112,
+            $canvas->get_height() - 18,
+            'Page {PAGE_NUM} of {PAGE_COUNT}',
+            $dompdf->getFontMetrics()->getFont('DejaVu Sans', 'normal'),
+            8,
+            [0.32, 0.36, 0.39]
+        );
         $pdfBinary = $dompdf->output();
 
         return response()->streamDownload(function () use ($pdfBinary) {

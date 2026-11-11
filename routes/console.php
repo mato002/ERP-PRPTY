@@ -76,6 +76,7 @@ scheduleAutomation('landlord:send-portal-alerts', oneServer: true, overlapMinute
 // Prune failed queue jobs older than 7 days (requires schedule:run cron).
 // Recent failures remain visible via `php artisan queue:failed`.
 scheduleAutomation('queue:prune-failed --hours=168', oneServer: true, overlapMinutes: 30)->dailyAt('03:15');
+scheduleAutomation('reports:prune-exports', oneServer: true, overlapMinutes: 30)->dailyAt('03:25');
 
 // Horizon metrics (Phase 10 — only meaningful with QUEUE_CONNECTION=redis + horizon running).
 if (config('queue.default') === 'redis') {

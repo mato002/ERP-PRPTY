@@ -28,7 +28,7 @@ class TableExportLinks
     public static function forRoute(string $route, array $query = [], array $formats = self::STANDARD_FORMATS, array $routeParams = []): array
     {
         return self::buildUrls(
-            fn (string $format) => route($route, array_merge($routeParams, $query, ['export' => $format]), false),
+            fn (string $format) => route($route, array_merge($routeParams, $query, ['export' => $format, 'async_export' => 1]), false),
             $formats
         );
     }
@@ -43,7 +43,7 @@ class TableExportLinks
         $baseQuery = array_merge(request()->query(), $extraQuery);
 
         return self::buildUrls(
-            fn (string $format) => url()->current().'?'.http_build_query(array_filter(array_merge($baseQuery, ['export' => $format]))),
+            fn (string $format) => url()->current().'?'.http_build_query(array_filter(array_merge($baseQuery, ['export' => $format, 'async_export' => 1]))),
             $formats
         );
     }
