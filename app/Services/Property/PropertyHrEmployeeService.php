@@ -76,8 +76,6 @@ class PropertyHrEmployeeService
             return collect();
         }
 
-        $this->ensureFieldOfficerRole();
-
         return PmRole::query()
             ->whereIn('portal_scope', ['agent', 'any'])
             ->orderBy('name')
