@@ -294,9 +294,38 @@ function bindPropertyFormModalLinks() {
                 return;
             }
             const link = target.closest('a[href]');
-            if (!(link instanceof HTMLAnchorElement) || !shouldOpenFormModal(link)) {
+            if (!(link instanceof HTMLAnchorElement)) {
                 return;
             }
+
+            let linkUrl;
+            try {
+                linkUrl = new URL(link.href, window.location.origin);
+            } catch {
+                linkUrl = null;
+            }
+            const isLegacyAdvisorLauncher = linkUrl?.origin === window.location.origin
+                && linkUrl.pathname.replace(/\/+$/, '') === '/property/advisor'
+                && (link.hasAttribute('data-property-form-modal')
+                    || (link.title === 'AI advisor' && link.classList.contains('fixed')));
+            if (isLegacyAdvisorLauncher) {
+                event.preventDefault();
+                event.stopPropagation();
+                event.stopImmediatePropagation();
+
+                if (document.querySelector('[data-property-assistant-widget]')) {
+                    window.dispatchEvent(new CustomEvent('property-assistant:open'));
+                } else {
+                    // A shell that was already open during a release can still
+                    // contain the former link. Refresh into the current widget
+                    // shell instead of loading the advisor in the generic form modal.
+                    linkUrl.searchParams.set('assistant', '1');
+                    window.location.assign(linkUrl.toString());
+                }
+                return;
+            }
+
+            if (!shouldOpenFormModal(link)) return;
             event.preventDefault();
             event.stopPropagation();
             event.stopImmediatePropagation();

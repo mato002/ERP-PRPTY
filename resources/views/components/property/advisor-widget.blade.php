@@ -11,6 +11,7 @@
 @endphp
 
 <div
+    data-property-assistant-widget
     class="property-print-hide fixed bottom-[max(4.5rem,calc(env(safe-area-inset-bottom)+3.5rem))] right-3 z-[80] sm:bottom-5 sm:right-5"
     x-data="{
         open: @js(request()->routeIs('property.advisor')),
@@ -59,8 +60,9 @@
     }"
     @keydown.escape.window="open = false"
     @turbo:frame-load.window="if (window.location.pathname === @js($advisorPath)) open = true"
+    @property-assistant:open.window="open = true; $nextTick(() => $refs.question?.focus())"
 >
-    <div x-show="open" x-cloak x-transition.opacity @click="open = false" class="fixed inset-0 -z-10 bg-slate-950/25 backdrop-blur-[1px]" aria-hidden="true"></div>
+    <div x-show="open" x-cloak x-transition.opacity @click="open = false" class="fixed inset-0 -z-10 bg-slate-950/25" aria-hidden="true"></div>
 
     <section
         id="property-assistant-chat"
