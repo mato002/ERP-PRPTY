@@ -187,24 +187,26 @@
     </nav>
 
     <div class="p-3 border-t border-[#264040] bg-[#243d3d]/40 shrink-0">
-        <a
-            href="{{ route('profile.edit') }}"
-            data-turbo-frame="property-main"
-            data-property-nav="profile.edit"
-            class="property-sidebar-footer-link flex items-center gap-3 p-2.5 rounded-xl hover:bg-[#406866]/50 transition-colors property-collapse-center property-collapse-compact"
-            :title="sidebarDesktopOpen ? '' : '{{ Auth::user()->name ?? 'Profile' }}'"
-        >
-            <div class="property-sidebar-avatar w-11 h-11 rounded-full bg-emerald-500/25 border border-emerald-400/35 flex items-center justify-center text-emerald-200 font-semibold text-base shrink-0">
-                @if (Auth::check() && Auth::user()->name)
-                    {{ mb_substr(Auth::user()->name, 0, 1) }}
-                @else
-                    U
-                @endif
-            </div>
-            <div class="property-collapse-text flex flex-col overflow-hidden min-w-0">
-                <span class="text-base font-medium text-white truncate">{{ Auth::user()->name ?? 'User' }}</span>
-            </div>
-        </a>
+        @unless (Auth::check() && (Auth::user()->is_super_admin ?? false))
+            <a
+                href="{{ route('profile.edit') }}"
+                data-turbo-frame="property-main"
+                data-property-nav="profile.edit"
+                class="property-sidebar-footer-link flex items-center gap-3 p-2.5 rounded-xl hover:bg-[#406866]/50 transition-colors property-collapse-center property-collapse-compact"
+                :title="sidebarDesktopOpen ? '' : '{{ Auth::user()->name ?? 'Profile' }}'"
+            >
+                <div class="property-sidebar-avatar w-11 h-11 rounded-full bg-emerald-500/25 border border-emerald-400/35 flex items-center justify-center text-emerald-200 font-semibold text-base shrink-0">
+                    @if (Auth::check() && Auth::user()->name)
+                        {{ mb_substr(Auth::user()->name, 0, 1) }}
+                    @else
+                        U
+                    @endif
+                </div>
+                <div class="property-collapse-text flex flex-col overflow-hidden min-w-0">
+                    <span class="text-base font-medium text-white truncate">{{ Auth::user()->name ?? 'User' }}</span>
+                </div>
+            </a>
+        @endunless
 
         <a
             href="{{ route('public.home') }}"

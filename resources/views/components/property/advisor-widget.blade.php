@@ -12,7 +12,7 @@
 
 <div
     data-property-assistant-widget
-    class="property-print-hide fixed bottom-[max(4.5rem,calc(env(safe-area-inset-bottom)+3.5rem))] right-3 z-[80] sm:bottom-5 sm:right-5"
+    class="property-print-hide"
     x-data="{
         open: @js(request()->routeIs('property.advisor')),
         loading: false,
@@ -62,7 +62,7 @@
     @turbo:frame-load.window="if (window.location.pathname === @js($advisorPath)) open = true"
     @property-assistant:open.window="open = true; $nextTick(() => $refs.question?.focus())"
 >
-    <div x-show="open" x-cloak x-transition.opacity @click="open = false" class="fixed inset-0 -z-10 bg-slate-950/25" aria-hidden="true"></div>
+    <div x-show="open" x-cloak x-transition.opacity @click.self="open = false" class="fixed inset-0 z-[10000] flex items-center justify-center bg-slate-950/40 p-3 sm:p-6">
 
     <section
         id="property-assistant-chat"
@@ -74,10 +74,11 @@
         x-transition:leave="transition ease-in duration-100"
         x-transition:leave-start="opacity-100 translate-y-0 scale-100"
         x-transition:leave-end="opacity-0 translate-y-2 scale-95"
-        class="mb-3 flex h-[min(620px,calc(100dvh-7rem))] w-[min(420px,calc(100vw-1.5rem))] origin-bottom-right flex-col overflow-hidden rounded-2xl border border-blue-200 bg-white shadow-2xl shadow-slate-950/25 dark:border-blue-900 dark:bg-slate-900"
+        class="flex h-[min(680px,calc(100dvh-2rem))] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-blue-200 bg-white shadow-2xl shadow-slate-950/25 dark:border-blue-900 dark:bg-slate-900"
+        style="width: min(42rem, calc(100vw - 1.5rem));"
         role="dialog"
         aria-label="Property AI assistant"
-        aria-modal="false"
+        aria-modal="true"
     >
         <header class="flex shrink-0 items-center gap-3 bg-blue-700 px-4 py-3 text-white">
             <div class="flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white">
@@ -143,11 +144,13 @@
             <p class="mt-2 text-center text-[10px] text-slate-400">Portfolio assistant · press Enter to send</p>
         </form>
     </section>
+    </div>
 
     <button
         type="button"
         @click="open = !open; if (open) $nextTick(() => { $refs.question?.focus(); const panel = $refs.messages; if (panel) panel.scrollTop = panel.scrollHeight; })"
-        class="flex h-14 items-center gap-2 rounded-full bg-blue-700 px-4 text-sm font-semibold text-white shadow-lg shadow-blue-900/30 ring-2 ring-white/30 transition hover:-translate-y-0.5 hover:bg-blue-800 focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-300"
+        x-show="!open"
+        class="fixed bottom-[max(4.5rem,calc(env(safe-area-inset-bottom)+3.5rem))] right-3 z-[80] flex h-14 items-center gap-2 rounded-full bg-blue-700 px-4 text-sm font-semibold text-white shadow-lg shadow-blue-900/30 ring-2 ring-white/30 transition hover:-translate-y-0.5 hover:bg-blue-800 focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-300 sm:bottom-5 sm:right-5"
         :aria-expanded="open.toString()"
         aria-controls="property-assistant-chat"
         aria-label="Open property assistant"
