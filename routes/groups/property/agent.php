@@ -143,6 +143,7 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::post('/revenue/statements/{statement}/rematch', [PropertyStatementImportController::class, 'rematch'])->middleware('property.permission:payments.record')->name('revenue.statements.rematch');
     Route::post('/revenue/statements/{statement}/enrich-payers', [PropertyStatementImportController::class, 'enrichPayers'])->middleware('property.permission:payments.record')->name('revenue.statements.enrich_payers');
     Route::post('/revenue/payments', [PmPaymentController::class, 'store'])->middleware('property.permission:payments.record')->name('payments.store');
+    Route::get('/revenue/payments/advance', fn () => redirect()->route('property.revenue.payments'))->middleware('property.permission:payments.record')->name('payments.advance.form');
     Route::post('/revenue/payments/advance', [PmPaymentController::class, 'storeAdvance'])->middleware('property.permission:payments.record')->name('payments.store_advance');
     Route::get('/revenue/payments/advance-preview', [PmPaymentController::class, 'advancePreview'])->middleware('property.permission:payments.record')->name('revenue.payments.advance_preview');
     Route::patch('/revenue/payments/{payment}/settle', [PmPaymentController::class, 'settle'])->middleware('property.permission:payments.settle')->name('payments.settle');

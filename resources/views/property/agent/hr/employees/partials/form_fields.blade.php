@@ -121,6 +121,15 @@
         <input type="text" name="next_of_kin_phone" value="{{ old('next_of_kin_phone', $employeeModel->next_of_kin_phone ?? '') }}" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
     </div>
     <div>
+        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Next of kin relationship</label>
+        <select name="next_of_kin_relationship" data-property-searchable="false" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
+            <option value="">Select…</option>
+            @foreach (['Spouse', 'Parent', 'Sibling', 'Child', 'Relative', 'Friend', 'Other'] as $relationship)
+                <option value="{{ $relationship }}" @selected(old('next_of_kin_relationship', $employeeModel->next_of_kin_relationship ?? '') === $relationship)>{{ $relationship }}</option>
+            @endforeach
+        </select>
+    </div>
+    <div>
         <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">KRA PIN</label>
         <input type="text" name="kra_pin" value="{{ old('kra_pin', $employeeModel->kra_pin ?? '') }}" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
     </div>
@@ -181,6 +190,7 @@
     @php($selectedPropertyIds = collect(old('property_ids', $employeeModel?->assignedProperties?->pluck('id')->all() ?? []))->map(fn ($id) => (int) $id)->all())
     <fieldset class="rounded-xl border border-slate-200 dark:border-slate-700 p-4">
         <legend class="px-1 text-sm font-semibold text-slate-900 dark:text-white">Assigned properties</legend>
+        <input type="hidden" name="property_ids_present" value="1" />
         <p class="text-xs text-slate-500 mb-2">Choose properties in this company’s portfolio for operational access and tracking.</p>
         <div class="grid gap-2 sm:grid-cols-2">
             @foreach ($propertiesForForm as $property)

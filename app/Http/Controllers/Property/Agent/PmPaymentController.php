@@ -882,7 +882,9 @@ class PmPaymentController extends Controller
             return $hubRedirect;
         }
 
-        return back()->with('success', $message);
+        return redirect()
+            ->route('property.revenue.payments')
+            ->with('success', $message);
     }
 
     public function settle(Request $request, PmPayment $payment): RedirectResponse

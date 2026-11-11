@@ -869,9 +869,9 @@ class PropertyPaymentSettlementService
                         $party->selectRaw('1')->from('pm_lease_parties as lp')
                             ->whereColumn('lp.pm_lease_id', 'pm_invoices.pm_lease_id')
                             ->where('lp.pm_tenant_id', $payment->pm_tenant_id)
-                            ->where(function ($active): void {
+                            ->where(function ($active) use ($payment): void {
                                 $active->whereNull('lp.effective_from')->orWhereDate('lp.effective_from', '<=', $payment->paid_at?->toDateString() ?? now()->toDateString());
-                            })->where(function ($active): void {
+                            })->where(function ($active) use ($payment): void {
                                 $active->whereNull('lp.effective_to')->orWhereDate('lp.effective_to', '>=', $payment->paid_at?->toDateString() ?? now()->toDateString());
                             });
                     });

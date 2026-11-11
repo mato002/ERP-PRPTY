@@ -27,6 +27,7 @@ class Employee extends Model
         'national_id',
         'next_of_kin_name',
         'next_of_kin_phone',
+        'next_of_kin_relationship',
         'branch',
         'supervisor_employee_id',
         'assigned_tools',

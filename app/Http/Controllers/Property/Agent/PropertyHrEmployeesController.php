@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\Property\Concerns\RespondsWithPropertyFormModal;
 use App\Models\Concerns\AgentWorkspaceScope;
 use App\Models\Employee;
+use App\Models\EmployeeDocument;
 use App\Models\PmPermission;
 use App\Models\PmRole;
 use App\Models\Property;
@@ -234,6 +235,7 @@ class PropertyHrEmployeesController extends Controller
             'defaultIsFieldOfficer' => $request->boolean('field_officer') || $request->query('job_title') === PropertyHrEmployeeService::FIELD_OFFICER_JOB_TITLE,
             'propertyRoles' => $this->hr->propertyRolesForForm(),
             'rolesReady' => $this->hr->propertyRolesForForm()->isNotEmpty(),
+            'propertiesForForm' => Property::query()->operational()->where('agent_user_id', $defaultAgentUserId)->orderBy('name')->get(['id', 'name', 'city']),
         ], $this->propertyFormModalViewData($request)));
     }
 
@@ -268,6 +270,9 @@ class PropertyHrEmployeesController extends Controller
                 'agent_user_id' => $agentUserId,
                 'user_id' => $validated['linked_user_id'],
             ]);
+            if ($request->exists('property_ids_present')) {
+                $employee->assignedProperties()->sync($validated['property_ids']);
+            }
             $createdEmployee = $employee;
 
             $this->hr->syncFieldOfficerFromEmployee(
@@ -288,6 +293,8 @@ class PropertyHrEmployeesController extends Controller
         if (! $createdEmployee) {
             return redirect()->route('property.hr.employees.index')->with('error', 'Could not save the employee.');
         }
+
+        $this->saveOnboardingDocuments($request, $createdEmployee);
 
         $redirect = redirect()
             ->route('property.hr.employees.show', $createdEmployee)
@@ -591,6 +598,7 @@ class PropertyHrEmployeesController extends Controller
             'propertyRoles' => $this->hr->propertyRolesForForm(),
             'rolesReady' => $this->hr->propertyRolesForForm()->isNotEmpty(),
             'linkedRoleIds' => $employee->user?->pmRoles?->pluck('id')->map(fn ($id) => (int) $id)->all() ?? [],
+            'propertiesForForm' => Property::query()->operational()->where('agent_user_id', (int) $employee->agent_user_id)->orderBy('name')->get(['id', 'name', 'city']),
         ], $this->propertyFormModalViewData($request)));
     }
 
@@ -616,6 +624,10 @@ class PropertyHrEmployeesController extends Controller
                 'agent_user_id' => $agentUserId,
             ]);
 
+            if ($request->exists('property_ids_present')) {
+                $employee->assignedProperties()->sync($validated['property_ids']);
+            }
+
             if ($employee->user_id && $validated['role_ids'] !== []) {
                 $employee->user?->pmRoles()?->sync($validated['role_ids']);
             }
@@ -626,6 +638,8 @@ class PropertyHrEmployeesController extends Controller
                 $validated['portal_access'] || $validated['provision_login'],
             );
         });
+
+        $this->saveOnboardingDocuments($request, $employee);
 
         if ($validated['provision_login'] && ! $employee->fresh()->user_id) {
             $provision = $this->hr->issueLoginAndEmail(
@@ -845,11 +859,21 @@ class PropertyHrEmployeesController extends Controller
             'personal_email' => ['nullable', 'email', 'max:255'],
             'next_of_kin_name' => ['nullable', 'string', 'max:200'],
             'next_of_kin_phone' => ['nullable', 'string', 'max:40'],
+            'next_of_kin_relationship' => ['nullable', Rule::in(['Spouse', 'Parent', 'Sibling', 'Child', 'Relative', 'Friend', 'Other'])],
             'kra_pin' => ['nullable', 'string', 'max:30'],
             'bank_name' => ['nullable', 'string', 'max:120'],
             'bank_account_number' => ['nullable', 'string', 'max:80'],
             'nhif_number' => ['nullable', 'string', 'max:40'],
             'nssf_number' => ['nullable', 'string', 'max:40'],
+            'pay_basis' => ['nullable', Rule::in(['salary', 'hourly', 'commission_only'])],
+            'pay_rate' => ['nullable', 'numeric', 'min:0', 'max:9999999999.99'],
+            'pay_frequency' => ['nullable', Rule::in(['monthly', 'biweekly', 'weekly'])],
+            'property_ids' => ['nullable', 'array', 'max:100'],
+            'property_ids_present' => ['nullable', 'boolean'],
+            'property_ids.*' => ['integer', Rule::exists('properties', 'id')->where('agent_user_id', $agentUserId)],
+            'document_category' => ['nullable', Rule::in(['contract', 'identity', 'certificate', 'other'])],
+            'documents' => ['nullable', 'array', 'max:10'],
+            'documents.*' => ['file', 'mimes:pdf,jpg,jpeg,png,doc,docx', 'max:10240'],
             'assigned_tools' => ['nullable', 'string', 'max:2000'],
             'is_field_officer' => ['nullable', 'boolean'],
             'portal_access' => ['nullable', 'boolean'],
@@ -923,11 +947,15 @@ class PropertyHrEmployeesController extends Controller
                 'personal_email' => trim((string) ($validated['personal_email'] ?? '')) ?: null,
                 'next_of_kin_name' => trim((string) ($validated['next_of_kin_name'] ?? '')) ?: null,
                 'next_of_kin_phone' => trim((string) ($validated['next_of_kin_phone'] ?? '')) ?: null,
+                'next_of_kin_relationship' => $validated['next_of_kin_relationship'] ?? null,
                 'kra_pin' => trim((string) ($validated['kra_pin'] ?? '')) ?: null,
                 'bank_name' => trim((string) ($validated['bank_name'] ?? '')) ?: null,
                 'bank_account_number' => trim((string) ($validated['bank_account_number'] ?? '')) ?: null,
                 'nhif_number' => trim((string) ($validated['nhif_number'] ?? '')) ?: null,
                 'nssf_number' => trim((string) ($validated['nssf_number'] ?? '')) ?: null,
+                'pay_basis' => $validated['pay_basis'] ?? null,
+                'pay_rate' => ($validated['pay_basis'] ?? null) === 'commission_only' ? null : ($validated['pay_rate'] ?? null),
+                'pay_frequency' => ($validated['pay_basis'] ?? null) === 'commission_only' ? null : ($validated['pay_frequency'] ?? null),
                 'assigned_tools' => trim((string) ($validated['assigned_tools'] ?? '')) ?: null,
             ],
             'is_field_officer' => $isFieldOfficer,
@@ -936,8 +964,25 @@ class PropertyHrEmployeesController extends Controller
                 || (bool) $employee?->fieldOfficerProfile?->portal_access,
             'provision_login' => $provisionLogin,
             'role_ids' => $roleIds,
+            'property_ids' => array_values(array_unique(array_map('intval', $validated['property_ids'] ?? []))),
             'linked_user_id' => $linkedUserId,
         ];
+    }
+
+    private function saveOnboardingDocuments(Request $request, Employee $employee): void
+    {
+        foreach ((array) $request->file('documents', []) as $file) {
+            if (! $file || ! $file->isValid()) continue;
+            $path = $file->store('hr/employee-documents/'.$employee->id, 'local');
+            EmployeeDocument::query()->create([
+                'employee_id' => $employee->id,
+                'title' => pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME),
+                'category' => $request->input('document_category', 'other'),
+                'file_path' => $path,
+                'original_name' => $file->getClientOriginalName(),
+                'uploaded_by_user_id' => $request->user()->id,
+            ]);
+        }
     }
 
     /**

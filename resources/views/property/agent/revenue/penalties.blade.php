@@ -41,10 +41,6 @@
                     cumulativeCap: rule.cumulative_cap ?? '', effectiveFrom: rule.effective_from ?? '', isActive: Boolean(rule.is_active)
                 } : @js($defaultPenaltyForm);
                 this.showPenaltyForm = true;
-                this.$nextTick(() => {
-                    this.$refs.penaltyProperty?.dispatchEvent(new Event('change', { bubbles: true }));
-                    this.$refs.penaltyUnit?.dispatchEvent(new Event('change', { bubbles: true }));
-                });
             }
         }"></x-slot>
 
