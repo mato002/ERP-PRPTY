@@ -167,7 +167,7 @@ class PropertyAccountingPostingService
             return;
         }
 
-        $invoice->loadMissing(['unit.property', 'items']);
+        $invoice->loadMissing('unit.property');
         $propertyId = optional($invoice->unit)->property_id;
         $agentUserId = (int) ($invoice->agent_user_id
             ?? optional(optional($invoice->unit)->property)->agent_user_id
