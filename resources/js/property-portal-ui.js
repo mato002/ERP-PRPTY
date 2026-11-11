@@ -465,6 +465,22 @@ const initPropertyTables = (root = document) => {
     initPropertyTableTopScroll(root);
     initPropertyTableActionMenus();
 };
+
+// Prepare incoming workspace tables while their Turbo frame is still detached.
+// Wrapping and adding horizontal scroll rails after frame-load changes table
+// geometry after it has appeared, which makes the page visibly jump.
+document.addEventListener('turbo:before-frame-render', (event) => {
+    const currentFrame = event.target;
+    const nextFrame = event.detail?.newFrame;
+    if (
+        currentFrame instanceof HTMLElement
+        && currentFrame.id === 'property-main'
+        && nextFrame instanceof HTMLElement
+    ) {
+        initPropertyTables(nextFrame);
+    }
+});
+
 document.addEventListener('DOMContentLoaded', () => initPropertyTables(document));
 document.addEventListener('turbo:load', () => initPropertyTables(document));
 document.addEventListener('turbo:frame-load', (e) => initPropertyTables(e.target));
