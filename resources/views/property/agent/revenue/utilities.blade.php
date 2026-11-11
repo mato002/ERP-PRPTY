@@ -96,41 +96,6 @@
         x-init="if (!$store.utilityUi) { Alpine.store('utilityUi', { showBillingActions: false, showWaterReadingsTable: false, showReadiness: true }); } this.bulkPrevious = this.bulkPrevious || {}; const fillBulkPrevious = async () => { const pid = Number(this.selectedWaterPropertyId || 0); const month = String(this.selectedWaterMonth || ''); if (!pid || !month || !this.defaultPreviousUrl) return; try { const url = new URL(this.defaultPreviousUrl, window.location.origin); url.searchParams.set('property_id', String(pid)); url.searchParams.set('billing_month', month); const res = await fetch(url.toString(), { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' }); if (!res.ok) return; const map = (await res.json()).previous_by_unit || {}; const next = {}; Object.keys(map).forEach((uid) => { const n = Number(map[uid]); if (!Number.isFinite(n)) return; next[String(uid)] = String(Number(n.toFixed(3))); }); this.bulkPrevious = next; document.querySelectorAll('[data-water-bulk-prev]').forEach((el) => { const uid = el.getAttribute('data-water-bulk-prev'); if (!uid || !Object.prototype.hasOwnProperty.call(next, uid)) return; el.value = next[uid]; }); } catch (e) {} }; const origSchedule = this.scheduleFetchWaterPrevious.bind(this); this.scheduleFetchWaterPrevious = () => { origSchedule(); setTimeout(fillBulkPrevious, 80); }; $watch('selectedReadingUnitId', () => { autofillWaterRates(); scheduleFetchWaterPrevious(); }); $watch('selectedWaterMonth', () => scheduleFetchWaterPrevious()); $watch('selectedWaterPropertyId', () => scheduleFetchWaterPrevious()); $watch('showWaterReadingForm', (open) => { if (open) scheduleFetchWaterPrevious(); }); $watch('selectedChargeUnitId', () => syncChargeDefaults()); if (this.waterPrevAutofillOnMount) { $nextTick(() => scheduleFetchWaterPrevious()); }"
     ></x-slot>
 
-    <x-slot name="actions">
-        <a
-            href="{{ route('property.revenue.utilities', array_merge(request()->query(), ['ops_tab' => 'standing']), false) }}"
-            data-turbo-frame="property-main"
-            class="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-800 bg-slate-900 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-800"
-        >
-            <i class="fa-solid fa-clipboard-list" aria-hidden="true"></i>
-            <span>Register</span>
-        </a>
-        <button
-            type="button"
-            class="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700"
-            data-property-modal-open="showAddChargeForm" @click="showAddChargeForm = true"
-        >
-            <i class="fa-solid fa-bolt" aria-hidden="true"></i>
-            <span>Add charge line</span>
-        </button>
-        <button
-            type="button"
-            class="inline-flex items-center justify-center gap-2 rounded-lg border border-cyan-300 bg-cyan-50 px-3 py-2 text-sm font-semibold text-cyan-900 hover:bg-cyan-100 dark:border-cyan-700 dark:bg-cyan-950/40 dark:text-cyan-100 dark:hover:bg-cyan-950/60"
-            data-property-modal-open="showWaterReadingForm" @click="showWaterReadingForm = true"
-        >
-            <i class="fa-solid fa-droplet" aria-hidden="true"></i>
-            <span>Water reading</span>
-        </button>
-        <button
-            type="button"
-            class="inline-flex items-center justify-center gap-2 rounded-lg border border-violet-300 bg-violet-50 px-3 py-2 text-sm font-semibold text-violet-900 hover:bg-violet-100"
-            data-property-modal-open="showBillingActionsForm" @click="showBillingActionsForm = true"
-        >
-            <i class="fa-solid fa-file-invoice-dollar" aria-hidden="true"></i>
-            <span>Billing</span>
-        </button>
-    </x-slot>
-
     <x-slot name="modals">
         <x-property.modal
             show="showAddChargeForm"
