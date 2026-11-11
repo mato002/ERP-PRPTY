@@ -104,7 +104,9 @@ final class BankIntegrationConfig
             'sync_interval_minutes' => max(1, (int) (self::portalValue(self::SYNC_INTERVAL_KEY) ?: config('equity.sync_interval_minutes', 5))),
             'sync_enabled' => self::isSyncFlagEnabled(),
             'paybill_number' => trim((string) self::portalValue(self::providerKey($provider, 'paybill_number'), '')),
+            'paybill_mappings' => self::decodeMappings((string) self::portalValue(self::providerKey($provider, 'paybill_mappings'), '')),
             'webhook_secret' => self::pick($provider, 'webhook_secret', "PROPERTY_BANK_{$envProvider}_WEBHOOK_SECRET"),
+            'webhook_allowed_ips' => self::decodeIpRules((string) self::portalValue(self::providerKey($provider, 'webhook_allowed_ips'), '')),
             'notes' => trim((string) self::portalValue(self::providerKey($provider, 'notes'), '')),
             'source' => $fromDb ? 'portal_settings' : (self::hasEnvCredentials($provider) ? 'env' : 'none'),
         ];
@@ -220,6 +222,103 @@ final class BankIntegrationConfig
     public static function webhookUrl(string $provider): string
     {
         return url('/webhooks/property/payments/bank/'.$provider);
+    }
+
+    public static function webhookIpAllowed(string $provider, ?string $ip): bool
+    {
+        $rules = (array) (self::resolve($provider)['webhook_allowed_ips'] ?? []);
+        if ($rules === []) {
+            return true;
+        }
+        if (! $ip || filter_var($ip, FILTER_VALIDATE_IP) === false) {
+            return false;
+        }
+
+        foreach ($rules as $rule) {
+            if (self::ipMatchesRule($ip, (string) $rule)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** @param array<string,mixed> $payload @return array{number:string,property_id:?int,sub_account:string}|null */
+    public static function paybillMappingForPayload(string $provider, array $payload): ?array
+    {
+        $shortcode = trim((string) (
+            $payload['paybill_number'] ?? $payload['business_shortcode'] ?? $payload['shortcode']
+            ?? $payload['till_number'] ?? $payload['merchant_code'] ?? ''
+        ));
+        if ($shortcode === '') {
+            return null;
+        }
+        foreach ((array) (self::resolve($provider)['paybill_mappings'] ?? []) as $mapping) {
+            if (hash_equals(strtoupper((string) $mapping['number']), strtoupper($shortcode))) {
+                return $mapping;
+            }
+        }
+
+        return null;
+    }
+
+    public static function hasPaybillMappings(string $provider): bool
+    {
+        return (array) (self::resolve($provider)['paybill_mappings'] ?? []) !== [];
+    }
+
+    /** @return list<array{number:string,property_id:?int,sub_account:string}> */
+    private static function decodeMappings(string $value): array
+    {
+        $decoded = json_decode($value, true);
+        if (! is_array($decoded)) {
+            return [];
+        }
+
+        return collect($decoded)->filter(fn ($row) => is_array($row) && trim((string) ($row['number'] ?? '')) !== '')
+            ->map(fn ($row) => [
+                'number' => trim((string) $row['number']),
+                'property_id' => isset($row['property_id']) && is_numeric($row['property_id']) ? (int) $row['property_id'] : null,
+                'sub_account' => trim((string) ($row['sub_account'] ?? '')),
+            ])->values()->all();
+    }
+
+    /** @return list<string> */
+    private static function decodeIpRules(string $value): array
+    {
+        return array_values(array_unique(array_filter(array_map('trim', preg_split('/[\r\n,]+/', $value) ?: []))));
+    }
+
+    private static function ipMatchesRule(string $ip, string $rule): bool
+    {
+        if (filter_var($rule, FILTER_VALIDATE_IP) !== false) {
+            return hash_equals($rule, $ip);
+        }
+        if (! str_contains($rule, '/')) {
+            return false;
+        }
+        [$network, $prefix] = explode('/', $rule, 2);
+        $ipBytes = @inet_pton($ip);
+        $networkBytes = @inet_pton($network);
+        if ($ipBytes === false || $networkBytes === false || strlen($ipBytes) !== strlen($networkBytes) || ! ctype_digit($prefix)) {
+            return false;
+        }
+        $bits = strlen($ipBytes) * 8;
+        $prefix = (int) $prefix;
+        if ($prefix < 0 || $prefix > $bits) {
+            return false;
+        }
+        $wholeBytes = intdiv($prefix, 8);
+        $remainingBits = $prefix % 8;
+        if (substr($ipBytes, 0, $wholeBytes) !== substr($networkBytes, 0, $wholeBytes)) {
+            return false;
+        }
+        if ($remainingBits === 0) {
+            return true;
+        }
+        $mask = (0xff << (8 - $remainingBits)) & 0xff;
+
+        return (ord($ipBytes[$wholeBytes]) & $mask) === (ord($networkBytes[$wholeBytes]) & $mask);
     }
 
     private static function isSyncFlagEnabled(): bool

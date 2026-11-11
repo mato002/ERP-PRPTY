@@ -20,22 +20,23 @@ final class TenantAccountNumberMatcher
     /**
      * @return array{tenant_id:int|null, matched_by:string|null, reason:string|null, account_number:string}
      */
-    public function match(?string $reference, ?int $agentUserId = null): array
+    public function match(?string $reference, ?int $agentUserId = null, ?int $propertyId = null): array
     {
         return $this->matchTransaction([
             'account_number' => $reference,
             'reference' => $reference,
-        ], $agentUserId);
+        ], $agentUserId, $propertyId);
     }
 
     /**
      * @param  array{account_number?:?string, reference?:?string, phone?:?string, payer_phone?:?string, payer_name?:?string, name?:?string}  $tx
      * @return array{tenant_id:int|null, matched_by:string|null, reason:string|null, account_number:string}
      */
-    public function matchTransaction(array $tx, ?int $agentUserId = null): array
+    public function matchTransaction(array $tx, ?int $agentUserId = null, ?int $propertyId = null): array
     {
         $accountRef = trim((string) ($tx['account_number'] ?? $tx['reference'] ?? ''));
-        $accountMatch = $this->matchByAccountNumber($accountRef, $agentUserId);
+        $propertyId = $propertyId ?? (isset($tx['property_id']) ? (int) $tx['property_id'] : null);
+        $accountMatch = $this->matchByAccountNumber($accountRef, $agentUserId, $propertyId);
         if ($accountMatch['tenant_id'] !== null || ($accountMatch['reason'] !== null && str_starts_with((string) $accountMatch['reason'], 'Multiple'))) {
             return $accountMatch;
         }
@@ -51,13 +52,13 @@ final class TenantAccountNumberMatcher
 
         // Name is only used together with a phone number — never alone.
         if ($phone !== '' && $name !== '') {
-            $nameAndPhone = $this->matchByNameAndPhone($name, $phone, $agentUserId);
+            $nameAndPhone = $this->matchByNameAndPhone($name, $phone, $agentUserId, $propertyId);
             if ($nameAndPhone['tenant_id'] !== null || ($nameAndPhone['reason'] !== null && str_starts_with((string) $nameAndPhone['reason'], 'Multiple'))) {
                 return $nameAndPhone;
             }
         }
 
-        $phoneMatch = $this->matchByPhone($phone, $agentUserId);
+        $phoneMatch = $this->matchByPhone($phone, $agentUserId, $propertyId);
         if ($phoneMatch['tenant_id'] !== null || ($phoneMatch['reason'] !== null && str_starts_with((string) $phoneMatch['reason'], 'Multiple'))) {
             return $phoneMatch;
         }
@@ -82,7 +83,7 @@ final class TenantAccountNumberMatcher
     /**
      * @return array{tenant_id:int|null, matched_by:string|null, reason:string|null, account_number:string}
      */
-    public function matchByAccountNumber(?string $reference, ?int $agentUserId = null): array
+    public function matchByAccountNumber(?string $reference, ?int $agentUserId = null, ?int $propertyId = null): array
     {
         $account = $this->normalize($reference ?? '');
         if ($account === '') {
@@ -109,7 +110,7 @@ final class TenantAccountNumberMatcher
                 'UPPER(REPLACE(REPLACE(REPLACE(account_number, " ", ""), "-", ""), "_", "")) = ?',
                 [$account]
             );
-        $this->scopeAgent($query, $agentUserId);
+        $this->scopeAgent($query, $agentUserId, $propertyId);
 
         $tenants = $query->get(['id', 'account_number', 'agent_user_id']);
         if ($tenants->count() === 1) {
@@ -141,7 +142,7 @@ final class TenantAccountNumberMatcher
     /**
      * @return array{tenant_id:int|null, matched_by:string|null, reason:string|null, account_number:string}
      */
-    public function matchByPhone(?string $phone, ?int $agentUserId = null): array
+    public function matchByPhone(?string $phone, ?int $agentUserId = null, ?int $propertyId = null): array
     {
         $normalized = $this->normalizePhone($phone ?? '');
         if ($normalized === '' || ! Schema::hasTable('pm_tenants') || ! Schema::hasColumn('pm_tenants', 'phone')) {
@@ -164,7 +165,7 @@ final class TenantAccountNumberMatcher
                     );
                 }
             });
-        $this->scopeAgent($query, $agentUserId);
+        $this->scopeAgent($query, $agentUserId, $propertyId);
 
         $tenants = $query->get(['id', 'account_number', 'phone']);
         if ($tenants->count() === 1) {
@@ -198,7 +199,7 @@ final class TenantAccountNumberMatcher
      *
      * @return array{tenant_id:int|null, matched_by:string|null, reason:string|null, account_number:string}
      */
-    public function matchByNameAndPhone(?string $name, ?string $phone, ?int $agentUserId = null): array
+    public function matchByNameAndPhone(?string $name, ?string $phone, ?int $agentUserId = null, ?int $propertyId = null): array
     {
         $clean = preg_replace('/\s+/', ' ', strtoupper(trim((string) $name))) ?? '';
         $normalizedPhone = $this->normalizePhone($phone ?? '');
@@ -232,7 +233,7 @@ final class TenantAccountNumberMatcher
                     );
                 }
             });
-        $this->scopeAgent($query, $agentUserId);
+        $this->scopeAgent($query, $agentUserId, $propertyId);
 
         $tenants = $query->get(['id', 'account_number', 'name', 'phone']);
         if ($tenants->count() === 1) {
@@ -304,10 +305,13 @@ final class TenantAccountNumberMatcher
         return array_values(array_unique(array_filter($candidates)));
     }
 
-    private function scopeAgent($query, ?int $agentUserId): void
+    private function scopeAgent($query, ?int $agentUserId, ?int $propertyId = null): void
     {
         if ($agentUserId !== null && $agentUserId > 0 && Schema::hasColumn('pm_tenants', 'agent_user_id')) {
             $query->where('agent_user_id', $agentUserId);
+        }
+        if ($propertyId !== null && $propertyId > 0) {
+            $query->whereHas('units', fn ($uq) => $uq->withoutGlobalScopes()->where('property_units.property_id', $propertyId));
         }
     }
 }

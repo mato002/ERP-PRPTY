@@ -23,6 +23,9 @@ class PmForwarderToken extends Model
         'label',
         'last_used_at',
         'last_used_ip',
+        'last_ping_at',
+        'last_battery_percent',
+        'device_name',
         'revoked_at',
     ];
 
@@ -30,6 +33,7 @@ class PmForwarderToken extends Model
     {
         return [
             'last_used_at' => 'datetime',
+            'last_ping_at' => 'datetime',
             'revoked_at' => 'datetime',
         ];
     }

@@ -56,10 +56,20 @@ class PropertyPaymentWebhookController extends Controller
                 ], 401);
             }
             $resolvedAgentUserId = (int) $token->user_id;
-            $token->forceFill([
+            $health = [
                 'last_used_at' => now(),
                 'last_used_ip' => (string) ($request->ip() ?? ''),
-            ])->saveQuietly();
+            ];
+            if (Schema::hasColumn('pm_forwarder_tokens', 'last_ping_at')) {
+                $health['last_ping_at'] = now();
+            }
+            if (Schema::hasColumn('pm_forwarder_tokens', 'last_battery_percent') && is_numeric($request->input('battery_percent'))) {
+                $health['last_battery_percent'] = max(0, min(100, (int) $request->input('battery_percent')));
+            }
+            if (Schema::hasColumn('pm_forwarder_tokens', 'device_name')) {
+                $health['device_name'] = trim((string) ($request->input('device_name') ?: $request->input('source_device') ?: $token->device_name));
+            }
+            $token->forceFill($health)->saveQuietly();
         } else {
             $secret = (string) config('services.property_sms_ingest.secret', '');
             $providedSecret = (string) $request->header('X-Property-Sms-Secret', '');
@@ -91,6 +101,40 @@ class PropertyPaymentWebhookController extends Controller
                 'message' => 'SMS ingest failed: '.$e->getMessage(),
             ], 500);
         }
+    }
+
+    public function smsForwarderHeartbeat(Request $request): JsonResponse
+    {
+        if (! Schema::hasTable('pm_forwarder_tokens')) {
+            return response()->json(['ok' => false, 'message' => 'Forwarder health tracking is not available.'], 503);
+        }
+        $data = $request->validate([
+            'battery_percent' => ['nullable', 'integer', 'between:0,100'],
+            'device_name' => ['nullable', 'string', 'max:120'],
+            'source_device' => ['nullable', 'string', 'max:120'],
+        ]);
+        $provided = trim((string) $request->header('X-Agent-Forwarder-Token', ''));
+        if ($provided === '') {
+            return response()->json(['ok' => false, 'message' => 'Forwarder token is required.'], 401);
+        }
+        $token = PmForwarderToken::query()->active()->where('token', $provided)->first();
+        if (! $token) {
+            return response()->json(['ok' => false, 'message' => 'Forwarder token is invalid or has been revoked.'], 401);
+        }
+
+        $health = ['last_used_ip' => (string) ($request->ip() ?? '')];
+        if (Schema::hasColumn('pm_forwarder_tokens', 'last_ping_at')) {
+            $health['last_ping_at'] = now();
+        }
+        if (Schema::hasColumn('pm_forwarder_tokens', 'last_battery_percent') && array_key_exists('battery_percent', $data)) {
+            $health['last_battery_percent'] = $data['battery_percent'];
+        }
+        if (Schema::hasColumn('pm_forwarder_tokens', 'device_name')) {
+            $health['device_name'] = trim((string) ($data['device_name'] ?? $data['source_device'] ?? $token->device_name));
+        }
+        $token->forceFill($health)->saveQuietly();
+
+        return response()->json(['ok' => true, 'message' => 'Forwarder heartbeat recorded.']);
     }
 
     private function ingestPropertySms(
@@ -468,6 +512,12 @@ class PropertyPaymentWebhookController extends Controller
     public function bankCallback(Request $request, string $provider): JsonResponse
     {
         $provider = strtolower(trim($provider));
+        if (! BankIntegrationRegistry::isValidProvider($provider)) {
+            return response()->json(['ok' => false, 'message' => 'Unknown bank provider'], 422);
+        }
+        if (! BankIntegrationConfig::webhookIpAllowed($provider, $request->ip())) {
+            return response()->json(['ok' => false, 'message' => 'Webhook source IP is not allowed'], 403);
+        }
         $providerConfig = (array) config('services.property_banks.providers.'.$provider, []);
         $secret = (string) ($providerConfig['webhook_secret'] ?? '');
         if ($secret === '' && BankIntegrationRegistry::isValidProvider($provider)) {
@@ -508,10 +558,6 @@ class PropertyPaymentWebhookController extends Controller
         }
 
         // Mode B: inbound paybill / collection notification → match + settle or park unmatched.
-        if (! BankIntegrationRegistry::isValidProvider($provider)) {
-            return response()->json(['ok' => false, 'message' => 'Unknown bank provider'], 422);
-        }
-
         $result = app(PropertyBankTransactionIngestService::class)->ingest($provider, $request->all());
 
         return response()->json([

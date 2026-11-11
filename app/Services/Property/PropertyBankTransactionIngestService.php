@@ -6,6 +6,7 @@ use App\Repositories\Equity\EquityPaymentRepository;
 use App\Services\PaymentMatchingService;
 use App\Services\Property\BankCollections\BankCollectionReconciliationService;
 use App\Support\Property\BankIntegrationRegistry;
+use App\Support\Property\BankIntegrationConfig;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 
@@ -39,6 +40,12 @@ class PropertyBankTransactionIngestService
         }
 
         $tx = $this->normalize($provider, $payload);
+        $mapping = BankIntegrationConfig::paybillMappingForPayload($provider, $payload);
+        if ($mapping !== null) {
+            $tx['property_id'] = $mapping['property_id'];
+            $tx['raw_payload']['_property_id'] = $mapping['property_id'];
+            $tx['raw_payload']['_bank_sub_account'] = $mapping['sub_account'];
+        }
         if ($tx['transaction_id'] === '' || $tx['amount'] <= 0) {
             return ['ok' => false, 'message' => 'Missing transaction_id or amount.'];
         }
@@ -54,7 +61,11 @@ class PropertyBankTransactionIngestService
             ];
         }
 
-        $match = $this->matcher->match($tx, $agentUserId);
+        $match = $this->matcher->match($tx, $agentUserId, $mapping['property_id'] ?? null);
+        $shortcodeWasProvided = trim((string) ($payload['paybill_number'] ?? $payload['business_shortcode'] ?? $payload['shortcode'] ?? $payload['till_number'] ?? $payload['merchant_code'] ?? '')) !== '';
+        if (BankIntegrationConfig::hasPaybillMappings($provider) && $shortcodeWasProvided && $mapping === null) {
+            $match = ['tenant_id' => null, 'matched_by' => null, 'reason' => 'No property mapping is configured for this collection shortcode.'];
+        }
         $options = [
             'payment_method' => $provider.'_paybill',
             'channel' => $provider.'_paybill',

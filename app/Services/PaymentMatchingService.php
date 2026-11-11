@@ -15,17 +15,20 @@ class PaymentMatchingService
      * @param  array<string,mixed>  $transaction
      * @return array{tenant_id:int|null, matched_by:string|null, reason:string|null}
      */
-    public function match(array $transaction, ?int $agentUserId = null): array
+    public function match(array $transaction, ?int $agentUserId = null, ?int $propertyId = null): array
     {
         $hasAgentColumn = Schema::hasColumn('pm_tenants', 'agent_user_id');
 
-        $scopeTenants = function ($query) use ($agentUserId, $hasAgentColumn) {
+        $scopeTenants = function ($query) use ($agentUserId, $hasAgentColumn, $propertyId) {
             if ($agentUserId !== null && $agentUserId > 0 && $hasAgentColumn) {
                 // Match the same workspace ownership rules as tenant listings:
                 // tenants may belong through their company id or through a
                 // lease/property relationship, even when their own owner id is
                 // null or was stamped with a legacy user id.
                 AgentWorkspaceScope::constrainAgentTenantAlias($query, 'pm_tenants', $agentUserId);
+            }
+            if ($propertyId !== null && $propertyId > 0) {
+                $query->whereHas('units', fn ($uq) => $uq->withoutGlobalScopes()->where('property_units.property_id', $propertyId));
             }
         };
 
@@ -45,7 +48,7 @@ class PaymentMatchingService
                 ];
             }
 
-            $unitMatch = $this->matchByUnitOrHouseCode($account, $agentUserId);
+            $unitMatch = $this->matchByUnitOrHouseCode($account, $agentUserId, $propertyId);
             if ($unitMatch['tenant_id'] !== null || $unitMatch['reason'] !== null) {
                 return $unitMatch;
             }
@@ -91,7 +94,7 @@ class PaymentMatchingService
 
         $reference = $this->normalizeReference((string) ($transaction['reference'] ?? ''));
         if ($reference !== '' && $reference !== $account) {
-            $unitMatch = $this->matchByUnitOrHouseCode($reference, $agentUserId);
+            $unitMatch = $this->matchByUnitOrHouseCode($reference, $agentUserId, $propertyId);
             if ($unitMatch['tenant_id'] !== null || $unitMatch['reason'] !== null) {
                 return $unitMatch;
             }
@@ -107,6 +110,9 @@ class PaymentMatchingService
 
             if ($agentUserId !== null && $agentUserId > 0 && $hasAgentColumn) {
                 $q->whereHas('tenant', fn ($tq) => $tq->where('agent_user_id', $agentUserId));
+            }
+            if ($propertyId !== null && $propertyId > 0) {
+                $q->whereHas('tenant.units', fn ($uq) => $uq->withoutGlobalScopes()->where('property_units.property_id', $propertyId));
             }
 
             $invoices = $q->get();
@@ -212,7 +218,7 @@ class PaymentMatchingService
      *
      * @return array{tenant_id:int|null, matched_by:string|null, reason:string|null}
      */
-    private function matchByUnitOrHouseCode(string $normalizedRef, ?int $agentUserId): array
+    private function matchByUnitOrHouseCode(string $normalizedRef, ?int $agentUserId, ?int $propertyId = null): array
     {
         if ($normalizedRef === '' || ! Schema::hasTable('property_units') || ! Schema::hasTable('pm_lease_unit')) {
             return ['tenant_id' => null, 'matched_by' => null, 'reason' => null];
@@ -238,6 +244,9 @@ class PaymentMatchingService
 
         if ($agentUserId !== null && $agentUserId > 0 && $hasAgentOnProperty) {
             $unitQuery->whereHas('property', fn ($pq) => $pq->withoutGlobalScopes()->where('agent_user_id', $agentUserId));
+        }
+        if ($propertyId !== null && $propertyId > 0) {
+            $unitQuery->where('property_id', $propertyId);
         }
 
         $units = $unitQuery->get(['id', 'label', 'property_id']);

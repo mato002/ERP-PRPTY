@@ -5,6 +5,7 @@ namespace App\Services\Property\BankCollections;
 use App\Models\PmBankCollectionAuditLog;
 use App\Repositories\Equity\EquityPaymentRepository;
 use App\Support\Property\BankIntegrationRegistry;
+use App\Support\Property\BankIntegrationConfig;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
@@ -39,6 +40,12 @@ final class BankCollectionReconciliationService
         }
 
         $tx = $this->normalize($provider, $payload);
+        $mapping = BankIntegrationConfig::paybillMappingForPayload($provider, $payload);
+        if ($mapping !== null) {
+            $tx['property_id'] = $mapping['property_id'];
+            $tx['raw_payload']['_property_id'] = $mapping['property_id'];
+            $tx['raw_payload']['_bank_sub_account'] = $mapping['sub_account'];
+        }
         if ($tx['external_transaction_reference'] === '' || $tx['amount'] <= 0) {
             $this->audit($provider, 'ingest_rejected', $tx, null, null, 'rejected', 'Missing transaction reference or amount.');
 
@@ -66,7 +73,12 @@ final class BankCollectionReconciliationService
             'reference' => $tx['reference'],
             'payer_phone' => $tx['payer_phone'],
             'payer_name' => $tx['payer_name'],
-        ], $agentUserId);
+            'property_id' => $mapping['property_id'] ?? null,
+        ], $agentUserId, $mapping['property_id'] ?? null);
+        $shortcodeWasProvided = trim((string) ($payload['paybill_number'] ?? $payload['business_shortcode'] ?? $payload['shortcode'] ?? $payload['till_number'] ?? $payload['merchant_code'] ?? '')) !== '';
+        if (BankIntegrationConfig::hasPaybillMappings($provider) && $shortcodeWasProvided && $mapping === null) {
+            $match = ['tenant_id' => null, 'matched_by' => null, 'reason' => 'No property mapping is configured for this collection shortcode.', 'account_number' => ''];
+        }
         $tx['tenant_account_number'] = $match['account_number'] !== ''
             ? $match['account_number']
             : $tx['tenant_account_number'];

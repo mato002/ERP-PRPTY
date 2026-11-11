@@ -30,6 +30,7 @@ class PmForwarderTokenController extends Controller
 
         return property_view('property.agent.settings.my_forwarder', [
             'webhookUrl' => $webhookUrl,
+            'heartbeatUrl' => url('/webhooks/property/payments/sms-ingest/heartbeat'),
             'tokens' => $tokens,
             'activeTokens' => $activeTokens,
             'tokensTableExists' => Schema::hasTable('pm_forwarder_tokens'),

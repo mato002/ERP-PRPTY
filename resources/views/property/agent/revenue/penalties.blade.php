@@ -14,6 +14,11 @@
         'effectiveFrom' => old('effective_from', ''),
         'isActive' => (bool) old('is_active', true),
     ];
+$penaltyModalState = [
+    'showPenaltyForm' => $showPenaltyFormByDefault,
+    'editingPenaltyRuleId' => old('editing_rule_id'),
+    'penaltyForm' => $defaultPenaltyForm,
+];
 @endphp
 <x-property.workspace
     :legacy-toolbar="false"
@@ -27,28 +32,13 @@
     empty-title="No late payment rules yet"
     empty-hint="Add a rule to say how much to charge after the rent due date."
 >
-    <x-slot name="pageModalsAttributes"
-        x-data="{
-            showPenaltyForm: @js($showPenaltyFormByDefault),
-            editingPenaltyRuleId: @js(old('editing_rule_id')),
-            penaltyForm: @js($defaultPenaltyForm),
-            openPenaltyRule(rule = null) {
-                this.editingPenaltyRuleId = rule?.id ?? null;
-                this.penaltyForm = rule ? {
-                    name: rule.name ?? '', propertyId: String(rule.property_id ?? ''), unitId: String(rule.unit_id ?? ''),
-                    graceDays: rule.grace_days ?? 0, formula: rule.formula ?? 'percent_of_rent', percent: rule.percent ?? '',
-                    amount: rule.amount ?? '', compoundingMode: rule.compounding_mode ?? 'simple', cap: rule.cap ?? '',
-                    cumulativeCap: rule.cumulative_cap ?? '', effectiveFrom: rule.effective_from ?? '', isActive: Boolean(rule.is_active)
-                } : @js($defaultPenaltyForm);
-                this.showPenaltyForm = true;
-            }
-        }"></x-slot>
+    <x-slot name="pageModalsAttributes" x-data="{!! \Illuminate\Support\Js::from($penaltyModalState) !!}"></x-slot>
 
     <x-slot name="actions">
         <button
             type="button"
             class="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700"
-            data-property-modal-open="showPenaltyForm" @click="openPenaltyRule()"
+            data-property-modal-open="showPenaltyForm" @click="editingPenaltyRuleId = null; showPenaltyForm = true"
         >
             <i class="fa-solid fa-percent" aria-hidden="true"></i>
             <span>Add late payment rule</span>
@@ -167,7 +157,7 @@
         <ul class="flex flex-wrap gap-2">
             @foreach ($penaltyRules as $rule)
                 <li class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white p-1">
-                    <button type="button" class="rounded-md px-2 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-50" @click="openPenaltyRule(@js(array_merge($rule->only(['id', 'name', 'property_id', 'unit_id', 'grace_days', 'formula', 'percent', 'amount', 'compounding_mode', 'cap', 'cumulative_cap', 'effective_from', 'is_active']), ['effective_from' => $rule->effective_from?->format('Y-m-d')]))">Edit {{ $rule->name }}</button>
+                    <button type="button" class="rounded-md px-2 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-50" @click="editingPenaltyRuleId = {{ (int) $rule->id }}; penaltyForm = @js(['name' => $rule->name, 'propertyId' => (string) ($rule->property_id ?? ''), 'unitId' => (string) ($rule->unit_id ?? ''), 'graceDays' => (int) $rule->grace_days, 'formula' => $rule->formula, 'percent' => $rule->percent, 'amount' => $rule->amount, 'compoundingMode' => $rule->compounding_mode, 'cap' => $rule->cap, 'cumulativeCap' => $rule->cumulative_cap, 'effectiveFrom' => $rule->effective_from?->format('Y-m-d') ?? '', 'isActive' => (bool) $rule->is_active]); showPenaltyForm = true">Edit {{ $rule->name }}</button>
                     <form method="post" action="{{ route('property.revenue.penalties.destroy', $rule) }}" data-swal-confirm="Delete this rule?" class="inline">
                         @csrf
                         @method('DELETE')

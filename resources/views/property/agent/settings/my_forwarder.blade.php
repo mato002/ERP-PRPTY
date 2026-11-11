@@ -42,6 +42,13 @@
   "paid_at": "2026-05-08T10:00:00+03:00"
 }</code></pre>
                 </div>
+
+                <div class="mt-5 pt-4 border-t border-slate-200 dark:border-slate-700">
+                    <h3 class="text-sm font-semibold text-slate-700 dark:text-slate-200 mb-2">Optional device heartbeat</h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mb-2">Forwarder apps that support scheduled pings can POST to the heartbeat URL with the same token header. Include battery percentage and device name to show those details on Bank sync.</p>
+                    <input readonly value="{{ $heartbeatUrl }}" class="w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-gray-900 text-xs font-mono px-3 py-2" />
+                    <pre class="mt-2 rounded-lg bg-slate-900 text-slate-100 text-xs p-3 overflow-x-auto"><code>{"battery_percent": 82, "device_name": "Office phone"}</code></pre>
+                </div>
             </div>
 
             {{-- Tokens management --}}

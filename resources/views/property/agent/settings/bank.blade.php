@@ -114,6 +114,27 @@
                     <p class="mt-1 text-[11px] text-slate-500">Tenants must enter their existing <strong>Ac/No</strong> (e.g. TNT001324) as the payment reference. Do not invent a second tenant account number.</p>
                 </div>
 
+                <section class="rounded-xl border border-slate-200 dark:border-slate-700 p-3 space-y-2" data-bank-mappings>
+                    <div class="flex items-center justify-between gap-2"><div><h3 class="text-sm font-semibold text-slate-800 dark:text-slate-100">Additional paybills / tills</h3><p class="text-xs text-slate-500">Map each bank shortcode to a property or bank sub-account.</p></div><button type="button" data-add-bank-mapping class="rounded-lg border border-blue-200 px-2 py-1.5 text-xs font-semibold text-blue-700">+ Add mapping</button></div>
+                    <div class="overflow-x-auto"><table class="w-full min-w-[560px] text-left text-xs"><thead class="text-slate-500"><tr><th class="py-1 pr-2">Shortcode / till</th><th class="py-1 pr-2">Property (optional)</th><th class="py-1 pr-2">Sub-account (optional)</th><th></th></tr></thead><tbody data-bank-mapping-rows class="divide-y divide-slate-100 dark:divide-slate-700">
+                        @foreach (old('bank_paybill_mappings', $paybillMappings ?: [['number' => '', 'property_id' => '', 'sub_account' => '']]) as $index => $mapping)
+                            <tr><td class="py-1 pr-2"><input name="bank_paybill_mappings[{{ $index }}][number]" value="{{ $mapping['number'] ?? '' }}" maxlength="64" class="w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm dark:border-slate-600 dark:bg-gray-900" placeholder="e.g. 247247" /></td><td class="py-1 pr-2"><select name="bank_paybill_mappings[{{ $index }}][property_id]" class="w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm dark:border-slate-600 dark:bg-gray-900"><option value="">All properties</option>@foreach ($propertiesForBankMapping as $property)<option value="{{ $property->id }}" @selected((string) ($mapping['property_id'] ?? '') === (string) $property->id)>{{ $property->name }}</option>@endforeach</select></td><td class="py-1 pr-2"><input name="bank_paybill_mappings[{{ $index }}][sub_account]" value="{{ $mapping['sub_account'] ?? '' }}" maxlength="128" class="w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm dark:border-slate-600 dark:bg-gray-900" placeholder="Optional account code" /></td><td class="py-1 text-right"><button type="button" data-remove-bank-mapping class="px-2 py-2 font-semibold text-rose-600">Remove</button></td></tr>
+                        @endforeach
+                    </tbody></table></div>
+                    <template data-bank-mapping-template><tr><td class="py-1 pr-2"><input data-field="number" maxlength="64" class="w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm dark:border-slate-600 dark:bg-gray-900" placeholder="e.g. 247247" /></td><td class="py-1 pr-2"><select data-field="property_id" class="w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm dark:border-slate-600 dark:bg-gray-900"><option value="">All properties</option>@foreach ($propertiesForBankMapping as $property)<option value="{{ $property->id }}">{{ $property->name }}</option>@endforeach</select></td><td class="py-1 pr-2"><input data-field="sub_account" maxlength="128" class="w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm dark:border-slate-600 dark:bg-gray-900" placeholder="Optional account code" /></td><td class="py-1 text-right"><button type="button" data-remove-bank-mapping class="px-2 py-2 font-semibold text-rose-600">Remove</button></td></tr></template>
+                </section>
+
+                <div>
+                    <label class="block text-xs font-medium text-slate-500">Webhook allowed IPs / CIDRs (optional)</label>
+                    <textarea name="bank_webhook_allowed_ips" rows="3" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900/50 text-sm px-3 py-2" placeholder="One IP address or CIDR per line">{{ old('bank_webhook_allowed_ips', $webhookAllowedIps) }}</textarea>
+                    <p class="mt-1 text-[11px] text-slate-500">When set, callbacks must come from one of these source IPs. Keep the webhook secret configured as well. Server address: {{ request()->server('SERVER_ADDR') ?: 'not exposed by this web server' }}.</p>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-500">Invoice variance review threshold (KES)</label>
+                    <input type="number" name="bank_match_tolerance_kes" min="0" max="5000" step="0.01" value="{{ old('bank_match_tolerance_kes', $matchToleranceKes) }}" class="mt-1 w-32 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900/50 text-sm px-3 py-2" />
+                    <p class="mt-1 text-[11px] text-slate-500">Partial payments remain allocated to the oldest open invoice; any surplus is held as tenant advance credit.</p>
+                </div>
+
                 @if ($hasAutoSync)
                     <div class="flex items-center gap-2">
                         <input type="hidden" name="bank_sync_enabled" value="0" />
@@ -169,6 +190,20 @@
             </form>
 
             <div class="space-y-4 min-w-0">
+                <div class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-4 sm:p-6 shadow-sm space-y-3">
+                    <h2 class="text-sm font-semibold text-slate-900 dark:text-white">SMS forwarder devices</h2>
+                    @forelse ($forwarderDevices as $device)
+                        @php($lastPing = $device->last_ping_at ?? $device->last_used_at)
+                        @php($deviceFresh = $lastPing && $lastPing->gte(now()->subMinutes(15)))
+                        <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-100 px-3 py-2 text-sm dark:border-slate-700">
+                            <div><p class="font-medium text-slate-800 dark:text-slate-100">{{ $device->device_name ?: $device->label ?: 'Unlabelled device' }} <span class="text-xs text-slate-500">· {{ $device->user?->name ?: 'Unknown user' }}</span></p><p class="text-xs text-slate-500">{{ $lastPing ? 'Last ping '.$lastPing->diffForHumans() : 'No device ping recorded' }}@if ($device->last_battery_percent !== null) · Battery {{ $device->last_battery_percent }}%@endif</p></div>
+                            <span class="rounded-full px-2 py-1 text-[11px] font-semibold {{ $deviceFresh ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700' }}">{{ $deviceFresh ? 'Online' : 'Stale' }}</span>
+                        </div>
+                    @empty
+                        <p class="text-xs text-slate-500">No active SMS forwarder tokens are registered.</p>
+                    @endforelse
+                    <a href="{{ route('property.settings.forwarder', [], false) }}" class="text-xs font-semibold text-blue-700 hover:underline">Manage forwarder tokens</a>
+                </div>
                 <div class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-4 sm:p-6 shadow-sm space-y-3">
                     <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Integrated banks</h2>
                     <ul class="space-y-2 text-sm text-slate-600 dark:text-slate-300">
@@ -271,6 +306,24 @@
             url.searchParams.set('provider', this.value);
             window.location.href = url.toString();
         });
+        const mappingRoot = document.querySelector('[data-bank-mappings]');
+        if (mappingRoot) {
+            const rows = mappingRoot.querySelector('[data-bank-mapping-rows]');
+            let mappingIndex = rows.querySelectorAll('tr').length;
+            mappingRoot.querySelector('[data-add-bank-mapping]')?.addEventListener('click', () => {
+                const template = mappingRoot.querySelector('[data-bank-mapping-template]');
+                const row = template.content.firstElementChild.cloneNode(true);
+                row.querySelectorAll('[data-field]').forEach(field => {
+                    field.name = `bank_paybill_mappings[${mappingIndex}][${field.dataset.field}]`;
+                });
+                mappingIndex += 1;
+                rows.append(row);
+            });
+            mappingRoot.addEventListener('click', event => {
+                const button = event.target.closest('[data-remove-bank-mapping]');
+                if (button) button.closest('tr')?.remove();
+            });
+        }
         document.querySelectorAll('[data-copy-target]').forEach(function (btn) {
             btn.addEventListener('click', function () {
                 const sel = btn.getAttribute('data-copy-target');

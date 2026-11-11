@@ -157,6 +157,10 @@ Route::post('/webhooks/property/payments/stk-callback', [PropertyPaymentWebhookC
 Route::post('/webhooks/property/payments/sms-ingest', [PropertyPaymentWebhookController::class, 'smsIngest'])
     ->withoutMiddleware([PreventRequestForgery::class])
     ->name('webhooks.property.payments.sms_ingest');
+Route::post('/webhooks/property/payments/sms-ingest/heartbeat', [PropertyPaymentWebhookController::class, 'smsForwarderHeartbeat'])
+    ->withoutMiddleware([PreventRequestForgery::class])
+    ->middleware('throttle:120,1')
+    ->name('webhooks.property.payments.sms_ingest.heartbeat');
 Route::post('/webhooks/property/communications/sms-delivery', [PropertyCommunicationWebhookController::class, 'smsDelivery'])
     ->withoutMiddleware([PreventRequestForgery::class])
     ->name('webhooks.property.communications.sms_delivery');

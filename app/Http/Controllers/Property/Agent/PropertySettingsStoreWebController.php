@@ -7,6 +7,7 @@ use App\Models\DepositDefinition;
 use App\Models\ExpenseDefinition;
 use App\Models\PmPermission;
 use App\Models\PmRole;
+use App\Models\PmForwarderToken;
 use App\Models\Property;
 use App\Models\PropertyPortalSetting;
 use App\Models\PropertyUnit;
@@ -1394,6 +1395,11 @@ class PropertySettingsStoreWebController extends Controller
             'isActiveProvider' => BankIntegrationConfig::selectedProvider() === $provider,
             'configSource' => $config['source'] ?? 'none',
             'webhookUrl' => BankIntegrationConfig::webhookUrl($provider),
+            'paybillMappings' => $config['paybill_mappings'] ?? [],
+            'webhookAllowedIps' => implode("\n", (array) ($config['webhook_allowed_ips'] ?? [])),
+            'matchToleranceKes' => $config['match_tolerance_kes'] ?? 0,
+            'propertiesForBankMapping' => Property::query()->orderBy('name')->get(['id', 'name']),
+            'forwarderDevices' => $this->bankForwarderDevices(),
             'matchMode' => (string) (($meta['match_mode'] ?? '') ?: 'legacy'),
             'providerGuide' => (string) ($meta['notes'] ?? ''),
         ]);
@@ -1402,6 +1408,23 @@ class PropertySettingsStoreWebController extends Controller
     public function equity(Request $request): RedirectResponse
     {
         return redirect()->route('property.settings.bank', ['provider' => 'equity']);
+    }
+
+    private function bankForwarderDevices(): \Illuminate\Support\Collection
+    {
+        if (! Schema::hasTable('pm_forwarder_tokens')) {
+            return collect();
+        }
+        $columns = ['id', 'user_id', 'label', 'last_used_at', 'last_used_ip', 'revoked_at'];
+        foreach (['last_ping_at', 'last_battery_percent', 'device_name'] as $column) {
+            if (Schema::hasColumn('pm_forwarder_tokens', $column)) {
+                $columns[] = $column;
+            }
+        }
+
+        return PmForwarderToken::query()->with('user:id,name')->active()
+            ->orderByDesc(Schema::hasColumn('pm_forwarder_tokens', 'last_ping_at') ? 'last_ping_at' : 'last_used_at')
+            ->limit(20)->get($columns);
     }
 
     public function storeBank(Request $request, EquityBankService $equityBankService): RedirectResponse
@@ -1426,7 +1449,13 @@ class PropertySettingsStoreWebController extends Controller
             'bank_client_secret' => ['nullable', 'string', 'max:255'],
             'bank_environment' => ['nullable', 'string', 'in:sandbox,production'],
             'bank_paybill_number' => ['nullable', 'string', 'max:64'],
+            'bank_paybill_mappings' => ['nullable', 'array', 'max:20'],
+            'bank_paybill_mappings.*.number' => ['nullable', 'string', 'max:64', 'distinct:ignore_case'],
+            'bank_paybill_mappings.*.property_id' => ['nullable', 'integer', 'exists:properties,id'],
+            'bank_paybill_mappings.*.sub_account' => ['nullable', 'string', 'max:128'],
             'bank_webhook_secret' => ['nullable', 'string', 'max:255'],
+            'bank_webhook_allowed_ips' => ['nullable', 'string', 'max:4000'],
+            'bank_match_tolerance_kes' => ['nullable', 'numeric', 'min:0', 'max:5000'],
             'bank_sync_interval_minutes' => ['nullable', 'integer', 'min:1', 'max:60'],
             'bank_notes' => ['nullable', 'string', 'max:2000'],
         ];
@@ -1439,6 +1468,21 @@ class PropertySettingsStoreWebController extends Controller
         }
 
         $data = $request->validate($rules);
+
+        foreach (preg_split('/[\r\n,]+/', (string) ($data['bank_webhook_allowed_ips'] ?? '')) ?: [] as $ipRule) {
+            $ipRule = trim((string) $ipRule);
+            if ($ipRule === '') {
+                continue;
+            }
+            $parts = explode('/', $ipRule, 2);
+            $validIp = filter_var($parts[0], FILTER_VALIDATE_IP) !== false;
+            $prefixValid = count($parts) === 1 || (ctype_digit($parts[1])
+                && (int) $parts[1] >= 0
+                && (int) $parts[1] <= (str_contains($parts[0], ':') ? 128 : 32));
+            if (! $validIp || ! $prefixValid) {
+                return back()->withErrors(['bank_webhook_allowed_ips' => 'Enter valid IP addresses or CIDR ranges, one per line.'])->withInput();
+            }
+        }
 
         BankIntegrationConfig::setSelectedProvider($provider);
 
@@ -1474,6 +1518,18 @@ class PropertySettingsStoreWebController extends Controller
             }
             PropertyPortalSetting::setValue($portalKey, $data[$input] ?? '');
         }
+
+        $mappings = collect($data['bank_paybill_mappings'] ?? [])->filter(fn ($row) => trim((string) ($row['number'] ?? '')) !== '')
+            ->map(fn ($row) => [
+                'number' => trim((string) $row['number']),
+                'property_id' => filled($row['property_id'] ?? null) ? (int) $row['property_id'] : null,
+                'sub_account' => trim((string) ($row['sub_account'] ?? '')),
+            ])->values()->all();
+        PropertyPortalSetting::setValue(BankIntegrationConfig::providerKey($provider, 'paybill_mappings'), json_encode($mappings, JSON_UNESCAPED_SLASHES));
+        $ipRules = collect(preg_split('/[\r\n,]+/', (string) ($data['bank_webhook_allowed_ips'] ?? '')) ?: [])
+            ->map(fn ($ip) => trim((string) $ip))->filter()->unique()->values()->implode("\n");
+        PropertyPortalSetting::setValue(BankIntegrationConfig::providerKey($provider, 'webhook_allowed_ips'), $ipRules);
+        PropertyPortalSetting::setValue(BankIntegrationConfig::providerKey($provider, 'match_tolerance_kes'), (string) ($data['bank_match_tolerance_kes'] ?? 0));
 
         PropertyPortalSetting::setValue(BankIntegrationConfig::SYNC_ENABLED_KEY, $request->boolean('bank_sync_enabled') ? '1' : '0');
         if ($request->filled('bank_sync_interval_minutes')) {
