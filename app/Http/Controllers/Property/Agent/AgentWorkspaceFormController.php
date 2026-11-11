@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Property\Agent;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Property\Concerns\RecordsPmPortalDraft;
+use App\Http\Controllers\Property\Concerns\RespondsWithPropertyFormModal;
 use App\Models\PmRole;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Response;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
@@ -14,6 +16,7 @@ use Illuminate\Validation\Rule;
 class AgentWorkspaceFormController extends Controller
 {
     use RecordsPmPortalDraft;
+    use RespondsWithPropertyFormModal;
 
     private const FORMS = [
         'settings-automation-rule',
@@ -56,10 +59,10 @@ class AgentWorkspaceFormController extends Controller
             'backLabel' => $def['back_label'],
             'fields' => $def['fields'],
             'submitLabel' => $def['submit_label'],
-        ]);
+        ] + $this->propertyFormModalViewData(request()));
     }
 
-    public function store(Request $request, string $form): RedirectResponse
+    public function store(Request $request, string $form): RedirectResponse|Response
     {
         if (! in_array($form, self::FORMS, true)) {
             abort(404);
@@ -74,9 +77,11 @@ class AgentWorkspaceFormController extends Controller
 
         $this->savePmPortalDraft($request, 'agent', $def['action_key'], $notes, $context);
 
-        return redirect()
-            ->route($def['back_route'])
-            ->with('success', $def['success']);
+        return $this->redirectOrPropertyFormModalSuccess(
+            $request,
+            redirect()->route($def['back_route'])->with('success', $def['success']),
+            $def['success'],
+        );
     }
 
     /**

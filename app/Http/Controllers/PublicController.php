@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\PmTenant;
 use App\Models\PmListingApplication;
 use App\Models\PmMessageLog;
+use App\Models\DemoBooking;
 use App\Models\Property;
 use App\Models\PropertyUnit;
 use App\Models\User;
@@ -14,6 +15,9 @@ use App\Support\Property\PublicListingPage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Log;
+use App\Services\GoogleDemoCalendar;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 
@@ -357,9 +361,25 @@ class PublicController extends Controller
         return view('public.contact', [
             'propertyUnit' => $propertyUnit,
             'contactIntent' => $request->string('intent')->toString() ?: 'general',
+            'demoBookingConnected' => app(GoogleDemoCalendar::class)->isConnected(),
+            'demoBookingTimezone' => config('demo_booking.timezone'),
+            'demoBookingDaysAhead' => config('demo_booking.days_ahead'),
             'publicPageTitle' => 'Contact Us',
             'publicPageDescription' => 'Reach our property team for site visits, rental inquiries, and support with listings or applications.',
         ]);
+    }
+
+    public function demoAvailability(Request $request, GoogleDemoCalendar $calendar): \Illuminate\Http\JsonResponse
+    {
+        abort_unless($calendar->isConnected(), 503, 'Demo booking is not connected yet.');
+        $data = $request->validate(['date' => ['required', 'date_format:Y-m-d']]);
+
+        try {
+            return response()->json(['slots' => $calendar->availableSlots($data['date'])]);
+        } catch (\Throwable $exception) {
+            Log::error('Demo availability lookup failed.', ['exception' => $exception->getMessage()]);
+            return response()->json(['message' => 'Availability is temporarily unavailable. Please try again.'], 503);
+        }
     }
 
     /**
@@ -367,6 +387,7 @@ class PublicController extends Controller
      */
     public function contactStore(Request $request): RedirectResponse
     {
+        $calendar = app(GoogleDemoCalendar::class);
         $data = $request->validate([
             'first_name' => ['nullable', 'string', 'max:120'],
             'last_name' => ['nullable', 'string', 'max:120'],
@@ -376,6 +397,7 @@ class PublicController extends Controller
             'message' => ['nullable', 'string', 'max:5000'],
             'intent' => ['nullable', 'string', 'max:64'],
             'property_unit_id' => ['nullable', 'integer', 'exists:property_units,id'],
+            'booking_start' => ['nullable', 'date'],
         ]);
 
         $name = trim($data['full_name'] ?? trim(($data['first_name'] ?? '').' '.($data['last_name'] ?? '')));
@@ -384,6 +406,79 @@ class PublicController extends Controller
         }
 
         $intent = $data['intent'] ?? 'general';
+        if ($intent === 'platform_demo' && $calendar->isConnected()) {
+            if (empty($data['booking_start'])) {
+                return back()->withErrors(['booking_start' => 'Choose an available demo time.'])->withInput();
+            }
+
+            $timezone = config('demo_booking.timezone');
+            $start = \Illuminate\Support\Carbon::parse($data['booking_start'])->setTimezone($timezone);
+            try {
+                $slot = collect($calendar->availableSlots($start->toDateString()))
+                    ->first(fn ($item) => \Illuminate\Support\Carbon::parse($item['start'])->equalTo($start));
+            } catch (\Throwable $exception) {
+                Log::error('Demo slot recheck failed.', ['exception' => $exception->getMessage()]);
+                return back()->withErrors(['booking_start' => 'We could not confirm availability. Please try again.'])->withInput();
+            }
+            if (! $slot) {
+                return back()->withErrors(['booking_start' => 'That time is no longer available. Choose another slot.'])->withInput();
+            }
+
+            $end = \Illuminate\Support\Carbon::parse($slot['end'])->setTimezone($timezone);
+            try {
+                $event = $calendar->createMeetEvent([
+                    'name' => $name,
+                    'email' => $data['email'],
+                    'message' => $data['message'] ?? '',
+                ], $start, $end);
+            } catch (\Throwable $exception) {
+                Log::error('Google Calendar demo event creation failed.', ['exception' => $exception->getMessage()]);
+                return back()->withErrors(['booking_start' => 'We could not book this time. Please try another slot.'])->withInput();
+            }
+            $booking = DemoBooking::query()->create([
+                'name' => $name,
+                'email' => $data['email'],
+                'phone' => $data['phone'] ?? null,
+                'message' => $data['message'] ?? null,
+                'starts_at' => $start,
+                'ends_at' => $end,
+                'timezone' => $timezone,
+                'google_event_id' => $event['event_id'],
+                'meet_url' => $event['meet_url'],
+                'status' => 'confirmed',
+            ]);
+
+            $timeLabel = $start->format('l, j M Y · g:i A').' '.$timezone;
+            $confirmation = "Your Property ERP demo is booked for {$timeLabel}.".($event['meet_url'] ? " Join the Google Meet: {$event['meet_url']}" : ' Google Calendar will send the meeting invitation shortly.');
+            try {
+                Mail::raw($confirmation, fn ($mail) => $mail->to($booking->email)->subject('Your Property ERP demo is confirmed'));
+            } catch (\Throwable $exception) {
+                Log::error('Demo booking confirmation email failed.', ['booking_id' => $booking->id, 'exception' => $exception->getMessage()]);
+            }
+            if (filled(config('demo_booking.notification_email'))) {
+                try {
+                    Mail::raw("{$name} booked a demo for {$timeLabel}.\nEmail: {$booking->email}\nPhone: ".($booking->phone ?: '—')."\nMessage: ".($booking->message ?: '—')."\nMeet: ".($booking->meet_url ?: 'pending'),
+                        fn ($mail) => $mail->to(config('demo_booking.notification_email'))->subject('New Property ERP demo booking'));
+                } catch (\Throwable $exception) {
+                    Log::error('Demo booking team notification failed.', ['booking_id' => $booking->id, 'exception' => $exception->getMessage()]);
+                }
+            }
+
+            PmMessageLog::query()->create([
+                'user_id' => null,
+                'channel' => 'system',
+                'to_address' => 'demo-booking',
+                'subject' => 'Confirmed Property ERP demo — '.$name,
+                'body' => "Booking #{$booking->id} | {$booking->email} | {$timeLabel} | ".($booking->meet_url ?: 'Meet link pending'),
+                'delivery_status' => 'confirmed',
+                'delivery_error' => null,
+                'sent_at' => now(),
+            ]);
+
+            return redirect()->route('public.thank_you', [
+                'type' => 'demo_booked', 'meeting_time' => $timeLabel, 'meet_url' => $booking->meet_url,
+            ]);
+        }
         $unitLabel = null;
         if (! empty($data['property_unit_id'])) {
             $unit = PropertyUnit::query()->with('property')->find($data['property_unit_id']);
@@ -585,7 +680,14 @@ class PublicController extends Controller
 
         return view('public.thank_you', [
             'thankYouType' => $type,
-            'publicPageTitle' => $type === 'contact' ? 'Message Received' : 'Application Received',
+            'demoMeetingTime' => $type === 'demo_booked' ? $request->query('meeting_time') : null,
+            'demoMeetUrl' => $type === 'demo_booked' && parse_url((string) $request->query('meet_url'), PHP_URL_HOST) === 'meet.google.com'
+                ? $request->query('meet_url') : null,
+            'publicPageTitle' => match ($type) {
+                'contact' => 'Message Received',
+                'demo_booked' => 'Demo Booked',
+                default => 'Application Received',
+            },
             'publicPageDescription' => 'Thank you. Your request has been received and our team will contact you.',
             'publicPageRobots' => 'noindex,nofollow',
         ]);

@@ -13,14 +13,14 @@
     x-data="{ tab: @js($openUsers ? 'users' : 'roles') }"
     class="space-y-4"
 >
-    <div class="flex flex-wrap items-center gap-2" role="tablist" aria-label="Roles and users">
+    <div class="flex w-full flex-nowrap items-center gap-1 overflow-x-auto rounded-lg border border-slate-200 bg-white p-1 shadow-sm dark:border-slate-700 dark:bg-slate-900/60" role="tablist" aria-label="Roles and users">
         <button
             type="button"
             role="tab"
             :aria-selected="(tab === 'roles').toString()"
             @click="tab = 'roles'"
-            :class="tab === 'roles' ? 'bg-blue-600 border-blue-600 text-white' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-gray-800 dark:text-slate-200'"
-            class="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold"
+            :class="tab === 'roles' ? 'bg-blue-600 text-white' : 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800'"
+            class="inline-flex min-h-[40px] shrink-0 items-center gap-2 rounded-md px-3 py-2 text-sm font-semibold whitespace-nowrap transition-colors"
         >
             Roles
             <span class="rounded-full px-1.5 text-xs tabular-nums" :class="tab === 'roles' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-200'">{{ $roleCount }}</span>
@@ -30,8 +30,8 @@
             role="tab"
             :aria-selected="(tab === 'users').toString()"
             @click="tab = 'users'"
-            :class="tab === 'users' ? 'bg-blue-600 border-blue-600 text-white' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-gray-800 dark:text-slate-200'"
-            class="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold"
+            :class="tab === 'users' ? 'bg-blue-600 text-white' : 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800'"
+            class="inline-flex min-h-[40px] shrink-0 items-center gap-2 rounded-md px-3 py-2 text-sm font-semibold whitespace-nowrap transition-colors"
         >
             Users
             <span class="rounded-full px-1.5 text-xs tabular-nums" :class="tab === 'users' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-200'">{{ $userCount }}</span>
@@ -52,12 +52,15 @@
                 @if (\Illuminate\Support\Facades\Route::has('property.settings.team_users.create'))
                     <a
                         href="{{ route('property.settings.team_users.create') }}"
-                        data-turbo-frame="property-main"
+                        data-property-form-modal
+                        data-property-form-modal-title="Add team member"
                         class="inline-flex items-center justify-center rounded-xl bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700"
                     >Add team member</a>
                 @endif
                 <a
                     href="{{ route('property.workspace.form.show', 'settings-invite-user') }}"
+                    data-property-form-modal
+                    data-property-form-modal-title="Invite team user"
                     class="inline-flex items-center justify-center rounded-xl border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700/50"
                 >Invite user</a>
             </div>

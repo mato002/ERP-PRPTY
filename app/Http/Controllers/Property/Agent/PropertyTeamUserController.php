@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use App\Http\Controllers\Property\Concerns\RespondsWithPropertyFormModal;
+use App\Support\Property\PropertyFormModal;
 use Illuminate\Http\Response;
 use Illuminate\View\View;
 
@@ -113,6 +114,14 @@ class PropertyTeamUserController extends Controller
         });
 
         $successMessage = __('Team member :name was created. Share the temporary password securely; they should change it after first login.', ['name' => $user->name]);
+
+        if (PropertyFormModal::fromModal($request)) {
+            return response()->view('property.agent.settings.team_users.created_modal', [
+                'message' => $successMessage,
+                'email' => $user->email,
+                'temporaryPassword' => $plainPassword,
+            ]);
+        }
 
         return $this->redirectOrPropertyFormModalSuccess(
             $request,

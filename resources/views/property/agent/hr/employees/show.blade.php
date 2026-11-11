@@ -77,14 +77,14 @@
     @endif
 
     @if (($employeeTabs ?? []) !== [])
-        <div class="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/50 shadow-sm overflow-hidden mb-4 sm:mb-5">
-            <nav class="flex gap-1 overflow-x-auto custom-scrollbar px-2 py-2 snap-x snap-mandatory" aria-label="Employee sections">
+        <div class="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/60 p-1 shadow-sm overflow-hidden mb-4 sm:mb-5">
+            <nav class="flex gap-1 overflow-x-auto custom-scrollbar snap-x snap-mandatory" aria-label="Employee sections">
                 @foreach ($employeeTabs as $tab)
                     <a
                         href="{{ route('property.hr.employees.show', ['employee' => $employee->id, 'tab' => $tab['key']], false) }}"
                         data-turbo-frame="property-main"
                         @if (($activeTab ?? 'overview') === $tab['key']) aria-current="page" @endif
-                        class="snap-start shrink-0 inline-flex items-center rounded-lg px-3 py-2 text-xs sm:text-sm font-semibold min-h-[40px] border border-transparent text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 aria-[current=page]:bg-indigo-600 aria-[current=page]:text-white aria-[current=page]:shadow-sm"
+                        class="property-workspace-tab snap-start shrink-0 inline-flex items-center justify-center rounded-md px-3 py-2 text-sm font-semibold min-h-[40px] border border-transparent text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 aria-[current=page]:bg-blue-600 aria-[current=page]:border-blue-600 aria-[current=page]:text-white whitespace-nowrap"
                     >
                         {{ $tab['label'] }}
                     </a>

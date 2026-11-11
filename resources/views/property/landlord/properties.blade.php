@@ -5,19 +5,19 @@
         @php $activeView = $activeView ?? 'list'; @endphp
 
         <div class="property-workspace-tabs print-hide w-full min-w-0 mb-3">
-            <div class="property-workspace-tabs-shell rounded-lg border border-slate-200/90 dark:border-slate-700 bg-white/95 dark:bg-slate-900/60 shadow-sm">
-                <nav class="property-workspace-tabs-primary flex flex-nowrap gap-0.5 overflow-x-auto custom-scrollbar px-1.5 py-1" aria-label="Property views">
+            <div class="property-workspace-tabs-shell rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/60 p-1 shadow-sm">
+                <nav class="property-workspace-tabs-primary flex flex-nowrap items-center gap-1 overflow-x-auto custom-scrollbar" aria-label="Property views">
                     <a
                         href="{{ route('property.landlord.properties') }}"
                         data-turbo-frame="property-main"
                         @if ($activeView === 'list') aria-current="page" @endif
-                        class="property-workspace-tab shrink-0 inline-flex items-center rounded-md px-2.5 py-1 text-xs font-semibold transition-colors min-h-[32px] border border-transparent text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap aria-[current=page]:bg-emerald-600 aria-[current=page]:border-emerald-600 aria-[current=page]:text-white"
+                        class="property-workspace-tab shrink-0 inline-flex items-center justify-center rounded-md px-3 py-2 text-sm font-semibold transition-colors min-h-[40px] border border-transparent text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap aria-[current=page]:bg-blue-600 aria-[current=page]:border-blue-600 aria-[current=page]:text-white"
                     >All properties</a>
                     <a
                         href="{{ route('property.landlord.properties', ['view' => 'vacancies']) }}"
                         data-turbo-frame="property-main"
                         @if ($activeView === 'vacancies') aria-current="page" @endif
-                        class="property-workspace-tab shrink-0 inline-flex items-center rounded-md px-2.5 py-1 text-xs font-semibold transition-colors min-h-[32px] border border-transparent text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap aria-[current=page]:bg-emerald-600 aria-[current=page]:border-emerald-600 aria-[current=page]:text-white"
+                        class="property-workspace-tab shrink-0 inline-flex items-center justify-center rounded-md px-3 py-2 text-sm font-semibold transition-colors min-h-[40px] border border-transparent text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap aria-[current=page]:bg-blue-600 aria-[current=page]:border-blue-600 aria-[current=page]:text-white"
                     >Vacant &amp; notice units</a>
                 </nav>
             </div>

@@ -66,7 +66,7 @@
 
     <div
         id="tenant-statement-modal"
-        class="fixed inset-0 z-[70] hidden items-center justify-center bg-slate-900/60 p-4"
+        class="fixed inset-0 z-[7120] hidden items-center justify-center bg-slate-900/60 p-4"
         role="dialog"
         aria-modal="true"
         aria-labelledby="tenant-statement-modal-title"
@@ -86,48 +86,4 @@
         </div>
     </div>
 
-    <script>
-        (function () {
-            const modal = document.getElementById('tenant-statement-modal');
-            const frame = document.getElementById('tenant-statement-frame');
-            const title = document.getElementById('tenant-statement-modal-title');
-            if (!modal || !frame || !title) return;
-
-            const openButtons = document.querySelectorAll('[data-statement-open="1"]');
-            const closeButtons = modal.querySelectorAll('[data-statement-close="1"]');
-
-            const closeModal = function () {
-                modal.classList.add('hidden');
-                modal.classList.remove('flex');
-                frame.setAttribute('src', 'about:blank');
-            };
-
-            openButtons.forEach(function (btn) {
-                btn.addEventListener('click', function () {
-                    const url = btn.getAttribute('data-url') || 'about:blank';
-                    const tenant = btn.getAttribute('data-tenant') || 'Tenant';
-                    title.textContent = 'Tenant Statement - ' + tenant;
-                    frame.setAttribute('src', url);
-                    modal.classList.remove('hidden');
-                    modal.classList.add('flex');
-                });
-            });
-
-            closeButtons.forEach(function (btn) {
-                btn.addEventListener('click', closeModal);
-            });
-
-            modal.addEventListener('click', function (event) {
-                if (event.target === modal) {
-                    closeModal();
-                }
-            });
-
-            document.addEventListener('keydown', function (event) {
-                if (event.key === 'Escape') {
-                    closeModal();
-                }
-            });
-        })();
-    </script>
 </x-property.workspace>

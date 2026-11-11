@@ -62,7 +62,8 @@ Route::get('/properties', [PublicController::class, 'properties'])->name('public
 Route::get('/properties/{id}', [PublicController::class, 'propertyDetails'])->name('public.property_details');
 Route::get('/about', [PublicController::class, 'about'])->name('public.about');
 Route::get('/contact', [PublicController::class, 'contact'])->name('public.contact');
-Route::post('/contact', [PublicController::class, 'contactStore'])->name('public.contact.store');
+Route::get('/demo-booking/availability', [PublicController::class, 'demoAvailability'])->middleware('throttle:30,1')->name('public.demo_booking.availability');
+Route::post('/contact', [PublicController::class, 'contactStore'])->middleware('throttle:10,1')->name('public.contact.store');
 Route::get('/apply', [PublicController::class, 'apply'])->name('public.apply');
 Route::post('/apply', [PublicController::class, 'applyStore'])->name('public.apply.store');
 Route::get('/thank-you', [PublicController::class, 'thankYou'])->name('public.thank_you');

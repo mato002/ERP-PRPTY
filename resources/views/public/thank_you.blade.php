@@ -8,10 +8,13 @@
             <svg class="w-8 h-8 sm:w-10 sm:h-10" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
         </div>
         <h1 class="text-2xl sm:text-4xl font-black text-gray-900 tracking-tight mb-3 text-center">
-            {{ ($thankYouType ?? 'application') === 'contact' ? 'Message received!' : 'Application submitted!' }}
+            {{ ($thankYouType ?? 'application') === 'demo_booked' ? 'Your demo is booked!' : ((($thankYouType ?? 'application') === 'contact') ? 'Message received!' : 'Application submitted!') }}
         </h1>
         <p class="text-base text-gray-500 max-w-lg text-center mb-8 leading-relaxed">
-            @if (($thankYouType ?? 'application') === 'contact')
+            @if (($thankYouType ?? 'application') === 'demo_booked')
+                Your Property ERP walkthrough is confirmed for {{ $demoMeetingTime }}. Google Calendar has sent the invitation to your email.
+                @if ($demoMeetUrl)<a class="mt-3 block font-bold text-emerald-700 underline" href="{{ $demoMeetUrl }}" rel="noopener noreferrer">Join the Google Meet</a>@endif
+            @elseif (($thankYouType ?? 'application') === 'contact')
                 Thank you for reaching out. A property advisor will respond within 24 hours via phone, email, or WhatsApp.
             @else
                 Your rental application has been securely submitted. Our team will review it and contact you shortly.

@@ -73,6 +73,29 @@
                     <form action="{{ route('public.contact.store') }}" method="POST" class="space-y-4">
                         @csrf
                         <input type="hidden" name="intent" value="{{ $intent }}">
+                        @if ($intent === 'platform_demo' && !empty($demoBookingConnected))
+                            <div class="rounded-xl border border-emerald-100 bg-emerald-50 p-4">
+                                <p class="text-sm font-bold text-emerald-900">Choose a demo time</p>
+                                <p class="mt-1 text-xs text-emerald-800">Times are shown in {{ $demoBookingTimezone }}. Your Google Calendar invitation and Meet link will be sent automatically.</p>
+                            </div>
+                            <div class="grid gap-3 sm:grid-cols-2">
+                                <div>
+                                    <label for="demo-date" class="block text-xs font-bold text-gray-700 mb-1">Date</label>
+                                    <input id="demo-date" type="date" min="{{ now($demoBookingTimezone)->addDay()->toDateString() }}" max="{{ now($demoBookingTimezone)->addDays((int) $demoBookingDaysAhead)->toDateString() }}" class="w-full min-h-[2.75rem] rounded-xl border-gray-200 text-sm" required>
+                                </div>
+                                <div>
+                                    <label for="booking-start" class="block text-xs font-bold text-gray-700 mb-1">Available time</label>
+                                    <select id="booking-start" name="booking_start" class="w-full min-h-[2.75rem] rounded-xl border-gray-200 text-sm" required disabled>
+                                        <option value="">Select a date first</option>
+                                    </select>
+                                    @error('booking_start')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+                                </div>
+                            </div>
+                        @elseif ($intent === 'platform_demo')
+                            <div class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                                Online booking is being connected. Send your request and our team will arrange the demo by email.
+                            </div>
+                        @endif
                         @if ($propertyUnit ?? null)
                             <input type="hidden" name="property_unit_id" value="{{ $propertyUnit->id }}">
                         @endif
@@ -100,9 +123,38 @@
                             <textarea name="message" rows="4" class="w-full rounded-xl border-gray-200 text-sm focus:border-emerald-500 focus:ring-emerald-500" placeholder="{{ $intent === 'platform_demo' ? 'How many units do you manage, and what would you like us to demonstrate?' : 'Tell us about your preferred location, budget, or viewing times...' }}" required></textarea>
                         </div>
                         <button type="submit" class="public-btn public-btn-primary w-full !py-3.5 !rounded-xl">
-                            Send message
+                            {{ $intent === 'platform_demo' && !empty($demoBookingConnected) ? 'Book demo' : 'Send message' }}
                         </button>
                     </form>
+                    @if ($intent === 'platform_demo' && !empty($demoBookingConnected))
+                        <script>
+                            (() => {
+                                const dateInput = document.getElementById('demo-date');
+                                const slotInput = document.getElementById('booking-start');
+                                const endpoint = @json(route('public.demo_booking.availability'));
+                                dateInput.addEventListener('change', async () => {
+                                    slotInput.disabled = true;
+                                    slotInput.innerHTML = '<option value="">Loading available times…</option>';
+                                    try {
+                                        const response = await fetch(`${endpoint}?date=${encodeURIComponent(dateInput.value)}`, { headers: { Accept: 'application/json' } });
+                                        const payload = await response.json();
+                                        if (!response.ok) throw new Error(payload.message || 'Unable to load times.');
+                                        slotInput.innerHTML = '<option value="">Choose a time</option>';
+                                        payload.slots.forEach((slot) => {
+                                            const option = document.createElement('option');
+                                            option.value = slot.start;
+                                            option.textContent = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', timeZone: @json($demoBookingTimezone) }).format(new Date(slot.start));
+                                            slotInput.appendChild(option);
+                                        });
+                                        if (!payload.slots.length) slotInput.innerHTML = '<option value="">No times available</option>';
+                                        slotInput.disabled = !payload.slots.length;
+                                    } catch (error) {
+                                        slotInput.innerHTML = `<option value="">${error.message}</option>`;
+                                    }
+                                });
+                            })();
+                        </script>
+                    @endif
                 </div>
             </div>
         </div>

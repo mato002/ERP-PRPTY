@@ -445,6 +445,14 @@ function registerPropertyFormModalAlpine() {
 
                     const html = await response.text();
                     const doc = new DOMParser().parseFromString(html, 'text/html');
+                    const persistentSuccess = doc.querySelector('[data-property-form-modal-persistent-success]');
+                    if (persistentSuccess) {
+                        const frame = persistentSuccess.closest(`turbo-frame#${FRAME_ID}`) || persistentSuccess;
+                        this.renderSource(frame);
+                        reloadPropertyMain();
+
+                        return;
+                    }
                     const successMessage = extractSuccessMessage(doc);
 
                     if (successMessage) {

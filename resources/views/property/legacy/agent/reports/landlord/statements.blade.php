@@ -63,7 +63,7 @@
 
     <div
         id="landlord-statement-modal"
-        class="fixed inset-0 z-[70] hidden items-center justify-center bg-slate-900/60 p-4"
+        class="fixed inset-0 z-[7120] hidden items-center justify-center bg-slate-900/60 p-4"
         role="dialog"
         aria-modal="true"
         aria-labelledby="landlord-statement-modal-title"

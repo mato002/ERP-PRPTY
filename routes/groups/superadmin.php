@@ -18,6 +18,7 @@ Route::middleware('superadmin')->prefix('superadmin')->name('superadmin.')->grou
     Route::get('/roles-permissions', [SuperAdminConsoleController::class, 'rolesPermissions'])->name('roles_permissions');
     Route::put('/roles-permissions/{role}', [SuperAdminConsoleController::class, 'updateRolePermissions'])->name('roles_permissions.update');
     Route::get('/communications', [SuperAdminCommunicationsController::class, 'index'])->name('communications');
+    Route::get('/demo-booking/google/connect', [\App\Http\Controllers\SuperAdmin\SuperAdminDemoBookingController::class, 'connect'])->name('demo_booking.google.connect');
     Route::post('/communications/{conversation}/reply', [SuperAdminCommunicationsController::class, 'reply'])->name('communications.reply');
     Route::get('/mobile-navigation', [SuperAdminMobileNavigationController::class, 'index'])->name('mobile_navigation');
     Route::post('/mobile-navigation', [SuperAdminMobileNavigationController::class, 'update'])->name('mobile_navigation.update');
@@ -59,3 +60,7 @@ Route::middleware('superadmin')->prefix('superadmin')->name('superadmin.')->grou
     Route::post('/ops/landlord-scope/assign', [SuperAdminOpsConsoleController::class, 'assignLandlord'])->name('ops.landlord_scope.assign');
     Route::post('/ops/landlord-scope/release', [SuperAdminOpsConsoleController::class, 'releaseLandlord'])->name('ops.landlord_scope.release');
 });
+
+Route::get('/google-calendar/demo-booking/callback', [\App\Http\Controllers\SuperAdmin\SuperAdminDemoBookingController::class, 'callback'])
+    ->middleware('superadmin')
+    ->name('superadmin.demo_booking.google.callback');

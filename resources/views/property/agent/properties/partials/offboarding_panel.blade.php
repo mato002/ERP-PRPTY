@@ -68,10 +68,10 @@
         </form>
     @endif
 
-    <nav class="mb-6 flex flex-wrap gap-2">
+    <nav class="mb-6 flex w-full flex-nowrap items-center gap-1 overflow-x-auto rounded-lg border border-slate-200 bg-white p-1 shadow-sm" aria-label="Offboarding steps">
         @foreach ($steps as $num => $label)
             <a href="{{ route('property.properties.show', ['property' => $property->id, 'tab' => 'offboarding', 'step' => $num], false) }}"
-               data-turbo-frame="property-main" class="rounded-full px-3 py-1 text-xs font-semibold {{ $step === $num ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200' }}">
+               data-turbo-frame="property-main" @if ($step === $num) aria-current="step" @endif class="shrink-0 rounded-md px-3 py-2 text-sm font-semibold min-h-[40px] whitespace-nowrap transition-colors {{ $step === $num ? 'bg-blue-600 text-white' : 'text-slate-700 hover:bg-slate-100' }}">
                 {{ $num }}. {{ $label }}
             </a>
         @endforeach

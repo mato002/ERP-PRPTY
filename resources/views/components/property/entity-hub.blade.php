@@ -19,14 +19,14 @@
         </div>
     @endif
 
-    <nav class="flex gap-1 overflow-x-auto custom-scrollbar rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/50 px-1.5 py-1.5 shadow-sm snap-x snap-mandatory" aria-label="Entity sections">
+    <nav class="flex gap-1 overflow-x-auto custom-scrollbar rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/60 p-1 shadow-sm snap-x snap-mandatory" aria-label="Entity sections">
         @foreach ($tabs as $tab)
             <a
                 href="{{ $tabUrl($tab['key']) }}"
                 data-turbo-frame="property-main"
                 data-turbo-prefetch="false"
                 @if ($activeTab === $tab['key']) aria-current="page" @endif
-                class="snap-start shrink-0 inline-flex items-center rounded-lg px-2.5 py-1.5 text-xs font-semibold border border-transparent text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 aria-[current=page]:bg-indigo-600 aria-[current=page]:text-white aria-[current=page]:shadow-sm"
+                class="property-workspace-tab snap-start shrink-0 inline-flex items-center justify-center rounded-md px-3 py-2 text-sm font-semibold min-h-[40px] border border-transparent text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 aria-[current=page]:bg-blue-600 aria-[current=page]:border-blue-600 aria-[current=page]:text-white whitespace-nowrap"
             >
                 {{ $tab['label'] }}
             </a>
