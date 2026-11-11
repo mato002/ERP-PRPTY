@@ -484,16 +484,7 @@
         @if (($propertyPortal ?? 'agent') === 'agent')
             <x-property.form-modal-host />
             <x-property.listing-publish-modal-host />
-            <a
-                href="{{ route('property.advisor') }}"
-                data-turbo-frame="property-main"
-                class="property-print-hide property-mobile-advisor-fab fixed z-[55] flex items-center justify-center gap-2 rounded-full bg-violet-600 text-sm font-semibold text-white shadow-lg shadow-violet-900/40 ring-2 ring-white/20 hover:bg-violet-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-300 transition-colors bottom-[max(5.25rem,calc(env(safe-area-inset-bottom)+4.25rem))] right-3 h-11 w-11 lg:bottom-5 lg:right-5 lg:h-auto lg:w-auto lg:px-4 lg:py-3"
-                title="AI advisor"
-                aria-label="Ask AI advisor"
-            >
-                <i class="fa-solid fa-robot text-base lg:text-lg" aria-hidden="true"></i>
-                <span class="hidden lg:inline">Ask</span>
-            </a>
+            <x-property.advisor-widget />
         @endif
 
         {{-- Phase 2C: property-auto-filter.js (search-only debounce + Apply for other controls) --}}

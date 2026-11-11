@@ -18,7 +18,9 @@ class PropertyAdvisorWebController extends Controller
 {
     public function show(): View
     {
-        return property_view('property.agent.advisor', [
+        // Keep the advisor on the shared chat page while the surrounding
+        // property shell and page components continue to resolve by UI version.
+        return view('property.agent.advisor', [
             'lastAnswer' => session('advisor_answer'),
             'lastQuestion' => session('advisor_question'),
             'history' => (array) session('advisor_history', []),
@@ -33,17 +35,26 @@ class PropertyAdvisorWebController extends Controller
 
         $q = mb_strtolower($data['question']);
         $answer = $this->matchAnswer($q);
+        $answeredAt = now()->format('Y-m-d H:i');
         $history = (array) $request->session()->get('advisor_history', []);
         $history[] = [
             'q' => $data['question'],
             'a' => $answer,
-            'at' => now()->format('Y-m-d H:i'),
+            'at' => $answeredAt,
         ];
         $history = array_slice($history, -8);
 
         $request->session()->put('advisor_question', $data['question']);
         $request->session()->put('advisor_answer', $answer);
         $request->session()->put('advisor_history', $history);
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'question' => $data['question'],
+                'answer' => $answer,
+                'at' => $answeredAt,
+            ]);
+        }
 
         return back();
     }

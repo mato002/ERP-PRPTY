@@ -2,79 +2,72 @@
     <x-slot name="header">AI advisor</x-slot>
 
     <x-property.page
-        title="Ask anything"
-        subtitle="Rule-based answers from your live portfolio counts, with quick prompts and recent chat memory."
+        title="Property assistant"
+        subtitle="Ask about your live portfolio. Answers use current system data and available summaries."
     >
-        <div class="max-w-2xl w-full min-w-0 space-y-6">
-            <div class="property-form-modal-content">
-            <form method="post" action="{{ route('property.advisor.ask') }}" class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-4 sm:p-5 shadow-sm space-y-3">
-                @csrf
-                <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400" for="ai-q">Your question</label>
-                <textarea
-                    id="ai-q"
-                    name="question"
-                    rows="3"
-                    required
-                    class="w-full min-w-0 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900/50 text-sm px-4 py-3 text-slate-800 dark:text-slate-200"
-                    placeholder="e.g. What is outstanding in arrears? How many unmatched payments?"
-                >{{ old('question', $lastQuestion ?? '') }}</textarea>
-                <div class="flex flex-wrap gap-2">
-                    <button type="button" class="pm-advisor-prompt rounded-lg border border-slate-300 px-2.5 py-1 text-xs text-slate-700 hover:bg-slate-50" data-prompt="How many unmatched payments do we have?" onclick="const input=this.closest('form')?.querySelector('[name=question]'); if(input){input.value=this.dataset.prompt;input.focus();}">Unmatched payments</button>
-                    <button type="button" class="pm-advisor-prompt rounded-lg border border-slate-300 px-2.5 py-1 text-xs text-slate-700 hover:bg-slate-50" data-prompt="How many open maintenance requests do we have?" onclick="const input=this.closest('form')?.querySelector('[name=question]'); if(input){input.value=this.dataset.prompt;input.focus();}">Open maintenance</button>
-                    <button type="button" class="pm-advisor-prompt rounded-lg border border-slate-300 px-2.5 py-1 text-xs text-slate-700 hover:bg-slate-50" data-prompt="How many failed communication logs do we have?" onclick="const input=this.closest('form')?.querySelector('[name=question]'); if(input){input.value=this.dataset.prompt;input.focus();}">Failed communications</button>
-                    <button type="button" class="pm-advisor-prompt rounded-lg border border-slate-300 px-2.5 py-1 text-xs text-slate-700 hover:bg-slate-50" data-prompt="What should I check for rent collection report?" onclick="const input=this.closest('form')?.querySelector('[name=question]'); if(input){input.value=this.dataset.prompt;input.focus();}">Rent collection report</button>
+        <div class="mx-auto flex min-h-[min(72vh,760px)] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-gray-900">
+            <div class="flex items-center gap-3 border-b border-slate-200 px-4 py-3 dark:border-slate-700 sm:px-6">
+                <span class="flex h-10 w-10 items-center justify-center rounded-full bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i></span>
+                <div>
+                    <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Property assistant</h2>
+                    <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Portfolio answers · Kenya time</p>
                 </div>
-                @error('question')<p class="text-xs text-red-600">{{ $message }}</p>@enderror
-                <button type="submit" class="rounded-xl bg-violet-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-violet-700">Get answer</button>
-            </form>
-
-            @if (session('advisor_answer'))
-                <div class="rounded-2xl border border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/60 dark:bg-emerald-950/30 p-5 text-sm text-slate-800 dark:text-slate-200">
-                    <p class="text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">Answer</p>
-                    <p class="mt-2 leading-relaxed">{{ session('advisor_answer') }}</p>
-                </div>
-            @endif
             </div>
 
-            @if (!empty($history))
-                <div class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-5">
-                    <p class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Recent questions</p>
-                    <div class="mt-3 space-y-3">
-                        @foreach (array_reverse($history) as $item)
-                            <div class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/40 p-3">
-                                <p class="text-[11px] text-slate-500">{{ $item['at'] ?? '' }}</p>
-                                <p class="mt-1 text-sm font-medium text-slate-800 dark:text-slate-200">{{ $item['q'] ?? '' }}</p>
-                                <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">{{ $item['a'] ?? '' }}</p>
+            <div class="flex-1 space-y-5 overflow-y-auto bg-slate-50 px-4 py-5 dark:bg-slate-950 sm:px-6">
+                @forelse (array_values($history ?? []) as $item)
+                    <article class="space-y-3">
+                        <div class="flex justify-end">
+                            <p class="max-w-[85%] rounded-2xl rounded-br-md bg-violet-700 px-4 py-3 text-sm leading-relaxed text-white">{{ $item['q'] ?? '' }}</p>
+                        </div>
+                        <div class="flex items-start gap-2.5">
+                            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300"><i class="fa-solid fa-sparkles text-xs" aria-hidden="true"></i></span>
+                            <div class="max-w-[90%] rounded-2xl rounded-tl-md border border-slate-200 bg-white px-4 py-3 text-sm leading-relaxed text-slate-700 shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+                                <p>{{ $item['a'] ?? '' }}</p>
+                                @if (! empty($item['at']))<p class="mt-2 text-[10px] text-slate-400">{{ $item['at'] }}</p>@endif
                             </div>
-                        @endforeach
+                        </div>
+                    </article>
+                @empty
+                    <div class="flex min-h-64 flex-col items-center justify-center py-8 text-center">
+                        <span class="flex h-14 w-14 items-center justify-center rounded-2xl bg-violet-100 text-xl text-violet-700 dark:bg-violet-950 dark:text-violet-300"><i class="fa-solid fa-sparkles" aria-hidden="true"></i></span>
+                        <h3 class="mt-4 text-lg font-semibold text-slate-900 dark:text-white">What would you like to know?</h3>
+                        <p class="mt-1 max-w-md text-sm text-slate-500 dark:text-slate-400">Ask a question about rent, payments, vacancies, listings, or maintenance.</p>
+                        <div class="mt-5 flex max-w-2xl flex-wrap justify-center gap-2">
+                            @foreach ([
+                                'What is outstanding in arrears?',
+                                'How many unmatched payments do we have?',
+                                'How many open maintenance requests do we have?',
+                                'How many vacant units are there?',
+                            ] as $prompt)
+                                <button type="button" data-advisor-prompt="{{ $prompt }}" class="rounded-full border border-slate-200 bg-white px-3.5 py-2 text-left text-xs text-slate-600 transition hover:border-violet-300 hover:bg-violet-50 hover:text-violet-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-violet-950/40">{{ $prompt }}</button>
+                            @endforeach
+                        </div>
                     </div>
-                </div>
-            @endif
-
-            <div>
-                <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Try asking about</h2>
-                <ul class="mt-3 space-y-2 text-sm text-slate-600 dark:text-slate-400">
-                    <li class="flex gap-2"><span class="text-violet-500">→</span> arrears, balance, or what tenants owe</li>
-                    <li class="flex gap-2"><span class="text-violet-500">→</span> vacant units or vacancy</li>
-                    <li class="flex gap-2"><span class="text-violet-500">→</span> listings, publish, or Discover</li>
-                    <li class="flex gap-2"><span class="text-violet-500">→</span> invoices</li>
-                    <li class="flex gap-2"><span class="text-violet-500">→</span> unmatched payments (Equity / M-Pesa)</li>
-                    <li class="flex gap-2"><span class="text-violet-500">→</span> maintenance open requests</li>
-                    <li class="flex gap-2"><span class="text-violet-500">→</span> failed communication logs</li>
-                </ul>
+                @endforelse
             </div>
+
+            <form method="post" action="{{ route('property.advisor.ask') }}" class="border-t border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900 sm:p-4">
+                @csrf
+                <label class="sr-only" for="ai-q">Message the property assistant</label>
+                <div class="flex items-end gap-2 rounded-2xl border border-slate-300 bg-white p-1.5 shadow-sm focus-within:border-violet-400 focus-within:ring-2 focus-within:ring-violet-100 dark:border-slate-600 dark:bg-slate-950 dark:focus-within:ring-violet-950">
+                    <textarea id="ai-q" name="question" rows="1" maxlength="2000" required class="min-h-11 max-h-36 flex-1 resize-y border-0 bg-transparent px-3 py-2.5 text-sm text-slate-800 outline-none ring-0 placeholder:text-slate-400 focus:border-0 focus:outline-none focus:ring-0 dark:text-slate-100" placeholder="Ask about your properties…">{{ old('question') }}</textarea>
+                    <button type="submit" class="mb-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-700 text-white hover:bg-violet-800" aria-label="Send question"><i class="fa-solid fa-arrow-up" aria-hidden="true"></i></button>
+                </div>
+                @error('question')<p class="mt-2 text-xs text-rose-600">{{ $message }}</p>@enderror
+                <p class="mt-2 text-center text-[10px] text-slate-400">Property assistant · Enter to send, Shift + Enter for a new line</p>
+            </form>
         </div>
     </x-property.page>
 </x-property-layout>
+
 <script>
-document.addEventListener('DOMContentLoaded', function () {
-    const input = document.getElementById('ai-q');
-    document.querySelectorAll('.pm-advisor-prompt').forEach(btn => {
-        btn.addEventListener('click', () => {
-            if (!input) return;
-            input.value = btn.getAttribute('data-prompt') || '';
-            input.focus();
-        });
+    document.addEventListener('click', function (event) {
+        const button = event.target.closest('[data-advisor-prompt]');
+        if (!button) return;
+        const input = document.getElementById('ai-q');
+        if (!input) return;
+        input.value = button.dataset.advisorPrompt || '';
+        input.focus();
     });
-});
 </script>
