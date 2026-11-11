@@ -1397,7 +1397,6 @@ class PropertySettingsStoreWebController extends Controller
             'webhookUrl' => BankIntegrationConfig::webhookUrl($provider),
             'paybillMappings' => $config['paybill_mappings'] ?? [],
             'webhookAllowedIps' => implode("\n", (array) ($config['webhook_allowed_ips'] ?? [])),
-            'matchToleranceKes' => $config['match_tolerance_kes'] ?? 0,
             'propertiesForBankMapping' => Property::query()->orderBy('name')->get(['id', 'name']),
             'forwarderDevices' => $this->bankForwarderDevices(),
             'matchMode' => (string) (($meta['match_mode'] ?? '') ?: 'legacy'),
@@ -1455,7 +1454,6 @@ class PropertySettingsStoreWebController extends Controller
             'bank_paybill_mappings.*.sub_account' => ['nullable', 'string', 'max:128'],
             'bank_webhook_secret' => ['nullable', 'string', 'max:255'],
             'bank_webhook_allowed_ips' => ['nullable', 'string', 'max:4000'],
-            'bank_match_tolerance_kes' => ['nullable', 'numeric', 'min:0', 'max:5000'],
             'bank_sync_interval_minutes' => ['nullable', 'integer', 'min:1', 'max:60'],
             'bank_notes' => ['nullable', 'string', 'max:2000'],
         ];
@@ -1529,7 +1527,6 @@ class PropertySettingsStoreWebController extends Controller
         $ipRules = collect(preg_split('/[\r\n,]+/', (string) ($data['bank_webhook_allowed_ips'] ?? '')) ?: [])
             ->map(fn ($ip) => trim((string) $ip))->filter()->unique()->values()->implode("\n");
         PropertyPortalSetting::setValue(BankIntegrationConfig::providerKey($provider, 'webhook_allowed_ips'), $ipRules);
-        PropertyPortalSetting::setValue(BankIntegrationConfig::providerKey($provider, 'match_tolerance_kes'), (string) ($data['bank_match_tolerance_kes'] ?? 0));
 
         PropertyPortalSetting::setValue(BankIntegrationConfig::SYNC_ENABLED_KEY, $request->boolean('bank_sync_enabled') ? '1' : '0');
         if ($request->filled('bank_sync_interval_minutes')) {

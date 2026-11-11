@@ -246,10 +246,7 @@ final class BankIntegrationConfig
     /** @param array<string,mixed> $payload @return array{number:string,property_id:?int,sub_account:string}|null */
     public static function paybillMappingForPayload(string $provider, array $payload): ?array
     {
-        $shortcode = trim((string) (
-            $payload['paybill_number'] ?? $payload['business_shortcode'] ?? $payload['shortcode']
-            ?? $payload['till_number'] ?? $payload['merchant_code'] ?? ''
-        ));
+        $shortcode = self::shortcodeFromPayload($payload);
         if ($shortcode === '') {
             return null;
         }
@@ -260,6 +257,34 @@ final class BankIntegrationConfig
         }
 
         return null;
+    }
+
+    /** @param array<string,mixed> $payload */
+    public static function shortcodeFromPayload(array $payload): string
+    {
+        if (is_array($payload['raw_payload'] ?? null)) {
+            $payload = array_merge($payload['raw_payload'], $payload);
+        }
+        $sources = [$payload];
+        foreach (['Notification', 'notification', 'payload'] as $key) {
+            if (is_array($payload[$key] ?? null)) {
+                $sources[] = $payload[$key];
+            }
+        }
+        $nested = $payload['requestPayload']['additionalData']['notificationData'] ?? null;
+        if (is_array($nested)) {
+            $sources[] = $nested;
+        }
+        foreach ($sources as $source) {
+            foreach (['paybill_number', 'business_shortcode', 'BusinessShortCode', 'shortcode', 'ShortCode', 'short_code', 'till_number', 'TillNumber', 'merchant_code', 'MerchantCode', 'paybill'] as $key) {
+                $value = trim((string) ($source[$key] ?? ''));
+                if ($value !== '') {
+                    return $value;
+                }
+            }
+        }
+
+        return '';
     }
 
     public static function hasPaybillMappings(string $provider): bool

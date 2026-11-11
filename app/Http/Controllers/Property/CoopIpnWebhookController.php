@@ -21,6 +21,10 @@ class CoopIpnWebhookController extends Controller
 {
     public function handle(Request $request, PropertyBankTransactionIngestService $ingest): JsonResponse
     {
+        if (! BankIntegrationConfig::webhookIpAllowed('coop', $request->ip())) {
+            return $this->reply('403', 'Webhook source IP is not allowed', 403);
+        }
+
         return $request->isMethod('post')
             ? $this->store($request, $ingest)
             : $this->show($request);

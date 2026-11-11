@@ -127,12 +127,7 @@
                 <div>
                     <label class="block text-xs font-medium text-slate-500">Webhook allowed IPs / CIDRs (optional)</label>
                     <textarea name="bank_webhook_allowed_ips" rows="3" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900/50 text-sm px-3 py-2" placeholder="One IP address or CIDR per line">{{ old('bank_webhook_allowed_ips', $webhookAllowedIps) }}</textarea>
-                    <p class="mt-1 text-[11px] text-slate-500">When set, callbacks must come from one of these source IPs. Keep the webhook secret configured as well. Server address: {{ request()->server('SERVER_ADDR') ?: 'not exposed by this web server' }}.</p>
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-slate-500">Invoice variance review threshold (KES)</label>
-                    <input type="number" name="bank_match_tolerance_kes" min="0" max="5000" step="0.01" value="{{ old('bank_match_tolerance_kes', $matchToleranceKes) }}" class="mt-1 w-32 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900/50 text-sm px-3 py-2" />
-                    <p class="mt-1 text-[11px] text-slate-500">Partial payments remain allocated to the oldest open invoice; any surplus is held as tenant advance credit.</p>
+                    <p class="mt-1 text-[11px] text-slate-500">When set, callbacks must come from one of these source IPs. Keep the webhook secret configured as well. Web server address reported by PHP: {{ request()->server('SERVER_ADDR') ?: 'not exposed by this web server' }}.</p>
                 </div>
 
                 @if ($hasAutoSync)
@@ -260,6 +255,7 @@
                             <li>Bank paybill transactions arrive via auto sync or webhook.</li>
                             <li>Each payment is matched to a tenant by <strong>Ac/No</strong>, phone, or invoice number.</li>
                             <li>Matched payments allocate to open invoices automatically (oldest first).</li>
+                            <li>Partial payments reduce invoice balances; any surplus becomes tenant advance credit automatically.</li>
                             <li>Unmatched payments appear under <a href="{{ route('property.equity.unmatched', [], false) }}" class="text-blue-600 hover:underline">Collections → Unmatched</a>.</li>
                         </ul>
                     @endif

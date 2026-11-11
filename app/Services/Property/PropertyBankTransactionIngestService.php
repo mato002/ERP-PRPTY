@@ -62,7 +62,7 @@ class PropertyBankTransactionIngestService
         }
 
         $match = $this->matcher->match($tx, $agentUserId, $mapping['property_id'] ?? null);
-        $shortcodeWasProvided = trim((string) ($payload['paybill_number'] ?? $payload['business_shortcode'] ?? $payload['shortcode'] ?? $payload['till_number'] ?? $payload['merchant_code'] ?? '')) !== '';
+        $shortcodeWasProvided = BankIntegrationConfig::shortcodeFromPayload($payload) !== '';
         if (BankIntegrationConfig::hasPaybillMappings($provider) && $shortcodeWasProvided && $mapping === null) {
             $match = ['tenant_id' => null, 'matched_by' => null, 'reason' => 'No property mapping is configured for this collection shortcode.'];
         }
