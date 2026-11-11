@@ -29,6 +29,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\HtmlString;
 use RuntimeException;
 use Illuminate\View\View;
@@ -434,10 +435,13 @@ class PmPaymentController extends Controller
             'paid_at' => ['nullable', 'date'],
         ]);
 
-        return response()->json(app(PropertyPaymentSettlementService::class)->previewAdvancePayment(
+        $preview = app(PropertyPaymentSettlementService::class)->previewAdvancePayment(
             (int) $data['pm_tenant_id'],
             $data['paid_at'] ?? null,
-        ));
+        );
+        $tenant = PmTenant::query()->findOrFail((int) $data['pm_tenant_id'], ['id', 'name', 'phone']);
+
+        return response()->json($preview + ['payer' => ['name' => $tenant->name, 'phone' => $tenant->phone]]);
     }
 
     public function receiptOptions(Request $request): JsonResponse
@@ -764,6 +768,9 @@ class PmPaymentController extends Controller
             'bank_account_id' => ['nullable', 'integer', 'exists:accounting_chart_accounts,id'],
             'sender_name' => ['nullable', 'string', 'max:160'],
             'sender_phone' => ['nullable', 'string', 'max:40'],
+            'proof_attachment' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:10240'],
+            'send_receipt' => ['nullable', 'boolean'],
+            'advance_type' => ['required', 'in:prepaid_rent,general_credit,held_security_deposit'],
             'paid_at' => ['nullable', 'date'],
             'notes' => ['nullable', 'string', 'max:500'],
         ]);
@@ -781,7 +788,11 @@ class PmPaymentController extends Controller
 
         $paymentId = null;
 
-        $payment = app(PropertyPaymentSettlementService::class)->recordAdvancePayment([
+        $tenant = PmTenant::query()->findOrFail((int) $data['pm_tenant_id']);
+        $proofPath = $request->file('proof_attachment')?->store('payment-proofs/'.$tenant->id, 'local');
+
+        try {
+            $payment = app(PropertyPaymentSettlementService::class)->recordAdvancePayment([
             'pm_tenant_id' => $data['pm_tenant_id'],
             'channel' => $data['channel'],
             'amount' => $data['amount'],
@@ -791,23 +802,38 @@ class PmPaymentController extends Controller
             'meta' => [
                 'source' => 'manual',
                 'payment_kind' => 'advance',
+                'advance_type' => $data['advance_type'],
+                'credit_application_mode' => $data['advance_type'] === 'general_credit'
+                    ? \App\Models\PmTenantCreditTransaction::MODE_MANUAL
+                    : \App\Models\PmTenantCreditTransaction::MODE_AUTO,
                 'notes' => $data['notes'] ?? null,
                 'bank_account_id' => (int) ($data['bank_account_id'] ?? 0) ?: null,
-                'sender_name' => $data['sender_name'] ?? null,
-                'sender_phone' => $data['sender_phone'] ?? null,
+                'sender_name' => filled($data['sender_name'] ?? null) ? $data['sender_name'] : $tenant->name,
+                'sender_phone' => filled($data['sender_phone'] ?? null) ? $data['sender_phone'] : $tenant->phone,
+                'proof_path' => $proofPath,
+                'proof_original_name' => $request->file('proof_attachment')?->getClientOriginalName(),
+                'skip_notification' => ! $request->boolean('send_receipt'),
             ],
-        ], $request->user());
+            ], $request->user());
+        } catch (\Throwable $exception) {
+            if ($proofPath) {
+                Storage::disk('local')->delete($proofPath);
+            }
+            throw $exception;
+        }
 
         $paymentId = (int) $payment->id;
 
         $payment = PmPayment::query()->with('allocations.invoice')->find($paymentId);
         $allocated = round((float) $payment?->allocations->sum('amount'), 2);
         $credit = round((float) data_get($payment?->meta, 'tenant_credit_created', 0), 2);
-        if ($credit <= 0 && $payment) {
+        $parts = ['Advance payment recorded.'];
+        if ((string) data_get($payment?->meta, 'advance_type') === 'held_security_deposit') {
+            $parts[] = PropertyMoney::kes((float) $payment?->amount).' recorded as a restricted held security deposit.';
+        } elseif ($credit <= 0 && $payment) {
             $credit = max(0.0, round((float) $payment->amount - $allocated, 2));
         }
 
-        $parts = ['Advance payment recorded.'];
         if ($allocated > 0) {
             $allocationDetails = $payment?->allocations
                 ->map(fn ($allocation) => trim((string) ($allocation->invoice?->invoice_no ?: ('#'.$allocation->pm_invoice_id)).' '.PropertyMoney::kes((float) $allocation->amount)))
@@ -819,6 +845,12 @@ class PmPaymentController extends Controller
         }
 
         $message = implode(' ', $parts);
+
+        if ($request->boolean('save_and_print')) {
+            return redirect()
+                ->route('property.payments.receipt.download', ['payment' => $paymentId, 'print' => 1])
+                ->with('success', $message);
+        }
 
         if ($request->input('return_to') === 'credit_ledger') {
             return redirect()
@@ -1072,7 +1104,9 @@ class PmPaymentController extends Controller
         $payment->loadMissing(['tenant', 'allocations.invoice.unit.property']);
         $allocatedTotal = round((float) $payment->allocations->sum('amount'), 2);
         $creditCreated = round((float) data_get($payment->meta, 'tenant_credit_created', 0), 2);
-        if ($creditCreated <= 0) {
+        if ((string) data_get($payment->meta, 'advance_type') === 'held_security_deposit') {
+            $creditCreated = 0.0;
+        } elseif ($creditCreated <= 0) {
             $creditCreated = max(0.0, round((float) $payment->amount - $allocatedTotal, 2));
         }
 
@@ -1094,7 +1128,9 @@ class PmPaymentController extends Controller
         $payment->loadMissing(['tenant', 'allocations.invoice.unit.property']);
         $allocatedTotal = round((float) $payment->allocations->sum('amount'), 2);
         $creditCreated = round((float) data_get($payment->meta, 'tenant_credit_created', 0), 2);
-        if ($creditCreated <= 0) {
+        if ((string) data_get($payment->meta, 'advance_type') === 'held_security_deposit') {
+            $creditCreated = 0.0;
+        } elseif ($creditCreated <= 0) {
             $creditCreated = max(0.0, round((float) $payment->amount - $allocatedTotal, 2));
         }
 
@@ -1112,6 +1148,14 @@ class PmPaymentController extends Controller
         return response()
             ->view('property.agent.revenue.payment_receipt_download', $data)
             ->header('Content-Type', 'text/html; charset=UTF-8');
+    }
+
+    public function downloadAdvanceProof(Request $request, PmPayment $payment)
+    {
+        $path = (string) data_get($payment->meta, 'proof_path', '');
+        abort_unless($path !== '' && str_starts_with($path, 'payment-proofs/') && Storage::disk('local')->exists($path), 404);
+
+        return Storage::disk('local')->download($path, (string) data_get($payment->meta, 'proof_original_name', basename($path)));
     }
 
     private function brandingAgentUserIdForPayment(PmPayment $payment): ?int

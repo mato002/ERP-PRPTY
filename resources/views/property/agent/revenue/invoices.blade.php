@@ -1,6 +1,6 @@
-@php
-    $showInvoiceFormByDefault = $errors->hasAny(['pm_lease_id','property_unit_id','pm_tenant_id','issue_date','due_date','amount','status','description']);
-@endphp
+            @php
+                $showInvoiceFormByDefault = $errors->hasAny(['pm_lease_id','property_unit_id','pm_tenant_id','issue_date','due_date','amount','items','status','description']);
+            @endphp
 <x-property.workspace
     title="Invoices & billing"
     subtitle="Rent and charges — draft or sent; allocations update status when payments post."

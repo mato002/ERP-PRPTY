@@ -120,13 +120,14 @@ class PropertyTrustAccountingService
         ]);
     }
 
-    public function postTenantDepositReceived(PmTenantDeposit $deposit, ?int $actorId = null): void
+    public function postTenantDepositReceived(PmTenantDeposit $deposit, ?int $actorId = null, ?int $cashAccountId = null): void
     {
         $this->postTenantDeposit($deposit, 'deposit_received', [
             'debit_code' => self::ACC_CASH_BANK,
             'credit_code' => self::ACC_TENANT_DEPOSIT_LIABILITY,
             'description' => 'Tenant deposit received',
             'actor_id' => $actorId,
+            'cash_account_id' => $cashAccountId,
         ]);
     }
 
@@ -176,7 +177,9 @@ class PropertyTrustAccountingService
             'posted_by' => $config['actor_id'] ?? null,
         ], [
             [
-                'account_id' => $journal->accountIdByCode((string) $config['debit_code']),
+                'account_id' => ((int) ($config['cash_account_id'] ?? 0) > 0 && ($config['debit_code'] ?? '') === self::ACC_CASH_BANK)
+                    ? (int) $config['cash_account_id']
+                    : $journal->accountIdByCode((string) $config['debit_code']),
                 'debit' => (float) $deposit->amount,
                 'credit' => 0,
                 'reference' => $reference,

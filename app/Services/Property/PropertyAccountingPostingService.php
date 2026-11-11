@@ -67,7 +67,7 @@ class PropertyAccountingPostingService
             return;
         }
 
-        $invoice->loadMissing('unit.property');
+        $invoice->loadMissing(['unit.property', 'items']);
         $propertyId = optional($invoice->unit)->property_id;
         $agentUserId = (int) ($invoice->agent_user_id
             ?? optional(optional($invoice->unit)->property)->agent_user_id
@@ -76,7 +76,30 @@ class PropertyAccountingPostingService
 
         $journal = app(PropertyJournalService::class);
         $receivableCode = self::receivableAccountCodeForInvoice($invoice);
-        $incomeCode = self::incomeAccountCodeForInvoice($invoice);
+        $incomeDistribution = self::incomeDistributionForInvoice($invoice);
+
+        $journalLines = [[
+            'account_id' => $journal->accountIdByCode($receivableCode),
+            'debit' => (float) $invoice->amount,
+            'credit' => 0,
+            'reference' => $invoice->invoice_no,
+            'property_id' => $propertyId,
+            'tenant_id' => $invoice->pm_tenant_id,
+            'unit_id' => $invoice->property_unit_id,
+            'agent_user_id' => $agentUserId,
+        ]];
+        foreach ($incomeDistribution as $income) {
+            $journalLines[] = [
+                'account_id' => $journal->accountIdByCode($income['code']),
+                'debit' => 0,
+                'credit' => $income['amount'],
+                'reference' => $invoice->invoice_no,
+                'property_id' => $propertyId,
+                'tenant_id' => $invoice->pm_tenant_id,
+                'unit_id' => $invoice->property_unit_id,
+                'agent_user_id' => $agentUserId,
+            ];
+        }
 
         $journal->postBatch([
             'date' => $date,
@@ -88,28 +111,7 @@ class PropertyAccountingPostingService
             'agent_user_id' => $agentUserId,
             'created_by' => $actor?->id,
             'posted_by' => $actor?->id,
-        ], [
-            [
-                'account_id' => $journal->accountIdByCode($receivableCode),
-                'debit' => (float) $invoice->amount,
-                'credit' => 0,
-                'reference' => $invoice->invoice_no,
-                'property_id' => $propertyId,
-                'tenant_id' => $invoice->pm_tenant_id,
-                'unit_id' => $invoice->property_unit_id,
-                'agent_user_id' => $agentUserId,
-            ],
-            [
-                'account_id' => $journal->accountIdByCode($incomeCode),
-                'debit' => 0,
-                'credit' => (float) $invoice->amount,
-                'reference' => $invoice->invoice_no,
-                'property_id' => $propertyId,
-                'tenant_id' => $invoice->pm_tenant_id,
-                'unit_id' => $invoice->property_unit_id,
-                'agent_user_id' => $agentUserId,
-            ],
-        ]);
+        ], $journalLines);
 
         self::firstOrCreateEntry([
             'entry_date' => $date,
@@ -127,21 +129,20 @@ class PropertyAccountingPostingService
             'source_key' => 'invoice_issued',
         ]);
 
-        self::firstOrCreateEntry([
-            'entry_date' => $date,
-            'property_id' => $propertyId,
-            'recorded_by_user_id' => $actor?->id,
-            'account_name' => self::accountName(
-                self::incomeAccountMapKey($invoice),
-                self::incomeAccountLabel($invoice)
-            ),
-            'category' => PmAccountingEntry::CATEGORY_INCOME,
-            'entry_type' => PmAccountingEntry::TYPE_CREDIT,
-            'amount' => (float) $invoice->amount,
-            'reference' => $invoice->invoice_no,
-            'description' => 'Invoice issued',
-            'source_key' => 'invoice_issued',
-        ]);
+        foreach ($incomeDistribution as $income) {
+            self::firstOrCreateEntry([
+                'entry_date' => $date,
+                'property_id' => $propertyId,
+                'recorded_by_user_id' => $actor?->id,
+                'account_name' => self::accountName($income['map_key'], $income['label']),
+                'category' => PmAccountingEntry::CATEGORY_INCOME,
+                'entry_type' => PmAccountingEntry::TYPE_CREDIT,
+                'amount' => $income['amount'],
+                'reference' => $invoice->invoice_no,
+                'description' => 'Invoice issued',
+                'source_key' => 'invoice_issued',
+            ]);
+        }
     }
 
     /**
@@ -166,7 +167,7 @@ class PropertyAccountingPostingService
             return;
         }
 
-        $invoice->loadMissing('unit.property');
+        $invoice->loadMissing(['unit.property', 'items']);
         $propertyId = optional($invoice->unit)->property_id;
         $agentUserId = (int) ($invoice->agent_user_id
             ?? optional(optional($invoice->unit)->property)->agent_user_id
@@ -271,6 +272,7 @@ class PropertyAccountingPostingService
 
         return match ($type) {
             PmInvoice::TYPE_RENT, PmInvoice::TYPE_LATE_PAYMENT => self::ACC_AR,
+            PmInvoice::TYPE_MIXED => self::ACC_AR,
             default => self::resolveAccountCode(self::ACC_UTILITY_AR, self::ACC_AR),
         };
     }
@@ -284,8 +286,53 @@ class PropertyAccountingPostingService
             );
         }
 
-        $type = (string) ($invoice->invoice_type ?? PmInvoice::TYPE_RENT);
+        return self::incomeAccountCodeForType((string) ($invoice->invoice_type ?? PmInvoice::TYPE_RENT));
+    }
 
+    /** @return array<string, array{code:string,map_key:string,label:string,amount:float}> */
+    private static function incomeDistributionForInvoice(PmInvoice $invoice): array
+    {
+        if (self::isCarryForwardInvoice($invoice) || $invoice->items->isEmpty()) {
+            $code = self::incomeAccountCodeForInvoice($invoice);
+
+            return [$code => [
+                'code' => $code,
+                'map_key' => self::incomeAccountMapKey($invoice),
+                'label' => self::incomeAccountLabel($invoice),
+                'amount' => (float) $invoice->amount,
+            ]];
+        }
+
+        $distribution = [];
+        foreach ($invoice->items as $item) {
+            $type = trim((string) ($item->type ?: $item->source_type ?: $invoice->invoice_type));
+            if ($type === '' || $type === 'pm_water_reading') {
+                $type = PmInvoice::TYPE_WATER;
+            }
+            $code = self::incomeAccountCodeForType($type);
+            $distribution[$code] ??= [
+                'code' => $code,
+                'map_key' => self::incomeAccountMapKeyForType($type),
+                'label' => self::incomeAccountLabelForType($type),
+                'amount' => 0.0,
+            ];
+            $distribution[$code]['amount'] += (float) ($item->line_total ?? $item->amount ?? 0);
+        }
+
+        if ($distribution === []) {
+            return self::incomeDistributionForInvoice($invoice->setRelation('items', collect()));
+        }
+
+        foreach ($distribution as &$income) {
+            $income['amount'] = round($income['amount'], 2);
+        }
+        unset($income);
+
+        return $distribution;
+    }
+
+    private static function incomeAccountCodeForType(string $type): string
+    {
         return match ($type) {
             PmInvoice::TYPE_RENT => self::ACC_RENTAL_INCOME,
             PmInvoice::TYPE_WATER => self::resolveAccountCode(self::ACC_WATER_REVENUE, self::ACC_UTILITY_RECOVERY_INCOME),
@@ -300,7 +347,12 @@ class PropertyAccountingPostingService
             return 'opening_balance_equity';
         }
 
-        return match ((string) ($invoice->invoice_type ?? PmInvoice::TYPE_RENT)) {
+        return self::incomeAccountMapKeyForType((string) ($invoice->invoice_type ?? PmInvoice::TYPE_RENT));
+    }
+
+    private static function incomeAccountMapKeyForType(string $type): string
+    {
+        return match ($type) {
             PmInvoice::TYPE_RENT => 'rental_income',
             PmInvoice::TYPE_WATER => 'water_revenue',
             PmInvoice::TYPE_LATE_PAYMENT => 'penalty_income',
@@ -314,7 +366,12 @@ class PropertyAccountingPostingService
             return 'Opening Balance Equity';
         }
 
-        return match ((string) ($invoice->invoice_type ?? PmInvoice::TYPE_RENT)) {
+        return self::incomeAccountLabelForType((string) ($invoice->invoice_type ?? PmInvoice::TYPE_RENT));
+    }
+
+    private static function incomeAccountLabelForType(string $type): string
+    {
+        return match ($type) {
             PmInvoice::TYPE_RENT => 'Rental Income',
             PmInvoice::TYPE_WATER => 'Water Revenue',
             PmInvoice::TYPE_LATE_PAYMENT => 'Penalty Income',
@@ -387,18 +444,20 @@ class PropertyAccountingPostingService
             'description' => 'Invoice reversed',
             'source_key' => 'invoice_reversed',
         ]);
-        self::firstOrCreateEntry([
-            'entry_date' => $date,
-            'property_id' => $propertyId,
-            'recorded_by_user_id' => $actor?->id,
-            'account_name' => self::accountName(self::incomeAccountMapKey($invoice), self::incomeAccountLabel($invoice)),
-            'category' => PmAccountingEntry::CATEGORY_INCOME,
-            'entry_type' => PmAccountingEntry::TYPE_DEBIT,
-            'amount' => (float) $invoice->amount,
-            'reference' => $ref,
-            'description' => 'Invoice reversed',
-            'source_key' => 'invoice_reversed',
-        ]);
+        foreach (self::incomeDistributionForInvoice($invoice) as $income) {
+            self::firstOrCreateEntry([
+                'entry_date' => $date,
+                'property_id' => $propertyId,
+                'recorded_by_user_id' => $actor?->id,
+                'account_name' => self::accountName($income['map_key'], $income['label']),
+                'category' => PmAccountingEntry::CATEGORY_INCOME,
+                'entry_type' => PmAccountingEntry::TYPE_DEBIT,
+                'amount' => $income['amount'],
+                'reference' => $ref,
+                'description' => 'Invoice reversed',
+                'source_key' => 'invoice_reversed',
+            ]);
+        }
     }
 
     /**

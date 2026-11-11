@@ -6,12 +6,14 @@ use App\Jobs\SendPaymentReceiptJob;
 use App\Models\PmInvoice;
 use App\Models\PmPayment;
 use App\Models\PmPaymentAllocation;
+use App\Models\PmTenantDeposit;
 use App\Models\User;
 use App\Services\Property\InvoiceStateIntegrityService;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use RuntimeException;
 
 class PropertyPaymentSettlementService
@@ -337,11 +339,52 @@ class PropertyPaymentSettlementService
             ]);
 
             $payment = $this->lockPayment($payment);
-            $remaining = $this->allocatePaymentToOpenInvoices($payment);
-            $this->finalizeIdentifiedPayment($payment, $actor, $remaining);
-            $this->repairTenantIfDriftDetected((int) $payment->pm_tenant_id);
+            if ((string) data_get($payment->meta, 'advance_type') === 'held_security_deposit') {
+                if (! Schema::hasTable('pm_tenant_deposits') || ! Schema::hasColumn('pm_tenant_deposits', 'pm_payment_id')) {
+                    throw new RuntimeException('Run the tenant deposit payment-link migration before recording a held security deposit.');
+                }
+                $deposit = PmTenantDeposit::query()->create([
+                    'tenant_id' => (int) $payment->pm_tenant_id,
+                    'pm_payment_id' => (int) $payment->id,
+                    'amount' => round((float) $payment->amount, 2),
+                    'status' => 'held',
+                    'agent_user_id' => $payment->agent_user_id,
+                ]);
+                $meta = is_array($payment->meta) ? $payment->meta : [];
+                $meta['tenant_deposit_id'] = (int) $deposit->id;
+                $payment->update(['meta' => $meta]);
+                app(PropertyTrustAccountingService::class)->postTenantDepositReceived(
+                    $deposit,
+                    $actor?->id,
+                    (int) data_get($meta, 'bank_account_id', 0) ?: null,
+                );
+                $meta['tenant_deposit_amount'] = round((float) $payment->amount, 2);
+                $payment->update(['meta' => $meta]);
+            } else {
+                $remaining = $this->allocatePaymentToOpenInvoices($payment);
+                $this->finalizeIdentifiedPayment($payment, $actor, $remaining);
+                $this->repairTenantIfDriftDetected((int) $payment->pm_tenant_id);
+            }
 
-            return $payment->fresh(['allocations']);
+            $fresh = $payment->fresh(['allocations']);
+            if ($fresh && ! (bool) data_get($fresh->meta, 'skip_notification', true) && $this->receiptAutomationEnabled()) {
+                $paymentId = (int) $fresh->id;
+                DB::afterCommit(function () use ($paymentId): void {
+                    if (! $this->receiptAutomationEnabled()) {
+                        return;
+                    }
+                    try {
+                        SendPaymentReceiptJob::dispatch($paymentId);
+                    } catch (\\Throwable $exception) {
+                        Log::warning('Failed to queue advance payment receipt', [
+                            'pm_payment_id' => $paymentId,
+                            'error' => $exception->getMessage(),
+                        ]);
+                    }
+                });
+            }
+
+            return $fresh ?? $payment;
         });
     }
 

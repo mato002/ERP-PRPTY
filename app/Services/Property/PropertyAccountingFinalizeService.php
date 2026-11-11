@@ -8,6 +8,7 @@ use App\Models\AccountingJournalLine;
 use App\Models\PmInvoice;
 use App\Models\PmPayment;
 use App\Models\PmPaymentAllocation;
+use App\Models\PmTenantDeposit;
 use App\Models\User;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
@@ -133,6 +134,24 @@ class PropertyAccountingFinalizeService
 
         $this->tenantCreditService->reverseCreditApplicationPayment($payment, $actor, $reason);
         $this->tenantCreditService->reverseCreditFromPayment($payment, $actor, $reason);
+
+        $depositId = (int) data_get($payment->meta, 'tenant_deposit_id', 0);
+        if ($depositId > 0) {
+            $deposit = PmTenantDeposit::query()->lockForUpdate()->findOrFail($depositId);
+            if ((string) $deposit->status !== 'held') {
+                throw new RuntimeException('A security deposit that has been used or refunded cannot be reversed with the original payment.');
+            }
+            $depositBatch = AccountingJournalBatch::query()
+                ->where('source_type', 'pm_tenant_deposit')
+                ->where('source_id', $depositId)
+                ->where('event_type', 'deposit_received')
+                ->where('status', AccountingJournalBatch::STATUS_POSTED)
+                ->first();
+            if ($depositBatch) {
+                $journal->reverseBatch($depositBatch, $actorId, $reason ?: 'Security deposit payment reversed');
+            }
+            $deposit->update(['status' => 'reversed']);
+        }
 
         foreach (['payment_received', 'payment_unmatched_suspense'] as $eventType) {
             $batch = AccountingJournalBatch::query()

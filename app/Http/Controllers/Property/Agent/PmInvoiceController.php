@@ -12,6 +12,7 @@ use App\Models\PmLease;
 use App\Models\PmPayment;
 use App\Models\PmPaymentAllocation;
 use App\Models\PmTenant;
+use App\Models\PmWaterReading;
 use App\Models\PropertyPortalSetting;
 use App\Models\Property;
 use App\Models\PropertyUnit;
@@ -473,6 +474,37 @@ class PmInvoiceController extends Controller
         ]);
     }
 
+    public function uninvoicedWaterReadingOptions(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'property_unit_id' => ['required', 'integer', 'exists:property_units,id'],
+        ]);
+
+        $readings = PmWaterReading::query()
+            ->where('property_unit_id', (int) $validated['property_unit_id'])
+            ->whereNull('pm_invoice_id')
+            ->orderByDesc('billing_month')
+            ->orderByDesc('id')
+            ->limit(24)
+            ->get([
+                'id', 'billing_month', 'previous_reading', 'current_reading',
+                'units_used', 'rate_per_unit', 'fixed_charge', 'amount',
+            ]);
+
+        return response()->json([
+            'items' => $readings->map(static fn (PmWaterReading $reading): array => [
+                'id' => (int) $reading->id,
+                'billing_month' => (string) $reading->billing_month,
+                'previous_reading' => (float) $reading->previous_reading,
+                'current_reading' => (float) $reading->current_reading,
+                'units_used' => (float) $reading->units_used,
+                'rate_per_unit' => (float) $reading->rate_per_unit,
+                'fixed_charge' => (float) $reading->fixed_charge,
+                'amount' => (float) $reading->amount,
+            ])->values(),
+        ]);
+    }
+
     public function storeCustomType(Request $request)
     {
         $data = $request->validate([
@@ -505,13 +537,20 @@ class PmInvoiceController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        $itemTypes = implode(',', array_keys(PmInvoice::createTypeOptions()));
         $data = $request->validate([
             'pm_lease_id' => ['nullable', 'exists:pm_leases,id'],
             'property_unit_id' => ['required', 'exists:property_units,id'],
             'pm_tenant_id' => ['required', 'exists:pm_tenants,id'],
             'issue_date' => ['required', 'date'],
             'due_date' => ['required', 'date', 'after_or_equal:issue_date'],
-            'amount' => ['required', 'numeric', 'min:0.01'],
+            'amount' => ['nullable', 'required_without:items', 'numeric', 'min:0.01'],
+            'items' => ['nullable', 'array', 'min:1', 'max:30'],
+            'items.*.type' => ['required_with:items', 'string', 'in:'.$itemTypes],
+            'items.*.description' => ['nullable', 'string', 'max:255'],
+            'items.*.quantity' => ['required_with:items', 'numeric', 'gt:0', 'max:1000000'],
+            'items.*.unit_price' => ['required_with:items', 'numeric', 'min:0', 'max:1000000000'],
+            'items.*.water_reading_id' => ['nullable', 'integer', 'exists:pm_water_readings,id'],
             'description' => ['nullable', 'string', 'max:500'],
             'notes' => ['nullable', 'string', 'max:5000'],
             'status' => ['required', 'in:draft,sent'],
@@ -519,6 +558,83 @@ class PmInvoiceController extends Controller
             'billing_period' => ['nullable', 'date_format:Y-m'],
             'idempotency_key' => ['nullable', 'string', 'max:120'],
         ]);
+
+        $invoiceItems = [];
+        $waterReadings = [];
+        $rentAmount = 0.0;
+        $lineSubtotal = 0.0;
+        if (! empty($data['items'])) {
+            foreach (array_values($data['items']) as $index => $line) {
+                $type = (string) $line['type'];
+                $quantity = (float) $line['quantity'];
+                $unitPrice = (float) $line['unit_price'];
+                $description = trim((string) ($line['description'] ?? ''));
+                $readingId = (int) ($line['water_reading_id'] ?? 0);
+
+                if ($readingId > 0) {
+                    if ($type !== PmInvoice::TYPE_WATER) {
+                        return back()->withErrors(['items.'.$index.'.water_reading_id' => 'Meter readings can only be attached to a water charge.'])->withInput();
+                    }
+                    if ((string) $data['status'] !== PmInvoice::STATUS_SENT) {
+                        return back()->withErrors(['items.'.$index.'.water_reading_id' => 'Issue the invoice now to reserve a meter reading. Draft invoices cannot reserve readings.'])->withInput();
+                    }
+
+                    $reading = PmWaterReading::query()
+                        ->where('property_unit_id', (int) $data['property_unit_id'])
+                        ->whereNull('pm_invoice_id')
+                        ->whereKey($readingId)
+                        ->first();
+                    if (! $reading) {
+                        return back()->withErrors(['items.'.$index.'.water_reading_id' => 'That reading is already invoiced or does not belong to the selected unit.'])->withInput();
+                    }
+
+                    $waterReadings[] = $reading;
+                    $quantity = 1.0;
+                    $unitPrice = round((float) $reading->amount, 2);
+                    $description = $description !== '' ? $description : 'Water '.$reading->billing_month;
+                    $lineAmount = $unitPrice;
+                } else {
+                    $lineAmount = round($quantity * $unitPrice, 2);
+                    $description = $description !== '' ? $description : (PmInvoice::createTypeOptions()[$type] ?? ucfirst(str_replace('_', ' ', $type)));
+                }
+
+                if ($lineAmount <= 0) {
+                    return back()->withErrors(['items.'.$index.'.unit_price' => 'Each charge line must have an amount greater than zero.'])->withInput();
+                }
+
+                $invoiceItems[] = [
+                    'line_no' => $index + 1,
+                    'type' => $type,
+                    'description' => $description,
+                    'quantity' => $quantity,
+                    'unit_price' => $unitPrice,
+                    'line_subtotal' => $lineAmount,
+                    'discount_pct' => 0,
+                    'discount_amount' => 0,
+                    'tax_pct' => 0,
+                    'tax_amount' => 0,
+                    'line_total' => $lineAmount,
+                    'source_type' => $readingId > 0 ? 'pm_water_reading' : $type,
+                    'source_id' => $readingId > 0 ? $readingId : null,
+                    'amount' => $lineAmount,
+                ];
+                $lineSubtotal += $lineAmount;
+                if ($type === PmInvoice::TYPE_RENT) {
+                    $rentAmount += $lineAmount;
+                }
+            }
+
+            $data['amount'] = round(array_sum(array_column($invoiceItems, 'line_total')), 2);
+            $data['invoice_type'] = count(array_unique(array_column($invoiceItems, 'type'))) > 1
+                ? PmInvoice::TYPE_MIXED
+                : (string) $invoiceItems[0]['type'];
+        } else {
+            $invoiceItems = [];
+            $rentAmount = ($data['invoice_type'] ?? PmInvoice::TYPE_RENT) === PmInvoice::TYPE_RENT
+                ? (float) $data['amount']
+                : 0.0;
+            $lineSubtotal = (float) $data['amount'];
+        }
 
         // C2: cross-validate tenant + unit + (optional) lease.
         $unit = PropertyUnit::query()->find($data['property_unit_id']);
@@ -546,7 +662,7 @@ class PmInvoiceController extends Controller
 
         $invoiceType = $data['invoice_type'] ?? PmInvoice::TYPE_RENT;
         $leaseForRent = null;
-        if ($invoiceType === PmInvoice::TYPE_RENT) {
+        if ($rentAmount > 0) {
             if (empty($data['pm_lease_id'])) {
                 return back()->withErrors([
                     'pm_lease_id' => 'Select the lease for rent invoices so billing matches automated rent generation.',
@@ -615,7 +731,7 @@ class PmInvoiceController extends Controller
             return back()->with('success', 'Invoice '.$recent->invoice_no.' already created.');
         }
 
-        $invoice = DB::transaction(function () use ($data, $request, $unit, $invoiceType) {
+        $invoice = DB::transaction(function () use ($data, $request, $unit, $invoiceType, $invoiceItems, $waterReadings, $lineSubtotal) {
             $invoiceNo = PmInvoice::nextInvoiceNumber();
             $amount = (float) $data['amount'];
 
@@ -628,7 +744,8 @@ class PmInvoiceController extends Controller
                 'issue_date' => $data['issue_date'],
                 'due_date' => $data['due_date'],
                 'amount' => $amount,
-                'subtotal_amount' => $amount,
+                'subtotal_amount' => round($lineSubtotal, 2),
+                'tax_amount' => 0,
                 'total_amount' => $amount,
                 'amount_paid' => 0,
                 'invoice_no' => $invoiceNo,
@@ -641,7 +758,23 @@ class PmInvoiceController extends Controller
                 'notes' => $data['notes'] ?? null,
             ]);
 
-            if ($invoiceType === PmInvoice::TYPE_RENT) {
+            if ($invoiceItems !== []) {
+                foreach ($invoiceItems as $itemData) {
+                    if (! Schema::hasColumn('pm_invoice_items', 'type')) {
+                        unset($itemData['type']);
+                    }
+                    if (! Schema::hasColumn('pm_invoice_items', 'amount')) {
+                        unset($itemData['amount']);
+                    }
+                    $invoice->items()->create($itemData);
+                }
+                foreach ($waterReadings as $reading) {
+                    $reading->update([
+                        'pm_invoice_id' => $invoice->id,
+                        'status' => 'invoiced',
+                    ]);
+                }
+            } elseif ($invoiceType === PmInvoice::TYPE_RENT) {
                 $invoice->ensureDefaultRentLineItem($amount);
             }
 

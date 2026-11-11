@@ -87,9 +87,25 @@ final class RentInvoiceGenerator
         $bounds = $this->issueDateMonthBounds($billingYm.'-01');
 
         $invoices = $this->rentChargeQueryForBillingMonth($leaseId, $unitId, $billingYm, $bounds)
+            ->with('items')
             ->get(['id', 'amount']);
 
-        $total = (float) $invoices->sum(fn (PmInvoice $inv) => (float) $inv->amount);
+        $total = (float) $invoices->sum(function (PmInvoice $invoice): float {
+            if ($invoice->items->isEmpty()) {
+                return (string) $invoice->invoice_type === PmInvoice::TYPE_RENT
+                    ? (float) $invoice->amount
+                    : 0.0;
+            }
+
+            $rentLines = $invoice->items->filter(fn ($item) => (string) $item->source_type === PmInvoice::TYPE_RENT);
+            if ($rentLines->isNotEmpty()) {
+                return (float) $rentLines->sum(fn ($item) => (float) ($item->line_total ?? $item->amount ?? 0));
+            }
+
+            return (string) $invoice->invoice_type === PmInvoice::TYPE_RENT
+                ? (float) $invoice->amount
+                : 0.0;
+        });
 
         $invoiceIds = $invoices->pluck('id')->filter()->values();
         if ($invoiceIds->isNotEmpty()) {
@@ -112,7 +128,10 @@ final class RentInvoiceGenerator
         return PmInvoice::query()
             ->where('pm_lease_id', $leaseId)
             ->where('property_unit_id', $unitId)
-            ->where('invoice_type', PmInvoice::TYPE_RENT)
+            ->where(function ($query) {
+                $query->where('invoice_type', PmInvoice::TYPE_RENT)
+                    ->orWhereHas('items', fn ($items) => $items->where('source_type', PmInvoice::TYPE_RENT));
+            })
             ->where('status', '!=', PmInvoice::STATUS_CANCELLED)
             ->where(function ($q) use ($billingYm, $issueMonthBounds) {
                 $q->where('billing_period', $billingYm)

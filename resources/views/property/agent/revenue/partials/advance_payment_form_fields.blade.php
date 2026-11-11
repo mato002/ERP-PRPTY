@@ -1,6 +1,7 @@
 <form
     method="post"
     action="{{ route('property.payments.store_advance') }}"
+    enctype="multipart/form-data"
     data-turbo-frame="property-main"
     data-advance-preview-url="{{ $advancePreviewUrl ?? route('property.revenue.payments.advance_preview', absolute: false) }}"
     class="rounded-2xl border border-emerald-200/80 dark:border-emerald-800 bg-emerald-50/30 dark:bg-emerald-950/20 p-4 sm:p-5 space-y-3"
@@ -74,14 +75,20 @@
             @error('bank_account_id')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
         </div>
         <div>
-            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Sender name (optional)</label>
-            <input type="text" name="sender_name" value="{{ old('sender_name') }}" maxlength="160" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm" placeholder="Name shown on payment" />
+            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Payer name (defaults to tenant)</label>
+            <input type="text" name="sender_name" value="{{ old('sender_name') }}" maxlength="160" data-advance-payer-name class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm" placeholder="Tenant name if blank" />
             @error('sender_name')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
         </div>
         <div>
-            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Sender phone (optional)</label>
-            <input type="text" name="sender_phone" value="{{ old('sender_phone') }}" maxlength="40" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm" placeholder="e.g. 07… or +254…" />
+            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Payer phone (defaults to tenant)</label>
+            <input type="text" name="sender_phone" value="{{ old('sender_phone') }}" maxlength="40" data-advance-payer-phone class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm" placeholder="Tenant phone if blank" />
             @error('sender_phone')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+        </div>
+        <div class="sm:col-span-2">
+            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Attach slip / receipt image (optional)</label>
+            <input type="file" name="proof_attachment" accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm" />
+            <p class="mt-1 text-xs text-slate-500">JPG, PNG, WebP, or PDF · up to 10 MB. Stored privately with this payment.</p>
+            @error('proof_attachment')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
         </div>
         <div class="sm:col-span-2">
             <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Notes (optional)</label>
@@ -89,7 +96,15 @@
             @error('notes')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
         </div>
     </div>
-    <button type="submit" class="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700">Save advance payment</button>
+    <label class="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
+        <input type="hidden" name="send_receipt" value="0" />
+        <input type="checkbox" name="send_receipt" value="1" @checked(old('send_receipt', '1') === '1') class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" />
+        Send SMS/email receipt to tenant
+    </label>
+    <div class="flex flex-wrap gap-2">
+        <button type="submit" class="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700">Save advance payment</button>
+        <button type="submit" name="save_and_print" value="1" formtarget="_blank" class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Save &amp; print advance receipt</button>
+    </div>
 </form>
 
 @once
@@ -128,6 +143,16 @@
             const response = await fetch(url, { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
             if (!response.ok) throw new Error('Unable to load tenant balance');
             const data = await response.json();
+            const payerName = form.querySelector('[data-advance-payer-name]');
+            const payerPhone = form.querySelector('[data-advance-payer-phone]');
+            if (payerName && (!payerName.value || payerName.dataset.tenantDefault === 'true')) {
+                payerName.value = data.payer?.name || '';
+                payerName.dataset.tenantDefault = 'true';
+            }
+            if (payerPhone && (!payerPhone.value || payerPhone.dataset.tenantDefault === 'true')) {
+                payerPhone.value = data.payer?.phone || '';
+                payerPhone.dataset.tenantDefault = 'true';
+            }
             const amount = Math.max(0, Number(form.querySelector('[data-advance-amount]')?.value || 0));
             const outstanding = Math.max(0, Number(data.outstanding || 0));
             const applied = Math.min(amount, outstanding);
@@ -149,6 +174,9 @@
             if (event.target.matches('[data-advance-channel]')) updateChannel(form);
             if (event.target.matches('[name="pm_tenant_id"], [data-advance-paid-at]')) loadPreview(form);
         });
+        form.querySelectorAll('[data-advance-payer-name], [data-advance-payer-phone]').forEach(input => input.addEventListener('input', () => {
+            if (input.value !== '') delete input.dataset.tenantDefault;
+        }));
         form.querySelector('[data-advance-amount]')?.addEventListener('input', () => loadPreview(form));
         const tenant = form.querySelector('[name="pm_tenant_id"]');
         if (tenant?.value) loadPreview(form);

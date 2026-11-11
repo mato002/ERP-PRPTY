@@ -116,6 +116,7 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::get('/revenue/invoices/lease/{lease}/info', [PmInvoiceController::class, 'leaseInfo'])->name('invoices.lease_info');
     Route::get('/revenue/invoices/lease-options', [PmInvoiceController::class, 'leaseOptions'])->name('invoices.lease_options');
     Route::get('/revenue/invoices/unit-options', [PmInvoiceController::class, 'unitOptions'])->name('invoices.unit_options');
+    Route::get('/revenue/invoices/water-reading-options', [PmInvoiceController::class, 'uninvoicedWaterReadingOptions'])->name('invoices.water_reading_options');
     Route::get('/revenue/invoices/{invoice}', [PmInvoiceController::class, 'show'])->name('revenue.invoices.show');
     Route::delete('/revenue/invoices/{invoice}', [PmInvoiceController::class, 'destroy'])->middleware('property.permission:invoices.manage')->name('revenue.invoices.destroy');
     Route::get('/revenue/penalties', [RevenueController::class, 'penalties'])->name('revenue.penalties');
@@ -151,6 +152,7 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::post('/revenue/payments/bank-statement-matches/reverse-selected', [PmPaymentController::class, 'bulkReverseBankStatementMatches'])->middleware('property.permission:payments.settle')->name('payments.bank_statement.bulk_reverse_matches');
     Route::get('/revenue/payments/{payment}/receipt', [PmPaymentController::class, 'showReceipt'])->name('payments.receipt.show');
     Route::get('/revenue/payments/{payment}/receipt/download', [PmPaymentController::class, 'downloadReceipt'])->name('payments.receipt.download');
+    Route::get('/revenue/payments/{payment}/proof', [PmPaymentController::class, 'downloadAdvanceProof'])->middleware('property.permission:payments.record')->name('payments.proof.download');
     Route::get('/revenue/tenant-credits', [PmTenantCreditController::class, 'report'])->name('revenue.tenant_credits');
     Route::get('/tenants/{tenant}/credit', [PmTenantCreditController::class, 'ledger'])->name('tenants.credit.ledger');
     Route::post('/tenants/{tenant}/credit/apply', [PmTenantCreditController::class, 'apply'])->middleware('property.permission:payments.record')->name('tenants.credit.apply');

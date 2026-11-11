@@ -16,6 +16,7 @@ class PmTenantDeposit extends Model
         'amount',
         'status',
         'agent_user_id',
+        'pm_payment_id',
     ];
 
     protected function casts(): array
@@ -35,5 +36,10 @@ class PmTenantDeposit extends Model
     public function tenant(): BelongsTo
     {
         return $this->belongsTo(PmTenant::class, 'tenant_id');
+    }
+
+    public function payment(): BelongsTo
+    {
+        return $this->belongsTo(PmPayment::class, 'pm_payment_id');
     }
 }

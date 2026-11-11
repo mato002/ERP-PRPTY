@@ -590,7 +590,9 @@ class TenantCreditService
                 'reference' => $payment->external_ref ?: ('PAY-'.$payment->id),
                 'notes' => 'Advance balance from payment #'.$payment->id
                 .((string) data_get($payment->meta, 'bill_scope') === 'water' ? ' (utility scope)' : ''),
-                'application_mode' => PmTenantCreditTransaction::MODE_AUTO,
+                'application_mode' => in_array((string) data_get($payment->meta, 'credit_application_mode'), [PmTenantCreditTransaction::MODE_AUTO, PmTenantCreditTransaction::MODE_MANUAL], true)
+                    ? (string) data_get($payment->meta, 'credit_application_mode')
+                    : PmTenantCreditTransaction::MODE_AUTO,
                 'created_by' => $actor?->id,
             ]);
 

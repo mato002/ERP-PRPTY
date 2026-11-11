@@ -90,6 +90,11 @@
                 <p class="mt-1 text-sm text-slate-700">Method: <span class="font-semibold">{{ $method }}</span></p>
                 <p class="text-sm text-slate-700">Reference: <span class="font-mono font-semibold">{{ $ref }}</span></p>
                 <p class="text-sm text-slate-700">Paid at: <span class="font-semibold">{{ $payment->paid_at?->format('Y-m-d H:i') ?? '—' }}</span></p>
+                <p class="text-sm text-slate-700">Payer: <span class="font-semibold">{{ data_get($payment->meta, 'sender_name') ?: ($payment->tenant?->name ?? '—') }}</span></p>
+                <p class="text-sm text-slate-700">Payer phone: <span class="font-semibold">{{ data_get($payment->meta, 'sender_phone') ?: ($payment->tenant?->phone ?? '—') }}</span></p>
+                @if (data_get($payment->meta, 'proof_path'))
+                    <a href="{{ route('property.payments.proof.download', $payment) }}" class="mt-2 inline-flex text-sm font-semibold text-indigo-700 hover:underline">Download attached proof</a>
+                @endif
                 <p class="text-sm text-slate-500">Origin: {{ \App\Support\Property\PmPaymentPresentation::originLabel($payment) }}</p>
             </div>
         </div>

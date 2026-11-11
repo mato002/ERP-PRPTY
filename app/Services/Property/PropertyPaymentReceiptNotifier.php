@@ -5,6 +5,7 @@ namespace App\Services\Property;
 use App\Models\PmMessageLog;
 use App\Models\PmMessagePreference;
 use App\Models\PmPayment;
+use App\Models\PmTenantDeposit;
 use App\Models\PmTenant;
 use App\Services\BulkSmsService;
 use App\Support\Property\MpesaIntegrationConfig;
@@ -199,6 +200,16 @@ class PropertyPaymentReceiptNotifier
             return false;
         }
 
+        if ((string) data_get($payment->meta, 'advance_type') === 'held_security_deposit') {
+            $deposit = PmTenantDeposit::query()
+                ->whereKey((int) data_get($payment->meta, 'tenant_deposit_id', 0))
+                ->where('pm_payment_id', (int) $payment->id)
+                ->where('status', 'held')
+                ->first();
+
+            return $deposit !== null && abs(round((float) $deposit->amount, 2) - $amount) <= 0.05;
+        }
+
         $allocated = 0.0;
         foreach ($payment->allocations ?? [] as $allocation) {
             if ((bool) ($allocation->is_reversed ?? false)) {
@@ -292,7 +303,9 @@ class PropertyPaymentReceiptNotifier
         $account = trim((string) ($tenant->account_number ?? ''));
         $paidAt = $payment->paid_at?->format('d M Y H:i') ?? now()->format('d M Y H:i');
         $brand = trim((string) (\App\Support\Property\PropertyWorkspaceBranding::get('company_name', config('app.name')) ?? config('app.name')));
-        $forWhat = $this->allocationSummary($payment);
+        $forWhat = (string) data_get($payment->meta, 'advance_type') === 'held_security_deposit'
+            ? 'held security deposit'
+            : $this->allocationSummary($payment);
 
         return app(ScheduledMessageTemplateService::class)->render('payment_receipt', 'body', [
             'tenant_name' => (string) ($tenant->name ?? 'Tenant'),
