@@ -12,7 +12,6 @@
     @if (! empty($returnTenantId))<input type="hidden" name="return_tenant_id" value="{{ $returnTenantId }}" />@endif
     @if (! empty($returnTab))<input type="hidden" name="return_tab" value="{{ $returnTab }}" />@endif
     <h3 class="text-sm font-semibold text-emerald-900 dark:text-emerald-200">Record advance payment</h3>
-    <p class="text-xs text-slate-600 dark:text-slate-400">Any open billable invoices are settled oldest first; any remainder is held as tenant advance credit and auto-applies when new invoices are raised.</p>
     <div class="grid gap-3 sm:grid-cols-2">
         <div class="sm:col-span-2">
             <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Advance type *</label>
@@ -22,7 +21,6 @@
                 <option value="held_security_deposit" @selected(old('advance_type') === 'held_security_deposit')>Held security deposit (restricted; refundable)</option>
             </select>
             @error('advance_type')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
-            <p data-advance-type-help class="mt-1 text-xs text-slate-500">Open invoices settle first; any remainder auto-applies to future invoices.</p>
         </div>
         <div class="sm:col-span-2">
             <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Tenant *</label>
@@ -62,7 +60,6 @@
         <div>
             <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Amount (KES) *</label>
             <input type="number" name="amount" value="{{ old('amount') }}" step="0.01" min="0.01" required data-advance-amount class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm" />
-            <p class="mt-1 text-xs text-slate-500">The property ledger is KES-only. Convert foreign currency at the approved rate before recording.</p>
             @error('amount')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
         </div>
         <div>
@@ -190,23 +187,9 @@
         if (form.dataset.advanceBound) return;
         form.dataset.advanceBound = 'true';
         updateChannel(form);
-        const initialType = form.querySelector('[data-advance-type]')?.value || 'prepaid_rent';
-        const initialHelp = {
-            prepaid_rent: 'Open invoices settle first; any remainder auto-applies to future invoices.',
-            general_credit: 'The full payment is held as general credit for manual application.',
-            held_security_deposit: 'The full payment is held as a restricted, refundable deposit and cannot apply to rent.',
-        };
-        const helpNode = form.querySelector('[data-advance-type-help]');
-        if (helpNode) helpNode.textContent = initialHelp[initialType] || initialHelp.prepaid_rent;
         form.addEventListener('change', event => {
             if (event.target.matches('[data-advance-channel]')) updateChannel(form);
             if (event.target.matches('[data-advance-type]')) {
-                const help = {
-                    prepaid_rent: 'Open invoices settle first; any remainder auto-applies to future invoices.',
-                    general_credit: 'Open invoices settle first; any remainder stays as general credit until manually applied.',
-                    held_security_deposit: 'This amount is recorded in the restricted deposit ledger and cannot auto-apply to rent.',
-                };
-                form.querySelector('[data-advance-type-help]').textContent = help[event.target.value] || help.prepaid_rent;
                 loadPreview(form);
             }
             if (event.target.matches('[name="pm_tenant_id"], [data-advance-paid-at]')) loadPreview(form);
