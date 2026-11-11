@@ -292,6 +292,16 @@
                             });
                         });
 
+                        // If this filter form already has its own export
+                        // control, remove the workspace's marked fallback.
+                        const hasPageExport = form.querySelector('.property-export-select, a[href*="export="], button[name="export"]');
+                        if (hasPageExport) {
+                            const toolbarHost = form.closest('.property-workspace-toolbar-host');
+                            toolbarHost?.querySelectorAll('[data-workspace-default-export]').forEach((fallback) => {
+                                if (!form.contains(fallback)) fallback.remove();
+                            });
+                        }
+
                         if (exportItems.length < 2) {
                             return;
                         }

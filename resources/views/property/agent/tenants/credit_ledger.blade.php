@@ -40,40 +40,12 @@
                 title="Record advance payment"
                 max-width="2xl"
             >
-                <p class="text-xs text-slate-500">Receive prepayment for this tenant (no invoice required). Open invoices are paid first; the remainder stays as credit on this ledger.</p>
-                <form method="post" action="{{ route('property.payments.store_advance', absolute: false) }}" data-turbo-frame="property-main" class="mt-3 grid gap-3 sm:grid-cols-2">
-                    @csrf
-                    <input type="hidden" name="payment_form" value="advance" />
-                    <input type="hidden" name="return_to" value="credit_ledger" />
-                    <input type="hidden" name="pm_tenant_id" value="{{ $tenant->id }}" />
-                    <div>
-                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Channel</label>
-                        <select name="channel" required class="{{ $ledgerField }}">
-                            @foreach (['mpesa' => 'M-Pesa', 'bank' => 'Bank', 'cash' => 'Cash', 'card' => 'Card', 'cheque' => 'Cheque'] as $value => $label)
-                                <option value="{{ $value }}" @selected(old('channel', 'mpesa') === $value)>{{ $label }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Amount (KES)</label>
-                        <input type="number" name="amount" value="{{ old('amount') }}" step="0.01" min="0.01" required class="{{ $ledgerField }}" />
-                    </div>
-                    <div>
-                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Paid at</label>
-                        <input type="datetime-local" name="paid_at" value="{{ old('paid_at') }}" class="{{ $ledgerField }}" />
-                    </div>
-                    <div>
-                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Reference</label>
-                        <input type="text" name="external_ref" value="{{ old('external_ref') }}" class="{{ $ledgerField }}" placeholder="M-Pesa / bank ref" />
-                    </div>
-                    <div class="sm:col-span-2">
-                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Notes</label>
-                        <input type="text" name="notes" value="{{ old('notes') }}" maxlength="500" class="{{ $ledgerField }}" placeholder="e.g. Prepaid rent for next month" />
-                    </div>
-                    <div class="sm:col-span-2">
-                        <button type="submit" class="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700">Save advance payment</button>
-                    </div>
-                </form>
+                @include('property.agent.revenue.partials.advance_payment_form_fields', [
+                    'fixedTenant' => $tenant,
+                    'cashAccounts' => $cashAccounts ?? collect(),
+                    'advancePreviewUrl' => $advancePreviewUrl ?? null,
+                    'returnTo' => 'credit_ledger',
+                ])
             </x-property.modal>
         @endif
 

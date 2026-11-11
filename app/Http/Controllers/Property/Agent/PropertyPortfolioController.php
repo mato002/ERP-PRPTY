@@ -845,7 +845,15 @@ class PropertyPortfolioController extends Controller
             'month_keys' => [],
         ];
         if ($activeTab === 'statements') {
-            $landlordId = (int) ($property->landlords->first()?->id ?? 0);
+            $statementScope = strtolower(trim((string) $request->query('statement_scope', 'property')));
+            if (! in_array($statementScope, ['property', 'landlord'], true)) {
+                $statementScope = 'property';
+            }
+            $requestedLandlordId = (int) $request->query('landlord_id', 0);
+            $selectedLandlord = $requestedLandlordId > 0
+                ? $property->landlords->firstWhere('id', $requestedLandlordId)
+                : null;
+            $landlordId = $statementScope === 'landlord' ? (int) ($selectedLandlord?->id ?? 0) : 0;
             $openMonth = preg_match('/^\d{4}-\d{2}$/', $month) === 1 ? $month : '';
             $fromYm = (string) $request->query('from', '');
             $toYm = (string) $request->query('to', '');
@@ -856,12 +864,24 @@ class PropertyPortfolioController extends Controller
             }
             $isCustomRange = preg_match('/^\d{4}-\d{2}$/', $fromYm) === 1 && preg_match('/^\d{4}-\d{2}$/', $toYm) === 1;
 
-            $propertyStatement = app(LandlordSettlementService::class)->buildPropertyStatementHub(
-                (int) $property->id,
-                $fy,
-                $openMonth !== '' ? $openMonth : null,
-                $landlordId > 0 ? $landlordId : null,
-            );
+            $propertyStatement['scope'] = $statementScope;
+            $propertyStatement['landlord_id'] = $landlordId > 0 ? $landlordId : null;
+            $propertyStatement['landlord_name'] = $selectedLandlord?->name;
+            $propertyStatement['unit_grid_loaded'] = $request->boolean('show_unit_grid');
+            if ($units->isNotEmpty() && ($statementScope === 'property' || $landlordId > 0)) {
+                $propertyStatement = app(LandlordSettlementService::class)->buildPropertyStatementHub(
+                    (int) $property->id,
+                    $fy,
+                    $openMonth !== '' ? $openMonth : null,
+                    $landlordId > 0 ? $landlordId : null,
+                    $request->boolean('show_unit_grid'),
+                ) + [
+                    'scope' => $statementScope,
+                    'landlord_id' => $landlordId > 0 ? $landlordId : null,
+                    'landlord_name' => $selectedLandlord?->name,
+                    'unit_grid_loaded' => $request->boolean('show_unit_grid'),
+                ];
+            }
 
             $printScope = strtolower((string) $request->query('print_scope', ''));
             $export = strtolower((string) $request->query('export', ''));
@@ -1081,6 +1101,8 @@ class PropertyPortfolioController extends Controller
                 'avg_arrears_per_unit' => $avgArrearsPerUnit,
             ],
             'propertyStatement' => $propertyStatement,
+            'statementLandlords' => $property->landlords,
+            'statementHasUnits' => $units->isNotEmpty(),
             'propertyChargeTemplates' => $this->propertyChargeTemplates((int) $property->id),
             'propertyExpenseDefinitions' => $this->propertyExpenseDefinitions((int) $property->id),
             'propertyDepositDefinitions' => $this->propertyDepositDefinitions((int) $property->id),

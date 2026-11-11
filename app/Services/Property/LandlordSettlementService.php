@@ -645,7 +645,7 @@ final class LandlordSettlementService
      *     month_keys: list<string>
      * }
      */
-    public function buildPropertyStatementHub(int $propertyId, int $fy, ?string $openMonthYm, ?int $landlordId = null): array
+    public function buildPropertyStatementHub(int $propertyId, int $fy, ?string $openMonthYm, ?int $landlordId = null, bool $includeUnitMonths = false): array
     {
         $yearStart = Carbon::create($fy, 1, 1)->startOfDay();
         $yearEnd = $yearStart->copy()->endOfYear();
@@ -660,7 +660,9 @@ final class LandlordSettlementService
         $yearSettlement['period_label'] = 'FY '.$fy;
         $yearSettlement['period_range_label'] = $yearStart->format('d/m/Y').' - '.$yearEnd->format('d/m/Y');
         $monthly = $this->monthlyActivityForProperty($propertyId, $fy);
-        $unitMonths = $this->unitMonthlyActivity($propertyId, $fy, $yearSettlement['unit_lines'] ?? []);
+        $unitMonths = $includeUnitMonths
+            ? $this->unitMonthlyActivity($propertyId, $fy, $yearSettlement['unit_lines'] ?? [])
+            : [];
 
         $monthSettlement = null;
         if ($openMonth !== '') {

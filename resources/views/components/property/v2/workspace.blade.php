@@ -272,12 +272,14 @@
                                     />
                                 @endif
                                 @if ($hasTable)
-                                    @include('property.agent.partials.export_dropdown', [
-                                        'csvUrl' => request()->fullUrlWithQuery(['export' => 'csv']),
-                                        'xlsUrl' => request()->fullUrlWithQuery(['export' => 'xls']),
-                                        'pdfUrl' => request()->fullUrlWithQuery(['export' => 'pdf']),
-                                        'wordUrl' => request()->fullUrlWithQuery(['export' => 'word']),
-                                    ])
+                                    <div data-workspace-default-export>
+                                        @include('property.agent.partials.export_dropdown', [
+                                            'csvUrl' => request()->fullUrlWithQuery(['export' => 'csv']),
+                                            'xlsUrl' => request()->fullUrlWithQuery(['export' => 'xls']),
+                                            'pdfUrl' => request()->fullUrlWithQuery(['export' => 'pdf']),
+                                            'wordUrl' => request()->fullUrlWithQuery(['export' => 'word']),
+                                        ])
+                                    </div>
                                 @endif
                             </div>
                         @endif
@@ -309,12 +311,14 @@
                                             @endif
                                             {{ $toolbar }}
                                             @if ($hasTable && ! $toolbarHasExport)
-                                                @include('property.agent.partials.export_dropdown', [
-                                                    'csvUrl' => request()->fullUrlWithQuery(['export' => 'csv']),
-                                                    'xlsUrl' => request()->fullUrlWithQuery(['export' => 'xls']),
-                                                    'pdfUrl' => request()->fullUrlWithQuery(['export' => 'pdf']),
-                                                    'wordUrl' => request()->fullUrlWithQuery(['export' => 'word']),
-                                                ])
+                                                <div data-workspace-default-export>
+                                                    @include('property.agent.partials.export_dropdown', [
+                                                        'csvUrl' => request()->fullUrlWithQuery(['export' => 'csv']),
+                                                        'xlsUrl' => request()->fullUrlWithQuery(['export' => 'xls']),
+                                                        'pdfUrl' => request()->fullUrlWithQuery(['export' => 'pdf']),
+                                                        'wordUrl' => request()->fullUrlWithQuery(['export' => 'word']),
+                                                    ])
+                                                </div>
                                             @endif
                                         </div>
                                     </x-slot>

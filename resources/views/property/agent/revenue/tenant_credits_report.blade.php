@@ -1,7 +1,7 @@
 @php
     $showAdvanceFormByDefault = old('payment_form') === 'advance'
         || $errors->has('advance')
-        || (old('payment_form') === 'advance' && $errors->hasAny(['pm_tenant_id', 'channel', 'amount', 'paid_at', 'external_ref', 'notes']));
+        || (old('payment_form') === 'advance' && $errors->hasAny(['pm_tenant_id', 'channel', 'amount', 'paid_at', 'external_ref', 'bank_account_id', 'sender_name', 'sender_phone', 'notes']));
 @endphp
 <x-property.workspace
     :legacy-toolbar="false"
@@ -51,6 +51,9 @@
             @else
                 @include('property.agent.revenue.partials.advance_payment_form_fields', [
                     'tenantsForAdvance' => $tenantsForAdvance ?? collect(),
+                    'cashAccounts' => $cashAccounts ?? collect(),
+                    'advancePreviewUrl' => $advancePreviewUrl ?? null,
+                    'tenantOptionsUrl' => route('property.revenue.payments.tenant_options', absolute: false),
                     'returnTo' => 'tenant_credits',
                 ])
             @endif

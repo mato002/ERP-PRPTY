@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Property\Agent;
 
 use App\Http\Controllers\Controller;
 use App\Models\PmInvoice;
+use App\Models\AccountingChartAccount;
 use App\Models\PmLease;
 use App\Models\PmTenant;
 use App\Models\PmTenantCreditBalance;
@@ -17,6 +18,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\HtmlString;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -94,6 +96,10 @@ class PmTenantCreditController extends Controller
             'tableRows' => $rows,
             'properties' => Property::query()->orderBy('name')->get(['id', 'name']),
             'tenantsForAdvance' => PmTenant::query()->orderBy('name')->get(['id', 'name']),
+            'cashAccounts' => Schema::hasTable('accounting_chart_accounts') && Schema::hasColumn('accounting_chart_accounts', 'is_cash_account')
+                ? AccountingChartAccount::query()->where('is_cash_account', true)->when(Schema::hasColumn('accounting_chart_accounts', 'is_active'), fn ($q) => $q->where(fn ($active) => $active->where('is_active', true)->orWhereNull('is_active')))->orderBy('name')->get(['id', 'code', 'name'])
+                : collect(),
+            'advancePreviewUrl' => route('property.revenue.payments.advance_preview', absolute: false),
             'advanceCreditsEnabled' => $creditService->isEnabled(),
         ]);
     }
@@ -162,6 +168,10 @@ class PmTenantCreditController extends Controller
             'transactions' => $transactions,
             'openInvoices' => $openInvoices,
             'advanceCreditsEnabled' => $creditService->isEnabled(),
+            'cashAccounts' => Schema::hasTable('accounting_chart_accounts') && Schema::hasColumn('accounting_chart_accounts', 'is_cash_account')
+                ? AccountingChartAccount::query()->where('is_cash_account', true)->when(Schema::hasColumn('accounting_chart_accounts', 'is_active'), fn ($q) => $q->where(fn ($active) => $active->where('is_active', true)->orWhereNull('is_active')))->orderBy('name')->get(['id', 'code', 'name'])
+                : collect(),
+            'advancePreviewUrl' => route('property.revenue.payments.advance_preview', absolute: false),
             'filters' => ['type' => $type],
         ]);
     }

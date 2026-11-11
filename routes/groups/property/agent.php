@@ -143,6 +143,7 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::post('/revenue/statements/{statement}/enrich-payers', [PropertyStatementImportController::class, 'enrichPayers'])->middleware('property.permission:payments.record')->name('revenue.statements.enrich_payers');
     Route::post('/revenue/payments', [PmPaymentController::class, 'store'])->middleware('property.permission:payments.record')->name('payments.store');
     Route::post('/revenue/payments/advance', [PmPaymentController::class, 'storeAdvance'])->middleware('property.permission:payments.record')->name('payments.store_advance');
+    Route::get('/revenue/payments/advance-preview', [PmPaymentController::class, 'advancePreview'])->middleware('property.permission:payments.record')->name('revenue.payments.advance_preview');
     Route::patch('/revenue/payments/{payment}/settle', [PmPaymentController::class, 'settle'])->middleware('property.permission:payments.settle')->name('payments.settle');
     Route::post('/revenue/payments/{payment}/reversal/request', [PmPaymentController::class, 'requestReversal'])->middleware('property.permission:payments.settle')->name('payments.reversal.request');
     Route::post('/revenue/payments/{payment}/reversal/approve', [PmPaymentController::class, 'approveReversal'])->middleware('property.permission:payments.settle')->name('payments.reversal.approve');

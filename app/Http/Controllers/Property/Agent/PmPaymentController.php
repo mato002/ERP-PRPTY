@@ -391,6 +391,7 @@ class PmPaymentController extends Controller
                 ->limit(1)
                 ->get(['id', 'name']),
             'tenantOptionsUrl' => route('property.revenue.payments.tenant_options', absolute: false),
+            'advancePreviewUrl' => route('property.revenue.payments.advance_preview', absolute: false),
             'advanceCreditsEnabled' => app(TenantCreditService::class)->isEnabled(),
         ]);
     }
@@ -424,6 +425,19 @@ class PmPaymentController extends Controller
                 'label' => (string) $tenant->name,
             ])->values()->all(),
         ]);
+    }
+
+    public function advancePreview(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'pm_tenant_id' => ['required', 'integer', 'exists:pm_tenants,id'],
+            'paid_at' => ['nullable', 'date'],
+        ]);
+
+        return response()->json(app(PropertyPaymentSettlementService::class)->previewAdvancePayment(
+            (int) $data['pm_tenant_id'],
+            $data['paid_at'] ?? null,
+        ));
     }
 
     public function receiptOptions(Request $request): JsonResponse
@@ -746,10 +760,20 @@ class PmPaymentController extends Controller
             'pm_tenant_id' => ['required', 'exists:pm_tenants,id'],
             'amount' => ['required', 'numeric', 'min:0.01'],
             'channel' => ['required', 'in:mpesa,bank,cash,card,cheque'],
-            'external_ref' => ['nullable', 'string', 'max:128'],
+            'external_ref' => ['nullable', 'required_unless:channel,cash', 'string', 'max:128'],
+            'bank_account_id' => ['nullable', 'integer', 'exists:accounting_chart_accounts,id'],
+            'sender_name' => ['nullable', 'string', 'max:160'],
+            'sender_phone' => ['nullable', 'string', 'max:40'],
             'paid_at' => ['nullable', 'date'],
             'notes' => ['nullable', 'string', 'max:500'],
         ]);
+
+        if (! empty($data['bank_account_id'])) {
+            $account = AccountingChartAccount::query()->whereKey($data['bank_account_id'])->first();
+            if (! $account || ! $account->is_cash_account || (Schema::hasColumn('accounting_chart_accounts', 'is_active') && $account->is_active === false)) {
+                return back()->withErrors(['bank_account_id' => 'Choose an active bank or cash account.'])->withInput();
+            }
+        }
 
         if ($data['channel'] !== 'cash' && blank($data['external_ref'] ?? null)) {
             return back()->withErrors(['external_ref' => 'Reference is required for non-cash payments.'])->withInput();
@@ -768,12 +792,15 @@ class PmPaymentController extends Controller
                 'source' => 'manual',
                 'payment_kind' => 'advance',
                 'notes' => $data['notes'] ?? null,
+                'bank_account_id' => (int) ($data['bank_account_id'] ?? 0) ?: null,
+                'sender_name' => $data['sender_name'] ?? null,
+                'sender_phone' => $data['sender_phone'] ?? null,
             ],
         ], $request->user());
 
         $paymentId = (int) $payment->id;
 
-        $payment = PmPayment::query()->with('allocations')->find($paymentId);
+        $payment = PmPayment::query()->with('allocations.invoice')->find($paymentId);
         $allocated = round((float) $payment?->allocations->sum('amount'), 2);
         $credit = round((float) data_get($payment?->meta, 'tenant_credit_created', 0), 2);
         if ($credit <= 0 && $payment) {
@@ -782,7 +809,10 @@ class PmPaymentController extends Controller
 
         $parts = ['Advance payment recorded.'];
         if ($allocated > 0) {
-            $parts[] = PropertyMoney::kes($allocated).' applied to open invoice(s).';
+            $allocationDetails = $payment?->allocations
+                ->map(fn ($allocation) => trim((string) ($allocation->invoice?->invoice_no ?: ('#'.$allocation->pm_invoice_id)).' '.PropertyMoney::kes((float) $allocation->amount)))
+                ->filter()->implode(', ');
+            $parts[] = PropertyMoney::kes($allocated).' applied to open invoice(s)'.($allocationDetails ? ' ('.$allocationDetails.')' : '').'.';
         }
         if ($credit > 0) {
             $parts[] = PropertyMoney::kes($credit).' held as tenant advance credit.';

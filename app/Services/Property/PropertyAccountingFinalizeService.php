@@ -230,7 +230,7 @@ class PropertyAccountingFinalizeService
         $this->assertBalancedBatch($batch);
 
         $lines = $batch->lines;
-        $cashAccountId = $this->accountId(self::ACC_CASH_BANK);
+        $cashAccountId = (int) data_get($payment->meta, 'bank_account_id', 0) ?: $this->accountId(self::ACC_CASH_BANK);
         $cashDebits = $lines->filter(fn (AccountingJournalLine $line) => (int) $line->account_id === $cashAccountId)
             ->sum(fn (AccountingJournalLine $line) => (float) $line->debit);
 

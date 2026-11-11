@@ -787,9 +787,13 @@ class PropertyAccountingPostingService
         $landlordNet = max(0.0, round($arSettled - $commission, 2));
 
         $journal = app(PropertyJournalService::class);
+        $depositAccountId = (int) data_get($payment->meta, 'bank_account_id', 0);
+        if ($depositAccountId <= 0) {
+            $depositAccountId = $journal->accountIdByCode(self::ACC_CASH_BANK);
+        }
         $lines = [
             [
-                'account_id' => $journal->accountIdByCode(self::ACC_CASH_BANK),
+                'account_id' => $depositAccountId,
                 'debit' => $gross,
                 'credit' => 0,
                 'reference' => $reference,

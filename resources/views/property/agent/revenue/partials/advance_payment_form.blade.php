@@ -3,9 +3,10 @@
         request('form') === 'advance'
         || old('payment_form') === 'advance'
         || $errors->has('advance')
-        || (old('payment_form') === 'advance' && $errors->hasAny(['pm_tenant_id', 'channel', 'amount', 'paid_at', 'external_ref', 'notes']))
+        || (old('payment_form') === 'advance' && $errors->hasAny(['pm_tenant_id', 'channel', 'amount', 'paid_at', 'external_ref', 'bank_account_id', 'sender_name', 'sender_phone', 'notes']))
     );
     $tenantsForAdvance = $tenantsForAdvance ?? collect();
+    $cashAccounts = $cashAccounts ?? collect();
     $advanceCreditsEnabled = $advanceCreditsEnabled ?? false;
     $returnTo = $returnTo ?? null;
     $alwaysOpen = $alwaysOpen ?? false;
@@ -21,6 +22,9 @@
         @else
             @include('property.agent.revenue.partials.advance_payment_form_fields', [
                 'tenantsForAdvance' => $tenantsForAdvance,
+                'cashAccounts' => $cashAccounts,
+                'advancePreviewUrl' => $advancePreviewUrl ?? null,
+                'tenantOptionsUrl' => $tenantOptionsUrl ?? null,
                 'returnTo' => $returnTo,
             ])
         @endif
@@ -50,6 +54,9 @@
             <div class="max-w-3xl px-5 pb-5 @if(! $hideSummary) mt-3 @endif">
                 @include('property.agent.revenue.partials.advance_payment_form_fields', [
                     'tenantsForAdvance' => $tenantsForAdvance,
+                    'cashAccounts' => $cashAccounts,
+                    'advancePreviewUrl' => $advancePreviewUrl ?? null,
+                    'tenantOptionsUrl' => $tenantOptionsUrl ?? null,
                     'returnTo' => $returnTo,
                 ])
             </div>

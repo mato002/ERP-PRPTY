@@ -345,6 +345,30 @@ class PropertyPaymentSettlementService
         });
     }
 
+    /** @return array{outstanding: float, invoices: array<int, array{id: int, number: string, balance: float}>} */
+    public function previewAdvancePayment(int $tenantId, ?string $paidAt = null): array
+    {
+        $payment = new PmPayment([
+            'pm_tenant_id' => $tenantId,
+            'paid_at' => $paidAt ?: now(),
+        ]);
+        $invoices = $this->openInvoicesForPaymentQuery($payment)
+            ->get()
+            ->map(fn (PmInvoice $invoice): array => [
+                'id' => (int) $invoice->id,
+                'number' => (string) ($invoice->invoice_no ?: ('#'.$invoice->id)),
+                'balance' => round((float) $invoice->balanceFloat(), 2),
+            ])
+            ->filter(fn (array $invoice): bool => $invoice['balance'] > 0)
+            ->values()
+            ->all();
+
+        return [
+            'outstanding' => round(array_sum(array_column($invoices, 'balance')), 2),
+            'invoices' => $invoices,
+        ];
+    }
+
     /**
      * Apply a completed payment to open invoices (oldest due first).
      *

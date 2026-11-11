@@ -1522,6 +1522,10 @@ class PmTenantDirectoryController extends Controller
             'creditBalance' => $creditBalance,
             'creditTransactions' => $creditTransactions,
             'advanceCreditsEnabled' => $creditService->isEnabled(),
+            'cashAccounts' => Schema::hasTable('accounting_chart_accounts') && Schema::hasColumn('accounting_chart_accounts', 'is_cash_account')
+                ? \App\Models\AccountingChartAccount::query()->where('is_cash_account', true)->when(Schema::hasColumn('accounting_chart_accounts', 'is_active'), fn ($q) => $q->where(fn ($active) => $active->where('is_active', true)->orWhereNull('is_active')))->orderBy('name')->get(['id', 'code', 'name'])
+                : collect(),
+            'advancePreviewUrl' => route('property.revenue.payments.advance_preview', absolute: false),
             'hubOpenInvoices' => $hubOpenInvoices,
             'hubLeases' => $hubLeases,
             'hubUnits' => $hubUnits,
