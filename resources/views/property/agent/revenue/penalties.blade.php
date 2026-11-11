@@ -62,6 +62,7 @@
             name="penalty-rule-create"
             title="Penalty rule"
             max-width="3xl"
+            :teleport="false"
         >
         <form
             method="post"
