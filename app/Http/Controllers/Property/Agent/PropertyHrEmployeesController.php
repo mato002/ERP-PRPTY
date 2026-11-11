@@ -222,6 +222,7 @@ class PropertyHrEmployeesController extends Controller
     public function create(Request $request): View
     {
         $defaultAgentUserId = $this->defaultAgentUserId($request);
+        $propertyRoles = $this->hr->propertyRolesForForm();
 
         return property_view('property.agent.hr.employees.create', array_merge([
             'agents' => $this->agentOptionsForForm($request),
@@ -233,9 +234,9 @@ class PropertyHrEmployeesController extends Controller
             'suggestedEmployeeNumber' => $this->hr->generateNextEmployeeNumber(),
             'defaultJobTitle' => (string) $request->query('job_title', ''),
             'defaultIsFieldOfficer' => $request->boolean('field_officer') || $request->query('job_title') === PropertyHrEmployeeService::FIELD_OFFICER_JOB_TITLE,
-            'propertyRoles' => $this->hr->propertyRolesForForm(),
-            'rolesReady' => $this->hr->propertyRolesForForm()->isNotEmpty(),
-            'propertiesForForm' => Property::query()->operational()->where('agent_user_id', $defaultAgentUserId)->orderBy('name')->get(['id', 'name', 'city']),
+            'propertyRoles' => $propertyRoles,
+            'rolesReady' => $propertyRoles->isNotEmpty(),
+            'propertiesForForm' => $this->propertiesForEmployeeForm($defaultAgentUserId),
         ], $this->propertyFormModalViewData($request)));
     }
 
@@ -589,16 +590,17 @@ class PropertyHrEmployeesController extends Controller
     public function edit(Request $request, Employee $employee): View
     {
         $employee->loadMissing(['fieldOfficerProfile', 'user.pmRoles']);
+        $propertyRoles = $this->hr->propertyRolesForForm();
 
         return property_view('property.agent.hr.employees.edit', array_merge([
             'employee' => $employee,
             'agents' => $this->agentOptionsForForm($request),
             'defaultAgentUserId' => (int) ($employee->agent_user_id ?: $this->defaultAgentUserId($request)),
             'isFieldOfficer' => $this->hr->isFieldOfficerEmployee($employee),
-            'propertyRoles' => $this->hr->propertyRolesForForm(),
-            'rolesReady' => $this->hr->propertyRolesForForm()->isNotEmpty(),
+            'propertyRoles' => $propertyRoles,
+            'rolesReady' => $propertyRoles->isNotEmpty(),
             'linkedRoleIds' => $employee->user?->pmRoles?->pluck('id')->map(fn ($id) => (int) $id)->all() ?? [],
-            'propertiesForForm' => Property::query()->operational()->where('agent_user_id', (int) $employee->agent_user_id)->orderBy('name')->get(['id', 'name', 'city']),
+            'propertiesForForm' => $this->propertiesForEmployeeForm((int) $employee->agent_user_id),
         ], $this->propertyFormModalViewData($request)));
     }
 
@@ -983,6 +985,30 @@ class PropertyHrEmployeesController extends Controller
                 'uploaded_by_user_id' => $request->user()->id,
             ]);
         }
+    }
+
+    /**
+     * @return list<array{id: int, name: string}>
+     */
+    private function propertiesForEmployeeForm(int $agentUserId): \Illuminate\Support\Collection
+    {
+        if ($agentUserId <= 0
+            || ! Schema::hasTable('properties')
+            || ! Schema::hasColumn('properties', 'agent_user_id')
+            || ! Schema::hasColumn('properties', 'name')) {
+            return collect();
+        }
+
+        $columns = ['id', 'name'];
+        if (Schema::hasColumn('properties', 'city')) {
+            $columns[] = 'city';
+        }
+
+        return Property::query()
+            ->operational()
+            ->where('agent_user_id', $agentUserId)
+            ->orderBy('name')
+            ->get($columns);
     }
 
     /**
