@@ -74,13 +74,13 @@
         x-transition:leave="transition ease-in duration-100"
         x-transition:leave-start="opacity-100 translate-y-0 scale-100"
         x-transition:leave-end="opacity-0 translate-y-2 scale-95"
-        class="flex h-[min(680px,calc(100dvh-2rem))] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-blue-200 bg-white shadow-2xl shadow-slate-950/25 dark:border-blue-900 dark:bg-slate-900"
-        style="width: min(42rem, calc(100vw - 1.5rem));"
+        class="flex w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-blue-200 bg-white shadow-2xl shadow-slate-950/25 dark:border-blue-900 dark:bg-slate-900"
+        style="width: min(42rem, calc(100vw - 1.5rem)); height: min(42rem, calc(100vh - 2rem)); height: min(42rem, calc(100dvh - 2rem)); max-height: calc(100vh - 2rem); max-height: calc(100dvh - 2rem); min-height: 0;"
         role="dialog"
         aria-label="Property AI assistant"
         aria-modal="true"
     >
-        <header class="flex shrink-0 items-center gap-3 bg-blue-700 px-4 py-3 text-white">
+        <header class="flex shrink-0 items-center gap-3 bg-blue-700 px-4 py-3 text-white" style="flex: 0 0 auto;">
             <div class="flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white">
                 <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>
             </div>
@@ -93,7 +93,7 @@
             </button>
         </header>
 
-        <div x-ref="messages" class="min-h-0 flex-1 space-y-4 overflow-y-auto bg-blue-50/70 px-4 py-4 dark:bg-slate-950">
+        <div x-ref="messages" class="min-h-0 flex-1 space-y-4 overflow-y-auto bg-blue-50/70 px-4 py-4 dark:bg-slate-950" style="flex: 1 1 0%; min-height: 0; overflow-y: auto; overscroll-behavior: contain;">
             <template x-if="messages.length === 0">
                 <div class="space-y-4">
                     <div class="flex items-start gap-2.5">
@@ -132,7 +132,7 @@
             <p x-show="error" x-text="error" class="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300" role="alert"></p>
         </div>
 
-        <form @submit.prevent="sendQuestion()" class="shrink-0 border-t border-blue-100 bg-white p-3 dark:border-slate-700 dark:bg-slate-900">
+        <form @submit.prevent="sendQuestion()" class="shrink-0 border-t border-blue-100 bg-white p-3 dark:border-slate-700 dark:bg-slate-900" style="flex: 0 0 auto;">
             <div class="flex items-end gap-2 rounded-2xl border border-slate-300 bg-white p-1.5 shadow-sm focus-within:border-blue-400 focus-within:ring-2 focus-within:ring-blue-100 dark:border-slate-600 dark:bg-slate-950 dark:focus-within:ring-blue-950">
                 <label class="sr-only" for="property-assistant-question">Message the property assistant</label>
                 <textarea id="property-assistant-question" x-ref="question" x-model="question" rows="1" maxlength="2000" @keydown.enter="if (!$event.shiftKey) { $event.preventDefault(); sendQuestion(); }" placeholder="Ask about your properties…" class="max-h-28 min-h-10 flex-1 resize-y border-0 bg-transparent px-2 py-2 text-sm text-slate-800 outline-none ring-0 placeholder:text-slate-400 focus:border-0 focus:outline-none focus:ring-0 dark:text-slate-100" :disabled="loading"></textarea>
