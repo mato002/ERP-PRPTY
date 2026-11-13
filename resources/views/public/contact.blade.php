@@ -35,9 +35,9 @@
         </x-slot:background>
     </x-public.page-hero>
 
-    <div class="public-container py-8 sm:py-14">
-        <div class="grid grid-cols-1 lg:grid-cols-5 gap-8 lg:gap-10">
-            <div class="lg:col-span-2 space-y-4">
+    <div class="public-container py-6 sm:py-9">
+        <div class="grid grid-cols-1 lg:grid-cols-5 gap-6 lg:gap-8">
+            <div class="lg:col-span-2 space-y-3">
                 <h2 class="text-xl font-black text-gray-900">Contact information</h2>
 
                 @foreach ([
@@ -45,7 +45,7 @@
                     ['label' => 'Email', 'value' => $contactEmailPrimary, 'icon' => 'M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z'],
                     ['label' => 'Phone', 'value' => $contactPhone, 'icon' => 'M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z'],
                 ] as $item)
-                    <div class="rounded-xl border border-emerald-100 bg-emerald-50/50 p-4 flex gap-3">
+                    <div class="rounded-xl border border-emerald-100 bg-emerald-50/50 p-3 flex gap-3">
                         <svg class="w-5 h-5 text-emerald-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="{{ $item['icon'] }}"/></svg>
                         <div>
                             <p class="text-[10px] font-black uppercase tracking-wide text-emerald-700">{{ $item['label'] }}</p>
@@ -62,7 +62,7 @@
             </div>
 
             <div class="lg:col-span-3">
-                <div class="rounded-2xl border border-gray-100 bg-white p-5 sm:p-8 shadow-[0_12px_40px_rgb(0,0,0,0.06)]">
+                <div class="rounded-2xl border border-gray-100 bg-white p-5 sm:p-6 shadow-[0_12px_40px_rgb(0,0,0,0.06)]">
                     @if ($propertyUnit ?? null)
                         <div class="mb-5 rounded-xl bg-emerald-50 border border-emerald-100 p-4">
                             <p class="text-xs font-bold uppercase tracking-wide text-emerald-700 mb-1">Inquiring about</p>
@@ -70,7 +70,7 @@
                         </div>
                     @endif
 
-                    <form action="{{ route('public.contact.store') }}" method="POST" class="space-y-4">
+                    <form action="{{ route('public.contact.store') }}" method="POST" class="space-y-3">
                         @csrf
                         <input type="hidden" name="intent" value="{{ $intent }}">
                         @if ($intent === 'platform_demo' && !empty($demoBookingConnected))
@@ -100,7 +100,7 @@
                             <input type="hidden" name="property_unit_id" value="{{ $propertyUnit->id }}">
                         @endif
 
-                        <div class="grid grid-cols-2 gap-3">
+                        <div class="grid grid-cols-2 gap-2.5">
                             <div>
                                 <label class="block text-xs font-bold text-gray-700 mb-1">First name</label>
                                 <input type="text" name="first_name" class="w-full min-h-[2.75rem] rounded-xl border-gray-200 text-sm focus:border-emerald-500 focus:ring-emerald-500" required>
@@ -160,7 +160,7 @@
         </div>
 
         @if ($contactMapEmbedUrl)
-            <div class="mt-10 rounded-2xl overflow-hidden border border-gray-200 h-56 sm:h-72">
+            <div class="mt-7 rounded-2xl overflow-hidden border border-gray-200 h-48 sm:h-60">
                 <iframe title="{{ $brandName }} office" src="{{ $contactMapEmbedUrl }}" class="w-full h-full" loading="lazy"></iframe>
             </div>
         @endif

@@ -1,6 +1,10 @@
 @extends('platform.layout')
 @section('title', 'Property ERP | Property operations, all in one place')
 @section('content')
+<style>
+.hero{height:min(680px,calc(100vh - 82px));min-height:570px}.wrap{padding-top:56px;padding-bottom:56px}.section-head{margin-bottom:28px}.card{padding:21px}.card .icon-box{margin-bottom:16px}.logo-strip-inner{padding-top:20px;padding-bottom:20px}.wide-cta-inner{padding-top:60px;padding-bottom:60px}
+@media(max-width:760px){.hero{height:650px;min-height:560px}.wrap{padding-top:42px;padding-bottom:42px}.card{padding:18px}.wide-cta-inner{padding-top:44px;padding-bottom:44px}}
+</style>
 <section class="hero" aria-label="Property ERP overview">
     <div class="hero-slides" aria-hidden="true">
         <div class="hero-slide is-active" data-title="Know what’s paid. Know what needs attention." data-caption="Keep property records, leases, rent invoices, payment records and service requests together—so your team can spend less time chasing updates." style="background-image:url('https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=2200&q=88')"></div>
