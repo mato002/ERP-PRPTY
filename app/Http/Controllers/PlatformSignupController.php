@@ -26,7 +26,10 @@ class PlatformSignupController extends Controller
 {
     public function pricing(): View
     {
-        return view('platform.pricing', ['packages' => SubscriptionPackage::query()->active()->ordered()->get()]);
+        return view('platform.pricing', [
+            'packages' => SubscriptionPackage::query()->active()->ordered()->get(),
+            'siteContent' => \App\Support\Property\PlatformWebsiteContent::all(),
+        ]);
     }
 
     public function create(?SubscriptionPackage $package = null): View

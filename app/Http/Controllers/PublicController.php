@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Support\Property\PropertyWorkspaceBranding;
 use App\Support\Property\PublicApplyCatalog;
 use App\Support\Property\PublicListingPage;
+use App\Support\Property\PlatformWebsiteContent;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
@@ -37,6 +38,7 @@ class PublicController extends Controller
         if ($mainHost !== '' && $requestHost === $mainHost) {
             return view('platform.home', [
                 'packages' => \App\Models\SubscriptionPackage::query()->active()->ordered()->get(),
+                'siteContent' => PlatformWebsiteContent::all(),
             ]);
         }
 
@@ -331,7 +333,9 @@ class PublicController extends Controller
     public function about(): View
     {
         if ($this->isPlatformMainHost()) {
-            return view('platform.about');
+            return view('platform.about', [
+                'siteContent' => PlatformWebsiteContent::all(),
+            ]);
         }
 
         return view('public.about', [

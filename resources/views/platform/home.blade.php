@@ -1,7 +1,6 @@
 @extends('platform.layout')
 @section('title', \App\Support\Property\PlatformWebsiteContent::get('site_name').' | Property operations, all in one place')
 @section('content')
-@php($siteContent = \App\Support\Property\PlatformWebsiteContent::all())
 @php
     $websiteQrUrl = route('public.home');
     $websiteQrCode = (new \chillerlan\QRCode\QRCode())->render($websiteQrUrl);
