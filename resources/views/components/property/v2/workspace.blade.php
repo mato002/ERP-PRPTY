@@ -17,6 +17,7 @@
     /** @var list<string>|null $tableRowTones Optional per-row alert tones (same length as tableRows): vacant, vacant-long, notice, attention */
     'tableRowTones' => null,
     'showSearch' => true,
+    'showDefaultExport' => true,
     /** When false, skip default search and extra mobile filter slots. Filter toolbars still collapse via x-property.filter-toolbar. */
     'legacyToolbar' => true,
     'tableMinWidth' => '720px',
@@ -272,6 +273,7 @@
                                     />
                                 @endif
                                 @if ($hasTable)
+                                    @if ($showDefaultExport)
                                     <div data-workspace-default-export>
                                         @include('property.agent.partials.export_dropdown', [
                                             'csvUrl' => request()->fullUrlWithQuery(['export' => 'csv']),
@@ -280,6 +282,7 @@
                                             'wordUrl' => request()->fullUrlWithQuery(['export' => 'word']),
                                         ])
                                     </div>
+                                    @endif
                                 @endif
                             </div>
                         @endif
@@ -310,7 +313,7 @@
                                                 />
                                             @endif
                                             {{ $toolbar }}
-                                            @if ($hasTable && ! $toolbarHasExport)
+                                            @if ($hasTable && ! $toolbarHasExport && $showDefaultExport)
                                                 <div data-workspace-default-export>
                                                     @include('property.agent.partials.export_dropdown', [
                                                         'csvUrl' => request()->fullUrlWithQuery(['export' => 'csv']),

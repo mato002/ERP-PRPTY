@@ -3,13 +3,6 @@
         ['account_id' => '', 'property_id' => '', 'description' => '', 'debit' => '', 'credit' => ''],
         ['account_id' => '', 'property_id' => '', 'description' => '', 'debit' => '', 'credit' => ''],
     ]);
-    $defaultMap = [
-        'accounts_receivable' => 'Accounts Receivable',
-        'rental_income' => 'Rental Income',
-        'cash_bank' => 'Cash / Bank',
-        'maintenance_expense' => 'Maintenance Expense',
-        'accounts_payable' => 'Accounts Payable',
-    ];
     $journalFormHasErrors = $errors->has('entry_date')
         || $errors->has('reference')
         || $errors->has('description')
@@ -24,8 +17,10 @@
     :stats="$stats"
     :columns="$columns"
     :table-rows="$tableRows"
+    :show-search="false"
+    :show-default-export="false"
     empty-title="No journal entries"
-    empty-hint="Post your first balanced journal below."
+    empty-hint="Click 'New journal entry' above to post your first balanced journal."
 >
     <x-slot name="pageModalsAttributes" x-data="{!! \Illuminate\Support\Js::from(['showJournalForm' => $journalFormHasErrors]) !!}" ></x-slot>
 
@@ -247,39 +242,6 @@
     </x-slot>
 
     <x-slot name="secondary">
-        <form method="post" action="{{ route('property.accounting.settings.account_map.save') }}" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-3 max-w-5xl">
-            @csrf
-            <div class="flex items-center justify-between gap-2">
-                <h3 class="text-sm font-semibold text-slate-900">Auto-posting account mapping</h3>
-                <button type="button" id="mapping-reset-defaults" class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">Reset to default</button>
-            </div>
-            <p class="text-xs text-slate-500">Only active chart accounts can be mapped.</p>
-            <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                @foreach($defaultMap as $mapKey => $defaultLabel)
-                    <div>
-                        <label class="block text-xs font-medium text-slate-600">{{ ucwords(str_replace('_', ' ', $mapKey)) }}</label>
-                        <select
-                            name="{{ $mapKey }}"
-                            required
-                            data-default-label="{{ $defaultLabel }}"
-                            class="mapping-select mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
-                        >
-                            <option value="">Select account</option>
-                            @foreach(($accounts ?? collect()) as $acc)
-                                <option
-                                    value="{{ $acc->id }}"
-                                    data-label="{{ $acc->name }}"
-                                    @selected((old($mapKey) && (int) old($mapKey) === (int) $acc->id) || (!old($mapKey) && (($accountMap[$mapKey] ?? '') === $acc->name)))
-                                >
-                                    {{ $acc->code }} - {{ $acc->name }}
-                                </option>
-                            @endforeach
-                        </select>
-                    </div>
-                @endforeach
-            </div>
-            <button type="submit" class="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Save mapping</button>
-        </form>
         <section class="mt-5 max-w-5xl rounded-2xl border border-emerald-200 bg-white p-5 shadow-sm space-y-4">
             <div>
                 <h3 class="text-sm font-semibold text-slate-900">Recurring shared expense allocations</h3>
@@ -310,7 +272,7 @@
                 <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                     @foreach(($properties ?? collect()) as $property)
                         <label class="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs">
-                            <input type="checkbox" name="property_ids[]" value="{{ $property->id }}" @checked(collect(old('property_ids', []))->contains((string) $property->id)) />
+                            <input type="checkbox" name="property_ids[]" value="{{ $property->id }}" class="h-4 w-4 accent-emerald-700" @checked(collect(old('property_ids', []))->contains((string) $property->id)) />
                             <span>{{ $property->name }}</span>
                         </label>
                     @endforeach
@@ -352,8 +314,6 @@
             const totalDiffEl = document.getElementById('total-diff');
             const balanceHint = document.getElementById('balance-hint');
             const fundMixWarning = document.getElementById('fund-mix-warning');
-            const mappingResetBtn = document.getElementById('mapping-reset-defaults');
-            const mappingSelects = document.querySelectorAll('.mapping-select');
             const accountOptionsHtml = @json(($accounts ?? collect())->map(fn ($acc) => '<option value="'.$acc->id.'" data-account-name="'.e($acc->name).'" data-account-type="'.e($acc->type ?: $acc->account_type).'">'.$acc->code.' - '.e($acc->name).'</option>')->implode(''));
             const propertyOptionsHtml = @json(($properties ?? collect())->map(fn ($property) => '<option value="'.$property->id.'">'.e($property->name).'</option>')->implode(''));
 @php
@@ -595,16 +555,6 @@
                     balanceHint.className = 'mt-2 text-xs font-semibold text-rose-700';
                 }
             });
-
-            if (mappingResetBtn) {
-                mappingResetBtn.addEventListener('click', () => {
-                    mappingSelects.forEach((select) => {
-                        const def = select.getAttribute('data-default-label');
-                        const option = Array.from(select.options).find((opt) => opt.getAttribute('data-label') === def);
-                        select.value = option ? option.value : '';
-                    });
-                });
-            }
 
             computeTotals();
         })();

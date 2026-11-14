@@ -4666,8 +4666,34 @@ class PropertyAccountingController extends Controller
 
     public function accountMapping(): View
     {
+        $workspaceOwnerIds = AgentWorkspaceScope::workspaceOwnerIds() ?: [(int) request()->user()->id];
+        $accounts = AccountingChartAccount::query()
+            ->where(function ($query) use ($workspaceOwnerIds): void {
+                $query->whereNull('agent_user_id')->orWhereIn('agent_user_id', $workspaceOwnerIds);
+            })
+            ->where('is_active', true)
+            ->orderBy('code')
+            ->get(['id', 'code', 'name', 'type', 'account_type', 'is_cash_account']);
+        $accountMap = PropertyAccountingPostingService::accountMap();
+        $accountMapIds = [];
+        foreach (['accounts_receivable', 'rental_income', 'cash_bank', 'maintenance_expense', 'accounts_payable'] as $key) {
+            $accountMapIds[$key] = (int) ($accounts->firstWhere('name', $accountMap[$key] ?? '')?->id ?? 0);
+        }
+        if (($accountMapIds['cash_bank'] ?? 0) <= 0) {
+            $cashAccount = $accounts->first(function (AccountingChartAccount $account): bool {
+                $identity = strtolower((string) $account->code.' '.(string) $account->name);
+                return str_contains($identity, 'trust') && (str_contains($identity, 'bank') || str_contains($identity, 'cash'));
+            }) ?? $accounts->first(function (AccountingChartAccount $account): bool {
+                $identity = strtolower((string) $account->code.' '.(string) $account->name);
+                return str_contains($identity, 'mpesa') || str_contains($identity, 'm-pesa');
+            }) ?? $accounts->first(fn (AccountingChartAccount $account): bool => (bool) $account->is_cash_account);
+            $accountMapIds['cash_bank'] = (int) ($cashAccount?->id ?? 0);
+        }
+
         return property_view('property.agent.accounting.settings.account_mapping', [
-            'accountMap' => PropertyAccountingPostingService::accountMap(),
+            'accountMap' => $accountMap,
+            'accountMapIds' => $accountMapIds,
+            'accounts' => $accounts,
         ]);
     }
 
