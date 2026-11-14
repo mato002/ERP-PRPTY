@@ -56,7 +56,7 @@
             @csrf
             <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <div>
-                    <label class="block text-xs font-medium text-slate-600">Date</label>
+                    <label class="block text-xs font-medium text-slate-600">Date <span class="text-slate-400">(closed periods are blocked)</span></label>
                     <input type="date" name="entry_date" value="{{ old('entry_date', now()->format('Y-m-d')) }}" required class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
                 </div>
                 <div>
@@ -80,17 +80,17 @@
 
             @error('lines')<p class="text-xs text-rose-700">{{ $message }}</p>@enderror
             @error('property_id')<p class="text-xs text-rose-700">{{ $message }}</p>@enderror
-            <p class="text-xs text-slate-500">For a shared expense, leave the default as General and assign each expense debit line to its property. The balancing cash or payable line can stay General.</p>
+            <p class="text-xs text-slate-500">For a shared expense, leave the default as General and assign each expense debit line to its property. The balancing cash or payable line can stay General. A property tag allocates the general ledger only; it does not create a landlord remittance deduction. Record owner-chargeable costs through Expenses/Maintenance.</p>
             <section class="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 space-y-3" aria-labelledby="shared-expense-allocation-title">
                 <div>
                     <h4 id="shared-expense-allocation-title" class="text-sm font-semibold text-slate-900">Split a shared expense automatically</h4>
-                    <p class="text-xs text-slate-600">Creates property tagged debit lines. Review the generated amounts, then add the matching cash or payable credit line.</p>
+                    <p class="text-xs text-slate-600">Creates property tagged debit lines. Optionally choose an offset account to add the matching credit line.</p>
                 </div>
                 <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     <label class="text-xs font-medium text-slate-600">Expense account
                         <select id="shared-split-account" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"><option value="">Select expense account</option>@foreach(($accounts ?? collect())->filter(fn ($acc) => strtolower((string) ($acc->type ?: $acc->account_type)) === 'expense') as $acc)<option value="{{ $acc->id }}">{{ $acc->code }} - {{ $acc->name }}</option>@endforeach</select>
                     </label>
-                    <label class="text-xs font-medium text-slate-600">Total expense ({{ $workspaceCurrency }})
+                    <label class="text-xs font-medium text-slate-600">Total expense (KES)
                         <input id="shared-split-total" type="number" min="0.01" step="0.01" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" placeholder="0.00" />
                     </label>
                     <label class="text-xs font-medium text-slate-600">Allocation basis
@@ -99,11 +99,14 @@
                     <label class="text-xs font-medium text-slate-600">Line description
                         <input id="shared-split-description" type="text" maxlength="500" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" placeholder="Shared expense" />
                     </label>
+                    <label class="text-xs font-medium text-slate-600">Offset / payment account (optional)
+                        <select id="shared-split-offset" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"><option value="">Add credit manually</option>@foreach(($accounts ?? collect())->filter(fn ($acc) => in_array(strtolower((string) ($acc->type ?: $acc->account_type)), ['asset', 'liability'], true)) as $acc)<option value="{{ $acc->id }}">{{ $acc->code }} - {{ $acc->name }}</option>@endforeach</select>
+                    </label>
                 </div>
                 <div class="grid max-h-36 gap-2 overflow-auto sm:grid-cols-2 lg:grid-cols-3">
                     @foreach(($properties ?? collect()) as $property)
                         <label class="flex items-center gap-2 rounded-lg border border-emerald-100 bg-white px-3 py-2 text-xs text-slate-700">
-                            <input type="checkbox" class="shared-split-property" value="{{ $property->id }}" />
+                            <input type="checkbox" class="shared-split-property h-4 w-4 accent-emerald-700" value="{{ $property->id }}" />
                             <span>{{ $property->name }}</span>
                             <span class="ml-auto text-slate-400">{{ (int) ($property->units_count ?? 0) }} units</span>
                         </label>
@@ -133,7 +136,7 @@
                                     <select name="lines[{{ $i }}][account_id]" required class="w-full rounded-lg border border-slate-200 px-2 py-1.5 text-sm">
                                         <option value="">Select account</option>
                                         @foreach(($accounts ?? collect()) as $acc)
-                                            <option value="{{ $acc->id }}" @selected((string)($line['account_id'] ?? '') === (string)$acc->id)>{{ $acc->code }} - {{ $acc->name }}</option>
+                                            <option value="{{ $acc->id }}" data-account-name="{{ $acc->name }}" data-account-type="{{ $acc->type ?: $acc->account_type }}" @selected((string)($line['account_id'] ?? '') === (string)$acc->id)>{{ $acc->code }} - {{ $acc->name }}</option>
                                         @endforeach
                                     </select>
                                 </td>
@@ -169,11 +172,12 @@
 
             <div id="journal-totals" class="rounded-xl border border-slate-200 bg-slate-50 p-3">
                 <div class="grid gap-2 sm:grid-cols-3 text-sm">
-                    <p><span class="font-semibold">Total Debit:</span> <span id="total-debit">{{ $workspaceCurrency }} 0.00</span></p>
-                    <p><span class="font-semibold">Total Credit:</span> <span id="total-credit">{{ $workspaceCurrency }} 0.00</span></p>
-                    <p><span class="font-semibold">Difference:</span> <span id="total-diff">{{ $workspaceCurrency }} 0.00</span></p>
+                    <p><span class="font-semibold">Total Debit:</span> <span id="total-debit">KES 0.00</span></p>
+                    <p><span class="font-semibold">Total Credit:</span> <span id="total-credit">KES 0.00</span></p>
+                    <p><span class="font-semibold">Difference:</span> <span id="total-diff">KES 0.00</span></p>
                 </div>
-                <p id="balance-hint" class="mt-2 text-xs font-semibold text-rose-700">Unbalanced entry.</p>
+                <p id="balance-hint" class="mt-2 text-xs font-semibold text-slate-600">Enter amounts to balance</p>
+                <p id="fund-mix-warning" class="mt-2 hidden rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900" role="status">Warning: Mixing Trust and Agency accounts in a single journal entry may distort landlord trust balances.</p>
             </div>
 
             <button type="submit" id="submit-journal" class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-400">Post journal</button>
@@ -339,7 +343,7 @@
 
     <script>
         (function () {
-            const currency = new Intl.NumberFormat(@js($operatingRegion['locale']), { style: 'currency', currency: @js($workspaceCurrency) });
+            const currency = new Intl.NumberFormat(@js($operatingRegion['locale']), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
             const body = document.getElementById('journal-lines-body');
             const addBtn = document.getElementById('add-line');
             const submitBtn = document.getElementById('submit-journal');
@@ -347,9 +351,10 @@
             const totalCreditEl = document.getElementById('total-credit');
             const totalDiffEl = document.getElementById('total-diff');
             const balanceHint = document.getElementById('balance-hint');
+            const fundMixWarning = document.getElementById('fund-mix-warning');
             const mappingResetBtn = document.getElementById('mapping-reset-defaults');
             const mappingSelects = document.querySelectorAll('.mapping-select');
-            const accountOptionsHtml = @json(($accounts ?? collect())->map(fn ($acc) => '<option value="'.$acc->id.'">'.$acc->code.' - '.e($acc->name).'</option>')->implode(''));
+            const accountOptionsHtml = @json(($accounts ?? collect())->map(fn ($acc) => '<option value="'.$acc->id.'" data-account-name="'.e($acc->name).'" data-account-type="'.e($acc->type ?: $acc->account_type).'">'.$acc->code.' - '.e($acc->name).'</option>')->implode(''));
             const propertyOptionsHtml = @json(($properties ?? collect())->map(fn ($property) => '<option value="'.$property->id.'">'.e($property->name).'</option>')->implode(''));
 @php
     $allocationPropertiesForJs = ($properties ?? collect())->map(static function ($property) {
@@ -449,21 +454,34 @@
                 });
                 const diff = debit - credit;
                 const rowState = validateRows();
-                totalDebitEl.textContent = currency.format(debit);
-                totalCreditEl.textContent = currency.format(credit);
-                totalDiffEl.textContent = currency.format(diff);
+                totalDebitEl.textContent = `KES ${currency.format(debit)}`;
+                totalCreditEl.textContent = `KES ${currency.format(credit)}`;
+                totalDiffEl.textContent = `KES ${currency.format(diff)}`;
 
                 const isBalanced = Math.abs(diff) < 0.0001 && (rowState?.nonEmptyRows || 0) >= 2 && !rowState?.hasInvalid;
                 submitBtn.disabled = !isBalanced;
+                const hasAmounts = debit > 0 || credit > 0;
                 if (isBalanced) {
-                    balanceHint.textContent = 'Balanced entry. Ready to post.';
-                    balanceHint.classList.remove('text-rose-700');
-                    balanceHint.classList.add('text-emerald-700');
+                    balanceHint.textContent = 'Balanced';
+                    balanceHint.className = 'mt-2 inline-flex rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800';
+                } else if (!hasAmounts) {
+                    balanceHint.textContent = 'Enter amounts to balance';
+                    balanceHint.className = 'mt-2 text-xs font-semibold text-slate-600';
                 } else {
-                    balanceHint.textContent = 'Unbalanced entry.';
-                    balanceHint.classList.remove('text-emerald-700');
-                    balanceHint.classList.add('text-rose-700');
+                    balanceHint.textContent = `Unbalanced entry (Difference: KES ${currency.format(Math.abs(diff))})`;
+                    balanceHint.className = 'mt-2 text-xs font-semibold text-rose-700';
                 }
+                updateFundMixWarning();
+            };
+
+            const updateFundMixWarning = () => {
+                const selected = Array.from(body.querySelectorAll('select[name$="[account_id]"] option:checked'))
+                    .filter((option) => option.value)
+                    .map((option) => `${option.dataset.accountName || ''} ${option.dataset.accountType || ''}`.toLowerCase());
+                const isTrust = (value) => /trust|landlord payable|tenant deposit|client money/.test(value);
+                const hasTrust = selected.some(isTrust);
+                const hasAgency = selected.some((value) => !isTrust(value));
+                fundMixWarning?.classList.toggle('hidden', !(hasTrust && hasAgency));
             };
 
             const reindexRows = () => {
@@ -544,11 +562,20 @@
                     row.querySelector('input[name$="[description]"]').value = `${description} — ${property.name}`;
                     row.querySelector('.line-debit').value = (cents[index] / 100).toFixed(2);
                 });
-                message.textContent = `${selected.length} debit lines generated. They total {{ $workspaceCurrency }} ${(totalCents / 100).toFixed(2)}; check them and add the matching credit line.`;
+                const offsetId = document.getElementById('shared-split-offset')?.value || '';
+                if (offsetId) {
+                    const creditRow = addLine();
+                    creditRow.dataset.sharedSplit = 'true';
+                    creditRow.querySelector('select[name$="[account_id]"]').value = offsetId;
+                    creditRow.querySelector('input[name$="[description]"]').value = description;
+                    creditRow.querySelector('.line-credit').value = (totalCents / 100).toFixed(2);
+                }
+                message.textContent = `${selected.length} debit lines generated. They total KES ${(totalCents / 100).toFixed(2)}${offsetId ? ' and the offset credit line was added.' : '; add the matching credit line.'}`;
                 message.className = 'text-xs text-emerald-800';
                 computeTotals();
             });
             body.addEventListener('input', computeTotals);
+            body.addEventListener('change', computeTotals);
             body.addEventListener('click', (event) => {
                 const target = event.target;
                 if (!(target instanceof HTMLElement)) return;
@@ -565,8 +592,7 @@
                 if (submitBtn.disabled) {
                     event.preventDefault();
                     balanceHint.textContent = 'Fix validation errors and ensure totals balance before posting.';
-                    balanceHint.classList.remove('text-emerald-700');
-                    balanceHint.classList.add('text-rose-700');
+                    balanceHint.className = 'mt-2 text-xs font-semibold text-rose-700';
                 }
             });
 
