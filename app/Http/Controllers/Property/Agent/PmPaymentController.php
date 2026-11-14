@@ -543,6 +543,7 @@ class PmPaymentController extends Controller
             'amount' => round((float) $invoice->amount, 2),
             'paid' => round((float) $invoice->amount_paid, 2),
             'due' => $due,
+            'invoice_type' => (string) $invoice->invoice_type,
         ];
     }
 
@@ -664,6 +665,10 @@ class PmPaymentController extends Controller
             'skip_notification' => ['nullable', 'boolean'],
             'allocations' => ['nullable', 'array'],
             'allocations.*' => ['nullable', 'numeric', 'min:0'],
+            'withholding' => ['nullable', 'array'],
+            'withholding.*.amount' => ['nullable', 'numeric', 'min:0'],
+            'withholding.*.certificate_number' => ['nullable', 'string', 'max:120'],
+            'withholding_date' => ['nullable', 'date'],
         ]);
 
         if ($data['channel'] !== 'cash' && blank($data['external_ref'] ?? null)) {
@@ -676,24 +681,53 @@ class PmPaymentController extends Controller
             $agentUserId = (int) ($tenant?->agent_user_id ?? 0);
         }
 
+        $requestedWithholding = collect((array) ($data['withholding'] ?? []))
+            ->sum(fn ($credit) => (float) ($credit['amount'] ?? 0));
+        if ($requestedWithholding > 0 && \App\Support\Property\OperatingRegion::currentCountryCode() !== 'KE') {
+            return back()->withErrors(['withholding' => 'Rental withholding tax credits are currently enabled for Kenya workspaces only.'])->withInput();
+        }
+
         try {
-            $payment = app(PropertyPaymentSettlementService::class)->recordManualRentReceipt([
-                'pm_tenant_id' => (int) $data['pm_tenant_id'],
-                'property_id' => (int) ($data['property_id'] ?? 0),
-                'amount' => (float) $data['amount'],
-                'channel' => (string) $data['channel'],
-                'external_ref' => $data['external_ref'] ?? null,
-                'record_date' => (string) $data['record_date'],
-                'banking_date' => (string) $data['banking_date'],
-                'payer_bank' => $data['payer_bank'] ?? null,
-                'memo' => $data['memo'] ?? null,
-                'receipt_to' => $data['receipt_to'] ?? 'general_ledger',
-                'bank_account_id' => (int) ($data['bank_account_id'] ?? 0),
-                'vat_mode' => $data['vat_mode'] ?? 'inclusive',
-                'skip_notification' => $request->boolean('skip_notification'),
-                'allocations' => (array) ($data['allocations'] ?? []),
-                'agent_user_id' => $agentUserId > 0 ? $agentUserId : null,
-            ], $request->user());
+            $payment = DB::transaction(function () use ($data, $request, $agentUserId): PmPayment {
+                $settlement = app(PropertyPaymentSettlementService::class);
+                $payment = $settlement->recordManualRentReceipt([
+                    'pm_tenant_id' => (int) $data['pm_tenant_id'],
+                    'property_id' => (int) ($data['property_id'] ?? 0),
+                    'amount' => (float) $data['amount'],
+                    'channel' => (string) $data['channel'],
+                    'external_ref' => $data['external_ref'] ?? null,
+                    'record_date' => (string) $data['record_date'],
+                    'banking_date' => (string) $data['banking_date'],
+                    'payer_bank' => $data['payer_bank'] ?? null,
+                    'memo' => $data['memo'] ?? null,
+                    'receipt_to' => $data['receipt_to'] ?? 'general_ledger',
+                    'bank_account_id' => (int) ($data['bank_account_id'] ?? 0),
+                    'vat_mode' => $data['vat_mode'] ?? 'inclusive',
+                    'skip_notification' => $request->boolean('skip_notification'),
+                    'allocations' => (array) ($data['allocations'] ?? []),
+                    'agent_user_id' => $agentUserId > 0 ? $agentUserId : null,
+                ], $request->user());
+
+                foreach ((array) ($data['withholding'] ?? []) as $invoiceId => $credit) {
+                    $withholdingAmount = round((float) ($credit['amount'] ?? 0), 2);
+                    if ($withholdingAmount <= 0) {
+                        continue;
+                    }
+                    $invoice = PmInvoice::query()
+                        ->whereKey((int) $invoiceId)
+                        ->where('pm_tenant_id', (int) $data['pm_tenant_id'])
+                        ->firstOrFail();
+                    $settlement->recordRentalWithholdingCredit(
+                        $invoice,
+                        $withholdingAmount,
+                        (string) ($credit['certificate_number'] ?? ''),
+                        $data['withholding_date'] ?? null,
+                        $request->user(),
+                    );
+                }
+
+                return $payment->fresh(['allocations.invoice.unit']);
+            });
         } catch (RuntimeException $e) {
             return back()->withErrors(['amount' => $e->getMessage()])->withInput();
         }
@@ -708,6 +742,10 @@ class PmPaymentController extends Controller
             $parts[] = PropertyMoney::kes($credit).' held on account.';
         }
         $message = implode(' ', $parts);
+        $withholdingTotal = round((float) $requestedWithholding, 2);
+        if ($withholdingTotal > 0) {
+            $message .= ' '.PropertyMoney::kes($withholdingTotal).' in KRA withholding credits applied against rent invoices.';
+        }
 
         if ($request->boolean('save_and_print')) {
             return redirect()

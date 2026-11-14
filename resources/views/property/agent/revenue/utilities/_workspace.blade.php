@@ -334,7 +334,7 @@
                             ×
                             <span x-text="Number(electricRate || 0).toFixed(2)"></span>
                             =
-                            <span class="font-semibold">KES <span x-text="electricityBill()"></span></span>
+                            <span class="font-semibold">{{ $workspaceCurrency }} <span x-text="electricityBill()"></span></span>
                         </p>
                         <button type="submit" class="rounded-lg bg-amber-600 px-3 py-2 text-sm font-semibold text-white hover:bg-amber-700">Save electricity bill</button>
                     </div>
@@ -381,7 +381,7 @@
                         <label class="text-xs font-medium text-slate-700">Charge label
                             <input name="label" maxlength="128" required value="{{ old('label') }}" placeholder="Shared water delivery" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm" />
                         </label>
-                        <label class="text-xs font-medium text-slate-700">Total bill (KES)
+                        <label class="text-xs font-medium text-slate-700">Total bill ({{ $workspaceCurrency }})
                             <input type="number" name="total_amount" min="0.01" step="0.01" required value="{{ old('total_amount') }}" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm" />
                         </label>
                         <label class="text-xs font-medium text-slate-700">Notes

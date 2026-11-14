@@ -5,7 +5,7 @@ use Illuminate\Support\Facades\Route;
 
 // Property portal is used by tenants/landlords who may not have verified emails.
 // Keep auth + module access + active system checks, but do not block by `verified`.
-Route::middleware(['auth', 'auth.session', 'module.access:property', 'property.system'])->group(function () {
+Route::middleware(['auth', 'auth.session', \App\Http\Middleware\ApplyPropertyTimezone::class, 'module.access:property', 'property.system'])->group(function () {
 
     // Impersonation "stop" must be available even while impersonating (landlord/tenant).
     Route::post('/property/impersonation/stop', [PropertyPortfolioController::class, 'stopImpersonation'])

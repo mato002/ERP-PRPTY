@@ -38,7 +38,7 @@
                 <select name="pm_maintenance_job_id" class="mt-1 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm">
                     <option value="">Not linked to a maintenance job</option>
                     @foreach ($maintenanceJobs as $job)
-                        <option value="{{ $job->id }}" @selected((string) old('pm_maintenance_job_id') === (string) $job->id)>Job #{{ $job->id }} · {{ $job->vendor?->name }} · {{ $job->request?->locationLabel() }} · KES {{ number_format((float) $job->quote_amount, 2) }}</option>
+                        <option value="{{ $job->id }}" @selected((string) old('pm_maintenance_job_id') === (string) $job->id)>Job #{{ $job->id }} · {{ $job->vendor?->name }} · {{ $job->request?->locationLabel() }} · {{ $workspaceCurrency }} {{ number_format((float) $job->quote_amount, 2) }}</option>
                     @endforeach
                 </select>
                 @error('pm_maintenance_job_id')<span class="mt-1 block text-xs text-red-600">{{ $message }}</span>@enderror
@@ -52,7 +52,7 @@
                 <input type="date" name="due_date" value="{{ old('due_date') }}" class="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm" />
                 @error('due_date')<span class="mt-1 block text-xs text-red-600">{{ $message }}</span>@enderror
             </label>
-            <label class="block text-sm font-medium text-slate-700">Total amount (KES) <span class="text-rose-600">*</span>
+            <label class="block text-sm font-medium text-slate-700">Total amount ({{ $workspaceCurrency }}) <span class="text-rose-600">*</span>
                 <input type="number" name="total_amount" min="0.01" step="0.01" required value="{{ old('total_amount') }}" class="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm" />
                 @error('total_amount')<span class="mt-1 block text-xs text-red-600">{{ $message }}</span>@enderror
             </label>

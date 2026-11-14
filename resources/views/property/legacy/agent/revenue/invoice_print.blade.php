@@ -140,17 +140,17 @@
         $paid = (float) $invoice->amount_paid;
         $balance = max(0, $total - $paid);
     @endphp
-    <tr><td class="label">Subtotal</td><td class="num">KES {{ number_format($subtotal, 2) }}</td></tr>
+    <tr><td class="label">Subtotal</td><td class="num">{{ $workspaceCurrency }} {{ number_format($subtotal, 2) }}</td></tr>
     @if ($discount > 0)
-        <tr><td class="label">Discount</td><td class="num">- KES {{ number_format($discount, 2) }}</td></tr>
+        <tr><td class="label">Discount</td><td class="num">- {{ $workspaceCurrency }} {{ number_format($discount, 2) }}</td></tr>
     @endif
     @if ($tax > 0)
-        <tr><td class="label">Tax</td><td class="num">KES {{ number_format($tax, 2) }}</td></tr>
+        <tr><td class="label">Tax</td><td class="num">{{ $workspaceCurrency }} {{ number_format($tax, 2) }}</td></tr>
     @endif
-    <tr><td class="label grand">Total</td><td class="num grand">KES {{ number_format($total, 2) }}</td></tr>
+    <tr><td class="label grand">Total</td><td class="num grand">{{ $workspaceCurrency }} {{ number_format($total, 2) }}</td></tr>
     @if ($paid > 0)
-        <tr><td class="label">Paid</td><td class="num">KES {{ number_format($paid, 2) }}</td></tr>
-        <tr><td class="label grand">Balance due</td><td class="num grand">KES {{ number_format($balance, 2) }}</td></tr>
+        <tr><td class="label">Paid</td><td class="num">{{ $workspaceCurrency }} {{ number_format($paid, 2) }}</td></tr>
+        <tr><td class="label grand">Balance due</td><td class="num grand">{{ $workspaceCurrency }} {{ number_format($balance, 2) }}</td></tr>
     @endif
 </table>
 

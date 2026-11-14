@@ -41,9 +41,9 @@
             @error('pm_tenant_id')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
             <div data-advance-outstanding class="mt-2 hidden rounded-lg border border-slate-200 bg-white/80 p-3 text-xs text-slate-700" aria-live="polite">
                 <div class="grid grid-cols-3 gap-2">
-                    <div><span class="block text-slate-500">Open invoices</span><strong data-advance-open>KES 0.00</strong></div>
-                    <div><span class="block text-slate-500">Amount entered</span><strong data-advance-entered>KES 0.00</strong></div>
-                    <div><span data-advance-credit-label class="block text-slate-500">Advance credit</span><strong data-advance-credit>KES 0.00</strong></div>
+                    <div><span class="block text-slate-500">Open invoices</span><strong data-advance-open>{{ $workspaceCurrency }} 0.00</strong></div>
+                    <div><span class="block text-slate-500">Amount entered</span><strong data-advance-entered>{{ $workspaceCurrency }} 0.00</strong></div>
+                    <div><span data-advance-credit-label class="block text-slate-500">Advance credit</span><strong data-advance-credit>{{ $workspaceCurrency }} 0.00</strong></div>
                 </div>
                 <p data-advance-invoices class="mt-2 text-slate-500"></p>
             </div>
@@ -58,7 +58,7 @@
             @error('channel')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
         </div>
         <div>
-            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Amount (KES) *</label>
+            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Amount ({{ $workspaceCurrency }}) *</label>
             <input type="number" name="amount" value="{{ old('amount') }}" step="0.01" min="0.01" required data-advance-amount class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm" />
             @error('amount')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
         </div>
@@ -118,7 +118,7 @@
 @once
 <script>
 (() => {
-    const money = value => `KES ${Number(value || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    const money = value => `{{ $workspaceCurrency }} ${Number(value || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
     const updateChannel = form => {
         const channel = form.querySelector('[data-advance-channel]')?.value || 'cash';
         const ref = form.querySelector('[data-advance-ref]');

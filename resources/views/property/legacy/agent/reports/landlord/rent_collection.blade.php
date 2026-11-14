@@ -59,7 +59,7 @@
                     @forelse (($channelSummary ?? []) as $row)
                         <div class="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50/70 px-3 py-2">
                             <span class="text-slate-700">{{ $row['channel'] }} ({{ $row['count'] }})</span>
-                            <span class="font-semibold text-slate-900">KES {{ number_format((float) $row['amount'], 2) }}</span>
+                            <span class="font-semibold text-slate-900">{{ $workspaceCurrency }} {{ number_format((float) $row['amount'], 2) }}</span>
                         </div>
                     @empty
                         <p class="text-slate-500">No channel summary in this period.</p>
@@ -72,7 +72,7 @@
                     @forelse (($propertySummary ?? []) as $row)
                         <div class="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50/70 px-3 py-2">
                             <span class="text-slate-700">{{ $row['property'] }}</span>
-                            <span class="font-semibold text-slate-900">KES {{ number_format((float) $row['amount'], 2) }}</span>
+                            <span class="font-semibold text-slate-900">{{ $workspaceCurrency }} {{ number_format((float) $row['amount'], 2) }}</span>
                         </div>
                     @empty
                         <p class="text-slate-500">No property summary in this period.</p>

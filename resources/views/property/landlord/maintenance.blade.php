@@ -8,7 +8,7 @@
         <form method="post" action="{{ route('property.landlord.maintenance.threshold.store') }}" class="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/70 p-4 flex flex-wrap items-end gap-3" data-swal-confirm="Save this approval threshold setting?">
             @csrf
             <div>
-                <label class="block text-xs font-medium text-slate-500 mb-1">Approval threshold (KES)</label>
+                <label class="block text-xs font-medium text-slate-500 mb-1">Approval threshold ({{ $workspaceCurrency }})</label>
                 <input type="number" name="approval_threshold" min="0" step="1" value="{{ (int) $approvalThreshold }}" class="rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm" />
             </div>
             <label class="inline-flex items-center gap-2 text-sm">

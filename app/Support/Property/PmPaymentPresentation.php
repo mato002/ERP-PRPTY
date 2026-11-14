@@ -76,6 +76,7 @@ final class PmPaymentPresentation
             'cash' => 'Cash',
             'card' => 'Card',
             'cheque' => 'Cheque',
+            'withholding_tax' => 'KRA withholding certificate',
             'ezen_import', 'ezen_receipt' => $empty,
             default => $channel !== '' ? ucfirst(str_replace('_', ' ', $channel)) : $empty,
         };
@@ -92,6 +93,7 @@ final class PmPaymentPresentation
             'cash' => 'Cash',
             'card' => 'Card',
             'cheque' => 'Cheque',
+            'withholding_tax' => 'Non-cash tax credit',
             'ezen_import', 'ezen_receipt' => 'Register import',
             'statement_import' => 'Statement',
             '' => 'Unspecified',
@@ -110,6 +112,7 @@ final class PmPaymentPresentation
             str_contains($source, 'equity') => 'Equity',
             str_contains($source, 'sms') => 'SMS ingest',
             str_contains($source, 'c2b') => 'M-Pesa C2B',
+            $source === 'rental_withholding_credit' => 'KRA withholding certificate',
             $source === 'manual' => 'Manual',
             default => ucfirst(str_replace('_', ' ', $source)),
         };

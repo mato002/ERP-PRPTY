@@ -111,7 +111,7 @@
                     @error('pm_vendor_id')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                 </div>
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Quote (KES)</label>
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Quote ({{ $workspaceCurrency }})</label>
                     <input type="number" name="quote_amount" value="{{ old('quote_amount') }}" step="0.01" min="0" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
                     @error('quote_amount')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                 </div>

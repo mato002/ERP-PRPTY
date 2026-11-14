@@ -31,7 +31,7 @@
             <p><span class="font-semibold">Invoice #:</span> {{ $invoice->invoice_no }}</p>
             <p><span class="font-semibold">Tenant:</span> {{ $invoice->tenant?->name ?? '—' }}</p>
             <p><span class="font-semibold">Unit:</span> {{ ($invoice->unit?->property?->name ?? '—') . ' / ' . ($invoice->unit?->label ?? '—') }}</p>
-            <p><span class="font-semibold">Amount paid:</span> KES {{ number_format((float) $invoice->amount_paid, 2) }}</p>
+            <p><span class="font-semibold">Amount paid:</span> {{ $workspaceCurrency }} {{ number_format((float) $invoice->amount_paid, 2) }}</p>
             <p><span class="font-semibold">Current status:</span> <span class="uppercase">{{ $invoice->status }}</span>
                 @if ($isComputed)
                     <span class="text-xs text-slate-500">(computed; saving will revert to a manual status)</span>
@@ -53,10 +53,10 @@
                     <input type="date" name="due_date" value="{{ old('due_date', optional($invoice->due_date)->format('Y-m-d')) }}" required class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
                 </div>
                 <div>
-                    <label class="block text-xs font-medium text-slate-600">Amount (KES)</label>
+                    <label class="block text-xs font-medium text-slate-600">Amount ({{ $workspaceCurrency }})</label>
                     <input type="number" name="amount" step="0.01" min="{{ (float) $invoice->amount_paid }}" value="{{ old('amount', (float) $invoice->amount) }}" required class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
                     @if ((float) $invoice->amount_paid > 0)
-                        <p class="text-[11px] text-slate-500 mt-1">Cannot go below already paid amount (KES {{ number_format((float) $invoice->amount_paid, 2) }}).</p>
+                        <p class="text-[11px] text-slate-500 mt-1">Cannot go below already paid amount ({{ $workspaceCurrency }} {{ number_format((float) $invoice->amount_paid, 2) }}).</p>
                     @endif
                 </div>
                 <div>

@@ -19,7 +19,7 @@
             </div>
             <div class="mt-5 grid gap-3 sm:grid-cols-3">
                 @foreach ([['Billed', $totals['billed']], ['Paid', $totals['paid']], ['Balance due', $totals['due']]] as [$label, $value])
-                    <div class="rounded-xl bg-slate-50 p-4 dark:bg-gray-900"><p class="text-xs uppercase text-slate-500">{{ $label }}</p><p class="mt-1 text-xl font-bold text-slate-900 dark:text-white">KES {{ number_format($value, 2) }}</p></div>
+                    <div class="rounded-xl bg-slate-50 p-4 dark:bg-gray-900"><p class="text-xs uppercase text-slate-500">{{ $label }}</p><p class="mt-1 text-xl font-bold text-slate-900 dark:text-white">{{ $workspaceCurrency }} {{ number_format($value, 2) }}</p></div>
                 @endforeach
             </div>
         </section>
@@ -35,13 +35,13 @@
                                 <td class="px-4 py-3"><a class="font-semibold text-blue-700 hover:underline" href="{{ route('property.revenue.invoices.show', $invoice) }}">{{ $invoice->invoice_no }}</a></td>
                                 <td class="px-4 py-3">{{ $invoice->unit?->property?->name ?? '—' }} / {{ $invoice->unit?->label ?? '—' }}</td>
                                 <td class="px-4 py-3">{{ $invoice->chargeCategoryLabel() }}</td>
-                                <td class="px-4 py-3 text-right">KES {{ number_format((float) $invoice->amount, 2) }}</td>
-                                <td class="px-4 py-3 text-right">KES {{ number_format((float) $invoice->amount_paid, 2) }}</td>
-                                <td class="px-4 py-3 text-right font-semibold">KES {{ number_format($invoice->balanceFloat(), 2) }}</td>
+                                <td class="px-4 py-3 text-right">{{ $workspaceCurrency }} {{ number_format((float) $invoice->amount, 2) }}</td>
+                                <td class="px-4 py-3 text-right">{{ $workspaceCurrency }} {{ number_format((float) $invoice->amount_paid, 2) }}</td>
+                                <td class="px-4 py-3 text-right font-semibold">{{ $workspaceCurrency }} {{ number_format($invoice->balanceFloat(), 2) }}</td>
                             </tr>
                         @endforeach
                     </tbody>
-                    <tfoot class="bg-slate-50 font-bold dark:bg-gray-900"><tr><td colspan="3" class="px-4 py-3 text-right">Total</td><td class="px-4 py-3 text-right">KES {{ number_format($totals['billed'], 2) }}</td><td class="px-4 py-3 text-right">KES {{ number_format($totals['paid'], 2) }}</td><td class="px-4 py-3 text-right">KES {{ number_format($totals['due'], 2) }}</td></tr></tfoot>
+                    <tfoot class="bg-slate-50 font-bold dark:bg-gray-900"><tr><td colspan="3" class="px-4 py-3 text-right">Total</td><td class="px-4 py-3 text-right">{{ $workspaceCurrency }} {{ number_format($totals['billed'], 2) }}</td><td class="px-4 py-3 text-right">{{ $workspaceCurrency }} {{ number_format($totals['paid'], 2) }}</td><td class="px-4 py-3 text-right">{{ $workspaceCurrency }} {{ number_format($totals['due'], 2) }}</td></tr></tfoot>
                 </table>
             </div>
         </section>

@@ -26,8 +26,8 @@
 
         <p class="text-xs text-slate-500">
             Severity:
-            <span class="rounded bg-rose-200 px-1 text-rose-900">critical</span> drift &gt; KES 1,000 (or high carry-forward),
-            <span class="rounded bg-amber-200 px-1 text-amber-900">warning</span> &gt; KES 100,
+            <span class="rounded bg-rose-200 px-1 text-rose-900">critical</span> drift &gt; {{ $workspaceCurrency }} 1,000 (or high carry-forward),
+            <span class="rounded bg-amber-200 px-1 text-amber-900">warning</span> &gt; {{ $workspaceCurrency }} 100,
             <span class="rounded bg-sky-200 px-1 text-sky-900">info</span> above tolerance.
             Scheduled scans: hourly allocation &amp; suspense; daily AR, landlord, tenant credit, and penalty GL checks.
             Critical alerts via Slack/email when configured.

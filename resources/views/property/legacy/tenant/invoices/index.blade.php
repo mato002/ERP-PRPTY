@@ -61,8 +61,8 @@
                                 <td class="px-4 py-3 text-sm text-gray-700">{{ ucfirst((string) $inv->invoice_type) }}</td>
                                 <td class="px-4 py-3 text-sm text-gray-700">{{ $inv->billing_period ?: optional($inv->issue_date)->format('Y-m') }}</td>
                                 <td class="px-4 py-3 text-sm text-gray-700">{{ optional($inv->due_date)->format('Y-m-d') }}</td>
-                                <td class="px-4 py-3 text-right tabular-nums">KES {{ number_format($total, 2) }}</td>
-                                <td class="px-4 py-3 text-right tabular-nums font-medium @if ($balance > 0) text-red-700 @endif">KES {{ number_format($balance, 2) }}</td>
+                                <td class="px-4 py-3 text-right tabular-nums">{{ $workspaceCurrency }} {{ number_format($total, 2) }}</td>
+                                <td class="px-4 py-3 text-right tabular-nums font-medium @if ($balance > 0) text-red-700 @endif">{{ $workspaceCurrency }} {{ number_format($balance, 2) }}</td>
                                 <td class="px-4 py-3"><span class="rounded-full px-2 py-0.5 text-xs font-semibold {{ $badge }}">{{ ucfirst($inv->status) }}</span></td>
                                 <td class="px-4 py-3 text-right text-sm">
                                     @if ($balance > 0 && $inv->status !== 'cancelled')

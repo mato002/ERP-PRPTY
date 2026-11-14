@@ -48,11 +48,11 @@
                     <input type="number" name="percent" value="{{ old('percent') }}" step="0.0001" min="0" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
                 </div>
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Flat amount (KES)</label>
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Flat amount ({{ $workspaceCurrency }})</label>
                     <input type="number" name="amount" value="{{ old('amount') }}" step="0.01" min="0" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
                 </div>
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Cap (KES)</label>
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Cap ({{ $workspaceCurrency }})</label>
                     <input type="number" name="cap" value="{{ old('cap') }}" step="0.01" min="0" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
                 </div>
                 <div>

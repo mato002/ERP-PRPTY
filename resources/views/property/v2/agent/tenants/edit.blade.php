@@ -126,7 +126,7 @@
                                 <input type="month" :name="`opening_arrears_items[${idx}][period]`" x-model="item.period" class="mt-1 w-full rounded-lg border border-slate-200 bg-white text-sm px-2 py-2" />
                             </div>
                             <div>
-                                <label class="block text-[11px] font-medium text-slate-600">Amount (KES)</label>
+                                <label class="block text-[11px] font-medium text-slate-600">Amount ({{ $workspaceCurrency }})</label>
                                 <input type="number" min="1" step="1" :name="`opening_arrears_items[${idx}][amount]`" x-model="item.amount" class="mt-1 w-full rounded-lg border border-slate-200 bg-white text-sm px-2 py-2" placeholder="0" />
                             </div>
                             <div class="flex items-end">

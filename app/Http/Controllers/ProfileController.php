@@ -43,7 +43,7 @@ class ProfileController extends Controller
                     return (object) [
                         'id' => (string) $session->id,
                         'ip' => (string) ($session->ip_address ?? 'Unknown IP'),
-                        'user_agent' => $agent !== '' ? Str::limit($agent, 120) : 'Unknown device',
+                        'user_agent' => $this->friendlyDeviceLabel($agent),
                         'last_seen' => (int) ($session->last_activity ?? 0),
                         'is_current' => (string) $session->id === $currentSessionId,
                     ];
@@ -137,6 +137,34 @@ class ProfileController extends Controller
             'billingHistory' => $billingHistory,
             'subscriptionManagedByWorkspace' => $subscriptionManagedByWorkspace,
         ]);
+    }
+
+    private function friendlyDeviceLabel(string $userAgent): string
+    {
+        if ($userAgent === '') {
+            return 'Unknown device';
+        }
+
+        $browser = match (true) {
+            str_contains($userAgent, 'Edg/') => 'Edge',
+            str_contains($userAgent, 'OPR/') => 'Opera',
+            str_contains($userAgent, 'Chrome/') => 'Chrome',
+            str_contains($userAgent, 'Firefox/') => 'Firefox',
+            str_contains($userAgent, 'Safari/') => 'Safari',
+            default => 'Browser',
+        };
+        $platform = match (true) {
+            str_contains($userAgent, 'Windows NT 10.0') => 'Windows 10/11',
+            str_contains($userAgent, 'Windows NT 6.3') => 'Windows 8.1',
+            str_contains($userAgent, 'Windows NT 6.1') => 'Windows 7',
+            str_contains($userAgent, 'Mac OS X') => 'macOS',
+            str_contains($userAgent, 'Android') => 'Android',
+            str_contains($userAgent, 'iPhone') || str_contains($userAgent, 'iPad') => 'iOS',
+            str_contains($userAgent, 'Linux') => 'Linux',
+            default => 'Unknown platform',
+        };
+
+        return $browser.' on '.$platform;
     }
 
     public function subscriptionReceipt(Request $request, string $source, int $id): Response

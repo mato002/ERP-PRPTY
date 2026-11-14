@@ -12,7 +12,7 @@
         <form method="post" action="{{ route('property.landlord.earnings.withdraw.store') }}" class="w-full min-w-0 space-y-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-4 sm:p-6 shadow-sm" data-swal-confirm="Submit this remittance instruction?">
             @csrf
             <div>
-                <label class="block text-sm font-medium text-slate-700 dark:text-slate-300">Amount (KES)</label>
+                <label class="block text-sm font-medium text-slate-700 dark:text-slate-300">Amount ({{ $workspaceCurrency }})</label>
                 <input type="number" name="amount" value="{{ old('amount') }}" step="0.01" min="1" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
                 @error('amount')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
             </div>

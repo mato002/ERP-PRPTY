@@ -13,14 +13,14 @@
     <form method="post" action="{{ route($linkVoucherRoute, $bill, absolute: false) }}" class="max-w-3xl space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-property-form-modal-alerts="1">
         @csrf
         <div class="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-sm text-indigo-900">
-            Bill <strong>{{ $bill->ezen_bill_no }}</strong> · {{ $bill->vendor_name }} · Remaining due <strong>KES {{ number_format((float) $bill->amount_due, 2) }}</strong>
+            Bill <strong>{{ $bill->ezen_bill_no }}</strong> · {{ $bill->vendor_name }} · Remaining due <strong>{{ $workspaceCurrency }} {{ number_format((float) $bill->amount_due, 2) }}</strong>
         </div>
         <label class="block text-sm font-medium text-slate-700">Matching payment voucher <span class="text-rose-600">*</span>
             <select name="voucher_id" required class="mt-1 h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm">
                 <option value="">Select an existing voucher</option>
                 @foreach ($vouchers as $voucher)
                     <option value="{{ $voucher->id }}" @selected((string) old('voucher_id') === (string) $voucher->id)>
-                        {{ $voucher->ezen_voucher_no }} · {{ $voucher->txn_date?->format('Y-m-d') ?? '—' }} · {{ $voucher->displayPayee() }} · KES {{ number_format((float) $voucher->amount, 2) }} · {{ $voucher->property?->name ?? 'Property not set' }}
+                        {{ $voucher->ezen_voucher_no }} · {{ $voucher->txn_date?->format('Y-m-d') ?? '—' }} · {{ $voucher->displayPayee() }} · {{ $workspaceCurrency }} {{ number_format((float) $voucher->amount, 2) }} · {{ $voucher->property?->name ?? 'Property not set' }}
                     </option>
                 @endforeach
             </select>

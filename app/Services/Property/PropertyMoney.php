@@ -6,6 +6,11 @@ final class PropertyMoney
 {
     public static function kes(float|int|string|null $amount): string
     {
-        return 'KES '.number_format((float) $amount, 0);
+        return \App\Support\Property\OperatingRegion::formatMoney($amount);
+    }
+
+    public static function format(float|int|string|null $amount, ?string $currency = null): string
+    {
+        return \App\Support\Property\OperatingRegion::formatMoney($amount, $currency);
     }
 }

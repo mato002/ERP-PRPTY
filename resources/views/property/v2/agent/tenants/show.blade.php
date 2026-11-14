@@ -107,7 +107,7 @@
                         @error('promised_payment_date')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
                     </div>
                     <div x-show="outcome === 'promise_to_pay'" x-cloak>
-                        <label class="block text-xs font-semibold uppercase text-slate-500">Promised amount (KES)</label>
+                        <label class="block text-xs font-semibold uppercase text-slate-500">Promised amount ({{ $workspaceCurrency }})</label>
                         <input type="number" name="promised_amount" min="0.01" step="0.01" :required="outcome === 'promise_to_pay'" value="{{ old('promised_amount') }}" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
                         @error('promised_amount')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
                     </div>

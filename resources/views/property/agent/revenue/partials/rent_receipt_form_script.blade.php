@@ -15,6 +15,7 @@
             amount: config.old?.amount || '',
             amountTouched: Boolean(config.old?.amount),
             oldAllocations: config.old?.allocations || {},
+            oldWithholding: config.old?.withholding || {},
             creditConfirmed: false,
             init() {
                 if (this.tenantId) this.loadRows();
@@ -102,6 +103,7 @@
                 this.pickerOpen = false;
                 if (clearPayments) {
                     this.oldAllocations = {};
+                    this.oldWithholding = {};
                     this.amountTouched = false;
                     this.amount = '';
                 }
@@ -133,6 +135,8 @@
                     this.rows = this.invoices.map((invoice) => ({
                         ...invoice,
                         payment: this.oldAllocations[invoice.id] ?? this.oldAllocations[String(invoice.id)] ?? '',
+                        withholding_amount: this.oldWithholding[invoice.id]?.amount ?? this.oldWithholding[String(invoice.id)]?.amount ?? '',
+                        withholding_certificate: this.oldWithholding[invoice.id]?.certificate_number ?? this.oldWithholding[String(invoice.id)]?.certificate_number ?? '',
                     }));
                 } catch (error) {
                     if (requestId === this._invoiceRequest) this.rows = [];
@@ -141,7 +145,14 @@
                 }
             },
             fillDue(row) {
-                row.payment = Number(row.due || 0).toFixed(2);
+                row.payment = Math.max(0, Number(row.due || 0) - (Number(row.withholding_amount) || 0)).toFixed(2);
+                this.onPaymentInput();
+            },
+            onWithholdingInput(row) {
+                const maxCash = Math.max(0, Number(row.due || 0) - (Number(row.withholding_amount) || 0));
+                if ((Number(row.payment) || 0) > maxCash) {
+                    row.payment = maxCash > 0 ? maxCash.toFixed(2) : '';
+                }
                 this.onPaymentInput();
             },
             onPaymentInput() {
@@ -157,7 +168,8 @@
                 let remainingCents = Math.max(0, Math.round((Number(value) || 0) * 100));
                 this.rows.forEach((row) => {
                     const dueCents = Math.max(0, Math.round((Number(row.due) || 0) * 100));
-                    const paymentCents = Math.min(dueCents, remainingCents);
+                    const whtCents = Math.max(0, Math.round((Number(row.withholding_amount) || 0) * 100));
+                    const paymentCents = Math.min(Math.max(0, dueCents - whtCents), remainingCents);
                     row.payment = paymentCents > 0 ? (paymentCents / 100).toFixed(2) : '';
                     remainingCents -= paymentCents;
                 });
@@ -176,7 +188,7 @@
                 event.preventDefault();
                 const form = event.currentTarget;
                 const submitter = event.submitter;
-                const amountText = `KES ${this.money(credit)}`;
+                const amountText = `{{ $workspaceCurrency }} ${this.money(credit)}`;
                 const result = window.Swal?.fire
                     ? await window.Swal.fire({
                         icon: 'warning',
@@ -202,7 +214,7 @@
                 }
             },
             rowBalance(row) {
-                return Math.max(0, Number(row.due || 0) - (Number(row.payment) || 0));
+                return Math.max(0, Number(row.due || 0) - (Number(row.payment) || 0) - (Number(row.withholding_amount) || 0));
             },
             money(value) {
                 return Number(value || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });

@@ -152,16 +152,16 @@
 
                 <div class="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end">
                     <div class="ml-auto w-full max-w-xs space-y-1 text-sm">
-                        <div class="flex justify-between"><span class="text-slate-600">Subtotal</span><span class="tabular-nums">KES {{ number_format($subtotal, 2) }}</span></div>
+                        <div class="flex justify-between"><span class="text-slate-600">Subtotal</span><span class="tabular-nums">{{ $workspaceCurrency }} {{ number_format($subtotal, 2) }}</span></div>
                         @if ($discount > 0)
-                            <div class="flex justify-between"><span class="text-slate-600">Discount</span><span class="tabular-nums">- KES {{ number_format($discount, 2) }}</span></div>
+                            <div class="flex justify-between"><span class="text-slate-600">Discount</span><span class="tabular-nums">- {{ $workspaceCurrency }} {{ number_format($discount, 2) }}</span></div>
                         @endif
                         @if ($tax > 0)
-                            <div class="flex justify-between"><span class="text-slate-600">Tax</span><span class="tabular-nums">KES {{ number_format($tax, 2) }}</span></div>
+                            <div class="flex justify-between"><span class="text-slate-600">Tax</span><span class="tabular-nums">{{ $workspaceCurrency }} {{ number_format($tax, 2) }}</span></div>
                         @endif
-                        <div class="flex justify-between border-t border-slate-200 pt-1 text-base font-semibold"><span>Total</span><span class="tabular-nums">KES {{ number_format($total, 2) }}</span></div>
-                        <div class="flex justify-between"><span class="text-slate-600">Paid</span><span class="tabular-nums text-emerald-800">KES {{ number_format($paid, 2) }}</span></div>
-                        <div class="flex justify-between border-t border-slate-200 pt-1 text-base font-semibold {{ $balance > 0.009 ? 'text-red-700' : 'text-emerald-800' }}"><span>Unpaid</span><span class="tabular-nums">KES {{ number_format($balance, 2) }}</span></div>
+                        <div class="flex justify-between border-t border-slate-200 pt-1 text-base font-semibold"><span>Total</span><span class="tabular-nums">{{ $workspaceCurrency }} {{ number_format($total, 2) }}</span></div>
+                        <div class="flex justify-between"><span class="text-slate-600">Paid</span><span class="tabular-nums text-emerald-800">{{ $workspaceCurrency }} {{ number_format($paid, 2) }}</span></div>
+                        <div class="flex justify-between border-t border-slate-200 pt-1 text-base font-semibold {{ $balance > 0.009 ? 'text-red-700' : 'text-emerald-800' }}"><span>Unpaid</span><span class="tabular-nums">{{ $workspaceCurrency }} {{ number_format($balance, 2) }}</span></div>
                     </div>
                 </div>
 
@@ -199,7 +199,7 @@
                                     <td class="px-3 py-2 text-slate-600">{{ optional($allocation->payment?->paid_at)->format('Y-m-d') ?? '—' }}</td>
                                     <td class="px-3 py-2 text-slate-600">{{ $allocation->payment?->channel ?? '—' }}</td>
                                     <td class="px-3 py-2 text-slate-600">{{ $allocation->payment?->status ?? '—' }}</td>
-                                    <td class="px-3 py-2 text-right tabular-nums font-medium text-slate-800">KES {{ number_format((float) $allocation->amount, 2) }}</td>
+                                    <td class="px-3 py-2 text-right tabular-nums font-medium text-slate-800">{{ $workspaceCurrency }} {{ number_format((float) $allocation->amount, 2) }}</td>
                                 </tr>
                             @empty
                                 <tr>
@@ -219,7 +219,7 @@
                         @foreach ($invoice->creditNotes as $cn)
                             <li class="py-2 flex justify-between">
                                 <a href="{{ route('property.revenue.invoices.show', $cn) }}" class="text-blue-700 hover:underline">{{ $cn->invoice_no }}</a>
-                                <span class="tabular-nums text-slate-700">KES {{ number_format(abs((float) $cn->amount), 2) }}</span>
+                                <span class="tabular-nums text-slate-700">{{ $workspaceCurrency }} {{ number_format(abs((float) $cn->amount), 2) }}</span>
                                 <span class="text-xs text-slate-500">{{ optional($cn->issue_date)->format('Y-m-d') }}</span>
                             </li>
                         @endforeach
@@ -307,7 +307,7 @@
                     <form method="post" action="{{ route('property.revenue.invoices.record_payment', $invoice) }}" class="space-y-2">
                         @csrf
                         <div>
-                            <label class="block text-xs font-medium text-slate-600">Amount (KES)</label>
+                            <label class="block text-xs font-medium text-slate-600">Amount ({{ $workspaceCurrency }})</label>
                             <input type="number" name="amount" step="0.01" min="0.01" max="{{ $balance }}" value="{{ number_format($balance, 2, '.', '') }}" required class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
                         </div>
                         <div>

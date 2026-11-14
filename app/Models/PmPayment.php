@@ -29,6 +29,7 @@ class PmPayment extends Model
         'agent_user_id',
         'channel',
         'amount',
+        'currency',
         'external_ref',
         'paid_at',
         'status',
@@ -55,17 +56,67 @@ class PmPayment extends Model
     protected static function booted(): void
     {
         static::creating(function (PmPayment $payment): void {
+            $tenantOwnerId = Schema::hasColumn('pm_tenants', 'agent_user_id')
+                ? (int) PmTenant::withoutGlobalScopes()->whereKey($payment->pm_tenant_id)->value('agent_user_id')
+                : 0;
+            if (Schema::hasColumn('pm_payments', 'currency') && trim((string) $payment->currency) === '') {
+                $payment->currency = \App\Support\Property\OperatingRegion::currencyForAgentId(
+                    $tenantOwnerId ?: AgentWorkspaceScope::ownerIdForNewRecord() ?: null
+                );
+            } elseif (Schema::hasColumn('pm_payments', 'currency')) {
+                $expectedCurrency = \App\Support\Property\OperatingRegion::currencyForAgentId(
+                    $tenantOwnerId ?: AgentWorkspaceScope::ownerIdForNewRecord() ?: null
+                );
+                if (strtoupper((string) $payment->currency) !== $expectedCurrency) {
+                    throw new \DomainException('The payment currency must match this workspace operating country.');
+                }
+            }
             if (! Schema::hasColumn('pm_payments', 'agent_user_id') || (int) ($payment->agent_user_id ?? 0) > 0) {
                 return;
             }
 
-            $tenantOwnerId = Schema::hasColumn('pm_tenants', 'agent_user_id')
-                ? (int) PmTenant::withoutGlobalScopes()->whereKey($payment->pm_tenant_id)->value('agent_user_id')
-                : 0;
             $fallbackOwnerId = AgentWorkspaceScope::ownerIdForNewRecord();
             $payment->agent_user_id = $tenantOwnerId > 0
                 ? $tenantOwnerId
                 : ($fallbackOwnerId > 0 ? $fallbackOwnerId : null);
+        });
+
+        static::updating(function (PmPayment $payment): void {
+            if ($payment->isDirty('currency')) {
+                throw new \DomainException('Payment currency is immutable after creation.');
+            }
+        });
+
+        static::updating(function (PmPayment $payment): void {
+            if ($payment->isDirty('paid_at')) {
+                PmFinanceAuditLog::record('payment_date_changed', 'pm_payment', (int) $payment->id, [
+                    'pm_tenant_id' => (int) $payment->pm_tenant_id,
+                    'actor_user_id' => auth()->id(),
+                    'summary' => 'Payment date changed for payment #'.$payment->id,
+                    'payload' => [
+                        'old_paid_at' => $payment->getOriginal('paid_at'),
+                        'new_paid_at' => $payment->paid_at?->toDateTimeString(),
+                    ],
+                ]);
+            }
+        });
+
+        static::created(function (PmPayment $payment): void {
+            $paidDate = $payment->paid_at?->toDateString();
+            $createdDate = $payment->created_at?->toDateString();
+            if (! $paidDate || ! $createdDate || $paidDate === $createdDate) {
+                return;
+            }
+
+            PmFinanceAuditLog::record('payment_date_backdated_on_create', 'pm_payment', (int) $payment->id, [
+                'pm_tenant_id' => (int) $payment->pm_tenant_id,
+                'actor_user_id' => auth()->id(),
+                'summary' => 'Payment recorded with a different payment date for payment #'.$payment->id,
+                'payload' => [
+                    'paid_at' => $payment->paid_at?->toDateTimeString(),
+                    'created_at' => $payment->created_at?->toDateTimeString(),
+                ],
+            ]);
         });
 
         static::addGlobalScope('agent_workspace', function (Builder $query) {

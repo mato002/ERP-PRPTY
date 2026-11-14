@@ -101,7 +101,7 @@
                             <th class="px-3 py-2">Charge type</th>
                             <th class="px-3 py-2">Specific charge</th>
                             <th class="px-3 py-2">Period</th>
-                            <th class="px-3 py-2">Amount (KES)</th>
+                            <th class="px-3 py-2">Amount ({{ $workspaceCurrency }})</th>
                             <th class="px-3 py-2">Action</th>
                         </tr>
                     </thead>
@@ -139,7 +139,7 @@
             </div>
             <div class="grid gap-2 sm:grid-cols-2">
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Carry-forward rent (KES)</label>
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Carry-forward rent ({{ $workspaceCurrency }})</label>
                     <input type="number" step="0.01" min="0" name="opening_rent_arrears" value="{{ old('opening_rent_arrears', $existingRentArrears ?? null) }}" placeholder="0.00" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
                     @error('opening_rent_arrears')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                 </div>
@@ -160,7 +160,7 @@
                         <thead class="bg-amber-50 text-left text-xs font-semibold text-amber-900">
                             <tr>
                                 <th class="px-3 py-2">Deposit type</th>
-                                <th class="px-3 py-2">Amount (KES)</th>
+                                <th class="px-3 py-2">Amount ({{ $workspaceCurrency }})</th>
                             </tr>
                         </thead>
                         <tbody id="opening-deposit-arrears-edit-rows"></tbody>
@@ -222,7 +222,7 @@
             <input id="arrears-line-edit-specific-charge" type="text" placeholder="e.g. Water meter bill" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
         </div>
         <div class="sm:col-span-2">
-            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Amount (KES)</label>
+            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Amount ({{ $workspaceCurrency }})</label>
             <input id="arrears-line-edit-amount" type="number" step="0.01" min="0" placeholder="0.00" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
         </div>
     </div>

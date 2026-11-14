@@ -94,10 +94,10 @@
             </table>
 
             <div class="mt-4 ml-auto max-w-xs space-y-1 text-sm">
-                <div class="flex justify-between"><span class="text-slate-600">Total</span><span class="font-semibold tabular-nums">KES {{ number_format($total, 2) }}</span></div>
+                <div class="flex justify-between"><span class="text-slate-600">Total</span><span class="font-semibold tabular-nums">{{ $workspaceCurrency }} {{ number_format($total, 2) }}</span></div>
                 @if ($paid > 0)
-                    <div class="flex justify-between"><span class="text-slate-600">Paid</span><span class="tabular-nums">KES {{ number_format($paid, 2) }}</span></div>
-                    <div class="flex justify-between text-red-700 font-bold border-t border-slate-200 pt-1"><span>Balance due</span><span class="tabular-nums">KES {{ number_format($balance, 2) }}</span></div>
+                    <div class="flex justify-between"><span class="text-slate-600">Paid</span><span class="tabular-nums">{{ $workspaceCurrency }} {{ number_format($paid, 2) }}</span></div>
+                    <div class="flex justify-between text-red-700 font-bold border-t border-slate-200 pt-1"><span>Balance due</span><span class="tabular-nums">{{ $workspaceCurrency }} {{ number_format($balance, 2) }}</span></div>
                 @endif
             </div>
 

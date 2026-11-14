@@ -108,7 +108,7 @@ $penaltyModalState = [
                     <p class="mt-1 text-[11px] text-slate-500">Example: 10 means 10% of the unpaid rent.</p>
                 </div>
                 <div x-show="penaltyForm.formula === 'flat' || penaltyForm.formula === 'percent_plus_flat'" x-cloak>
-                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Fixed amount (KES)</label>
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Fixed amount ({{ $workspaceCurrency }})</label>
                     <input type="number" name="amount" x-model="penaltyForm.amount" step="0.01" min="0" placeholder="500" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
                 </div>
                 <div>
@@ -121,12 +121,12 @@ $penaltyModalState = [
                     <p class="mt-1 text-[11px] text-slate-500">Charging for every extra day makes the amount grow quickly.</p>
                 </div>
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Don't charge more than (KES)</label>
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Don't charge more than ({{ $workspaceCurrency }})</label>
                     <input type="number" name="cap" x-model="penaltyForm.cap" step="0.01" min="0" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
                     <p class="mt-1 text-[11px] text-slate-500">Leave blank for no limit on one charge.</p>
                 </div>
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Total limit on one bill (KES)</label>
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Total limit on one bill ({{ $workspaceCurrency }})</label>
                     <input type="number" name="cumulative_cap" x-model="penaltyForm.cumulativeCap" step="0.01" min="0" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
                     <p class="mt-1 text-[11px] text-slate-500">Leave blank if later charges on the same bill can keep adding up.</p>
                 </div>
@@ -174,7 +174,7 @@ $penaltyModalState = [
                 <div class="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
                     <div>
                         <span class="font-medium">{{ $application->invoice?->invoice_no ?? 'Invoice' }}</span>
-                        <span class="ml-2 text-slate-500">KES {{ number_format((float) $application->amount, 2) }} · {{ optional($application->applied_at)->format('Y-m-d') }}</span>
+                        <span class="ml-2 text-slate-500">{{ $workspaceCurrency }} {{ number_format((float) $application->amount, 2) }} · {{ optional($application->applied_at)->format('Y-m-d') }}</span>
                         @if ($application->reversed_at)
                             <span class="ml-2 text-amber-700">Waived: {{ $application->reversal_reason }}</span>
                         @endif

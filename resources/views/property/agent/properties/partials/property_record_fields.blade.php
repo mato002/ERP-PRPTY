@@ -139,7 +139,7 @@
                 @error('area_unit')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
             </div>
             <div>
-                <label class="{{ $labelClass }}">Rent per measure (KES)</label>
+                <label class="{{ $labelClass }}">Rent per measure ({{ $workspaceCurrency }})</label>
                 <input type="number" step="0.01" min="0" name="rent_per_measure" value="{{ old('rent_per_measure', $p?->rent_per_measure ?? '') }}" class="{{ $inputClass }}" />
                 @error('rent_per_measure')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
             </div>
@@ -200,11 +200,11 @@
                 @error('listing_contact_phone')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
             </div>
             <div>
-                <label class="{{ $labelClass }}">Listing min rent (KES)</label>
+                <label class="{{ $labelClass }}">Listing min rent ({{ $workspaceCurrency }})</label>
                 <input type="number" step="0.01" min="0" name="listing_min_rent" value="{{ old('listing_min_rent', $p?->listing_min_rent ?? '') }}" class="{{ $inputClass }}" />
             </div>
             <div>
-                <label class="{{ $labelClass }}">Listing max rent (KES)</label>
+                <label class="{{ $labelClass }}">Listing max rent ({{ $workspaceCurrency }})</label>
                 <input type="number" step="0.01" min="0" name="listing_max_rent" value="{{ old('listing_max_rent', $p?->listing_max_rent ?? '') }}" class="{{ $inputClass }}" />
             </div>
             <div>

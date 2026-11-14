@@ -76,7 +76,7 @@
                         @error('landlord_id')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Amount (KES)</label>
+                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Amount ({{ $workspaceCurrency }})</label>
                         <input type="number" name="amount" step="0.01" min="0.01" value="{{ old('amount') }}" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm" />
                         @error('amount')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
                     </div>

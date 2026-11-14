@@ -4,10 +4,12 @@ namespace App\Services\Property;
 
 use App\Jobs\SendPaymentReceiptJob;
 use App\Models\PmInvoice;
+use App\Models\PmFinanceAuditLog;
 use App\Models\PmPayment;
 use App\Models\PmPaymentAllocation;
 use App\Models\PmTenantDeposit;
 use App\Models\User;
+use App\Support\Property\PaymentAllocationPriority;
 use App\Services\Property\InvoiceStateIntegrityService;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
@@ -313,6 +315,101 @@ class PropertyPaymentSettlementService
             }
 
             return $fresh ?? $payment;
+        });
+    }
+
+    public function recordRentalWithholdingCredit(
+        PmInvoice $invoice,
+        float $amount,
+        string $certificateNumber,
+        ?string $withheldOn = null,
+        ?User $actor = null,
+    ): PmPayment {
+        return DB::transaction(function () use ($invoice, $amount, $certificateNumber, $withheldOn, $actor): PmPayment {
+            $invoice = PmInvoice::query()->lockForUpdate()->findOrFail($invoice->id);
+            $invoice->syncAmountPaidFromAllocations();
+            $amount = round($amount, 2);
+            $certificateNumber = trim($certificateNumber);
+
+            if ($invoice->invoice_type !== PmInvoice::TYPE_RENT) {
+                throw new RuntimeException('Rental withholding credits can only be applied to rent invoices.');
+            }
+            if ($amount <= 0 || $certificateNumber === '') {
+                throw new RuntimeException('Enter a positive withholding amount and the KRA certificate number.');
+            }
+            if ($amount - $invoice->balanceFloat() > 0.009) {
+                throw new RuntimeException('The withholding credit cannot exceed the remaining rent invoice balance.');
+            }
+
+            $duplicateCertificate = PmPaymentAllocation::query()
+                ->where('pm_invoice_id', $invoice->id)
+                ->whereHas('payment', fn ($q) => $q
+                    ->where('channel', 'withholding_tax')
+                    ->where('external_ref', $certificateNumber)
+                    ->where('status', PmPayment::STATUS_COMPLETED))
+                ->exists();
+            if ($duplicateCertificate) {
+                throw new RuntimeException('This KRA certificate has already been applied to this invoice.');
+            }
+
+            $previousCredits = (float) PmPaymentAllocation::query()
+                ->where('pm_invoice_id', $invoice->id)
+                ->where(fn ($q) => $q->whereNull('is_reversed')->orWhere('is_reversed', false))
+                ->whereHas('payment', fn ($q) => $q
+                    ->where('channel', 'withholding_tax')
+                    ->where('status', PmPayment::STATUS_COMPLETED))
+                ->sum('amount');
+            $invoice->loadMissing('items');
+            $rentBase = $invoice->items->isNotEmpty()
+                ? (float) $invoice->items->sum(function ($item): float {
+                    $type = (string) ($item->type ?: $item->source_type ?: '');
+
+                    return $type === PmInvoice::TYPE_RENT
+                        ? (float) ($item->line_total ?? $item->amount ?? 0)
+                        : 0.0;
+                })
+                : (float) $invoice->amount;
+            $creditLimit = round($rentBase * 0.075, 2);
+            if (round($previousCredits + $amount, 2) - $creditLimit > 0.009) {
+                throw new RuntimeException('The total withholding credit on this rent invoice cannot exceed 7.5% of its gross amount.');
+            }
+
+            $invoice->loadMissing('unit.property');
+            $payment = PmPayment::query()->create([
+                'pm_tenant_id' => (int) $invoice->pm_tenant_id,
+                'agent_user_id' => (int) ($invoice->unit?->property?->agent_user_id ?? 0) ?: null,
+                'channel' => 'withholding_tax',
+                'amount' => $amount,
+                'currency' => $invoice->currency,
+                'external_ref' => $certificateNumber,
+                'paid_at' => Carbon::parse($withheldOn ?: now())->startOfDay(),
+                'status' => PmPayment::STATUS_COMPLETED,
+                'meta' => [
+                    'source' => 'rental_withholding_credit',
+                    'certificate_number' => $certificateNumber,
+                    'tax_rate_percent' => 7.5,
+                    'pm_invoice_id' => (int) $invoice->id,
+                    'non_cash' => true,
+                ],
+            ]);
+
+            $this->createAllocation($payment, $invoice, $amount);
+            $payment->load('allocations.invoice.unit.property');
+            $this->finalizeIdentifiedPayment($payment, $actor, 0.0);
+
+            PmFinanceAuditLog::record('rental_withholding_credit_recorded', 'pm_payment', (int) $payment->id, [
+                'pm_invoice_id' => (int) $invoice->id,
+                'pm_tenant_id' => (int) $invoice->pm_tenant_id,
+                'actor_user_id' => $actor?->id,
+                'summary' => 'Rental withholding credit recorded against invoice '.$invoice->invoice_no,
+                'payload' => [
+                    'amount' => $amount,
+                    'certificate_number' => $certificateNumber,
+                    'withheld_on' => $payment->paid_at?->toDateString(),
+                ],
+            ]);
+
+            return $payment->fresh(['allocations.invoice.unit.property']);
         });
     }
 
@@ -861,7 +958,7 @@ class PropertyPaymentSettlementService
         ?string $invoiceType = null,
         ?int $excludeInvoiceId = null,
     ): Builder {
-        return PmInvoice::query()
+        $query = PmInvoice::query()
             ->openBillable()
             ->where(function (Builder $q) use ($payment): void {
                 $q->where('pm_tenant_id', $payment->pm_tenant_id)
@@ -877,11 +974,11 @@ class PropertyPaymentSettlementService
                     });
             })
             ->when($invoiceType !== null, fn (Builder $q) => $q->where('invoice_type', $invoiceType))
-            ->when($excludeInvoiceId !== null, fn (Builder $q) => $q->where('id', '!=', $excludeInvoiceId))
-            // Protect rent arrears when a payment is not pinned to a target
-            // invoice; within each charge class, settle the oldest due date first.
-            ->orderByRaw("CASE WHEN invoice_type = 'rent' THEN 0 ELSE 1 END")
-            ->orderBy('due_date')
-            ->orderBy('id');
+            ->when($excludeInvoiceId !== null, fn (Builder $q) => $q->where('id', '!=', $excludeInvoiceId));
+
+        return PaymentAllocationPriority::apply(
+            $query,
+            Carbon::parse($payment->paid_at?->toDateString() ?? now()->toDateString()),
+        );
     }
 }

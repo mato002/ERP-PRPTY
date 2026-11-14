@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Support\Property\OperatingRegion;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -15,6 +16,7 @@ class PropertyApiController extends Controller
         $properties = DB::table('properties')
             ->where('agent_user_id', $agentId)
             ->select(['id', 'name', 'code', 'address_line', 'city', 'country', 'management_status', 'created_at', 'updated_at'])
+            ->selectRaw('? as currency', [OperatingRegion::currencyForAgentId($agentId)])
             ->orderBy('id')
             ->paginate($this->perPage($request));
 
@@ -32,6 +34,7 @@ class PropertyApiController extends Controller
                 'units.label', 'units.unit_type', 'units.bedrooms', 'units.rent_amount',
                 'units.status', 'units.available_from', 'units.updated_at',
             ])
+            ->selectRaw('? as currency', [OperatingRegion::currencyForAgentId($agentId)])
             ->orderBy('units.id')
             ->paginate($this->perPage($request));
 
@@ -49,6 +52,7 @@ class PropertyApiController extends Controller
         $units = DB::table('property_units')
             ->where('property_id', $property)
             ->select(['id', 'property_id', 'label', 'unit_type', 'bedrooms', 'rent_amount', 'status', 'available_from', 'updated_at'])
+            ->selectRaw('? as currency', [OperatingRegion::currencyForAgentId($agentId)])
             ->orderBy('id')
             ->paginate($this->perPage($request));
 

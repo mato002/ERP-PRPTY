@@ -44,6 +44,7 @@ use App\Services\Property\FinancialReportingFormulaService;
 use App\Services\Property\FinanceIntegrityService;
 use App\Services\Property\PropertyAccountingPostingService;
 use App\Services\Property\PropertyMoney;
+use App\Services\Property\MriScheduleService;
 use App\Services\Property\PropertyTakeonBalanceService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
@@ -4516,7 +4517,7 @@ class PropertyAccountingController extends Controller
             ->get()
             ->map(function (PmInvoice $inv) use ($balanceSnapshot) {
                 $balance = $balanceSnapshot->invoiceBalance($inv);
-                $days = $inv->due_date ? max(0, $inv->due_date->diffInDays(now(), false) * -1) : 0;
+                $days = \App\Support\Property\InvoiceAging::overdueDays($inv->due_date, now());
                 return ['invoice' => $inv, 'balance' => $balance, 'days' => $days];
             });
 
@@ -4544,6 +4545,51 @@ class PropertyAccountingController extends Controller
             : collect();
 
         return property_view('property.agent.accounting.reports.aged_payables', ['rows' => $rows]);
+    }
+
+    public function mriSchedule(Request $request, MriScheduleService $mri): View|StreamedResponse
+    {
+        abort_unless(\App\Support\Property\OperatingRegion::currentCountryCode() === 'KE', 404);
+        $year = (int) $request->query('year', now()->year);
+        if ($year < now()->subYears(10)->year || $year > now()->addYear()->year) {
+            abort(422, 'Select a reporting year within the available range.');
+        }
+
+        $rows = $mri->build($year, AgentWorkspaceScope::workspaceOwnerIds());
+        $export = strtolower(trim((string) $request->query('export', '')));
+        if (in_array($export, TabularExport::TABLE_FORMATS, true)) {
+            return TabularExport::stream(
+                'mri-rental-income-'.$year,
+                ['Month', 'Landlord', 'Landlord KRA PIN', 'Property', 'Property type', 'Gross rent received (KES)', 'Annual gross residential rent in workspace (KES)', 'Indicative MRI at 7.5% (KES)', 'Eligibility note'],
+                static function () use ($rows, $year): iterable {
+                    foreach ($rows as $row) {
+                        yield [
+                            Carbon::create($year, (int) $row['month'], 1)->format('F'),
+                            $row['landlord'],
+                            $row['landlord_kra_pin'] ?? '',
+                            $row['property'],
+                            $row['property_type'],
+                            number_format($row['gross_rent'], 2, '.', ''),
+                            number_format($row['annual_gross'], 2, '.', ''),
+                            number_format($row['mri_estimate'], 2, '.', ''),
+                            $row['eligibility'],
+                        ];
+                    }
+                },
+                $export,
+            );
+        }
+
+        return property_view('property.agent.accounting.reports.mri_schedule', [
+            'year' => $year,
+            'rows' => $rows,
+            'grossTotal' => round((float) collect($rows)->sum('gross_rent'), 2),
+            'estimateTotal' => round((float) collect($rows)->sum('mri_estimate'), 2),
+            'landlordCount' => collect($rows)->pluck('landlord_id')->unique()->count(),
+            'rate' => MriScheduleService::RATE,
+            'annualMinimum' => MriScheduleService::ANNUAL_MINIMUM,
+            'annualMaximum' => MriScheduleService::ANNUAL_MAXIMUM,
+        ]);
     }
 
     public function depositLiabilityReport(Request $request): View

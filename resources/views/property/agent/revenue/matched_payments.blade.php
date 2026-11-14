@@ -33,7 +33,7 @@
             maxWidth="4xl"
             :close-on-escape="true"
         >
-            <p class="mb-3 text-sm text-slate-500">Amounts in KES. Methods come from what this workspace actually collected.</p>
+            <p class="mb-3 text-sm text-slate-500">Amounts in {{ $workspaceCurrency }}. Methods come from what this workspace actually collected.</p>
             <div class="overflow-x-auto rounded-xl border border-slate-200">
                 <table class="w-full min-w-max text-sm">
                     <thead class="bg-slate-50 text-slate-600">

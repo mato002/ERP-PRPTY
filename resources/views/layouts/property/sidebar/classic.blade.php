@@ -1019,7 +1019,7 @@
                 @endif
             </span>
             <span class="property-collapse-text relative z-10 flex flex-col min-w-0 gap-2 leading-tight text-left">
-                <span class="property-brand-name text-base font-bold tracking-tight text-white truncate">{{ $companyName !== '' ? $companyName : 'Property ERP' }}</span>
+                <span class="property-brand-name text-base font-bold tracking-tight text-white truncate">{{ $companyName !== '' ? $companyName : 'Wispay Properties ERP' }}</span>
                 @include('layouts.partials.property_session_activity')
             </span>
         </a>

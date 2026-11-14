@@ -16,24 +16,24 @@
             <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
                 <p class="text-xs font-semibold uppercase tracking-wide text-emerald-700">Total All Sources</p>
                 <p class="mt-1 text-lg font-semibold text-emerald-900">{{ number_format((int) ($sourceStats['all']['count'] ?? 0)) }} txns</p>
-                <p class="text-sm text-emerald-800">KES {{ number_format((float) ($sourceStats['all']['amount'] ?? 0), 2) }}</p>
+                <p class="text-sm text-emerald-800">{{ $workspaceCurrency }} {{ number_format((float) ($sourceStats['all']['amount'] ?? 0), 2) }}</p>
             </div>
             <div class="rounded-xl border border-indigo-200 bg-indigo-50 p-4">
                 <p class="text-xs font-semibold uppercase tracking-wide text-indigo-700">Equity / paybill API</p>
                 <p class="mt-1 text-lg font-semibold text-indigo-900">{{ number_format((int) ($sourceStats['equity']['count'] ?? 0)) }} txns</p>
-                <p class="text-sm text-indigo-800">KES {{ number_format((float) ($sourceStats['equity']['amount'] ?? 0), 2) }}</p>
+                <p class="text-sm text-indigo-800">{{ $workspaceCurrency }} {{ number_format((float) ($sourceStats['equity']['amount'] ?? 0), 2) }}</p>
                 <p class="mt-1 text-xs font-medium text-indigo-700">{{ number_format((float) ($sourceStats['equity']['percent'] ?? 0), 1) }}% of total</p>
             </div>
             <div class="rounded-xl border border-amber-200 bg-amber-50 p-4">
                 <p class="text-xs font-semibold uppercase tracking-wide text-amber-700">SMS ingest</p>
                 <p class="mt-1 text-lg font-semibold text-amber-900">{{ number_format((int) ($sourceStats['sms_forwarder']['count'] ?? 0)) }} txns</p>
-                <p class="text-sm text-amber-800">KES {{ number_format((float) ($sourceStats['sms_forwarder']['amount'] ?? 0), 2) }}</p>
+                <p class="text-sm text-amber-800">{{ $workspaceCurrency }} {{ number_format((float) ($sourceStats['sms_forwarder']['amount'] ?? 0), 2) }}</p>
                 <p class="mt-1 text-xs font-medium text-amber-700">{{ number_format((float) ($sourceStats['sms_forwarder']['percent'] ?? 0), 1) }}% of total</p>
             </div>
             <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">
                 <p class="text-xs font-semibold uppercase tracking-wide text-slate-700">Statement / manual / other</p>
                 <p class="mt-1 text-lg font-semibold text-slate-900">{{ number_format((int) ($sourceStats['manual']['count'] ?? 0)) }} txns</p>
-                <p class="text-sm text-slate-700">KES {{ number_format((float) ($sourceStats['manual']['amount'] ?? 0), 2) }}</p>
+                <p class="text-sm text-slate-700">{{ $workspaceCurrency }} {{ number_format((float) ($sourceStats['manual']['amount'] ?? 0), 2) }}</p>
                 <p class="mt-1 text-xs font-medium text-slate-700">{{ number_format((float) ($sourceStats['manual']['percent'] ?? 0), 1) }}% of total</p>
             </div>
         </div>
@@ -41,7 +41,7 @@
         <div class="mb-4 rounded-2xl border border-slate-200 bg-white shadow-sm">
             <div class="border-b border-slate-100 px-4 py-3">
                 <h3 class="text-sm font-semibold text-slate-900">7-day collection trend by source</h3>
-                <p class="text-xs text-slate-500">Amounts in KES by day.</p>
+                <p class="text-xs text-slate-500">Amounts in {{ $workspaceCurrency }} by day.</p>
             </div>
             <div class="overflow-x-auto">
                 <table class="w-full text-sm">

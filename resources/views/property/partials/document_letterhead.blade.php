@@ -30,6 +30,9 @@
     $phone = trim((string) ($doc['phone'] ?? $doc['contact_phone'] ?? ''));
     $email = trim((string) ($doc['email'] ?? $doc['contact_email_primary'] ?? ''));
     $regNo = trim((string) ($doc['contact_reg_no'] ?? ''));
+    $kraPin = trim((string) ($doc['contact_kra_pin'] ?? ''));
+    $earbNo = trim((string) ($doc['contact_earb_no'] ?? ''));
+    $boraqsNo = trim((string) ($doc['contact_boraqs_no'] ?? ''));
 @endphp
 
 @if ($isPdf)
@@ -55,6 +58,9 @@
                         @if ($regNo !== '')
                             <div style="font-size:8pt; color:#64748b;">Reg: {{ $regNo }}</div>
                         @endif
+                        @foreach ([$kraPin !== '' ? 'KRA PIN: '.$kraPin : null, $earbNo !== '' ? 'EARB: '.$earbNo : null, $boraqsNo !== '' ? 'BORAQS: '.$boraqsNo : null] as $credential)
+                            @if ($credential)<div style="font-size:8pt; color:#64748b;">{{ $credential }}</div>@endif
+                        @endforeach
                     @endif
                     @if (filled($title))
                         <div style="margin-top:6px; font-size:11pt; font-weight:bold; color:#0f172a;">{{ $title }}</div>
@@ -90,6 +96,9 @@
                         @if ($regNo !== '')
                             <div class="text-xs text-slate-500">Reg: {{ $regNo }}</div>
                         @endif
+                        @foreach ([$kraPin !== '' ? 'KRA PIN: '.$kraPin : null, $earbNo !== '' ? 'EARB: '.$earbNo : null, $boraqsNo !== '' ? 'BORAQS: '.$boraqsNo : null] as $credential)
+                            @if ($credential)<div class="text-xs text-slate-500">{{ $credential }}</div>@endif
+                        @endforeach
                     @endif
                     @if (filled($title))
                         <div class="mt-2 text-base font-semibold text-slate-900">{{ $title }}</div>

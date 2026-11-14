@@ -18,6 +18,7 @@ class PropertyAccountingPostingService
     private const ACC_AR = '1200';
     private const ACC_UTILITY_AR = '1210';
     private const ACC_SUSPENSE = '1250';
+    private const ACC_WITHHOLDING_TAX_RECEIVABLE = '1400';
     private const ACC_LANDLORD_CLEARING = '1300';
     private const ACC_LANDLORD_PAYABLE = '2100';
     private const ACC_TENANT_CREDIT_LIABILITY = '2260';
@@ -834,6 +835,7 @@ class PropertyAccountingPostingService
         $beneficiaryTenantId = (int) ($firstInvoice?->pm_tenant_id ?? $payment->pm_tenant_id);
         $reference = $payment->external_ref ?: ('PAY-'.$payment->id);
         $entryDate = $payment->paid_at?->toDateString() ?? now()->toDateString();
+        $isWithholdingCredit = data_get($payment->meta, 'source') === 'rental_withholding_credit';
 
         $allocatedTotal = round((float) $payment->allocations
             ->filter(fn ($allocation) => ! $allocation->is_reversed)
@@ -847,7 +849,9 @@ class PropertyAccountingPostingService
         $landlordNet = max(0.0, round($arSettled - $commission, 2));
 
         $journal = app(PropertyJournalService::class);
-        $depositAccountId = (int) data_get($payment->meta, 'bank_account_id', 0);
+        $depositAccountId = $isWithholdingCredit
+            ? $journal->accountIdByCode(self::ACC_WITHHOLDING_TAX_RECEIVABLE)
+            : (int) data_get($payment->meta, 'bank_account_id', 0);
         if ($depositAccountId <= 0) {
             $depositAccountId = $journal->accountIdByCode(self::ACC_CASH_BANK);
         }
@@ -940,9 +944,11 @@ class PropertyAccountingPostingService
 
         $journal->postBatch([
             'date' => $entryDate,
-            'description' => $creditToLiability > 0
+            'description' => $isWithholdingCredit
+                ? 'Rental withholding tax credit received'
+                : ($creditToLiability > 0
                 ? 'Tenant payment received (invoices + advance credit)'
-                : 'Tenant payment received and settled',
+                : 'Tenant payment received and settled'),
             'source_type' => 'pm_payment',
             'source_id' => (int) $payment->id,
             'event_type' => 'payment_received',
@@ -956,12 +962,14 @@ class PropertyAccountingPostingService
             'entry_date' => $entryDate,
             'property_id' => $propertyId,
             'recorded_by_user_id' => $actor?->id,
-            'account_name' => self::accountName('cash_bank', 'Cash / Bank'),
+            'account_name' => $isWithholdingCredit
+                ? self::accountName('withholding_tax_receivable', 'Withholding Tax Receivable')
+                : self::accountName('cash_bank', 'Cash / Bank'),
             'category' => PmAccountingEntry::CATEGORY_ASSET,
             'entry_type' => PmAccountingEntry::TYPE_DEBIT,
             'amount' => (float) $payment->amount,
             'reference' => $reference,
-            'description' => 'Tenant payment received',
+            'description' => $isWithholdingCredit ? 'Rental withholding tax credit' : 'Tenant payment received',
             'source_key' => 'payment_received',
         ]);
 
@@ -1261,6 +1269,7 @@ class PropertyAccountingPostingService
             'utility_recovery_income' => 'Utility Recovery Income',
             'utility_penalty_income' => 'Utility Penalty Income',
             'cash_bank' => 'Cash / Bank',
+            'withholding_tax_receivable' => 'Withholding Tax Receivable',
             'maintenance_expense' => 'Maintenance Expense',
             'accounts_payable' => 'Accounts Payable',
             'opening_balance_equity' => 'Opening Balance Equity',

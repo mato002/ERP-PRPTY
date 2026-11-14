@@ -31,7 +31,7 @@
 
 <div class="grid gap-3 sm:grid-cols-2 sm:col-span-2">
     <div>
-        <label class="{{ $labelClass }}">Market rent (KES)</label>
+        <label class="{{ $labelClass }}">Market rent ({{ $workspaceCurrency }})</label>
         <input type="number" name="market_rent" value="{{ old('market_rent', $u?->market_rent ?? '') }}" step="0.01" min="0" class="{{ $inputClass }}" placeholder="Listing / target rent" />
         @error('market_rent')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
     </div>
@@ -86,7 +86,7 @@
             <input type="number" name="unit_sequence" min="0" value="{{ old('unit_sequence', $u?->unit_sequence ?? '') }}" class="{{ $inputClass }}" />
         </div>
         <div>
-            <label class="{{ $labelClass }}">Rent per area (KES)</label>
+            <label class="{{ $labelClass }}">Rent per area ({{ $workspaceCurrency }})</label>
             <input type="number" step="0.01" min="0" name="rent_per_area" value="{{ old('rent_per_area', $u?->rent_per_area ?? '') }}" class="{{ $inputClass }}" />
         </div>
         <div>

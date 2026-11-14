@@ -107,7 +107,7 @@
             </div>
             <div class="chips">
                 <span class="chip chip-ref">Channel: {{ strtoupper((string) $payment->channel) }}</span>
-                <span class="chip chip-total">Total: KES {{ number_format((float) $payment->amount, 2) }}</span>
+                <span class="chip chip-total">Total: {{ $workspaceCurrency }} {{ number_format((float) $payment->amount, 2) }}</span>
             </div>
         </div>
         <div class="content">
@@ -140,7 +140,7 @@
                         @forelse ($payment->allocations as $allocation)
                             <tr>
                                 <td>{{ $allocation->invoice?->invoice_no ?? ('INV-'.$allocation->pm_invoice_id) }}</td>
-                                <td>KES {{ number_format((float) $allocation->amount, 2) }}</td>
+                                <td>{{ $workspaceCurrency }} {{ number_format((float) $allocation->amount, 2) }}</td>
                             </tr>
                         @empty
                             <tr>
@@ -160,11 +160,11 @@
                     </div>
                 </div>
                 <div class="amount-card">
-                    <div class="row"><span>Subtotal</span><span>KES {{ number_format((float) $payment->amount, 0) }}</span></div>
+                    <div class="row"><span>Subtotal</span><span>{{ $workspaceCurrency }} {{ number_format((float) $payment->amount, 0) }}</span></div>
                     <div class="row"><span>Tax</span><span>0</span></div>
                     <div class="grand">
                         <span>Grand total</span>
-                        <strong>KES {{ number_format((float) $payment->amount, 0) }}</strong>
+                        <strong>{{ $workspaceCurrency }} {{ number_format((float) $payment->amount, 0) }}</strong>
                     </div>
                 </div>
             </div>

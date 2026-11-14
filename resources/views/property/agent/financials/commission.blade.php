@@ -76,7 +76,7 @@
                     callbacks: {
                         label(ctx) {
                             const v = ctx.parsed ?? 0;
-                            return `${ctx.label}: KES ${Number(v).toLocaleString()}`;
+                            return `${ctx.label}: {{ $workspaceCurrency }} ${Number(v).toLocaleString()}`;
                         },
                     },
                 },

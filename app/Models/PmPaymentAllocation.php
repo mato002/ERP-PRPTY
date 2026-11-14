@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Schema;
 
 class PmPaymentAllocation extends Model
 {
@@ -27,6 +28,20 @@ class PmPaymentAllocation extends Model
             'is_reversed' => 'boolean',
             'reversed_at' => 'datetime',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (self $allocation): void {
+            if (! Schema::hasColumn('pm_payments', 'currency') || ! Schema::hasColumn('pm_invoices', 'currency')) {
+                return;
+            }
+            $paymentCurrency = PmPayment::query()->whereKey($allocation->pm_payment_id)->value('currency');
+            $invoiceCurrency = PmInvoice::query()->whereKey($allocation->pm_invoice_id)->value('currency');
+            if ($paymentCurrency && $invoiceCurrency && $paymentCurrency !== $invoiceCurrency) {
+                throw new \DomainException('A payment can only be allocated to an invoice in the same currency.');
+            }
+        });
     }
 
     public function payment(): BelongsTo

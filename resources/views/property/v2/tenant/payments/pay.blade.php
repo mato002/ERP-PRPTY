@@ -46,7 +46,7 @@
                     <!-- Amount Due Card -->
                     <div class="rounded-xl bg-gradient-to-br from-gray-50 to-gray-100 border border-gray-200 p-5 text-center">
                         <p class="text-xs text-gray-500 uppercase tracking-wide font-medium">Amount due now</p>
-                        <p class="text-3xl sm:text-4xl font-bold text-gray-900 mt-2 break-words">{{ $amountDue ?? 'KES 0.00' }}</p>
+                        <p class="text-3xl sm:text-4xl font-bold text-gray-900 mt-2 break-words">{{ $amountDue ?? '{{ $workspaceCurrency }} 0.00' }}</p>
                         <div class="flex items-center justify-center mt-2 space-x-1">
                             <svg class="w-3 h-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
@@ -69,7 +69,7 @@
                         @if ($focusInvoice)
                             <div class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
                                 <p class="font-semibold">Paying invoice {{ $focusInvoice->invoice_no }}</p>
-                                <p class="text-xs">{{ ucfirst((string) $focusInvoice->invoice_type) }} · {{ $focusInvoice->billing_period ?: optional($focusInvoice->issue_date)->format('Y-m') }} · Balance: KES {{ number_format((float) ($focusAmount ?? 0), 0) }}</p>
+                                <p class="text-xs">{{ ucfirst((string) $focusInvoice->invoice_type) }} · {{ $focusInvoice->billing_period ?: optional($focusInvoice->issue_date)->format('Y-m') }} · Balance: {{ $workspaceCurrency }} {{ number_format((float) ($focusAmount ?? 0), 0) }}</p>
                             </div>
                         @endif
                     @endisset
@@ -156,7 +156,7 @@
                         <div class="rounded-xl border border-gray-200 bg-gray-50/30 p-4">
                             <label class="block text-sm font-medium text-gray-700 mb-2">Amount <span class="text-xs text-gray-400 font-normal">(optional)</span></label>
                             <div class="relative">
-                                <span class="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-500 font-medium">KES</span>
+                                <span class="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-500 font-medium">{{ $workspaceCurrency }}</span>
                                 <input 
                                     type="text" 
                                     name="custom_amount" 

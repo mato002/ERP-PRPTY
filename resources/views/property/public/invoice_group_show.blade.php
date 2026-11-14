@@ -31,7 +31,7 @@
 
         <section class="grid gap-3 border-b border-slate-100 p-6 sm:grid-cols-3 sm:p-8">
             @foreach ([['Total billed', $totals['billed']], ['Paid', $totals['paid']], ['Balance due', $totals['due']]] as [$label, $value])
-                <div class="rounded-xl bg-slate-50 p-4"><p class="text-xs uppercase tracking-wide text-slate-500">{{ $label }}</p><p class="mt-1 text-xl font-bold">KES {{ number_format($value, 2) }}</p></div>
+                <div class="rounded-xl bg-slate-50 p-4"><p class="text-xs uppercase tracking-wide text-slate-500">{{ $label }}</p><p class="mt-1 text-xl font-bold">{{ $workspaceCurrency }} {{ number_format($value, 2) }}</p></div>
             @endforeach
         </section>
 
@@ -52,7 +52,7 @@
                             </tr>
                         @endforeach
                     </tbody>
-                    <tfoot><tr class="font-bold"><td colspan="3" class="px-2 py-3 text-right">Total (KES)</td><td class="px-2 py-3 text-right">{{ number_format($totals['billed'], 2) }}</td><td class="px-2 py-3 text-right">{{ number_format($totals['paid'], 2) }}</td><td class="px-2 py-3 text-right">{{ number_format($totals['due'], 2) }}</td></tr></tfoot>
+                    <tfoot><tr class="font-bold"><td colspan="3" class="px-2 py-3 text-right">Total ({{ $workspaceCurrency }})</td><td class="px-2 py-3 text-right">{{ number_format($totals['billed'], 2) }}</td><td class="px-2 py-3 text-right">{{ number_format($totals['paid'], 2) }}</td><td class="px-2 py-3 text-right">{{ number_format($totals['due'], 2) }}</td></tr></tfoot>
                 </table>
             </div>
             <p class="mt-5 rounded-xl bg-blue-50 p-4 text-sm text-blue-900">This statement combines your charges for easy review. Each invoice remains separately recorded, and payments should be referenced against the relevant unit invoice.</p>

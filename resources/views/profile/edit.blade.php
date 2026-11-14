@@ -5,7 +5,7 @@
 @endphp
 <x-dynamic-component :component="$layoutName">
     <x-slot name="header">
-        {{ __('Profile & subscription') }}
+        {!! __('Profile & subscription') !!}
     </x-slot>
 
     @include('profile.partials.profile-content')

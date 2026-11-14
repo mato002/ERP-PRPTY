@@ -517,7 +517,7 @@
                     <th class="num" style="width:10%;">Qty</th>
                     <th class="num" style="width:15%;">Unit price</th>
                     <th class="num" style="width:13%;">Tax</th>
-                    <th class="num" style="width:16%;">Amount (KES)</th>
+                    <th class="num" style="width:16%;">Amount ({{ $workspaceCurrency }})</th>
                 </tr>
             </thead>
             <tbody>
@@ -549,33 +549,33 @@
                 <table>
                     <tr>
                         <td class="label">Subtotal</td>
-                        <td class="num">KES {{ number_format($subtotal, 2) }}</td>
+                        <td class="num">{{ $workspaceCurrency }} {{ number_format($subtotal, 2) }}</td>
                     </tr>
                     @if ($discount > 0)
                         <tr>
                             <td class="label">Discount</td>
-                            <td class="num">- KES {{ number_format($discount, 2) }}</td>
+                            <td class="num">- {{ $workspaceCurrency }} {{ number_format($discount, 2) }}</td>
                         </tr>
                     @endif
                     @if ($tax > 0)
                         <tr>
                             <td class="label">Tax</td>
-                            <td class="num">KES {{ number_format($tax, 2) }}</td>
+                            <td class="num">{{ $workspaceCurrency }} {{ number_format($tax, 2) }}</td>
                         </tr>
                     @endif
                     <tr class="row-total">
                         <td class="label">Total</td>
-                        <td class="num">KES {{ number_format($total, 2) }}</td>
+                        <td class="num">{{ $workspaceCurrency }} {{ number_format($total, 2) }}</td>
                     </tr>
                     @if ($paid > 0)
                         <tr>
                             <td class="label">Amount paid</td>
-                            <td class="num">KES {{ number_format($paid, 2) }}</td>
+                            <td class="num">{{ $workspaceCurrency }} {{ number_format($paid, 2) }}</td>
                         </tr>
                     @endif
                     <tr class="row-balance">
                         <td class="label">{{ $isCredit ? 'Credit amount' : 'Balance due' }}</td>
-                        <td class="num">KES {{ number_format($isCredit ? $total : $balance, 2) }}</td>
+                        <td class="num">{{ $workspaceCurrency }} {{ number_format($isCredit ? $total : $balance, 2) }}</td>
                     </tr>
                 </table>
             </div>

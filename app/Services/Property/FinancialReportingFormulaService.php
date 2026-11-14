@@ -72,11 +72,16 @@ final class FinancialReportingFormulaService
         ?int $tenantId = null,
         ?array $propertyIds = null,
         ?array $unitIds = null,
+        bool $cashOnly = false,
     ): float {
         $query = DB::table('pm_payment_allocations as a')
             ->join('pm_payments as pay', 'pay.id', '=', 'a.pm_payment_id')
             ->where('pay.status', PmPayment::STATUS_COMPLETED)
             ->whereBetween('pay.paid_at', [$start, $end]);
+
+        if ($cashOnly) {
+            $query->where('pay.channel', '!=', 'withholding_tax');
+        }
 
         if ($tenantId !== null && $tenantId > 0) {
             $query->where('pay.pm_tenant_id', $tenantId);

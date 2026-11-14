@@ -21,6 +21,9 @@ final class PropertyWorkspaceBranding
         'contact_whatsapp',
         'contact_address',
         'contact_reg_no',
+        'contact_kra_pin',
+        'contact_earb_no',
+        'contact_boraqs_no',
         'contact_map_embed_url',
         'portal_color_theme',
         'brand_palette',
@@ -395,6 +398,9 @@ final class PropertyWorkspaceBranding
         $email = self::documentValue('contact_email_primary', $agentUserId, '');
         $address = self::documentValue('contact_address', $agentUserId, '');
         $regNo = self::documentValue('contact_reg_no', $agentUserId, '');
+        $kraPin = self::documentValue('contact_kra_pin', $agentUserId, '');
+        $earbNo = self::documentValue('contact_earb_no', $agentUserId, '');
+        $boraqsNo = self::documentValue('contact_boraqs_no', $agentUserId, '');
         $paletteKey = PropertyBrandPalette::normalize(self::documentValue('brand_palette', $agentUserId, PropertyBrandPalette::PLATFORM));
         $colour = PropertyBrandPalette::color($paletteKey, 'primary');
 
@@ -434,7 +440,7 @@ final class PropertyWorkspaceBranding
             }
         }
 
-        $contactLine = collect([$phone, $email, $address, $regNo !== '' ? 'Reg: '.$regNo : ''])
+        $contactLine = collect([$phone, $email, $address, $regNo !== '' ? 'Reg: '.$regNo : '', $kraPin !== '' ? 'KRA PIN: '.$kraPin : '', $earbNo !== '' ? 'EARB: '.$earbNo : '', $boraqsNo !== '' ? 'BORAQS: '.$boraqsNo : ''])
             ->filter(static fn ($part) => trim((string) $part) !== '')
             ->implode(' · ');
 
@@ -447,6 +453,9 @@ final class PropertyWorkspaceBranding
             'contact_phone' => $phone,
             'contact_address' => $address,
             'contact_reg_no' => $regNo,
+            'contact_kra_pin' => $kraPin,
+            'contact_earb_no' => $earbNo,
+            'contact_boraqs_no' => $boraqsNo,
             'colour' => $colour,
             'address' => $address,
             'phone' => $phone,

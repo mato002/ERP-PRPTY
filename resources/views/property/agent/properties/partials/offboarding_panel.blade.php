@@ -82,12 +82,12 @@
             @foreach ([
                 ['Active leases', $check['active_leases_count'] ?? 0],
                 ['Open invoices', $check['open_invoice_count'] ?? 0],
-                ['Open AR (KES)', number_format((float) ($check['open_ar'] ?? 0), 2)],
+                ['Open AR ({{ $workspaceCurrency }})', number_format((float) ($check['open_ar'] ?? 0), 2)],
                 ['Pending payments', $check['pending_payments'] ?? 0],
                 ['Open maintenance', $check['open_maintenance'] ?? 0],
                 ['Active utility accounts', $check['active_utility_accounts'] ?? 0],
                 ['Pending notices', $check['pending_notices'] ?? 0],
-                ['Landlord payable (KES)', number_format((float) ($check['landlord_payable_balance'] ?? 0), 2)],
+                ['Landlord payable ({{ $workspaceCurrency }})', number_format((float) ($check['landlord_payable_balance'] ?? 0), 2)],
                 ['Unmatched bank payments', $check['unmatched_payments'] ?? 0],
             ] as [$label, $value])
                 <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -147,12 +147,12 @@
         <div class="space-y-4">
             <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
                 <h3 class="text-sm font-semibold text-slate-900">Tenant open balances</h3>
-                <p class="mt-1 text-2xl font-bold text-slate-900">KES {{ number_format((float) ($check['open_ar'] ?? 0), 2) }}</p>
+                <p class="mt-1 text-2xl font-bold text-slate-900">{{ $workspaceCurrency }} {{ number_format((float) ($check['open_ar'] ?? 0), 2) }}</p>
                 <p class="text-xs text-slate-500">{{ $check['open_invoice_count'] ?? 0 }} open invoice(s)</p>
             </div>
             <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
                 <h3 class="text-sm font-semibold text-slate-900">Landlord ledger / payable</h3>
-                <p class="mt-1 text-2xl font-bold text-slate-900">KES {{ number_format((float) ($check['landlord_payable_balance'] ?? 0), 2) }}</p>
+                <p class="mt-1 text-2xl font-bold text-slate-900">{{ $workspaceCurrency }} {{ number_format((float) ($check['landlord_payable_balance'] ?? 0), 2) }}</p>
             </div>
             <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
                 <h3 class="text-sm font-semibold text-slate-900">Suspense / unmatched</h3>

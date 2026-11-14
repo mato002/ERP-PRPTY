@@ -163,7 +163,7 @@
                 @error('pay_basis')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
             </div>
             <div>
-                <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Amount (KES)</label>
+                <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Amount ({{ $workspaceCurrency }})</label>
                 <input type="number" name="pay_rate" min="0" step="0.01" value="{{ old('pay_rate', $employeeModel->pay_rate ?? '') }}" placeholder="Salary or hourly rate" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
                 @error('pay_rate')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
             </div>

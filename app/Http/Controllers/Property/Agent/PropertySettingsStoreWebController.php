@@ -1885,6 +1885,9 @@ class PropertySettingsStoreWebController extends Controller
             'contactWhatsapp' => PropertyWorkspaceBranding::getForSettings('contact_whatsapp', ''),
             'contactAddress' => PropertyWorkspaceBranding::getForSettings('contact_address', ''),
             'contactRegNo' => PropertyWorkspaceBranding::getForSettings('contact_reg_no', ''),
+            'contactKraPin' => PropertyWorkspaceBranding::getForSettings('contact_kra_pin', ''),
+            'contactEarbNo' => PropertyWorkspaceBranding::getForSettings('contact_earb_no', ''),
+            'contactBoraqsNo' => PropertyWorkspaceBranding::getForSettings('contact_boraqs_no', ''),
             'contactMapEmbedUrl' => PropertyWorkspaceBranding::getForSettings('contact_map_embed_url', ''),
             'publicWebsiteDomain' => PropertyWorkspaceBranding::getForSettings('public_website_domain', ''),
             'portalColorTheme' => PropertyPortalTheme::normalize(PropertyWorkspaceBranding::getForSettings('portal_color_theme', PropertyPortalTheme::LIGHT)),
@@ -1913,6 +1916,9 @@ class PropertySettingsStoreWebController extends Controller
             'contact_whatsapp' => ['nullable', 'string', 'max:64'],
             'contact_address' => ['nullable', 'string', 'max:500'],
             'contact_reg_no' => ['nullable', 'string', 'max:128'],
+            'contact_kra_pin' => ['nullable', 'string', 'max:32'],
+            'contact_earb_no' => ['nullable', 'string', 'max:64'],
+            'contact_boraqs_no' => ['nullable', 'string', 'max:64'],
             'contact_map_embed_url' => ['nullable', 'url', 'max:2048'],
             'public_website_domain' => ['nullable', 'string', 'max:255'],
             'portal_color_theme' => ['nullable', Rule::in(PropertyPortalTheme::OPTIONS)],
@@ -1928,6 +1934,9 @@ class PropertySettingsStoreWebController extends Controller
         PropertyWorkspaceBranding::setForSettings('contact_whatsapp', $data['contact_whatsapp'] ?? '', $request->user());
         PropertyWorkspaceBranding::setForSettings('contact_address', $data['contact_address'] ?? '', $request->user());
         PropertyWorkspaceBranding::setForSettings('contact_reg_no', $data['contact_reg_no'] ?? '', $request->user());
+        PropertyWorkspaceBranding::setForSettings('contact_kra_pin', $data['contact_kra_pin'] ?? '', $request->user());
+        PropertyWorkspaceBranding::setForSettings('contact_earb_no', $data['contact_earb_no'] ?? '', $request->user());
+        PropertyWorkspaceBranding::setForSettings('contact_boraqs_no', $data['contact_boraqs_no'] ?? '', $request->user());
         PropertyWorkspaceBranding::setForSettings('contact_map_embed_url', $data['contact_map_embed_url'] ?? '', $request->user());
         PropertyWorkspaceBranding::setForSettings(
             'public_website_domain',

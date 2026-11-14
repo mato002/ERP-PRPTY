@@ -104,6 +104,23 @@
                         @error('contact_reg_no')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                     </div>
                     <div>
+                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">KRA PIN</label>
+                        <input type="text" name="contact_kra_pin" value="{{ old('contact_kra_pin', $contactKraPin) }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" autocomplete="off" />
+                        @error('contact_kra_pin')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">EARB registration (optional)</label>
+                            <input type="text" name="contact_earb_no" value="{{ old('contact_earb_no', $contactEarbNo) }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
+                            @error('contact_earb_no')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">BORAQS registration (optional)</label>
+                            <input type="text" name="contact_boraqs_no" value="{{ old('contact_boraqs_no', $contactBoraqsNo) }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
+                            @error('contact_boraqs_no')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                        </div>
+                    </div>
+                    <div>
                         <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Map embed URL</label>
                         <input type="url" name="contact_map_embed_url" value="{{ old('contact_map_embed_url', $contactMapEmbedUrl) }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
                         @error('contact_map_embed_url')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror

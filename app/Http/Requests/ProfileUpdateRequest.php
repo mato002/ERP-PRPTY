@@ -26,8 +26,8 @@ class ProfileUpdateRequest extends FormRequest
                 'max:255',
                 Rule::unique(User::class)->ignore($this->user()->id),
             ],
-            // Laravel max uses KB; 102400 = 100 MB.
-            'profile_photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:102400'],
+            // Laravel max uses KB; 5120 = 5 MB.
+            'profile_photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'remove_profile_photo' => ['nullable', 'boolean'],
         ];
     }

@@ -100,7 +100,7 @@
                                     <span>{{ $property->code ? $property->code.' — ' : '' }}{{ $property->name }}</span>
                                 </label>
                                 <div x-cloak x-show="pricingMode === 'per_property' && selectedPropertyIds.includes('{{ (string) $property->id }}')" class="ml-6 mt-2">
-                                    <label class="block text-[11px] font-medium text-slate-500">Monthly amount for this property (KES)</label>
+                                    <label class="block text-[11px] font-medium text-slate-500">Monthly amount for this property ({{ $workspaceCurrency }})</label>
                                     <input type="number" name="service_monthly_amounts[{{ $property->id }}]" min="0.01" step="0.01" value="{{ old('service_monthly_amounts.'.$property->id, $agreementAmounts[(string) $property->id] ?? '') }}" :required="pricingMode === 'per_property' && selectedPropertyIds.includes('{{ (string) $property->id }}')" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm" />
                                     @error('service_monthly_amounts.'.$property->id)<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
                                 </div>
@@ -122,7 +122,7 @@
                     @error('service_amount_mode')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                 </div>
                 <div x-cloak x-show="pricingMode === 'shared'">
-                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Monthly amount (KES)</label>
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Monthly amount ({{ $workspaceCurrency }})</label>
                     <input type="number" name="service_monthly_amount" min="0.01" step="0.01" value="{{ old('service_monthly_amount', $defaultSharedAmount) }}" :required="pricingMode === 'shared' && selectedPropertyIds.length > 0" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
                     @error('service_monthly_amount')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                 </div>

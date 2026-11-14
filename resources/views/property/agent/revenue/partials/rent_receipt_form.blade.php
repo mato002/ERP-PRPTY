@@ -7,6 +7,7 @@
             'tenant_id' => (string) old('pm_tenant_id', ''),
             'amount' => (string) old('amount', ''),
             'allocations' => old('allocations', []),
+            'withholding' => old('withholding', []),
         ],
     ];
 @endphp
@@ -27,6 +28,7 @@
         <p class="text-sm font-semibold text-rose-700">Rent receipt</p>
         <p class="text-xs text-slate-500">Receipt no. is assigned when this is saved.</p>
     </div>
+    @error('withholding')<p class="rounded-lg bg-rose-50 p-2 text-sm text-rose-700">{{ $message }}</p>@enderror
 
     <div class="grid gap-3 lg:grid-cols-3">
         <div class="lg:col-span-2 grid gap-3 sm:grid-cols-2">
@@ -87,7 +89,7 @@
         </div>
     </div>
 
-    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <div>
             <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Record date</label>
             <input type="date" name="record_date" value="{{ old('record_date', now()->toDateString()) }}" required class="{{ $field }}" />
@@ -97,6 +99,11 @@
             <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Banking date</label>
             <input type="date" name="banking_date" value="{{ old('banking_date', now()->toDateString()) }}" required class="{{ $field }}" />
             @error('banking_date')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+        </div>
+        <div>
+            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">WHT deduction date</label>
+            <input type="date" name="withholding_date" value="{{ old('withholding_date', now()->toDateString()) }}" class="{{ $field }}" />
+            @error('withholding_date')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
         </div>
         <div>
             <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Payment method</label>
@@ -124,7 +131,7 @@
         </div>
         <div>
             <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Currency</label>
-            <input type="text" value="Kenyan Shilling (KES)" readonly class="{{ $field }} bg-slate-50" />
+            <input type="text" value="Kenyan Shilling ({{ $workspaceCurrency }})" readonly class="{{ $field }} bg-slate-50" />
         </div>
         <div>
             <span class="block text-xs font-medium text-slate-600 dark:text-slate-400">Amount VAT</span>
@@ -166,7 +173,7 @@
     </div>
 
     <div class="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-700">
-        <table class="min-w-[920px] w-full text-left text-xs">
+        <table class="min-w-[1120px] w-full text-left text-xs">
             <thead class="bg-slate-50 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                 <tr>
                     <th class="px-2 py-2 font-semibold">Invoice #</th>
@@ -174,7 +181,7 @@
                     <th class="px-2 py-2 font-semibold">Due date</th>
                     <th class="px-2 py-2 font-semibold">Particulars</th>
                     <th class="px-2 py-2 font-semibold text-right">Inv. amount</th>
-                    <th class="px-2 py-2 font-semibold text-right">WHT</th>
+                    <th class="px-2 py-2 font-semibold">WHT credit / certificate</th>
                     <th class="px-2 py-2 font-semibold text-right">Paid</th>
                     <th class="px-2 py-2 font-semibold text-right">Amount due</th>
                     <th class="px-2 py-2 font-semibold text-right">Payment</th>
@@ -189,7 +196,12 @@
                         <td class="px-2 py-1.5" x-text="row.due_date"></td>
                         <td class="px-2 py-1.5" x-text="row.particulars"></td>
                         <td class="px-2 py-1.5 text-right tabular-nums" x-text="money(row.amount)"></td>
-                        <td class="px-2 py-1.5 text-right tabular-nums">0.00</td>
+                        <td class="px-2 py-1.5">
+                            <div class="min-w-36 space-y-1">
+                                <input type="number" step="0.01" min="0" :max="row.due" :name="'withholding[' + row.id + '][amount]'" x-model="row.withholding_amount" @input="onWithholdingInput(row)" :disabled="row.invoice_type !== 'rent'" placeholder="WHT amount" class="w-full rounded border border-slate-200 px-2 py-1 text-right dark:border-slate-600 dark:bg-gray-900 disabled:opacity-50" />
+                                <input type="text" maxlength="120" :name="'withholding[' + row.id + '][certificate_number]'" x-model="row.withholding_certificate" :disabled="row.invoice_type !== 'rent'" placeholder="KRA certificate no." class="w-full rounded border border-slate-200 px-2 py-1 dark:border-slate-600 dark:bg-gray-900 disabled:opacity-50" />
+                            </div>
+                        </td>
                         <td class="px-2 py-1.5 text-right tabular-nums" x-text="money(row.paid)"></td>
                         <td class="px-2 py-1.5 text-right tabular-nums">
                             <button type="button" class="font-semibold text-indigo-700 underline" @click="fillDue(row)" x-text="money(row.due)"></button>
@@ -379,7 +391,7 @@
                 event.preventDefault();
                 const form = event.currentTarget;
                 const submitter = event.submitter;
-                const amountText = `KES ${this.money(credit)}`;
+                const amountText = `{{ $workspaceCurrency }} ${this.money(credit)}`;
                 const result = window.Swal?.fire
                     ? await window.Swal.fire({
                         icon: 'warning',

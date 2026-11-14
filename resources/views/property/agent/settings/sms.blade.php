@@ -76,7 +76,7 @@
                     @error('bulksms_webhook_secret')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                 </div>
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Low balance alert (KES)</label>
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Low balance alert ({{ $workspaceCurrency }})</label>
                     <input type="number" name="sms_low_balance_threshold_amount" min="0" max="10000000" step="1" value="{{ old('sms_low_balance_threshold_amount', $lowBalanceAmount) }}" required class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
                     <p class="mt-1 text-xs text-slate-500">A system alert appears when the balance falls below this amount.</p>
                     @error('sms_low_balance_threshold_amount')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror

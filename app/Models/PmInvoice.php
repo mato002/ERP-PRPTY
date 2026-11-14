@@ -335,6 +335,7 @@ class PmInvoice extends Model
         'pm_lease_id',
         'property_unit_id',
         'pm_tenant_id',
+        'currency',
         'agent_user_id',
         'created_by_user_id',
         'invoice_no',
@@ -386,7 +387,29 @@ class PmInvoice extends Model
 
     protected static function booted(): void
     {
+        static::creating(function (self $invoice): void {
+            if (Schema::hasColumn('pm_invoices', 'currency')) {
+                $agentId = null;
+                if ((int) $invoice->property_unit_id > 0) {
+                    $agentId = (int) \Illuminate\Support\Facades\DB::table('property_units as units')
+                        ->join('properties', 'properties.id', '=', 'units.property_id')
+                        ->where('units.id', (int) $invoice->property_unit_id)
+                        ->value('properties.agent_user_id') ?: null;
+                }
+                $expectedCurrency = \App\Support\Property\OperatingRegion::currencyForAgentId($agentId);
+                if (trim((string) $invoice->currency) === '') {
+                    $invoice->currency = $expectedCurrency;
+                } elseif (strtoupper((string) $invoice->currency) !== $expectedCurrency) {
+                    throw new \DomainException("The invoice currency must match this property's operating country.");
+                }
+            }
+        });
+
         static::saving(function (self $invoice) {
+            if ($invoice->exists && $invoice->isDirty('currency')) {
+                throw new \DomainException('Invoice currency is immutable after creation.');
+            }
+
             $invoice->syncDerivedBalanceDue();
 
             if (! $invoice->exists || ! $invoice->isDirty('amount_paid') || static::$allowDirectAmountPaidWrite) {

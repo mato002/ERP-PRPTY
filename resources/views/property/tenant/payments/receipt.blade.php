@@ -49,7 +49,7 @@
             </div>
             <div class="mt-4 flex flex-wrap items-center gap-2 text-xs">
                 <span class="inline-flex items-center rounded-full bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300 px-3 py-1 font-semibold">Brand: {{ $brandName }}</span>
-                <span class="inline-flex items-center rounded-full bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300 px-3 py-1 font-semibold">Total: KES {{ number_format((float) $payment->amount, 2) }}</span>
+                <span class="inline-flex items-center rounded-full bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300 px-3 py-1 font-semibold">Total: {{ $workspaceCurrency }} {{ number_format((float) $payment->amount, 2) }}</span>
             </div>
         </div>
 
@@ -79,7 +79,7 @@
                     @forelse ($payment->allocations as $allocation)
                         <tr class="border-t border-slate-100 dark:border-slate-700/80">
                             <td class="px-4 py-3 text-slate-700 dark:text-slate-200">{{ $allocation->invoice?->invoice_no ?? ('INV-'.$allocation->pm_invoice_id) }}</td>
-                            <td class="px-4 py-3 font-semibold text-slate-900 dark:text-white">KES {{ number_format((float) $allocation->amount, 2) }}</td>
+                            <td class="px-4 py-3 font-semibold text-slate-900 dark:text-white">{{ $workspaceCurrency }} {{ number_format((float) $allocation->amount, 2) }}</td>
                         </tr>
                     @empty
                         <tr>
@@ -99,7 +99,7 @@
             <div class="rounded-2xl border border-blue-100 dark:border-blue-900/40 bg-blue-50/60 dark:bg-blue-950/20 p-4">
                 <div class="flex items-center justify-between text-sm text-slate-600 dark:text-slate-300">
                     <span>Subtotal</span>
-                    <span>KES {{ number_format((float) $payment->amount, 0) }}</span>
+                    <span>{{ $workspaceCurrency }} {{ number_format((float) $payment->amount, 0) }}</span>
                 </div>
                 <div class="mt-2 flex items-center justify-between text-sm text-slate-600 dark:text-slate-300">
                     <span>Tax</span>
@@ -107,7 +107,7 @@
                 </div>
                 <div class="mt-3 border-t border-blue-200 dark:border-blue-900/50 pt-3 flex items-center justify-between">
                     <span class="text-xs uppercase tracking-wide text-blue-700 dark:text-blue-300 font-semibold">Grand total</span>
-                    <span class="text-2xl font-black text-slate-900 dark:text-white">KES {{ number_format((float) $payment->amount, 0) }}</span>
+                    <span class="text-2xl font-black text-slate-900 dark:text-white">{{ $workspaceCurrency }} {{ number_format((float) $payment->amount, 0) }}</span>
                 </div>
             </div>
         </div>

@@ -139,12 +139,12 @@ class FinancialsController extends Controller
 
         $formulas = app(FinancialReportingFormulaService::class);
 
-        $inAll = $formulas->collectionsForPeriod(Carbon::parse('2000-01-01'), now());
+        $inAll = $formulas->collectionsForPeriod(Carbon::parse('2000-01-01'), now(), cashOnly: true);
         $outAll = (float) PmMaintenanceJob::query()
             ->whereNotNull('completed_at')
             ->sum('quote_amount');
 
-        $inMtd = $formulas->collectionsForPeriod($start, $end);
+        $inMtd = $formulas->collectionsForPeriod($start, $end, cashOnly: true);
         $outMtd = (float) PmMaintenanceJob::query()
             ->whereNotNull('completed_at')
             ->whereBetween('completed_at', [$start, $end])
@@ -152,6 +152,7 @@ class FinancialsController extends Controller
 
         $payments = PmPayment::query()
             ->where('status', PmPayment::STATUS_COMPLETED)
+            ->where('channel', '!=', 'withholding_tax')
             ->whereBetween('paid_at', [$start, $end])
             ->with(['tenant', 'allocations.invoice.unit.property'])
             ->orderByDesc('paid_at')

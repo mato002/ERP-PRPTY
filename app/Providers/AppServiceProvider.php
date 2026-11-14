@@ -22,6 +22,7 @@ use App\Models\PropertyUnit;
 use App\Models\UnassignedPayment;
 use App\Observers\PropertyDashboardCacheObserver;
 use App\Support\Property\PropertySessionActivity;
+use App\Support\Property\OperatingRegion;
 use App\View\Compilers\AppBladeCompiler;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Pagination\Paginator;
@@ -113,6 +114,12 @@ class AppServiceProvider extends ServiceProvider
             'layouts.property_sidebar_*',
         ], function ($view) use ($allowDestructiveDbCommands) {
             $view->with('allowDestructiveDbCommands', $allowDestructiveDbCommands);
+        });
+        View::composer('property.*', function ($view): void {
+            $region = OperatingRegion::current();
+            $view->with('operatingRegion', $region)
+                ->with('workspaceCurrency', $region['currency'])
+                ->with('workspaceCountryCode', $region['code']);
         });
     }
 

@@ -21,7 +21,7 @@
                     <input type="number" min="1" max="28" name="auto_withdraw_day" value="{{ old('auto_withdraw_day', $payoutPrefs['auto_withdraw_day'] ?? '') }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
                 </div>
                 <div>
-                    <label class="block text-sm font-medium text-slate-700 dark:text-slate-300">Minimum payout amount (KES)</label>
+                    <label class="block text-sm font-medium text-slate-700 dark:text-slate-300">Minimum payout amount ({{ $workspaceCurrency }})</label>
                     <input type="number" min="0" step="0.01" name="minimum_payout_amount" value="{{ old('minimum_payout_amount', $payoutPrefs['minimum_payout_amount'] ?? '') }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
                 </div>
             </div>

@@ -86,7 +86,7 @@
                         @error('landlord_id')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Balance (KES)</label>
+                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Balance ({{ $workspaceCurrency }})</label>
                         <input type="number" name="balance" step="0.01" value="{{ old('balance') }}" required placeholder="e.g. -25020 or 5980" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm" />
                         @error('balance')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
                     </div>
@@ -123,7 +123,7 @@
                 <input type="hidden" name="takeon_label" :value="editTakeon.label" />
                 <div class="grid gap-3 sm:grid-cols-2">
                     <div>
-                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Balance (KES)</label>
+                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Balance ({{ $workspaceCurrency }})</label>
                         <input type="number" name="balance" step="0.01" required x-model="editTakeon.balance" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm" />
                         @error('balance')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
                     </div>

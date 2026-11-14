@@ -8,7 +8,10 @@
     >
         @include('property.agent.settings.partials.subnav', ['active' => 'property.settings.branding'])
         @unless ($isSuperAdmin)
-            <a href="{{ route('property.settings.api_tokens') }}" class="mb-4 inline-flex rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800">Manage API access</a>
+            <div class="mb-4 flex flex-wrap gap-2">
+                <a href="{{ route('property.settings.api_tokens') }}" class="inline-flex rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800">Manage API access</a>
+                <a href="{{ route('property.settings.region') }}" class="inline-flex rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800">Country and region</a>
+            </div>
         @endunless
 
         @if ($isSuperAdmin && ! empty($brandingEditorAgentUserId ?? null))
@@ -121,6 +124,23 @@
                         <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Registration number</label>
                         <input type="text" name="contact_reg_no" value="{{ old('contact_reg_no', $contactRegNo) }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
                         @error('contact_reg_no')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">KRA PIN</label>
+                        <input type="text" name="contact_kra_pin" value="{{ old('contact_kra_pin', $contactKraPin) }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" autocomplete="off" />
+                        @error('contact_kra_pin')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">EARB registration (optional)</label>
+                            <input type="text" name="contact_earb_no" value="{{ old('contact_earb_no', $contactEarbNo) }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
+                            @error('contact_earb_no')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">BORAQS registration (optional)</label>
+                            <input type="text" name="contact_boraqs_no" value="{{ old('contact_boraqs_no', $contactBoraqsNo) }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
+                            @error('contact_boraqs_no')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                        </div>
                     </div>
                     <div>
                         <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Map embed URL</label>

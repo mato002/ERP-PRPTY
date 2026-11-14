@@ -12,6 +12,20 @@
             <div class="flex items-center space-x-2">
                 <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
                     <svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <x-property-layout>
+    <x-slot name="header">
+        <div class="flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="bg-teal-100 rounded-lg p-2">
+                    <svg class="w-5 h-5 text-teal-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path>
+                    </svg>
+                </div>
+                <h1 class="text-2xl font-semibold text-gray-900">Welcome back!</h1>
+            </div>
+            <div class="flex items-center space-x-2">
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                    <svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
                     </svg>
                     Active
@@ -33,7 +47,7 @@
             </div>
             <div class="bg-emerald-50 rounded-xl border border-emerald-200 p-4">
                 <p class="text-sm font-medium text-emerald-800">Credit balance</p>
-                <p class="text-2xl font-bold text-emerald-900 mt-1">{{ $creditBalanceFormatted ?? 'KES 0.00' }}</p>
+                <p class="text-2xl font-bold text-emerald-900 mt-1">{{ $creditBalanceFormatted ?? '{{ $workspaceCurrency }} 0.00' }}</p>
                 <a href="{{ route('property.tenant.credit.history') }}" class="text-xs text-emerald-700 font-medium hover:underline mt-1 inline-block">View history →</a>
             </div>
             <div class="bg-white rounded-xl border border-gray-200 p-4">

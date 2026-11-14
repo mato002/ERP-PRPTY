@@ -62,7 +62,7 @@
             @endif
             @if ($unitEnabled('rent_amount', true))
                 <div>
-                <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Rent (KES) @if($unitRequired('rent_amount', true))<span class="text-red-600">*</span>@endif</label>
+                <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Rent ({{ $workspaceCurrency }}) @if($unitRequired('rent_amount', true))<span class="text-red-600">*</span>@endif</label>
                 <input type="number" name="rent_amount" value="{{ old('rent_amount', $unit->rent_amount) }}" step="0.01" min="0" @required($unitRequired('rent_amount', true)) class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
                 @error('rent_amount')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                 </div>

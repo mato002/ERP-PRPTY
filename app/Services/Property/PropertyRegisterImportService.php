@@ -4,6 +4,7 @@ namespace App\Services\Property;
 
 use App\Models\Property;
 use App\Models\PropertyUnit;
+use App\Support\Property\OperatingRegion;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -81,12 +82,13 @@ final class PropertyRegisterImportService
     public function templateCsv(): string
     {
         $columns = $this->templateColumns();
+        $country = OperatingRegion::current()['name'];
         $sample = [
             'Sunrise Apartments',
             'PASS-SUN-001',
             'Ngong Road, Nairobi',
             'Nairobi',
-            'Kenya',
+            $country,
             'A1',
             'apartment',
             '2',
@@ -190,6 +192,9 @@ final class PropertyRegisterImportService
                 $addressLine = $this->cell($row, $colIndex, 'address_line');
                 $city = $this->cell($row, $colIndex, 'city');
                 $country = $this->cell($row, $colIndex, 'country');
+                if ($country === '') {
+                    $country = OperatingRegion::forAgentId($agentUserId)['name'];
+                }
                 $unitType = $this->normalizeUnitType($this->cell($row, $colIndex, 'unit_type'));
                 $bedrooms = $this->parseBedrooms($this->cell($row, $colIndex, 'bedrooms'), $unitType);
                 $rentAmount = $this->parseMoney($this->cell($row, $colIndex, 'rent_amount'));

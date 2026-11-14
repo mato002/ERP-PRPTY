@@ -76,7 +76,7 @@
                         </select>
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Amount (KES)</label>
+                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Amount ({{ $workspaceCurrency }})</label>
                         <input id="credit-apply-amount-input" type="number" step="0.01" min="0.01" name="amount" value="{{ old('amount') }}" class="{{ $ledgerField }}" required>
                     </div>
                     <div>

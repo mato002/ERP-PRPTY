@@ -148,16 +148,16 @@
                     <table class="min-w-full text-xs">
                         <tbody class="divide-y divide-indigo-100">
                             @if ($s['agreement']['settlement_basis'] === 'guaranteed_rent')
-                                <tr><th class="py-2 text-left font-medium">Agreed rent share (vacant units included)</th><td class="py-2 text-right">KES {{ number_format((float) $s['agreement']['contracted_rent_share'], 2) }}</td></tr>
+                                <tr><th class="py-2 text-left font-medium">Agreed rent share (vacant units included)</th><td class="py-2 text-right">{{ $workspaceCurrency }} {{ number_format((float) $s['agreement']['contracted_rent_share'], 2) }}</td></tr>
                             @else
-                                <tr><th class="py-2 text-left font-medium">Collected landlord entitlement</th><td class="py-2 text-right">KES {{ number_format((float) $s['agreement']['gross_entitlement'], 2) }}</td></tr>
+                                <tr><th class="py-2 text-left font-medium">Collected landlord entitlement</th><td class="py-2 text-right">{{ $workspaceCurrency }} {{ number_format((float) $s['agreement']['gross_entitlement'], 2) }}</td></tr>
                             @endif
-                            <tr><th class="py-2 text-left font-medium">Commission</th><td class="py-2 text-right">− KES {{ number_format((float) $s['agreement']['management_fee'], 2) }}</td></tr>
+                            <tr><th class="py-2 text-left font-medium">Commission</th><td class="py-2 text-right">− {{ $workspaceCurrency }} {{ number_format((float) $s['agreement']['management_fee'], 2) }}</td></tr>
                             @if ($s['agreement']['provider_cost_payer'] === 'agency')
-                                <tr><th class="py-2 text-left font-medium">Recorded other ledger deductions</th><td class="py-2 text-right">− KES {{ number_format((float) $s['agreement']['provider_cost_deductions'], 2) }}</td></tr>
+                                <tr><th class="py-2 text-left font-medium">Recorded other ledger deductions</th><td class="py-2 text-right">− {{ $workspaceCurrency }} {{ number_format((float) $s['agreement']['provider_cost_deductions'], 2) }}</td></tr>
                             @endif
-                            <tr class="font-semibold"><th class="py-2 text-left">Estimated net under agreement</th><td class="py-2 text-right">KES {{ number_format((float) $s['agreement']['net_estimate'], 2) }}</td></tr>
-                            <tr class="font-semibold text-slate-700"><th class="py-2 text-left">Posted ledger amount due</th><td class="py-2 text-right">KES {{ number_format((float) ($s['net_amount_due'] ?? 0), 2) }}</td></tr>
+                            <tr class="font-semibold"><th class="py-2 text-left">Estimated net under agreement</th><td class="py-2 text-right">{{ $workspaceCurrency }} {{ number_format((float) $s['agreement']['net_estimate'], 2) }}</td></tr>
+                            <tr class="font-semibold text-slate-700"><th class="py-2 text-left">Posted ledger amount due</th><td class="py-2 text-right">{{ $workspaceCurrency }} {{ number_format((float) ($s['net_amount_due'] ?? 0), 2) }}</td></tr>
                         </tbody>
                     </table>
                 </div>

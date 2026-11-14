@@ -95,8 +95,8 @@
                             <td class="px-3 py-2">—</td>
                             <td class="px-3 py-2">—</td>
                             <td class="px-3 py-2">—</td>
-                            <td id="landlord-expense-total-property" class="px-3 py-2">KES 0.00</td>
-                            <td id="landlord-expense-total-owner" class="px-3 py-2">KES 0.00</td>
+                            <td id="landlord-expense-total-property" class="px-3 py-2">{{ $workspaceCurrency }} 0.00</td>
+                            <td id="landlord-expense-total-owner" class="px-3 py-2">{{ $workspaceCurrency }} 0.00</td>
                         </tr>
                     </tfoot>
                 </table>
@@ -163,8 +163,8 @@
                 expenseModal.classList.add('hidden');
                 expenseModal.classList.remove('flex');
                 expenseBody.innerHTML = '<tr><td colspan="7" class="px-3 py-4 text-slate-500">No expense rows.</td></tr>';
-                expenseTotalProperty.textContent = 'KES 0.00';
-                expenseTotalOwner.textContent = 'KES 0.00';
+                expenseTotalProperty.textContent = '{{ $workspaceCurrency }} 0.00';
+                expenseTotalOwner.textContent = '{{ $workspaceCurrency }} 0.00';
             };
 
             expenseButtons.forEach(function (btn) {
@@ -205,8 +205,8 @@
 
                     if (!Array.isArray(rows) || rows.length === 0) {
                         expenseBody.innerHTML = '<tr><td colspan="7" class="px-3 py-4 text-slate-500">No expense rows in this period.</td></tr>';
-                        expenseTotalProperty.textContent = 'KES 0.00';
-                        expenseTotalOwner.textContent = 'KES 0.00';
+                        expenseTotalProperty.textContent = '{{ $workspaceCurrency }} 0.00';
+                        expenseTotalOwner.textContent = '{{ $workspaceCurrency }} 0.00';
                     } else {
                         let totalPropertyExpense = 0;
                         let totalOwnerShareExpense = 0;
@@ -220,11 +220,11 @@
                             totalOwnerShareExpense += ownerShareExpenseValue;
 
                             const ownership = Number(r.ownership_percent || 0).toFixed(2) + '%';
-                            const utilityExpense = 'KES ' + utilityExpenseValue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-                            const maintenanceExpense = 'KES ' + maintenanceExpenseValue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-                            const otherExpense = 'KES ' + otherExpenseValue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-                            const propertyExpense = 'KES ' + propertyExpenseValue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-                            const ownerShareExpense = 'KES ' + ownerShareExpenseValue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                            const utilityExpense = '{{ $workspaceCurrency }} ' + utilityExpenseValue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                            const maintenanceExpense = '{{ $workspaceCurrency }} ' + maintenanceExpenseValue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                            const otherExpense = '{{ $workspaceCurrency }} ' + otherExpenseValue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                            const propertyExpense = '{{ $workspaceCurrency }} ' + propertyExpenseValue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                            const ownerShareExpense = '{{ $workspaceCurrency }} ' + ownerShareExpenseValue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
                             return '<tr class="border-t border-slate-100">'
                                 + '<td class="px-3 py-2">' + (r.property || '—') + '</td>'
                                 + '<td class="px-3 py-2">' + ownership + '</td>'
@@ -236,8 +236,8 @@
                                 + '</tr>';
                         }).join('');
 
-                        expenseTotalProperty.textContent = 'KES ' + totalPropertyExpense.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-                        expenseTotalOwner.textContent = 'KES ' + totalOwnerShareExpense.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                        expenseTotalProperty.textContent = '{{ $workspaceCurrency }} ' + totalPropertyExpense.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                        expenseTotalOwner.textContent = '{{ $workspaceCurrency }} ' + totalOwnerShareExpense.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
                     }
 
                     expenseModal.classList.remove('hidden');

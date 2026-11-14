@@ -90,7 +90,7 @@
                     <label class="text-xs font-medium text-slate-600">Expense account
                         <select id="shared-split-account" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"><option value="">Select expense account</option>@foreach(($accounts ?? collect())->filter(fn ($acc) => strtolower((string) ($acc->type ?: $acc->account_type)) === 'expense') as $acc)<option value="{{ $acc->id }}">{{ $acc->code }} - {{ $acc->name }}</option>@endforeach</select>
                     </label>
-                    <label class="text-xs font-medium text-slate-600">Total expense (KES)
+                    <label class="text-xs font-medium text-slate-600">Total expense ({{ $workspaceCurrency }})
                         <input id="shared-split-total" type="number" min="0.01" step="0.01" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" placeholder="0.00" />
                     </label>
                     <label class="text-xs font-medium text-slate-600">Allocation basis
@@ -169,9 +169,9 @@
 
             <div id="journal-totals" class="rounded-xl border border-slate-200 bg-slate-50 p-3">
                 <div class="grid gap-2 sm:grid-cols-3 text-sm">
-                    <p><span class="font-semibold">Total Debit:</span> <span id="total-debit">KES 0.00</span></p>
-                    <p><span class="font-semibold">Total Credit:</span> <span id="total-credit">KES 0.00</span></p>
-                    <p><span class="font-semibold">Difference:</span> <span id="total-diff">KES 0.00</span></p>
+                    <p><span class="font-semibold">Total Debit:</span> <span id="total-debit">{{ $workspaceCurrency }} 0.00</span></p>
+                    <p><span class="font-semibold">Total Credit:</span> <span id="total-credit">{{ $workspaceCurrency }} 0.00</span></p>
+                    <p><span class="font-semibold">Difference:</span> <span id="total-diff">{{ $workspaceCurrency }} 0.00</span></p>
                 </div>
                 <p id="balance-hint" class="mt-2 text-xs font-semibold text-rose-700">Unbalanced entry.</p>
             </div>
@@ -293,7 +293,7 @@
                     <label class="text-xs font-medium text-slate-600">Offset account
                         <select name="offset_account_id" required class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"><option value="">Select cash/payable</option>@foreach(($accounts ?? collect()) as $acc)<option value="{{ $acc->id }}" @selected((string) old('offset_account_id') === (string) $acc->id)>{{ $acc->code }} - {{ $acc->name }}</option>@endforeach</select>
                     </label>
-                    <label class="text-xs font-medium text-slate-600">Total per month (KES)
+                    <label class="text-xs font-medium text-slate-600">Total per month ({{ $workspaceCurrency }})
                         <input name="amount" type="number" min="0.01" step="0.01" required value="{{ old('amount') }}" class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
                     </label>
                     <label class="text-xs font-medium text-slate-600">Split basis
@@ -339,7 +339,7 @@
 
     <script>
         (function () {
-            const currency = new Intl.NumberFormat('en-KE', { style: 'currency', currency: 'KES' });
+            const currency = new Intl.NumberFormat(@js($operatingRegion['locale']), { style: 'currency', currency: @js($workspaceCurrency) });
             const body = document.getElementById('journal-lines-body');
             const addBtn = document.getElementById('add-line');
             const submitBtn = document.getElementById('submit-journal');
@@ -544,7 +544,7 @@
                     row.querySelector('input[name$="[description]"]').value = `${description} — ${property.name}`;
                     row.querySelector('.line-debit').value = (cents[index] / 100).toFixed(2);
                 });
-                message.textContent = `${selected.length} debit lines generated. They total KES ${(totalCents / 100).toFixed(2)}; check them and add the matching credit line.`;
+                message.textContent = `${selected.length} debit lines generated. They total {{ $workspaceCurrency }} ${(totalCents / 100).toFixed(2)}; check them and add the matching credit line.`;
                 message.className = 'text-xs text-emerald-800';
                 computeTotals();
             });

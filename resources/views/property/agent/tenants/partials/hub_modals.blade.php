@@ -90,7 +90,7 @@
                 @error('due_date')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
             </div>
             <div>
-                <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Amount (KES)</label>
+                <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Amount ({{ $workspaceCurrency }})</label>
                 <input id="hub-invoice-amount" type="number" name="amount" value="{{ old('amount') }}" step="0.01" min="0.01" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
                 @error('amount')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
             </div>
@@ -166,7 +166,7 @@
                 </select>
             </div>
             <div>
-                <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Amount (KES)</label>
+                <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Amount ({{ $workspaceCurrency }})</label>
                 <input type="number" name="amount" value="{{ old('amount') }}" step="0.01" min="0.01" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
                 @error('amount')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
             </div>
@@ -369,7 +369,7 @@
                 @error('refunded_at')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
             </div>
             <div>
-                <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Amount (KES)</label>
+                <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Amount ({{ $workspaceCurrency }})</label>
                 <input type="number" name="amount" min="0.01" step="0.01" value="{{ old('amount') }}" required class="{{ $hubField }}" placeholder="0.00" />
                 @error('amount')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
             </div>
