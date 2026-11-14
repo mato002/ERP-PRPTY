@@ -7,6 +7,7 @@ use App\Services\PaymentMatchingService;
 use App\Services\Property\BankCollections\BankCollectionReconciliationService;
 use App\Support\Property\BankIntegrationRegistry;
 use App\Support\Property\BankIntegrationConfig;
+use App\DataTransferObjects\Property\NormalizedBankTransaction;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 
@@ -113,6 +114,12 @@ class PropertyBankTransactionIngestService
 
             return ['ok' => false, 'message' => $e->getMessage()];
         }
+    }
+
+    /** Feed provider-pull adapters through the same matching, idempotency and suspense pipeline as webhooks. */
+    public function ingestNormalized(NormalizedBankTransaction $transaction, ?int $agentUserId = null): array
+    {
+        return $this->ingest($transaction->provider, $transaction->toArray(), $agentUserId);
     }
 
     /**

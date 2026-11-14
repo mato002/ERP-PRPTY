@@ -108,6 +108,52 @@ class EquityBankService
         }
     }
 
+    /** Pull using a workspace-specific encrypted configuration instead of platform-wide legacy settings. */
+    public function fetchTransactionsForConnection(array $credentials, ?string $since = null): array
+    {
+        $config = array_merge(BankIntegrationConfig::resolve('equity'), $credentials);
+        $token = $this->authenticateUsing($config, useCache: false);
+        if (! $token) {
+            return ['ok' => false, 'transactions' => [], 'raw' => [], 'message' => 'Workspace bank authentication failed'];
+        }
+
+        try {
+            $response = Http::baseUrl((string) $config['base_url'])
+                ->acceptJson()
+                ->withToken($token)
+                ->timeout((int) ($config['timeout_seconds'] ?? 25))
+                ->retry((int) ($config['retry_times'] ?? 3), (int) ($config['retry_sleep_ms'] ?? 500))
+                ->get((string) ($config['transactions_endpoint'] ?? '/paybill/transactions'), array_filter(['from' => $since]));
+            $body = $response->json();
+            $this->auditLogs->api($response->successful() ? 'success' : 'fail', [
+                'stage' => 'workspace_fetch_transactions',
+                'status' => $response->status(),
+                'request' => ['since' => $since],
+                'workspace_connection' => true,
+            ]);
+            if (! $response->successful()) {
+                return ['ok' => false, 'transactions' => [], 'raw' => [], 'message' => 'Workspace bank fetch failed'];
+            }
+
+            $transactions = [];
+            foreach ((array) data_get($body, 'transactions', []) as $row) {
+                if (is_array($row) && trim((string) ($row['transaction_id'] ?? $row['id'] ?? $row['txn_id'] ?? '')) !== '') {
+                    $transactions[] = $this->normalizeTransaction($row);
+                }
+            }
+
+            return ['ok' => true, 'transactions' => $transactions, 'raw' => [], 'message' => null];
+        } catch (\Throwable $exception) {
+            $this->auditLogs->api('fail', [
+                'stage' => 'workspace_fetch_transactions',
+                'request' => ['since' => $since],
+                'error' => $exception->getMessage(),
+            ]);
+
+            return ['ok' => false, 'transactions' => [], 'raw' => [], 'message' => $exception->getMessage()];
+        }
+    }
+
     /**
      * @return array{ok:bool,balance:float|null,raw:array<string,mixed>,message:string|null}
      */
@@ -175,6 +221,7 @@ class EquityBankService
         return [
             'transaction_id' => (string) ($raw['transaction_id'] ?? $raw['id'] ?? $raw['txn_id'] ?? ''),
             'amount' => (float) ($raw['amount'] ?? 0),
+            'currency' => strtoupper((string) ($raw['currency'] ?? 'KES')),
             'account_number' => (string) ($raw['account_number'] ?? $raw['account'] ?? $raw['reference'] ?? ''),
             'reference' => (string) ($raw['reference'] ?? ''),
             'phone' => (string) ($raw['phone'] ?? $raw['phone_number'] ?? $raw['msisdn'] ?? ''),

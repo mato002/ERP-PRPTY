@@ -24,6 +24,9 @@ use App\Http\Controllers\Property\Agent\PmVendorWebController;
 use App\Http\Controllers\Property\Agent\PmVendorBillController;
 use App\Http\Controllers\Property\Agent\PropertyAdvisorWebController;
 use App\Http\Controllers\Property\Agent\PropertyAccountingController;
+use App\Http\Controllers\Property\Agent\PropertyBankApiConnectionController;
+use App\Http\Controllers\Property\Agent\PropertyEtimsSettingsController;
+use App\Http\Controllers\Property\Agent\PropertyEtimsSubmissionController;
 use App\Http\Controllers\Property\Agent\PropertyAmenityController;
 use App\Http\Controllers\Property\Agent\PropertyCommunicationsWebController;
 use App\Http\Controllers\Property\Agent\PropertyCommunicationAutomationController;
@@ -162,6 +165,9 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::post('/tenants/{tenant}/credit/refund', [PmTenantCreditController::class, 'refund'])->middleware('property.permission:payments.record')->name('tenants.credit.refund');
     Route::post('/tenants/{tenant}/credit/auto-apply', [PmTenantCreditController::class, 'autoApply'])->middleware('property.permission:payments.record')->name('tenants.credit.auto_apply');
     Route::get('/revenue/receipts', [RevenueController::class, 'receipts'])->name('revenue.receipts');
+    Route::get('/revenue/etims', [PropertyEtimsSubmissionController::class, 'index'])->middleware('property.permission:invoices.manage')->name('revenue.etims');
+    Route::post('/revenue/etims/invoices/{invoice}/prepare', [PropertyEtimsSubmissionController::class, 'prepare'])->middleware('property.permission:invoices.manage')->name('revenue.etims.prepare');
+    Route::post('/revenue/etims/submissions/{submission}/submit', [PropertyEtimsSubmissionController::class, 'submit'])->middleware('property.permission:invoices.manage')->name('revenue.etims.submit');
     Route::get('/revenue/utilities-charges', [PropertyUtilityChargeController::class, 'index'])->name('revenue.utilities');
     Route::post('/revenue/utilities-charges', [PropertyUtilityChargeController::class, 'store'])->middleware('property.permission:revenue.utilities.manage')->name('revenue.utilities.store');
     Route::get('/revenue/utilities-charges/water-readings/default-previous', [PropertyUtilityChargeController::class, 'waterDefaultPreviousReadings'])->middleware('property.permission:revenue.utilities.manage')->name('revenue.utilities.water_readings.default_previous');
@@ -293,6 +299,7 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::get('/tenants/movements', [PropertyTenantsOpsWebController::class, 'movements'])->name('tenants.movements');
     Route::get('/tenants/movements/export', [PropertyTenantsOpsWebController::class, 'movementsExport'])->name('tenants.movements.export');
     Route::post('/tenants/movements', [PropertyTenantsOpsWebController::class, 'storeMovement'])->middleware('property.permission:tenants.manage')->name('tenants.movements.store');
+    Route::get('/tenants/movements/{movement}/photos/{photo}', [PropertyTenantsOpsWebController::class, 'inspectionPhoto'])->whereNumber(['movement', 'photo'])->name('tenants.movements.photos.show');
     Route::post('/tenants/movements/{movement}/status', [PropertyTenantsOpsWebController::class, 'updateMovementStatus'])->middleware('property.permission:tenants.manage')->name('tenants.movements.status');
     Route::get('/tenants/notices', [PropertyTenantsOpsWebController::class, 'notices'])->name('tenants.notices');
     Route::get('/tenants/notices/export', [PropertyTenantsOpsWebController::class, 'noticesExport'])->name('tenants.notices.export');
@@ -738,6 +745,10 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::post('/settings/region', [PropertyRegionSettingsController::class, 'store'])->middleware(['property.permission:settings.manage', 'password.fresh'])->name('settings.region.store');
     Route::get('/settings/bank', [PropertySettingsStoreWebController::class, 'bank'])->name('settings.bank');
     Route::post('/settings/bank', [PropertySettingsStoreWebController::class, 'storeBank'])->middleware('property.permission:settings.manage')->name('settings.bank.store');
+    Route::get('/settings/bank-api', [PropertyBankApiConnectionController::class, 'index'])->middleware('property.permission:settings.manage')->name('settings.bank_api');
+    Route::post('/settings/bank-api', [PropertyBankApiConnectionController::class, 'store'])->middleware('property.permission:settings.manage')->name('settings.bank_api.store');
+    Route::get('/settings/etims', [PropertyEtimsSettingsController::class, 'index'])->middleware('property.permission:settings.manage')->name('settings.etims');
+    Route::post('/settings/etims', [PropertyEtimsSettingsController::class, 'store'])->middleware('property.permission:settings.manage')->name('settings.etims.store');
     Route::get('/settings/equity', [PropertySettingsStoreWebController::class, 'equity'])->name('settings.equity');
     Route::get('/settings/branding', [PropertySettingsStoreWebController::class, 'branding'])->name('settings.branding');
     Route::post('/settings/branding', [PropertySettingsStoreWebController::class, 'storeBranding'])->middleware('property.permission:settings.manage')->name('settings.branding.store');

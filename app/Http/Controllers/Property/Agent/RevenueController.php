@@ -2164,7 +2164,7 @@ class RevenueController extends Controller
                             PropertyMoney::kes((float) $i->amount),
                             'KES 0.00',
                             $i->updated_at?->format('Y-m-d') ?? '',
-                            'Stub',
+                            'Not connected — sandbox onboarding required',
                         ];
                     }
                 },
@@ -2176,8 +2176,8 @@ class RevenueController extends Controller
 
         $stats = [
             ['label' => 'Paid invoices', 'value' => (string) $invoices->total(), 'hint' => 'Filtered total'],
-            ['label' => 'eTIMS linked', 'value' => '0', 'hint' => 'Integration pending'],
-            ['label' => 'Failed', 'value' => '0', 'hint' => ''],
+            ['label' => 'eTIMS linked', 'value' => '0', 'hint' => 'Not connected'],
+            ['label' => 'Connection status', 'value' => 'Sandbox setup required', 'hint' => 'KRA credentials and certification are not configured'],
         ];
 
         $rows = $invoices->getCollection()->map(fn (PmInvoice $i) => [
@@ -2187,7 +2187,7 @@ class RevenueController extends Controller
             PropertyMoney::kes((float) $i->amount),
             'KES 0.00',
             $i->updated_at?->format('Y-m-d') ?? '—',
-            'Stub',
+            'Not connected — sandbox onboarding required',
             new HtmlString('<a href="'.route('property.revenue.invoices.show', ['invoice' => $i->id], false).'" data-turbo-frame="property-main" class="text-indigo-600 hover:text-indigo-700 font-medium">View</a>'),
         ])->all();
 

@@ -23,6 +23,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\HtmlString;
 use Illuminate\View\View;
 
@@ -258,9 +259,21 @@ class PropertyTenantsOpsWebController extends Controller
             }
             $notes = trim((string) ($m->notes ?? ''));
             $notesCell = '—';
+            $noteHtml = '';
             if ($notes !== '') {
                 $short = mb_strlen($notes) > 80 ? mb_substr($notes, 0, 77).'…' : $notes;
-                $notesCell = new HtmlString('<span title="'.e($notes).'">'.e($short).'</span>');
+                $noteHtml = '<span title="'.e($notes).'">'.e($short).'</span>';
+            }
+            $checklist = (array) ($m->inspection_checklist ?? []);
+            if ($checklist !== []) {
+                $noteHtml .= '<div class="mt-1 text-[11px] text-slate-500">Inspection: '.e(implode(' · ', array_map(fn ($key, $value) => str_replace('_', ' ', $key).': '.$value, array_keys($checklist), array_values($checklist)))).'</div>';
+            }
+            foreach ((array) ($m->inspection_photos ?? []) as $photoIndex => $_photoPath) {
+                $photoUrl = route('property.tenants.movements.photos.show', ['movement' => $m->id, 'photo' => $photoIndex], false);
+                $noteHtml .= '<a class="mr-2 mt-1 inline-block text-xs font-semibold text-indigo-700 underline" href="'.e($photoUrl).'" target="_blank" rel="noopener">Inspection photo '.($photoIndex + 1).'</a>';
+            }
+            if ($noteHtml !== '') {
+                $notesCell = new HtmlString($noteHtml);
             }
 
             return [
@@ -348,6 +361,10 @@ class PropertyTenantsOpsWebController extends Controller
             'scheduled_on' => ['nullable', 'date'],
             'completed_on' => ['nullable', 'date'],
             'notes' => ['nullable', 'string', 'max:5000'],
+            'inspection_checklist' => ['nullable', 'array'],
+            'inspection_checklist.*' => ['nullable', 'string', 'max:1000'],
+            'inspection_photos' => ['nullable', 'array', 'max:8'],
+            'inspection_photos.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ]);
 
         if (
@@ -357,12 +374,28 @@ class PropertyTenantsOpsWebController extends Controller
             return back()->with('error', __('Move-in form is disabled in System setup.'));
         }
 
+        $photos = [];
+        foreach ($request->file('inspection_photos', []) as $photo) {
+            $photos[] = $photo->store('unit-inspections', 'local');
+        }
+
         PmUnitMovement::query()->create([
             ...$data,
+            'inspection_checklist' => array_filter((array) ($data['inspection_checklist'] ?? []), fn ($value) => filled($value)),
+            'inspection_photos' => $photos,
             'user_id' => $request->user()->id,
         ]);
 
         return back()->with('success', __('Movement event saved.'));
+    }
+
+    public function inspectionPhoto(PmUnitMovement $movement, int $photo)
+    {
+        $path = $movement->inspection_photos[$photo] ?? null;
+        abort_unless(is_string($path) && str_starts_with($path, 'unit-inspections/'), 404);
+        abort_unless(Storage::disk('local')->exists($path), 404);
+
+        return Storage::disk('local')->response($path);
     }
 
     public function notices(Request $request): View

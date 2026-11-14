@@ -18,6 +18,8 @@ class PmUnitMovement extends Model
         'scheduled_on',
         'completed_on',
         'notes',
+        'inspection_checklist',
+        'inspection_photos',
         'user_id',
     ];
 
@@ -26,6 +28,8 @@ class PmUnitMovement extends Model
         return [
             'scheduled_on' => 'date',
             'completed_on' => 'date',
+            'inspection_checklist' => 'array',
+            'inspection_photos' => 'array',
         ];
     }
 

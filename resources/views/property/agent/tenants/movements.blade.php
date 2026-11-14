@@ -54,7 +54,7 @@
             title="Log movement"
             max-width="2xl"
         >
-            <form method="post" action="{{ route('property.tenants.movements.store') }}" class="space-y-3">
+            <form method="post" action="{{ route('property.tenants.movements.store') }}" enctype="multipart/form-data" class="space-y-3">
                 @csrf
                 @if (! $tenantMoveInEnabled)
                     <p class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
@@ -103,6 +103,23 @@
                         <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Notes</label>
                         <textarea name="notes" rows="2" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">{{ old('notes') }}</textarea>
                         @error('notes')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                    </div>
+                    <div class="sm:col-span-2 rounded-xl border border-slate-200 p-3">
+                        <p class="text-xs font-semibold text-slate-700">Condition checklist</p>
+                        <div class="mt-2 grid gap-2 sm:grid-cols-2">
+                            @foreach (['walls' => 'Walls and paint', 'floors' => 'Floors and fittings', 'doors_windows' => 'Doors and windows', 'plumbing' => 'Plumbing', 'electrical' => 'Electrical', 'keys_meters' => 'Keys and meter readings'] as $key => $label)
+                                <label class="text-xs text-slate-600">{{ $label }}
+                                    <input name="inspection_checklist[{{ $key }}]" value="{{ old('inspection_checklist.'.$key) }}" placeholder="Condition / reading" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm" />
+                                </label>
+                            @endforeach
+                        </div>
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Inspection photos</label>
+                        <input type="file" name="inspection_photos[]" accept="image/jpeg,image/png,image/webp" multiple class="mt-1 block w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" />
+                        <p class="mt-1 text-xs text-slate-500">Up to 8 photos, 5MB each. Stored privately with this handover record.</p>
+                        @error('inspection_photos')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                        @error('inspection_photos.*')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                     </div>
                 </div>
                 <button type="submit" class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">Save</button>

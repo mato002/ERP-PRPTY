@@ -3,7 +3,7 @@
     :legacy-toolbar="false"
     :show-search="false"
     title="{{ ($ezenReceiptRegister ?? false) ? 'Rent receipt register' : 'Receipts (KRA eTIMS)' }}"
-    subtitle="{{ ($ezenReceiptRegister ?? false) ? 'Full receipt register imported into '.$appName.' — kept even when a tenant is not matched yet.' : 'Paid invoice stubs — eTIMS integration can extend this list later.' }}"
+    subtitle="{{ ($ezenReceiptRegister ?? false) ? 'Full receipt register imported into '.$appName.' — kept even when a tenant is not matched yet.' : 'Paid invoice records and the eTIMS integration outbox. Fiscal submission requires an approved provider.' }}"
     back-route="property.revenue.index"
     :stats="$stats"
     :columns="$columns"
@@ -21,8 +21,9 @@
             </div>
         @else
             <p class="text-lg font-semibold text-slate-900">Receipts</p>
-            <p class="mt-1 text-sm text-slate-600">Receipts appear after invoices are fully paid. Normal flow: Lease → Invoice → Payment → Receipt.</p>
+            <p class="mt-1 text-sm text-slate-600">Receipts appear after invoices are fully paid. Prepare fiscal invoice snapshots from the eTIMS outbox when workspace setup is complete.</p>
             <div class="mt-3 flex flex-wrap gap-2">
+                <a href="{{ route('property.revenue.etims', absolute: false) }}" data-turbo-frame="property-main" class="inline-flex items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900 hover:bg-amber-100">eTIMS outbox</a>
                 <a href="{{ route('property.tenants.leases', absolute: false) }}" data-turbo-frame="property-main" class="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
                     Lease
                     <i class="fa-solid fa-file-signature" aria-hidden="true"></i>
