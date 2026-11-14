@@ -7,6 +7,8 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Property\CoopIpnWebhookController;
 use App\Http\Controllers\Property\PropertyCommunicationWebhookController;
 use App\Http\Controllers\Property\PropertyPaymentWebhookController;
+use App\Http\Controllers\Api\V1\PropertyApiController;
+use App\Http\Middleware\AuthenticatePropertyApiToken;
 use App\Http\Controllers\PublicController;
 use App\Http\Controllers\PublicListingMediaController;
 use App\Models\Property;
@@ -14,6 +16,17 @@ use Carbon\Carbon;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
+
+Route::middleware([AuthenticatePropertyApiToken::class.':properties:read', 'throttle:60,1'])
+    ->prefix('api/v1')
+    ->name('api.v1.')
+    ->group(function (): void {
+        Route::get('/properties', [PropertyApiController::class, 'properties'])->name('properties.index');
+        Route::get('/properties/{property}/units', [PropertyApiController::class, 'propertyUnits'])
+            ->whereNumber('property')->name('properties.units');
+        Route::get('/units', [PropertyApiController::class, 'units'])
+            ->middleware(AuthenticatePropertyApiToken::class.':units:read')->name('units.index');
+    });
 
 // Public, no-auth invoice share / download. Token is a random 40-char
 // opaque string stored on pm_invoices.share_token. The controller resolves

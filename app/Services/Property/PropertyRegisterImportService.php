@@ -28,6 +28,8 @@ final class PropertyRegisterImportService
         'street' => 'address_line',
         'city' => 'city',
         'town' => 'city',
+        'country' => 'country',
+        'nation' => 'country',
         'unit' => 'unit_label',
         'unit_label' => 'unit_label',
         'unit_no' => 'unit_label',
@@ -64,6 +66,7 @@ final class PropertyRegisterImportService
             'property_code',
             'address_line',
             'city',
+            'country',
             'unit_label',
             'unit_type',
             'bedrooms',
@@ -83,6 +86,7 @@ final class PropertyRegisterImportService
             'PASS-SUN-001',
             'Ngong Road, Nairobi',
             'Nairobi',
+            'Kenya',
             'A1',
             'apartment',
             '2',
@@ -185,6 +189,7 @@ final class PropertyRegisterImportService
                 $propertyCode = $this->cell($row, $colIndex, 'property_code');
                 $addressLine = $this->cell($row, $colIndex, 'address_line');
                 $city = $this->cell($row, $colIndex, 'city');
+                $country = $this->cell($row, $colIndex, 'country');
                 $unitType = $this->normalizeUnitType($this->cell($row, $colIndex, 'unit_type'));
                 $bedrooms = $this->parseBedrooms($this->cell($row, $colIndex, 'bedrooms'), $unitType);
                 $rentAmount = $this->parseMoney($this->cell($row, $colIndex, 'rent_amount'));
@@ -201,7 +206,7 @@ final class PropertyRegisterImportService
                 $property = $propertyCache[$propertyKey] ?? null;
 
                 if (! $property) {
-                    $property = $this->findProperty($propertyName, $propertyCode);
+                    $property = $this->findProperty($propertyName, $propertyCode, $agentUserId);
                 }
 
                 $propertyPayload = array_filter([
@@ -209,6 +214,7 @@ final class PropertyRegisterImportService
                     'code' => $propertyCode !== '' ? $propertyCode : null,
                     'address_line' => $addressLine !== '' ? $addressLine : null,
                     'city' => $city !== '' ? $city : null,
+                    'country' => $country !== '' ? $country : null,
                     'rent_due_day' => $rentDueDay,
                     'agent_user_id' => $agentUserId,
                     'management_status' => Property::MANAGEMENT_ACTIVE,
@@ -223,7 +229,7 @@ final class PropertyRegisterImportService
                     $summary['properties_created']++;
                 } elseif ($updateExisting) {
                     $updates = [];
-                    foreach (['address_line', 'city', 'rent_due_day'] as $field) {
+                    foreach (['address_line', 'city', 'country', 'rent_due_day'] as $field) {
                         if (($propertyPayload[$field] ?? null) !== null && (string) ($property->{$field} ?? '') === '') {
                             $updates[$field] = $propertyPayload[$field];
                         }
@@ -327,10 +333,13 @@ final class PropertyRegisterImportService
         return trim((string) ($row[$colIndex[$key]] ?? ''));
     }
 
-    private function findProperty(string $name, string $code): ?Property
+    private function findProperty(string $name, string $code, int $agentUserId): ?Property
     {
         if ($code !== '') {
-            $byCode = Property::query()->withoutGlobalScopes()->where('code', $code)->first();
+            $byCode = Property::query()->withoutGlobalScopes()
+                ->where('agent_user_id', $agentUserId)
+                ->where('code', $code)
+                ->first();
             if ($byCode) {
                 return $byCode;
             }
@@ -338,6 +347,7 @@ final class PropertyRegisterImportService
 
         return Property::query()
             ->withoutGlobalScopes()
+            ->where('agent_user_id', $agentUserId)
             ->whereRaw('LOWER(name) = ?', [Str::lower($name)])
             ->first();
     }

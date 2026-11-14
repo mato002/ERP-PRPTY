@@ -7,6 +7,9 @@
         subtitle="Set company identity, favicon, public website domain, and contact details."
     >
         @include('property.agent.settings.partials.subnav', ['active' => 'property.settings.branding'])
+        @unless ($isSuperAdmin)
+            <a href="{{ route('property.settings.api_tokens') }}" class="mb-4 inline-flex rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800">Manage API access</a>
+        @endunless
 
         @if ($isSuperAdmin && ! empty($brandingEditorAgentUserId ?? null))
             <p class="mb-4 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-100">
@@ -44,7 +47,7 @@
                 <div>
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Public website domain</label>
                     <input type="text" name="public_website_domain" value="{{ old('public_website_domain', $publicWebsiteDomain ?? '') }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="e.g. gaithoproperties.co.ke" />
-                    <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">When visitors open this domain, they see this workspace’s name, logo, favicon, and contact details. Leave blank if you use env mapping or a single-tenant deployment.</p>
+                    <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">When visitors open this domain, they see this workspace’s name, logo, favicon, and contact details. Your hosting administrator must point DNS to this ERP, add the hostname to the web server, and enable HTTPS before it will load. Leave blank if you use env mapping or a single-tenant deployment.</p>
                     @error('public_website_domain')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                 </div>
 

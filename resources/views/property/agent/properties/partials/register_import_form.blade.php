@@ -7,7 +7,7 @@
 <div class="space-y-4">
     @if (! empty($lastImportStats))
         <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-100">
-            <div class="font-semibold">Last import</div>
+            <div class="font-semibold">{{ ! empty($lastImportStats['dry_run']) ? 'Dry run preview — no changes saved' : 'Last import' }}</div>
             <div class="text-sm mt-1">
                 Properties created: <span class="font-semibold tabular-nums">{{ $lastImportStats['properties_created'] ?? 0 }}</span>,
                 updated: <span class="font-semibold tabular-nums">{{ $lastImportStats['properties_updated'] ?? 0 }}</span>
@@ -72,8 +72,13 @@
             @error('file')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
         </div>
 
+        <label class="flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-950/30 dark:text-amber-100">
+            <input type="checkbox" name="dry_run" value="1" @checked(old('dry_run', true)) class="mt-1 rounded border-amber-400">
+            <span><strong>Preview only</strong><span class="block text-xs">Recommended for the first upload. Review the counts and warnings, then run again with this unchecked to save records.</span></span>
+        </label>
+
         <button type="submit" class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">
-            Import property register
+            Preview / import register
         </button>
     </form>
 </div>

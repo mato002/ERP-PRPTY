@@ -6374,8 +6374,9 @@ class PropertyPortfolioController extends Controller
                 ->with('error', 'Upload failed. Please try again.');
         }
 
-        $agentUserId = (int) $request->user()->id;
-        $result = app(PropertyRegisterImportService::class)->importFromPath($path, $agentUserId);
+        $agentUserId = AgentWorkspaceScope::currentAgentUserId() ?? (int) $request->user()->id;
+        $dryRun = $request->boolean('dry_run', true);
+        $result = app(PropertyRegisterImportService::class)->importFromPath($path, $agentUserId, $dryRun);
 
         $errors = $result['errors'];
         $warnings = $result['warnings'];
@@ -6389,6 +6390,7 @@ class PropertyPortfolioController extends Controller
                 'units_created' => $result['units_created'],
                 'units_updated' => $result['units_updated'],
                 'skipped' => $result['skipped'],
+                'dry_run' => $dryRun,
                 'errors' => count($errors),
                 'warnings' => count($warnings),
             ])
@@ -6400,7 +6402,9 @@ class PropertyPortfolioController extends Controller
                     : 'error',
                 $errors === []
                     ? sprintf(
-                        'Import complete: %d properties created, %d units created.',
+                        $dryRun
+                            ? 'Dry run complete: %d properties and %d units would be created. Review warnings, then uncheck Preview only to save.'
+                            : 'Import complete: %d properties created, %d units created.',
                         $result['properties_created'],
                         $result['units_created'],
                     )
