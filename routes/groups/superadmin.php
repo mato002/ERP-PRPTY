@@ -6,6 +6,7 @@ use App\Http\Controllers\SuperAdmin\SuperAdminCommunicationsController;
 use App\Http\Controllers\SuperAdmin\SuperAdminOpsConsoleController;
 use App\Http\Controllers\SuperAdmin\SuperAdminUserController;
 use App\Http\Controllers\SuperAdmin\SuperAdminMobileNavigationController;
+use App\Http\Controllers\SuperAdmin\SuperAdminWebsiteContentController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('superadmin')->prefix('superadmin')->name('superadmin.')->group(function () {
@@ -22,6 +23,8 @@ Route::middleware('superadmin')->prefix('superadmin')->name('superadmin.')->grou
     Route::post('/communications/{conversation}/reply', [SuperAdminCommunicationsController::class, 'reply'])->name('communications.reply');
     Route::get('/mobile-navigation', [SuperAdminMobileNavigationController::class, 'index'])->name('mobile_navigation');
     Route::post('/mobile-navigation', [SuperAdminMobileNavigationController::class, 'update'])->name('mobile_navigation.update');
+    Route::get('/website-content', [SuperAdminWebsiteContentController::class, 'index'])->name('website_content');
+    Route::put('/website-content', [SuperAdminWebsiteContentController::class, 'update'])->name('website_content.update');
     Route::get('/agent-workspaces', [SuperAdminAgentWorkspaceController::class, 'index'])->name('agent_workspaces');
     Route::post('/agent-workspaces/bulk', [SuperAdminAgentWorkspaceController::class, 'bulk'])->name('agent_workspaces.bulk');
     Route::get('/agent-branding', [SuperAdminAgentWorkspaceController::class, 'brandingIndex'])->name('agent_branding');
