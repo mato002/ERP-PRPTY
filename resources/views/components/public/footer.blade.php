@@ -67,15 +67,6 @@
                 </ul>
             </div>
 
-            <div class="footer-portal-login">
-                <h4 class="text-xs font-black uppercase tracking-wider text-white mb-3">Portal access</h4>
-                <ul class="space-y-2">
-                    <li><a href="{{ route('property.tenant.login') }}" class="footer-login-btn footer-login-tenant !text-xs">Tenant login</a></li>
-                    <li><a href="{{ route('property.landlord.login') }}" class="footer-login-btn footer-login-landlord !text-xs">Landlord login</a></li>
-                    <li><a href="{{ route('login') }}" class="footer-login-btn footer-login-staff !text-xs">Staff login</a></li>
-                </ul>
-            </div>
-
             <div class="col-span-2 lg:col-span-1">
                 <h4 class="text-xs font-black uppercase tracking-wider text-white mb-3">Contact</h4>
                 <ul class="space-y-2.5 text-sm">

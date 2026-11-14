@@ -8,6 +8,7 @@
     $mapsUrl = $listing['neighborhood']['maps_url'] ?? ('https://www.google.com/maps/search/?api=1&query='.rawurlencode($addr !== '' ? $addr : $unit->property->name));
     $mapEmbedUrl = $listing['neighborhood']['embed_url'] ?? ('https://maps.google.com/maps?q='.rawurlencode($addr !== '' ? $addr : $unit->property->name).'&t=&z=15&ie=UTF8&iwloc=&output=embed');
     $currentPage = $listing['listingUrl'] ?? url()->current();
+    $listingQrCode = (new \chillerlan\QRCode\QRCode())->render($currentPage);
     $listingImage = $publicPageImage
         ?? (is_array($imageUrls[0] ?? null) ? ($imageUrls[0]['url'] ?? null) : ($imageUrls[0] ?? null))
         ?? $listingPlaceholderImage;
@@ -90,6 +91,15 @@
                     @endif
                 </div>
                 <p x-show="copied" x-cloak class="text-xs font-semibold text-emerald-700">Link copied</p>
+                @if ($unit->public_listing_published)
+                    <details class="mt-2 rounded-xl border border-gray-200 bg-white p-3 text-left">
+                        <summary class="cursor-pointer text-xs font-bold text-emerald-800">QR code for this listing</summary>
+                        <div class="mt-3 flex items-center gap-3">
+                            <img src="{{ $listingQrCode }}" alt="QR code linking to {{ $title }}" class="h-24 w-24 rounded border border-gray-100 bg-white p-1">
+                            <div><p class="text-xs text-gray-600">Scan to open this public listing.</p><button type="button" data-property-qr-print data-qr-image="{{ $listingQrCode }}" data-qr-title="{{ $title }}" class="mt-2 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white">Print QR code</button></div>
+                        </div>
+                    </details>
+                @endif
             </div>
         </div>
 
@@ -100,6 +110,17 @@
             :has-uploaded-media="$listing['hasUploadedMedia'] ?? false"
         />
     </div>
+    <script>
+        document.querySelectorAll('[data-property-qr-print]').forEach(button => button.addEventListener('click', () => {
+            const image = button.dataset.qrImage;
+            const title = button.dataset.qrTitle;
+            const popup = window.open('', '_blank', 'width=520,height=640');
+            if (!popup) return;
+            popup.document.write(`<!doctype html><html><head><title>Listing QR code</title><style>body{font:16px Arial,sans-serif;text-align:center;padding:36px;color:#102e2a}img{width:280px;height:280px}h1{font-size:22px}</style></head><body><h1>${title.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}</h1><img src="${image}" alt="Listing QR code"><p>Scan to view this property listing</p></body></html>`);
+            popup.document.close();
+            popup.onload = () => { popup.focus(); popup.print(); };
+        }));
+    </script>
 
     <x-public.mobile-action-bar
         :unit="$unit"

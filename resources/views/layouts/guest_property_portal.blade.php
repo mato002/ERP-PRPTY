@@ -25,6 +25,7 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="csrf-token" content="{{ csrf_token() }}">
         <meta name="turbo-visit-control" content="reload">
+        <meta name="robots" content="noindex, nofollow, noarchive">
 
         <title>{{ $pageTitle }} — {{ $displayName }}</title>
 
@@ -56,7 +57,6 @@
                 <div class="auth-content">
                     <div class="mb-5"><p class="{{ $badgeClass }}">{{ $isTenant ? __('Resident access') : __('Owner access') }}</p><h1 class="mt-3 text-xl sm:text-2xl font-bold tracking-tight text-slate-900">{{ $pageTitle }}</h1><p class="mt-1.5 text-sm leading-snug text-slate-500">{{ $pageSubtitle }}</p></div>
                     {{ $slot }}
-                    <div class="mt-6 text-center text-xs text-slate-500"><p>@if($isTenant)<a href="{{ route('property.landlord.login') }}" class="font-semibold underline underline-offset-2">{{ __('Landlord sign-in') }}</a>@else<a href="{{ route('property.tenant.login') }}" class="font-semibold underline underline-offset-2">{{ __('Tenant sign-in') }}</a>@endif<span class="mx-2 text-slate-300">·</span><a href="{{ route('login') }}" class="font-semibold underline underline-offset-2">{{ __('Staff sign-in') }}</a></p></div>
                 </div>
                 <div class="auth-panel-footer">{{ __('Secure access to your account') }}</div>
             </section>

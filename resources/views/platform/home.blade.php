@@ -1,9 +1,14 @@
 @extends('platform.layout')
 @section('title', 'Property ERP | Property operations, all in one place')
 @section('content')
+@php
+    $websiteQrUrl = route('public.home');
+    $websiteQrCode = (new \chillerlan\QRCode\QRCode())->render($websiteQrUrl);
+@endphp
 <style>
 .hero{height:min(680px,calc(100vh - 82px));min-height:570px}.wrap{padding-top:56px;padding-bottom:56px}.section-head{margin-bottom:28px}.card{padding:21px}.card .icon-box{margin-bottom:16px}.logo-strip-inner{padding-top:20px;padding-bottom:20px}.wide-cta-inner{padding-top:60px;padding-bottom:60px}
 @media(max-width:760px){.hero{height:650px;min-height:560px}.wrap{padding-top:42px;padding-bottom:42px}.card{padding:18px}.wide-cta-inner{padding-top:44px;padding-bottom:44px}}
+.website-qr-section{padding:24px 34px 42px;background:#f5f8f6}.website-qr-card{max-width:920px;margin:auto;display:flex;align-items:center;gap:24px;padding:20px 24px;border:1px solid var(--line);border-radius:16px;background:#fff;box-shadow:0 8px 30px #092d2908}.website-qr-card img{width:128px;height:128px;flex:0 0 128px;padding:6px;border:1px solid var(--line);border-radius:12px;background:#fff}.website-qr-card h2{font-size:22px;margin:0 0 6px}.website-qr-actions{display:flex;flex-wrap:wrap;gap:9px}.website-qr-actions .button{padding:9px 13px;font-size:13px}.website-qr-url{font-size:12px;color:var(--muted);overflow-wrap:anywhere;margin:0 0 12px}@media(max-width:560px){.website-qr-section{padding:18px 18px 30px}.website-qr-card{align-items:flex-start;gap:14px;padding:16px}.website-qr-card img{width:96px;height:96px;flex-basis:96px}.website-qr-card h2{font-size:18px}}
 </style>
 <section class="hero" aria-label="Property ERP overview">
     <div class="hero-slides" aria-hidden="true">
@@ -56,6 +61,20 @@
 <section class="pricing-band"><div class="wrap"><div class="section-head reveal"><div class="eyebrow">Straightforward packages</div><h2>Choose your portfolio size.</h2><p>Every tier has a clear unit allowance and feature list. Business is a popular fit for growing teams that need staff access and reconciliation.</p></div><div class="grid">@forelse($packages as $index => $package)<article class="card price-card reveal reveal-delay-{{ ($index % 3)+1 }}" style="position:relative;{{ $package->name === 'Business' ? 'border:2px solid var(--green);box-shadow:0 18px 42px #0a8b6820' : '' }}">@if($package->name === 'Business')<span style="position:absolute;right:14px;top:14px;border-radius:99px;background:#e4f5ec;color:#08734f;padding:5px 9px;font-size:10px;font-weight:800">POPULAR</span>@endif<span class="capacity">{{ $package->unit_range }}</span><h3 style="margin-top:12px">{{ $package->name }}</h3><div class="price">KES {{ number_format((float)$package->monthly_price_ksh) }} <small>/ month</small></div><p>{{ $package->description }}</p><ul class="feature-list">@foreach(array_slice($package->features ?? [], 0, 5) as $feature)<li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="m4 10 4 4 8-8"/></svg>{{ $feature }}</li>@endforeach</ul><a class="button outline" href="{{ route('platform.signup', $package) }}">Choose {{ $package->name }}</a></article>@empty<div class="card">Packages are being configured.</div>@endforelse</div><div class="center" style="margin-top:28px"><a class="button light" style="color:var(--green)!important;border:1px solid var(--line)" href="{{ route('platform.pricing') }}">Compare all package details</a></div></div></section>
 
 <section class="wide-cta"><div class="wide-cta-inner"><div><div class="eyebrow" style="color:#b2e6d0">Get started</div><h2>Give your property team one clear place to work.</h2><p>Choose a package, create your workspace and complete checkout online.</p></div><a class="button light" href="{{ route('platform.signup') }}">Start your subscription <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14m-6-6 6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg></a></div></section>
+<section class="website-qr-section" aria-labelledby="website-qr-title">
+    <div class="website-qr-card">
+        <img src="{{ $websiteQrCode }}" alt="QR code linking to the Property ERP website">
+        <div>
+            <div class="eyebrow">Share Property ERP</div>
+            <h2 id="website-qr-title">Take our website to your next poster.</h2>
+            <p class="website-qr-url">{{ $websiteQrUrl }}</p>
+            <div class="website-qr-actions">
+                <button type="button" class="button" data-website-qr-print data-qr-image="{{ $websiteQrCode }}" data-qr-url="{{ $websiteQrUrl }}">Print website QR</button>
+                <a class="button outline" href="{{ $websiteQrCode }}" download="property-erp-website-qr.svg">Download QR code</a>
+            </div>
+        </div>
+    </div>
+</section>
 <style>
 .preview-tab{border:1px solid var(--line);border-radius:9px;background:#fff;padding:9px 14px;color:var(--ink);font:700 13px/1.4 "DM Sans",sans-serif;white-space:nowrap;cursor:pointer}.preview-tab[aria-selected="true"]{background:var(--green);border-color:var(--green);color:#fff}.preview-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.preview-metric{background:var(--wash);border:1px solid var(--line);padding:14px;border-radius:10px}.preview-metric small{display:block;color:var(--muted);font-size:11px}.preview-metric strong{font:800 20px Manrope,sans-serif;color:var(--ink)}.preview-table{width:100%;border-collapse:collapse;margin-top:14px;font-size:13px}.preview-table th,.preview-table td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line)}.preview-table th{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.06em}.preview-status{color:#08734f;background:#e4f5ec;border-radius:99px;padding:3px 8px;font-size:11px;font-weight:700}@media(max-width:560px){.preview-metrics{grid-template-columns:1fr}.preview-table{font-size:12px}}
 </style>
@@ -72,5 +91,15 @@
  const render=(key)=>{const s=screens[key];title.textContent=s.title;panel.innerHTML=`<div class="preview-metrics">${s.metrics.map(([label,value])=>`<div class="preview-metric"><small>${label}</small><strong>${value}</strong></div>`).join('')}</div><table class="preview-table"><thead><tr><th>${key==='portfolio'?'Property':key==='tenancy'?'Tenant':key==='collections'?'Account':'Request'}</th><th>Details</th><th>Status</th></tr></thead><tbody>${s.rows.map(row=>`<tr>${row.map((cell,i)=>`<td>${i===2?`<span class="preview-status">${cell}</span>`:cell}</td>`).join('')}</tr>`).join('')}</tbody></table>`};
  root.querySelectorAll('[data-preview-tab]').forEach(tab=>tab.addEventListener('click',()=>{root.querySelectorAll('[data-preview-tab]').forEach(item=>item.setAttribute('aria-selected',String(item===tab)));render(tab.dataset.previewTab)}));render('portfolio');
 })();
+</script>
+<script>
+document.querySelectorAll('[data-website-qr-print]').forEach(button => button.addEventListener('click', () => {
+    const popup = window.open('', '_blank', 'width=520,height=640');
+    if (!popup) return;
+    const url = button.dataset.qrUrl;
+    popup.document.write(`<!doctype html><html><head><title>Property ERP website QR</title><style>body{font:16px Arial,sans-serif;text-align:center;padding:36px;color:#102e2a}img{width:300px;height:300px}h1{font-size:24px}p{font-size:14px;overflow-wrap:anywhere}</style></head><body><h1>Visit Property ERP</h1><img src="${button.dataset.qrImage}" alt="QR code linking to the website"><p>Scan to visit our website</p><p>${url}</p></body></html>`);
+    popup.document.close();
+    popup.onload = () => { popup.focus(); popup.print(); };
+}));
 </script>
 @endsection

@@ -12,7 +12,13 @@
         $unitFieldCfg = $unitFields ?? [];
         $unitEnabled = fn (string $k, bool $d = true) => (bool) (($unitFieldCfg[$k]['enabled'] ?? $d));
         $unitRequired = fn (string $k, bool $d = false) => (bool) (($unitFieldCfg[$k]['required'] ?? $d) && $unitEnabled($k, $d));
+        $maintenanceQrUrl = route('property.tenant.maintenance.report', ['property_id' => $unit->property_id, 'unit_id' => $unit->id]);
+        $maintenanceQrCode = (new \chillerlan\QRCode\QRCode())->render($maintenanceQrUrl);
     @endphp
+    <section class="mb-4 flex flex-wrap items-center gap-4 rounded-xl border border-teal-200 bg-teal-50 p-4" aria-label="Unit maintenance QR code">
+        <img src="{{ $maintenanceQrCode }}" alt="QR code for maintenance reporting for unit {{ $unit->label }}" class="h-24 w-24 rounded-lg border border-teal-100 bg-white p-1">
+        <div class="min-w-0 flex-1"><h3 class="text-sm font-semibold text-slate-900">Maintenance QR for {{ $unit->label }}</h3><p class="mt-1 text-xs text-slate-600">Share or print this code for the tenant. It opens the maintenance report after they sign in and preselects this unit when it belongs to their active lease.</p><button type="button" data-maintenance-qr-print data-qr-image="{{ $maintenanceQrCode }}" data-qr-title="{{ $unit->property?->name }} · Unit {{ $unit->label }}" class="mt-2 rounded-lg bg-teal-700 px-3 py-2 text-xs font-semibold text-white">Print QR code</button></div>
+    </section>
     <form method="post" action="{{ route('property.units.update', $unit) }}" class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-5 shadow-sm space-y-3 max-w-2xl">
         @csrf
         @method('PATCH')
@@ -90,6 +96,19 @@
             <a href="{{ route('property.properties.units', ['property_id' => $unit->property_id], absolute: false) }}" data-turbo-frame="property-main" class="rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/50">Cancel</a>
         </div>
     </form>
+
+    <script>
+        document.querySelectorAll('[data-maintenance-qr-print]').forEach(button => button.addEventListener('click', () => {
+            const image = button.dataset.qrImage;
+            const label = button.dataset.qrTitle;
+            const popup = window.open('', '_blank', 'width=520,height=640');
+            if (!popup) return;
+            const safeLabel = label.replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+            popup.document.write(`<!doctype html><html><head><title>Maintenance QR code</title><style>body{font:16px Arial,sans-serif;text-align:center;padding:36px;color:#102e2a}img{width:280px;height:280px}h1{font-size:22px}</style></head><body><h1>${safeLabel}</h1><img src="${image}" alt="Maintenance report QR code"><p>Scan to report a maintenance issue</p><p>Sign in to submit your report</p></body></html>`);
+            popup.document.close();
+            popup.onload = () => { popup.focus(); popup.print(); };
+        }));
+    </script>
 
     <div id="unit_meta_modal" class="fixed inset-0 z-[7130] hidden items-center justify-center bg-slate-950/55 p-4" role="dialog" aria-modal="true" aria-labelledby="unit_meta_modal_title">
         <div class="absolute inset-0 bg-slate-900/40" aria-hidden="true"></div>

@@ -71,10 +71,6 @@
             ] as $link)
                 <a href="{{ route($link['route']) }}" class="block px-3 py-2.5 rounded-lg text-sm font-bold text-gray-900 hover:bg-emerald-50 hover:text-emerald-700">{{ $link['label'] }}</a>
             @endforeach
-            <div class="pt-2 grid grid-cols-2 gap-2">
-                <a href="{{ route('property.tenant.login') }}" class="public-btn public-btn-secondary !text-xs !min-h-[2.5rem]">Tenant login</a>
-                <a href="{{ route('property.landlord.login') }}" class="public-btn public-btn-primary !text-xs !min-h-[2.5rem]">Landlord login</a>
-            </div>
         </div>
     </div>
 </header>

@@ -5,7 +5,7 @@
         title="Report an issue"
         subtitle="Photos, urgency, and access windows help us dispatch faster."
     >
-        <div x-data="{ showRequestForm: @js($errors->any()) }">
+        <div x-data="{ showRequestForm: @js($errors->any() || request()->filled('unit_id')) }">
         <button type="button" @click="showRequestForm = true" class="mb-4 rounded-xl bg-teal-600 px-4 py-3 text-sm font-semibold text-white">Report an issue</button>
         <x-property.modal show="showRequestForm" close="showRequestForm = false" name="tenant-maintenance-request" title="Report an issue" max-width="2xl">
         <form
@@ -37,7 +37,7 @@
                     @if ($propertyOptions->isNotEmpty())
                         <option value="">Select property</option>
                         @foreach ($propertyOptions as $property)
-                            <option value="{{ $property['id'] }}" @selected(old('property_id') == $property['id'])>
+                    <option value="{{ $property['id'] }}" @selected(old('property_id', request('property_id')) == $property['id'])>
                                 {{ $property['name'] }}
                             </option>
                         @endforeach
@@ -124,7 +124,8 @@
                 const propertySelect = document.getElementById('property_id');
                 const unitSelect = document.getElementById('property_unit_id');
                 const unitsByProperty = @json($unitsByProperty);
-                const selectedUnit = @json((string) old('property_unit_id', ''));
+                const selectedUnit = @json((string) old('property_unit_id', request('unit_id', '')));
+                const selectedProperty = @json((string) old('property_id', request('property_id', '')));
 
                 if (!propertySelect || !unitSelect) return;
 
@@ -172,6 +173,7 @@
                     }
                 });
 
+                if (selectedProperty) propertySelect.value = String(selectedProperty);
                 renderUnits();
             })();
         </script>

@@ -7,10 +7,10 @@
     @endphp
 
     <div class="text-center mb-5">
-        <p class="{{ $badgeClass }}">{{ __('Operations') }}</p>
+        <p class="{{ $badgeClass }}">{{ __('Property ERP') }}</p>
         <h1 class="mt-3 text-xl sm:text-2xl font-bold tracking-tight text-slate-900">{{ __('Welcome back') }}</h1>
         <p class="mt-1.5 text-sm leading-snug text-slate-500">
-            {{ __('Sign in with your staff credentials to open your workspace.') }}
+            {{ __('Sign in to continue to your workspace.') }}
         </p>
     </div>
 
@@ -115,14 +115,6 @@
     </form>
 
     <div class="mt-5 text-center text-xs text-slate-500 space-y-2">
-        <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">{{ __('Quick access') }}</p>
-        <p class="space-x-2">
-            <a href="{{ route('property.tenant.login') }}" class="font-semibold text-[#4d8d82] hover:text-[#3f7a70] underline underline-offset-2">{{ __('Tenant portal') }}</a>
-            <span class="text-slate-300" aria-hidden="true">·</span>
-            <a href="{{ route('property.landlord.login') }}" class="font-semibold text-[#4d8d82] hover:text-[#3f7a70] underline underline-offset-2">{{ __('Landlord portal') }}</a>
-            <span class="text-slate-300" aria-hidden="true">·</span>
-            <a href="{{ url('/') }}" class="font-semibold text-[#4d8d82] hover:text-[#3f7a70] underline underline-offset-2">{{ __('Home') }}</a>
-        </p>
         @if (Route::has('register'))
             <p>
                 {{ __('Not a member?') }}
