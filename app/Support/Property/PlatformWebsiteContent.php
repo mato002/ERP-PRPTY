@@ -29,7 +29,7 @@ final class PlatformWebsiteContent
             'hero_slide3_title' => 'Built for the way property teams work.',
             'hero_slide3_caption' => 'Record rent payments, follow arrears and coordinate maintenance across your portfolio.',
             'hero_slide3_image' => 'https://images.unsplash.com/photo-1600607687920-4e2a09cf159d?auto=format&fit=crop&w=2200&q=88',
-            'hero_checkout_note' => 'M-Pesa and card checkout for your subscription. Rent payment recording and tracking inside the workspace.',
+            'hero_checkout_note' => 'M-Pesa and card checkout for your subscription. In your workspace, match supported M-Pesa and bank payments to tenant accounts; channel setup depends on the provider.',
             'module_strip_label' => 'One workspace across',
             'module_pills' => 'Portfolio|Tenants & leasing|Collections|Maintenance|Accounting|Analytics',
             'intro_eyebrow' => 'Designed for real operations',
@@ -40,12 +40,12 @@ final class PlatformWebsiteContent
             'intro_bullet3' => 'Record M-Pesa, bank, cash and other rent payments against tenant accounts',
             'features_eyebrow' => 'Property operations',
             'features_title' => 'One workspace, with features that scale by plan.',
-            'features_body' => 'Every package includes property and tenant records, rent invoicing, payment recording and core reports. Higher packages unlock additional tools. Compare the included features below; SMS and bulk email usage are charged separately.',
+            'features_body' => 'Manage rent collections, payment matching, water billing and landlord statements in one workspace. Compare package inclusions below; payment channel setup and messaging usage depend on your configuration.',
             'feature1_title' => 'Portfolio management', 'feature1_body' => 'Organize properties, units, landlords and occupancy.',
             'feature2_title' => 'Leasing & tenants', 'feature2_body' => 'Manage tenant records, applications, leases and notices.',
-            'feature3_title' => 'Collections', 'feature3_body' => 'Track rent, invoices, payments, arrears and reminders.',
-            'feature4_title' => 'Maintenance', 'feature4_body' => 'Coordinate requests, jobs, vendors and work progress.',
-            'feature5_title' => 'Accounting', 'feature5_body' => 'Connect property income, bills, expenses and reconciliation.',
+            'feature3_title' => 'Collections & payment matching', 'feature3_body' => 'Bring in supported M-Pesa and bank payments, match transactions to tenant accounts, and review unmatched items.',
+            'feature4_title' => 'Maintenance & water billing', 'feature4_body' => 'Coordinate requests and jobs, record water meter readings, calculate charges, and add them to tenant invoices.',
+            'feature5_title' => 'Landlord statements & remittances', 'feature5_body' => 'Prepare statements with management fees, expenses and net amounts due, then track remittance payouts.',
             'feature6_title' => 'Team & HR', 'feature6_body' => 'Coordinate staff, roles, attendance and leave workflows.',
             'feature7_title' => 'Listings & websites', 'feature7_body' => 'Publish available units on your branded agent website.',
             'feature8_title' => 'Reports & analytics', 'feature8_body' => 'Turn daily activity into useful portfolio insight.',
@@ -54,7 +54,7 @@ final class PlatformWebsiteContent
             'walkthrough_body' => 'Explore a sample portfolio, tenancy, collections or maintenance screen. The records shown are fictional examples of the product workflow.',
             'pricing_eyebrow' => 'Straightforward packages',
             'pricing_title' => 'Choose your portfolio size.',
-            'pricing_body' => 'Every tier has a clear unit allowance and feature list. Business is a popular fit for growing teams that need staff access and reconciliation.',
+            'pricing_body' => 'Choose a unit allowance and compare the tools included in each package. Payment channels depend on workspace and provider setup.',
             'pricing_page_title' => 'Plans that grow with your portfolio',
             'pricing_page_body' => 'Choose a unit allowance that fits today. Vacant and occupied rentable units both count.',
             'pricing_units_question' => 'What counts as a unit?', 'pricing_units_answer' => 'Each rentable unit counts, whether vacant or occupied.',
@@ -91,7 +91,39 @@ final class PlatformWebsiteContent
         $raw = PropertyPortalSetting::getGlobalValue('platform_website_content');
         $saved = is_string($raw) ? json_decode($raw, true) : null;
 
-        return is_array($saved) ? array_replace($defaults, array_intersect_key($saved, $defaults)) : $defaults;
+        if (! is_array($saved)) {
+            return $defaults;
+        }
+
+        $content = array_replace($defaults, array_intersect_key($saved, $defaults));
+        $copyRefreshes = [
+            'hero_checkout_note' => [
+                'M-Pesa and card checkout for your subscription. Rent payment recording and tracking inside the workspace.',
+                $defaults['hero_checkout_note'],
+            ],
+            'features_body' => [
+                'Every package includes property and tenant records, rent invoicing, payment recording and core reports. Higher packages unlock additional tools. Compare the included features below; SMS and bulk email usage are charged separately.',
+                $defaults['features_body'],
+            ],
+            'feature3_title' => ['Collections', $defaults['feature3_title']],
+            'feature3_body' => ['Track rent, invoices, payments, arrears and reminders.', $defaults['feature3_body']],
+            'feature4_title' => ['Maintenance', $defaults['feature4_title']],
+            'feature4_body' => ['Coordinate requests, jobs, vendors and work progress.', $defaults['feature4_body']],
+            'feature5_title' => ['Accounting', $defaults['feature5_title']],
+            'feature5_body' => ['Connect property income, bills, expenses and reconciliation.', $defaults['feature5_body']],
+            'pricing_body' => [
+                'Every tier has a clear unit allowance and feature list. Business is a popular fit for growing teams that need staff access and reconciliation.',
+                $defaults['pricing_body'],
+            ],
+        ];
+
+        foreach ($copyRefreshes as $key => [$oldCopy, $newCopy]) {
+            if (($saved[$key] ?? null) === $oldCopy) {
+                $content[$key] = $newCopy;
+            }
+        }
+
+        return $content;
     }
 
     public static function get(string $key): string
