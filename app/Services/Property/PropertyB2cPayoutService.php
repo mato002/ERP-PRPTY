@@ -90,7 +90,7 @@ class PropertyB2cPayoutService
             return ['ok' => false, 'message' => 'No outstanding allocated vendor jobs to pay.'];
         }
 
-        $amount = round((float) $eligible->sum(fn (PmMaintenanceJob $j) => (float) ($j->quote_amount ?? 0)), 2);
+        $amount = round((float) $eligible->sum(fn (PmMaintenanceJob $j) => (float) ($j->actual_amount ?? 0)), 2);
         if ($amount < 1) {
             return ['ok' => false, 'message' => 'Outstanding amount is too small for B2C.'];
         }
@@ -276,9 +276,9 @@ class PropertyB2cPayoutService
             ->with('request.unit')
             ->where('pm_vendor_id', $vendor->id)
             ->where('status', 'done')
-            ->whereNotNull('quote_amount')
+            ->whereNotNull('actual_amount')
             ->get()
-            ->filter(fn (PmMaintenanceJob $j) => (float) ($j->quote_amount ?? 0) > 0);
+            ->filter(fn (PmMaintenanceJob $j) => (float) ($j->actual_amount ?? 0) > 0);
 
         $references = $jobs->map(fn (PmMaintenanceJob $j) => 'MNT-'.$j->id)->values();
         $allocatedRefs = PmAccountingEntry::query()
@@ -451,7 +451,7 @@ class PropertyB2cPayoutService
 
         DB::transaction(function () use ($jobs, $entryDate, $actorId, $description, $transactionId) {
             foreach ($jobs as $job) {
-                $amount = (float) ($job->quote_amount ?? 0);
+                $amount = (float) ($job->actual_amount ?? 0);
                 if ($amount <= 0) {
                     continue;
                 }

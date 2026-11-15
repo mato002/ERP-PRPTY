@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Property\Agent;
 
 use App\Http\Controllers\Controller;
 use App\Models\PmMaintenanceJob;
+use App\Models\PmInvoice;
 use App\Models\PmTenant;
 use App\Models\PropertyUnit;
 use App\Services\Property\PropertyChartSeries;
@@ -79,6 +80,26 @@ class PerformanceWorkspaceController extends Controller
         $b14 = PropertyDashboardStats::arrearsBucket(14, 30);
         $b30 = PropertyDashboardStats::arrearsBucket(30);
         $total = $b7 + $b14 + $b30;
+        $today = Carbon::today();
+        $overdueInvoices = PmInvoice::query()
+            ->whereNotIn('status', [PmInvoice::STATUS_DRAFT, PmInvoice::STATUS_CANCELLED])
+            ->whereDate('due_date', '<', $today)
+            ->with('tenant:id,name')
+            ->get()
+            ->filter(fn (PmInvoice $invoice) => $invoice->balanceDue() > 0.009);
+        $cohorts = collect([
+            '1–6 days' => [1, 6],
+            '7–13 days' => [7, 13],
+            '14–29 days' => [14, 29],
+            '30+ days' => [30, null],
+        ]);
+        $cohortRows = $cohorts->map(function (array $range, string $label) use ($overdueInvoices, $today): array {
+            $items = $overdueInvoices->filter(function (PmInvoice $invoice) use ($range, $today): bool {
+                $days = (int) $invoice->due_date->diffInDays($today);
+                return $days >= $range[0] && ($range[1] === null || $days <= $range[1]);
+            });
+            return [$label, (string) $items->count(), (string) $items->pluck('pm_tenant_id')->unique()->count(), PropertyMoney::kes((float) $items->sum(fn (PmInvoice $invoice) => $invoice->balanceDue()))];
+        })->values()->all();
 
         return property_view('property.agent.performance.arrears_trends', [
             'stats' => [
@@ -87,8 +108,8 @@ class PerformanceWorkspaceController extends Controller
                 ['label' => '30d+ past due', 'value' => PropertyMoney::kes($b30), 'hint' => 'Balance due'],
                 ['label' => 'Aging total', 'value' => PropertyMoney::kes($total), 'hint' => 'Open invoices'],
             ],
-            'columns' => ['Cohort', 'Opening', 'New', 'Cured', 'Write-off', 'Closing', 'Cure rate'],
-            'tableRows' => [],
+            'columns' => ['Overdue age', 'Open invoices', 'Tenants', 'Outstanding balance'],
+            'tableRows' => $cohortRows,
             'agingBars' => [
                 ['label' => '7–14d', 'value' => $b7],
                 ['label' => '14–30d', 'value' => $b14],
@@ -106,14 +127,14 @@ class PerformanceWorkspaceController extends Controller
             $spend = (float) PmMaintenanceJob::query()
                 ->whereNotNull('completed_at')
                 ->whereBetween('completed_at', [$start, $end])
-                ->sum('quote_amount');
+                ->sum('actual_amount');
             $series[] = ['label' => $start->format('M y'), 'value' => $spend];
         }
 
         return property_view('property.agent.performance.maintenance_trends', [
             'stats' => [
                 ['label' => 'Spend (MTD)', 'value' => PropertyMoney::kes(PropertyDashboardStats::maintenanceSpendMtd()), 'hint' => 'Completed jobs'],
-                ['label' => '6-mo total', 'value' => PropertyMoney::kes(array_sum(array_column($series, 'value'))), 'hint' => 'Quoted'],
+                ['label' => '6-mo total', 'value' => PropertyMoney::kes(array_sum(array_column($series, 'value'))), 'hint' => 'Actual completed-job costs'],
             ],
             'columns' => ['Month', 'Reactive', 'Preventive', 'Capex', 'Total', 'vs prior'],
             'tableRows' => [],
@@ -125,22 +146,42 @@ class PerformanceWorkspaceController extends Controller
     {
         $tenants = PmTenant::query()->orderBy('name')->limit(200)->get();
         $elevated = $tenants->where('risk_level', '!=', 'normal')->count();
-
-        $rows = $tenants->map(fn (PmTenant $t) => [
-            $t->name,
-            '—',
-            $t->risk_level,
-            '—',
-            '—',
-            '—',
-        ])->all();
+        $invoiceGroups = PmInvoice::query()
+            ->whereIn('pm_tenant_id', $tenants->pluck('id'))
+            ->whereNotIn('status', [PmInvoice::STATUS_DRAFT, PmInvoice::STATUS_CANCELLED])
+            ->with(['allocations' => fn ($query) => $query->where('is_reversed', false)->with('payment:id,status,paid_at')])
+            ->get()
+            ->groupBy('pm_tenant_id');
+        $rows = $tenants->map(function (PmTenant $tenant) use ($invoiceGroups): array {
+            $invoices = $invoiceGroups->get($tenant->id, collect());
+            $dueInvoices = $invoices->filter(fn (PmInvoice $invoice) => $invoice->due_date && $invoice->due_date->lte(Carbon::today()));
+            $paidOnTime = $dueInvoices->filter(function (PmInvoice $invoice): bool {
+                $paid = (float) $invoice->allocations
+                    ->filter(fn ($allocation) => $allocation->payment?->status === 'completed'
+                        && $allocation->payment?->paid_at
+                        && $allocation->payment->paid_at->toDateString() <= $invoice->due_date->toDateString())
+                    ->sum('amount');
+                return $paid + 0.009 >= (float) $invoice->amount;
+            })->count();
+            $overdue = $invoices->filter(fn (PmInvoice $invoice) => $invoice->due_date && $invoice->due_date->lt(Carbon::today()) && $invoice->balanceDue() > 0.009);
+            $rate = $dueInvoices->isEmpty() ? null : round(100 * $paidOnTime / $dueInvoices->count(), 1);
+            return [
+                $tenant->name,
+                $rate === null ? 'No due invoices' : $rate.'%',
+                $tenant->risk_level ?: 'normal',
+                (string) $overdue->count(),
+                PropertyMoney::kes((float) $overdue->sum(fn (PmInvoice $invoice) => $invoice->balanceDue())),
+                'As of '.Carbon::today()->toDateString(),
+            ];
+        })->all();
 
         return property_view('property.agent.performance.tenant_reliability', [
             'stats' => [
                 ['label' => 'Tenants on file', 'value' => (string) $tenants->count(), 'hint' => ''],
-                ['label' => 'Elevated risk flag', 'value' => (string) $elevated, 'hint' => 'Not “normal”'],
+                ['label' => 'Elevated risk flag', 'value' => (string) $elevated, 'hint' => 'Existing profile flag'],
+                ['label' => 'Reliability measure', 'value' => 'Paid by due date', 'hint' => 'Invoice-based indicator'],
             ],
-            'columns' => ['Tenant', 'Score', 'Drivers', 'Last computed', 'Human review', 'Actions'],
+            'columns' => ['Tenant', 'On-time rate', 'Profile risk flag', 'Overdue invoices', 'Overdue balance', 'Calculated'],
             'tableRows' => $rows,
         ]);
     }

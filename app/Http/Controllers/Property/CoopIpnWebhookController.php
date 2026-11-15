@@ -150,6 +150,10 @@ class CoopIpnWebhookController extends Controller
             return true;
         }
 
-        return in_array((string) $request->ip(), $allowed, true);
+        // An IP allow-list is the only supported fallback when no webhook
+        // credentials are configured. An empty list must fail closed.
+        return is_array($allowed)
+            && $allowed !== []
+            && in_array((string) $request->ip(), $allowed, true);
     }
 }

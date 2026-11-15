@@ -1,15 +1,15 @@
 <x-property.workspace
     title="Maintenance trends"
-    subtitle="Completed maintenance with quote amounts — monthly spend from job completions."
+    subtitle="Monthly actual cost from completed maintenance jobs."
     back-route="property.performance.index"
     :stats="$stats"
     :columns="$columns"
     :table-rows="$tableRows"
     empty-title="No maintenance history"
-    empty-hint="Close jobs with quote amounts to populate this chart."
+    empty-hint="Complete maintenance jobs and record actual costs to populate this chart."
 >
     <x-property.chart-bar
-        title="Completed maintenance (quoted) by month"
+        title="Completed maintenance actual cost by month"
         value-format="kes"
         :series="$maintBars ?? []"
     />

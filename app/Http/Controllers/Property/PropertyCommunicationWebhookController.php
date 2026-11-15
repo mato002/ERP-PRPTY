@@ -29,7 +29,10 @@ class PropertyCommunicationWebhookController extends Controller
 
         $secret = $bulkSms->deliveryReportSecret();
         $providedSecret = (string) $request->header('X-Delivery-Report-Secret', '');
-        if ($secret !== '' && ! hash_equals($secret, $providedSecret)) {
+        if ($secret === '') {
+            return response(['ok' => false, 'error' => 'Delivery report authentication is not configured'], 503);
+        }
+        if ($providedSecret === '' || ! hash_equals($secret, $providedSecret)) {
             return response(['ok' => false, 'error' => 'Invalid delivery report secret'], 401);
         }
 

@@ -41,6 +41,12 @@ Route::get('/invoices/p/{token}/pdf', [\App\Http\Controllers\Property\Agent\PmIn
 Route::get('/invoices/consolidated/{token}', [\App\Http\Controllers\Property\Agent\PmInvoiceController::class, 'publicGroup'])
     ->where('token', '[A-Za-z0-9]{20,80}')
     ->name('property.invoices.group.public');
+Route::get('/vendor-quotes/respond/{token}', [\App\Http\Controllers\Property\VendorQuoteResponseController::class, 'show'])
+    ->where('token', '[A-Za-z0-9]{40,80}')
+    ->middleware('throttle:30,1')->name('property.vendors.rfq.respond');
+Route::post('/vendor-quotes/respond/{token}', [\App\Http\Controllers\Property\VendorQuoteResponseController::class, 'store'])
+    ->where('token', '[A-Za-z0-9]{40,80}')
+    ->middleware('throttle:10,1')->name('property.vendors.rfq.respond.store');
 
 Route::get('/manifest.webmanifest', [\App\Http\Controllers\PwaManifestController::class, 'public'])->name('pwa.manifest');
 Route::get('/property/manifest.webmanifest', [\App\Http\Controllers\PwaManifestController::class, 'portal'])->name('pwa.manifest.portal');
@@ -78,7 +84,9 @@ Route::get('/contact', [PublicController::class, 'contact'])->name('public.conta
 Route::get('/demo-booking/availability', [PublicController::class, 'demoAvailability'])->middleware('throttle:30,1')->name('public.demo_booking.availability');
 Route::post('/contact', [PublicController::class, 'contactStore'])->middleware('throttle:10,1')->name('public.contact.store');
 Route::get('/apply', [PublicController::class, 'apply'])->name('public.apply');
-Route::post('/apply', [PublicController::class, 'applyStore'])->name('public.apply.store');
+Route::post('/apply', [PublicController::class, 'applyStore'])
+    ->middleware('throttle:5,1')
+    ->name('public.apply.store');
 Route::get('/thank-you', [PublicController::class, 'thankYou'])->name('public.thank_you');
 Route::view('/privacy-policy', 'public.privacy')->name('public.privacy');
 Route::view('/terms-of-service', 'public.terms')->name('public.terms');

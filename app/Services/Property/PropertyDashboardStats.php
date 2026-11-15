@@ -47,7 +47,7 @@ final class PropertyDashboardStats
         return (float) PmMaintenanceJob::query()
             ->whereNotNull('completed_at')
             ->whereBetween('completed_at', [Carbon::now()->startOfMonth(), Carbon::now()->endOfMonth()])
-            ->sum('quote_amount');
+            ->sum('actual_amount');
     }
 
     public static function arrearsBucket(int $minDays, ?int $maxDays = null): float

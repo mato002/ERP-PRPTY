@@ -700,6 +700,9 @@ class PropertyAccountingController extends Controller
             ->whereDate('end_date', '>=', $data['entry_date'])
             ->orderByDesc('id')
             ->first();
+        if (! $period) {
+            return back()->withErrors(['entry_date' => 'No accounting period is configured for this date. Initialize the period before posting.'])->withInput();
+        }
         if ($period && in_array((string) $period->status, [AccountingPeriod::STATUS_CLOSED, AccountingPeriod::STATUS_LOCKED], true)) {
             return back()->withErrors(['entry_date' => 'This accounting period is locked/closed.'])->withInput();
         }
@@ -4505,8 +4508,14 @@ class PropertyAccountingController extends Controller
         $assets = (float) $entries->where('category', PmAccountingEntry::CATEGORY_ASSET)->reduce(fn ($c, $e) => $c + ($e->entry_type === PmAccountingEntry::TYPE_DEBIT ? (float) $e->amount : -(float) $e->amount), 0);
         $liabilities = (float) $entries->where('category', PmAccountingEntry::CATEGORY_LIABILITY)->reduce(fn ($c, $e) => $c + ($e->entry_type === PmAccountingEntry::TYPE_CREDIT ? (float) $e->amount : -(float) $e->amount), 0);
         $equity = (float) $entries->where('category', PmAccountingEntry::CATEGORY_EQUITY)->reduce(fn ($c, $e) => $c + ($e->entry_type === PmAccountingEntry::TYPE_CREDIT ? (float) $e->amount : -(float) $e->amount), 0);
+        // Until year-end closing entries transfer income and expenses into
+        // retained earnings, include cumulative net income in the equity section.
+        $income = (float) $entries->where('category', PmAccountingEntry::CATEGORY_INCOME)->reduce(fn ($c, $e) => $c + ($e->entry_type === PmAccountingEntry::TYPE_CREDIT ? (float) $e->amount : -(float) $e->amount), 0);
+        $expenses = (float) $entries->where('category', PmAccountingEntry::CATEGORY_EXPENSE)->reduce(fn ($c, $e) => $c + ($e->entry_type === PmAccountingEntry::TYPE_DEBIT ? (float) $e->amount : -(float) $e->amount), 0);
+        $currentEarnings = $income - $expenses;
+        $equity += $currentEarnings;
 
-        return property_view('property.agent.accounting.reports.balance_sheet', compact('asAt', 'assets', 'liabilities', 'equity'));
+        return property_view('property.agent.accounting.reports.balance_sheet', compact('asAt', 'assets', 'liabilities', 'equity', 'currentEarnings'));
     }
 
     public function agedReceivables(Request $request): View
@@ -4725,7 +4734,10 @@ class PropertyAccountingController extends Controller
             ->whereDate('start_date', '<=', $period->period_end?->toDateString() ?? now()->toDateString())
             ->whereDate('end_date', '>=', $period->period_end?->toDateString() ?? now()->toDateString())
             ->first();
-        if ($postingPeriod && in_array((string) $postingPeriod->status, ['closed', 'locked'], true)) {
+        if (! $postingPeriod) {
+            return back()->withErrors(['payroll' => 'No accounting period is configured for the payroll posting date. Initialize the period before posting.']);
+        }
+        if (in_array((string) $postingPeriod->status, ['closed', 'locked'], true)) {
             return back()->withErrors(['payroll' => 'Cannot post into a locked/closed accounting period.']);
         }
 

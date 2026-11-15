@@ -1,5 +1,5 @@
 <x-property.workspace
-    title="Vacancy trends"
+    title="Vacancy overview"
     subtitle="Current vacant units by property and portfolio-level exposure from unit asking rents."
     back-route="property.performance.index"
     :stats="$stats"

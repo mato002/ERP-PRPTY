@@ -16,7 +16,7 @@
             <button type="submit" class="rounded-lg border border-slate-200 px-3 py-2 text-sm">Apply</button>
         </form>
     </x-slot>
-    <div class="grid gap-4 md:grid-cols-3">
+    <div class="grid gap-4 md:grid-cols-4">
         <div class="rounded-xl border border-slate-200 bg-white p-4">
             <p class="text-xs text-slate-500">Assets</p>
             <p class="mt-1 text-xl font-semibold text-slate-900">{{ \App\Services\Property\PropertyMoney::kes((float) $assets) }}</p>
@@ -28,6 +28,10 @@
         <div class="rounded-xl border border-slate-200 bg-white p-4">
             <p class="text-xs text-slate-500">Equity</p>
             <p class="mt-1 text-xl font-semibold text-slate-900">{{ \App\Services\Property\PropertyMoney::kes((float) $equity) }}</p>
+        </div>
+        <div class="rounded-xl border border-slate-200 bg-white p-4">
+            <p class="text-xs text-slate-500">Current earnings included in equity</p>
+            <p class="mt-1 text-xl font-semibold text-slate-900">{{ \App\Services\Property\PropertyMoney::kes((float) $currentEarnings) }}</p>
         </div>
     </div>
     <div class="rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">

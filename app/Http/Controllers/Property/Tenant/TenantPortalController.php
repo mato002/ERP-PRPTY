@@ -30,6 +30,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\HtmlString;
 use Illuminate\Validation\Rule;
+use App\Support\Property\MaintenanceAttachmentType;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -1115,7 +1116,14 @@ class TenantPortalController extends Controller
         abort_unless((int) $file->pm_maintenance_request_id === (int) $requestItem->id, 404);
         $disk = \Illuminate\Support\Facades\Storage::disk($file->disk ?: 'local');
         abort_unless($disk->exists($file->path), 404);
-        return response()->file($disk->path($file->path), ['Content-Type' => $file->mime_type ?: 'application/octet-stream', 'Content-Disposition' => 'inline; filename="'.str_replace(['"', "\r", "\n"], '', (string) $file->original_name).'"']);
+        $safeInline = MaintenanceAttachmentType::isSafeStoredMime($file->mime_type);
+        return response()->file($disk->path($file->path), [
+            'Content-Type' => $safeInline ? $file->mime_type : 'application/octet-stream',
+            'Content-Disposition' => ($safeInline ? 'inline' : 'attachment').'; filename="'.str_replace(['"', "\r", "\n"], '', (string) $file->original_name).'"',
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+            'Content-Security-Policy' => "default-src 'none'; sandbox",
+        ]);
     }
 
     public function maintenanceReportSubmit(Request $request): RedirectResponse
@@ -1184,8 +1192,8 @@ class TenantPortalController extends Controller
             return back()->withErrors(['attachments' => 'Attach up to 30 valid photos or videos, each no larger than 100 MB.'])->withInput();
         }
         foreach ($uploads as $file) {
-            $mime = (string) ($file->getMimeType() ?: '');
-            if (! str_starts_with($mime, 'image/') && ! str_starts_with($mime, 'video/')) {
+            $mime = MaintenanceAttachmentType::uploadedMime($file);
+            if ($mime === null) {
                 $ticket->delete();
                 return back()->withErrors(['attachments' => 'Only photos and videos can be attached.'])->withInput();
             }

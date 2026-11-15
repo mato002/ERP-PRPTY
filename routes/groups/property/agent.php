@@ -280,7 +280,6 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::get('/leases/form/property-rules', [PmLeaseWebController::class, 'formPropertyRules'])->middleware('property.permission:leases.manage')->name('leases.form_property_rules');
     Route::post('/leases', [PmLeaseWebController::class, 'store'])->middleware('property.permission:leases.manage')->name('leases.store');
     Route::post('/leases/bulk', [PmLeaseWebController::class, 'bulk'])->middleware('property.permission:leases.manage')->name('leases.bulk');
-    Route::post('/leases/bulk', [PmLeaseWebController::class, 'bulk'])->middleware('property.permission:leases.manage')->name('leases.bulk');
     Route::get('/leases/{lease}', [PmLeaseWebController::class, 'show'])->name('leases.show');
     Route::post('/leases/{lease}/documents', [PmLeaseWebController::class, 'storeDocument'])->middleware('property.permission:leases.manage')->name('leases.documents.store');
     Route::get('/leases/{lease}/documents/{document}', [PmLeaseWebController::class, 'downloadDocument'])->name('leases.documents.download');
@@ -502,6 +501,7 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::get('/vendors/{vendor}/insurance-document', [PmVendorWebController::class, 'downloadInsuranceDocument'])->name('vendors.insurance_document');
     Route::get('/vendors/bidding/create', [PmVendorWebController::class, 'createBiddingRfqForm'])->name('vendors.bidding.create');
     Route::post('/vendors/bidding/rfq', [PmVendorWebController::class, 'storeBiddingRfq'])->middleware('property.permission:vendors.manage')->name('vendors.bidding.store');
+    Route::post('/vendors/bidding/{rfq}/resend-failed', [PmVendorWebController::class, 'resendFailedRfqInvitations'])->whereNumber('rfq')->middleware('property.permission:vendors.manage')->name('vendors.bidding.resend_failed');
     Route::get('/vendors/bidding', [PmVendorWebController::class, 'bidding'])->name('vendors.bidding');
     Route::get('/vendors/quotes', [PmVendorWebController::class, 'quotes'])->name('vendors.quotes');
     Route::post('/vendors/quotes/{job}/award', [PmVendorWebController::class, 'awardQuote'])->middleware('property.permission:vendors.manage')->name('vendors.quotes.award');

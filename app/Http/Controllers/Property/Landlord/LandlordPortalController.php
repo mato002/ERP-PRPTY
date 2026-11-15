@@ -760,6 +760,17 @@ class LandlordPortalController extends Controller
             abort(403);
         }
 
+        if (! in_array((string) $job->status, ['quoted', 'approved'], true)) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'decision' => 'Only quoted or approved maintenance jobs can receive a landlord decision.',
+            ]);
+        }
+        if ($job->tenant_charge_invoice_id !== null) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'decision' => 'This job has an issued tenant recovery invoice. Issue a credit note before changing its status.',
+            ]);
+        }
+
         $nextStatus = $data['decision'] === 'approve' ? 'approved' : 'cancelled';
         $job->update([
             'status' => $nextStatus,

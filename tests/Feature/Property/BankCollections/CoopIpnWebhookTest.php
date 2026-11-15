@@ -16,11 +16,13 @@ class CoopIpnWebhookTest extends TestCase
         parent::setUp();
         BankIntegrationConfig::forgetCachedToken('coop');
         config(['property_banks.providers.coop.ipn_allowed_ips' => []]);
+        config(['services.property_banks.providers.coop.webhook_secret' => 'test-coop-ipn-secret']);
     }
 
     public function test_get_reports_the_endpoint_ready_for_the_bank(): void
     {
-        $response = $this->getJson(route('webhooks.property.payments.coop_ipn'));
+        $response = $this->withHeader('X-Coop-Ipn-Secret', 'test-coop-ipn-secret')
+            ->getJson(route('webhooks.property.payments.coop_ipn'));
 
         $response->assertOk();
         $response->assertJsonPath('ok', true);
@@ -47,7 +49,8 @@ class CoopIpnWebhookTest extends TestCase
                 ]);
         });
 
-        $response = $this->postJson(route('webhooks.property.payments.coop_ipn'), [
+        $response = $this->withHeader('X-Coop-Ipn-Secret', 'test-coop-ipn-secret')
+            ->postJson(route('webhooks.property.payments.coop_ipn'), [
             'AcctNo' => 'ACCOUNT_NUMBER',
             'Amount' => '900.0',
             'Currency' => 'KES',
@@ -69,7 +72,8 @@ class CoopIpnWebhookTest extends TestCase
             $mock->shouldReceive('ingest')->never();
         });
 
-        $response = $this->postJson(route('webhooks.property.payments.coop_ipn'), [
+        $response = $this->withHeader('X-Coop-Ipn-Secret', 'test-coop-ipn-secret')
+            ->postJson(route('webhooks.property.payments.coop_ipn'), [
             'MessageReference' => 'debit-1',
             'TransactionId' => 'DEB-1',
             'Amount' => '500.00',
@@ -80,5 +84,22 @@ class CoopIpnWebhookTest extends TestCase
         $response->assertOk();
         $response->assertJsonPath('MessageCode', '200');
         $response->assertJsonPath('Message', 'Successfully received data');
+    }
+
+    public function test_notification_is_rejected_when_no_authentication_is_configured(): void
+    {
+        config(['services.property_banks.providers.coop.webhook_secret' => '']);
+        config(['property_banks.providers.coop.ipn_allowed_ips' => []]);
+        BankIntegrationConfig::forgetCachedToken('coop');
+
+        $this->mock(PropertyBankTransactionIngestService::class, function ($mock): void {
+            $mock->shouldReceive('ingest')->never();
+        });
+
+        $this->postJson(route('webhooks.property.payments.coop_ipn'), [
+            'TransactionId' => 'FAKE-1',
+            'Amount' => '900.00',
+            'EventType' => 'CREDIT',
+        ])->assertUnauthorized();
     }
 }

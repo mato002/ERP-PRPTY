@@ -35,7 +35,7 @@ class FinancialsController extends Controller
         $maintenance = (float) PmMaintenanceJob::query()
             ->whereNotNull('completed_at')
             ->whereBetween('completed_at', [$start, $end])
-            ->sum('quote_amount');
+            ->sum('actual_amount');
         $utilities = (float) PmUnitUtilityCharge::query()
             ->whereBetween('created_at', [$start, $end])
             ->sum('amount');
@@ -60,7 +60,7 @@ class FinancialsController extends Controller
             'breakdown' => [
                 ['item' => 'Rent billed', 'amount' => $billed, 'basis' => 'Invoices issued in period'],
                 ['item' => 'Payments collected', 'amount' => $collected, 'basis' => 'Completed payment allocations'],
-                ['item' => 'Maintenance costs', 'amount' => $maintenance, 'basis' => 'Completed jobs in period'],
+                ['item' => 'Maintenance costs', 'amount' => $maintenance, 'basis' => 'Actual amounts for completed jobs in period'],
                 ['item' => 'Utility charges', 'amount' => $utilities, 'basis' => 'Charges recorded in period'],
                 ['item' => 'Operating balance estimate', 'amount' => $collected - $maintenance - $utilities, 'basis' => 'Collections less maintenance and utilities'],
                 ['item' => 'Outstanding receivables', 'amount' => $outstanding, 'basis' => 'Open invoice balances'],
@@ -76,19 +76,19 @@ class FinancialsController extends Controller
         $income = app(FinancialReportingFormulaService::class)
             ->billedForPeriod($start, $end);
         $maint = (float) PmMaintenanceJob::query()
-            ->whereNotNull('quote_amount')
-            ->whereBetween('created_at', [$start, $end])
-            ->sum('quote_amount');
+            ->whereNotNull('completed_at')
+            ->whereBetween('completed_at', [$start, $end])
+            ->sum('actual_amount');
         $utilities = (float) PmUnitUtilityCharge::query()
             ->whereBetween('created_at', [$start, $end])
             ->sum('amount');
-        $noi = max(0.0, $income - $maint - $utilities);
+        $noi = $income - $maint - $utilities;
 
         $barSeries = PropertyChartSeries::incomeExpenseWaterfall($income, $maint, $utilities);
 
         $rows = [
             ['Rental income (billed)', 'Revenue', '—', PropertyMoney::kes($income), '—', 'Sum of invoices'],
-            ['Maintenance (quoted jobs)', 'Opex', '—', PropertyMoney::kes($maint), '—', 'Job quotes with amounts'],
+            ['Maintenance (completed actuals)', 'Opex', '—', PropertyMoney::kes($maint), '—', 'Actual amounts for completed jobs'],
             ['Utility charges', 'Opex', '—', PropertyMoney::kes($utilities), '—', 'Recurring charges'],
             ['NOI proxy', 'Derived', '—', PropertyMoney::kes($noi), '—', 'Income − opex (simplified)'],
         ];
@@ -100,7 +100,7 @@ class FinancialsController extends Controller
                 ['Period', 'Account', 'Class', 'Actual', 'Notes'],
                 function () use ($periodLabel, $income, $maint, $utilities, $noi) {
                     yield [$periodLabel, 'Rental income (billed)', 'Revenue', $income, 'Sum of invoices'];
-                    yield [$periodLabel, 'Maintenance (quoted jobs)', 'Opex', $maint, 'Job quotes with amounts'];
+                    yield [$periodLabel, 'Maintenance (completed actuals)', 'Opex', $maint, 'Actual amounts for completed jobs'];
                     yield [$periodLabel, 'Utility charges', 'Opex', $utilities, 'Recurring charges'];
                     yield [$periodLabel, 'NOI proxy', 'Derived', $noi, 'Income minus opex'];
                 },
@@ -111,7 +111,7 @@ class FinancialsController extends Controller
         return property_view('property.agent.financials.income_expenses', [
             'stats' => [
                 ['label' => 'Billed', 'value' => PropertyMoney::kes($income), 'hint' => $periodLabel],
-                ['label' => 'Maint. booked', 'value' => PropertyMoney::kes($maint), 'hint' => 'Job quotes'],
+                ['label' => 'Maintenance actuals', 'value' => PropertyMoney::kes($maint), 'hint' => 'Completed jobs'],
                 ['label' => 'Utilities', 'value' => PropertyMoney::kes($utilities), 'hint' => 'Charges'],
                 ['label' => 'NOI proxy', 'value' => PropertyMoney::kes($noi), 'hint' => 'Rough'],
                 ['label' => 'Margin', 'value' => $income > 0 ? round(100 * $noi / $income, 1).'%' : '—', 'hint' => ''],
@@ -142,13 +142,13 @@ class FinancialsController extends Controller
         $inAll = $formulas->collectionsForPeriod(Carbon::parse('2000-01-01'), now(), cashOnly: true);
         $outAll = (float) PmMaintenanceJob::query()
             ->whereNotNull('completed_at')
-            ->sum('quote_amount');
+            ->sum('actual_amount');
 
         $inMtd = $formulas->collectionsForPeriod($start, $end, cashOnly: true);
         $outMtd = (float) PmMaintenanceJob::query()
             ->whereNotNull('completed_at')
             ->whereBetween('completed_at', [$start, $end])
-            ->sum('quote_amount');
+            ->sum('actual_amount');
 
         $payments = PmPayment::query()
             ->where('status', PmPayment::STATUS_COMPLETED)

@@ -6,7 +6,7 @@
     :columns="$columns"
     :table-rows="$tableRows"
     empty-title="No cohort data"
-    empty-hint="Cohort ledger can be added later; buckets above reflect current overdue exposure."
+    empty-hint="No overdue invoices with a positive balance were found as of today."
 >
     <x-property.chart-bar
         title="Aging buckets (balance due)"

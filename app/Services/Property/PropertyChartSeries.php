@@ -21,10 +21,12 @@ final class PropertyChartSeries
             $start = Carbon::now()->subMonths($i)->startOfMonth();
             $end = Carbon::now()->subMonths($i)->endOfMonth();
 
-            $collected = $formulas->collectionsForPeriod($start, $end);
+            // Compare collections applied to invoices issued in this month
+            // with those invoices; cash received in the month may settle older bills.
+            $collected = $formulas->collectedOnIssuedBills($start, $end);
             $billed = $formulas->billedForPeriod($start, $end);
 
-            $rate = $billed > 0 ? round(min(100.0, 100.0 * $collected / $billed), 1) : null;
+            $rate = $billed > 0 ? round(100.0 * $collected / $billed, 1) : null;
 
             $out[] = [
                 'label' => $start->format('M y'),
@@ -124,7 +126,7 @@ final class PropertyChartSeries
             $outAmt = (float) PmMaintenanceJob::query()
                 ->whereNotNull('completed_at')
                 ->whereBetween('completed_at', [$start, $end])
-                ->sum('quote_amount');
+                ->sum('actual_amount');
 
             $out[] = [
                 'label' => $start->format('M y'),

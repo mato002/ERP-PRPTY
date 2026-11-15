@@ -159,7 +159,11 @@ class PropertyHrWorkflowService
         $above = $quote > $threshold + 0.0001;
         $previous = $job ? (float) ($job->getOriginal('quote_amount') ?? 0) : 0;
         $crossed = $isNew || $previous <= $threshold + 0.0001;
-        $blocked = $above && $status === 'approved' && ! $canApprove;
+        // High-value work must not start or be completed without the explicit
+        // approval permission. Checking only `approved` lets a caller skip
+        // that state and submit `in_progress` or `done` directly.
+        $requiresApproval = in_array($status, ['approved', 'in_progress', 'done'], true);
+        $blocked = $above && $requiresApproval && ! $canApprove;
 
         if ($blocked) {
             $status = 'quoted';

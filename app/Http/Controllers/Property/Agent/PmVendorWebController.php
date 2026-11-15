@@ -8,12 +8,15 @@ use App\Models\PmAccountingEntry;
 use App\Models\PmPortalAction;
 use App\Models\PmVendor;
 use App\Models\PmVendorServiceAgreement;
+use App\Models\PmMaintenanceRequest;
+use App\Models\PropertyUnit;
 use App\Models\PmEzenBill;
 use App\Models\Property;
 use App\Services\Property\LandlordLedger;
 use App\Models\User;
 use App\Services\Property\PropertyChartSeries;
 use App\Services\Property\PropertyMoney;
+use App\Services\Property\PropertyHrWorkflowService;
 use App\Services\Property\PropertyB2cPayoutService;
 use App\Services\Integrations\MpesaDarajaService;
 use App\Support\CsvExport;
@@ -80,8 +83,7 @@ class PmVendorWebController extends Controller
             return [
                 new HtmlString('<a href="'.route('property.vendors.show', $v).'" class="font-medium text-slate-800 hover:text-indigo-700 hover:underline">'.$v->name.'</a>'),
                 $v->category ?? '—',
-                $v->phone ?? '—',
-                $v->email ?? '—',
+                trim(implode(' · ', array_filter([$v->phone, $v->email]))) ?: '—',
                 $v->insurance_expires_at?->format('Y-m-d') ?? 'Not recorded',
                 $v->rating !== null ? number_format((float) $v->rating, 1) : '—',
                 ucfirst($v->status),
@@ -91,7 +93,7 @@ class PmVendorWebController extends Controller
 
         return property_view('property.agent.vendors.directory', [
             'stats' => $stats,
-            'columns' => ['Vendor', 'Category', 'Contact', 'Payment terms', 'Insurance until', 'Rating', 'Status', 'Actions'],
+            'columns' => ['Vendor', 'Category', 'Contact', 'Insurance until', 'Rating', 'Status', 'Actions'],
             'tableRows' => $rows,
             'filters' => [
                 ...$filters,
@@ -166,7 +168,7 @@ class PmVendorWebController extends Controller
             ->get();
 
         $completed = $jobs->where('status', 'done');
-        $completedAmount = (float) $completed->sum(fn (PmMaintenanceJob $j) => (float) ($j->quote_amount ?? 0));
+        $completedAmount = (float) $completed->sum(fn (PmMaintenanceJob $j) => (float) ($j->actual_amount ?? 0));
 
         $references = $jobs->map(fn (PmMaintenanceJob $j) => 'MNT-'.$j->id)->all();
         $allocatedRefs = PmAccountingEntry::query()
@@ -193,7 +195,7 @@ class PmVendorWebController extends Controller
             ->get();
         $allocatedAmount = (float) $jobs
             ->filter(fn (PmMaintenanceJob $j) => isset($allocatedRefs['MNT-'.$j->id]))
-            ->sum(fn (PmMaintenanceJob $j) => (float) ($j->quote_amount ?? 0));
+            ->sum(fn (PmMaintenanceJob $j) => (float) ($j->actual_amount ?? 0));
         $paidAmount = (float) $paymentEntries->sum(fn (PmAccountingEntry $e) => (float) $e->amount);
         $outstandingAmount = max(0.0, $allocatedAmount - $paidAmount);
         $recorderNames = User::query()
@@ -212,7 +214,7 @@ class PmVendorWebController extends Controller
                 ? new HtmlString('<span class="inline-flex items-center rounded-full bg-blue-100 px-2 py-1 text-xs font-semibold text-blue-700">Paid</span>')
                 : new HtmlString('<span class="inline-flex items-center rounded-full bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-700">Unpaid</span>');
             $action = '—';
-            if ($allocated && ! $paid && $j->status === 'done' && (float) ($j->quote_amount ?? 0) > 0) {
+            if ($allocated && ! $paid && $j->status === 'done' && (float) ($j->actual_amount ?? 0) > 0) {
                 $action = new HtmlString(
                     '<form method="POST" action="'.route('property.vendors.jobs.mark_paid', ['vendor' => $vendor, 'job' => $j], false).'" class="inline-flex flex-wrap items-center gap-1" data-swal-title="Mark job as paid?" data-swal-confirm="This will post settlement entries for job #'.$j->id.'. Continue?" data-swal-confirm-text="Yes, mark paid">'
                     .csrf_field()
@@ -227,7 +229,7 @@ class PmVendorWebController extends Controller
                 '#'.$j->id,
                 optional($j->request?->unit?->property)->name.'/'.(optional($j->request?->unit)->label ?? '—'),
                 $j->request?->category ?? '—',
-                $j->quote_amount !== null ? PropertyMoney::kes((float) $j->quote_amount) : '—',
+                $j->actual_amount !== null ? PropertyMoney::kes((float) $j->actual_amount) : 'Not recorded',
                 $status,
                 $j->completed_at?->format('Y-m-d') ?? '—',
                 $allocationState,
@@ -244,13 +246,13 @@ class PmVendorWebController extends Controller
             'stats' => [
                 ['label' => 'Total jobs', 'value' => (string) $jobs->count(), 'hint' => 'All statuses'],
                 ['label' => 'Completed jobs', 'value' => (string) $completed->count(), 'hint' => 'Done'],
-                ['label' => 'Completed earnings', 'value' => PropertyMoney::kes($completedAmount), 'hint' => 'Quoted totals'],
+                ['label' => 'Completed actual cost', 'value' => PropertyMoney::kes($completedAmount), 'hint' => 'Recorded completed jobs'],
                 ['label' => 'Allocated entries', 'value' => (string) $jobs->filter(fn (PmMaintenanceJob $j) => isset($allocatedRefs['MNT-'.$j->id]))->count(), 'hint' => 'Payables posted'],
                 ['label' => 'Paid jobs', 'value' => (string) $jobs->filter(fn (PmMaintenanceJob $j) => isset($paidRefs['MNT-'.$j->id]))->count(), 'hint' => 'Vendor settled'],
                 ['label' => 'Paid amount', 'value' => PropertyMoney::kes($paidAmount), 'hint' => 'Settled to vendor'],
                 ['label' => 'Outstanding payable', 'value' => PropertyMoney::kes($outstandingAmount), 'hint' => 'Allocated minus paid'],
             ],
-            'columns' => ['Job', 'Unit', 'Category', 'Quote', 'Status', 'Completed', 'Allocation', 'Payout', 'Actions'],
+            'columns' => ['Job', 'Unit', 'Category', 'Actual cost', 'Status', 'Completed', 'Allocation', 'Payout', 'Actions'],
             'tableRows' => $rows,
             'paymentEntries' => $paymentEntries,
             'recorderNames' => $recorderNames,
@@ -334,9 +336,9 @@ class PmVendorWebController extends Controller
             return back()->withErrors(['vendor' => 'This job is not assigned to the selected vendor.']);
         }
 
-        $amount = (float) ($job->quote_amount ?? 0);
+        $amount = (float) ($job->actual_amount ?? 0);
         if ($amount <= 0 || $job->status !== 'done') {
-            return back()->withErrors(['job' => 'Only completed jobs with quote amount can be marked paid.']);
+            return back()->withErrors(['job' => 'Only completed jobs with a recorded actual cost can be marked paid.']);
         }
 
         $reference = 'MNT-'.$job->id;
@@ -421,12 +423,12 @@ class PmVendorWebController extends Controller
             ->with('request.unit')
             ->where('pm_vendor_id', $vendor->id)
             ->where('status', 'done')
-            ->whereNotNull('quote_amount')
+            ->whereNotNull('actual_amount')
             ->get()
-            ->filter(fn (PmMaintenanceJob $j) => (float) ($j->quote_amount ?? 0) > 0);
+            ->filter(fn (PmMaintenanceJob $j) => (float) ($j->actual_amount ?? 0) > 0);
 
         if ($jobs->isEmpty()) {
-            return back()->withErrors(['vendor' => 'No completed quoted jobs available to settle.']);
+            return back()->withErrors(['vendor' => 'No completed jobs with actual cost available to settle.']);
         }
 
         $references = $jobs->map(fn (PmMaintenanceJob $j) => 'MNT-'.$j->id)->values();
@@ -466,7 +468,7 @@ class PmVendorWebController extends Controller
                 if ($hasApPayable || $alreadyPaid) {
                     return;
                 }
-                $amount = (float) ($lockedJob->quote_amount ?? 0);
+                $amount = (float) ($lockedJob->actual_amount ?? 0);
                 $propertyId = optional(optional($lockedJob->request)->unit)->property_id;
                 PmAccountingEntry::query()->create([
                     'entry_date' => $entryDate, 'property_id' => $propertyId, 'recorded_by_user_id' => $request->user()->id,
@@ -866,37 +868,84 @@ class PmVendorWebController extends Controller
         abort_unless(in_array((int) $property->agent_user_id, $allowedIds, true), 403);
     }
 
-    public function createBiddingRfqForm(): View
+    public function createBiddingRfqForm(): RedirectResponse
     {
-        return property_view('property.agent.vendors.bidding_create');
+        return redirect()->route('property.vendors.bidding');
     }
 
     public function storeBiddingRfq(Request $request): RedirectResponse
     {
         $data = $request->validate([
+            'property_unit_id' => ['required', 'integer', 'exists:property_units,id'],
             'property_unit' => ['nullable', 'string', 'max:255'],
             'scope' => ['required', 'string', 'max:5000'],
             'deadline' => ['nullable', 'date'],
             'access_notes' => ['nullable', 'string', 'max:1000'],
+            'vendor_ids' => ['required', 'array', 'min:1', 'max:30'],
+            'vendor_ids.*' => ['required', 'integer', 'distinct', 'exists:pm_vendors,id'],
         ]);
 
+        $vendors = PmVendor::query()->whereIn('id', $data['vendor_ids'])->where('status', 'active')->get();
+        if ($vendors->count() !== count($data['vendor_ids']) || $vendors->contains(fn (PmVendor $vendor) => blank($vendor->email))) {
+            return back()->withErrors(['vendor_ids' => 'Choose active vendors that have an email address.'])->withInput();
+        }
+
+        $unit = PropertyUnit::query()->with('property')->findOrFail((int) $data['property_unit_id']);
+        if (\App\Models\Concerns\AgentWorkspaceScope::shouldApply()) {
+            abort_unless(in_array((int) $unit->property?->agent_user_id, array_map('intval', \App\Models\Concerns\AgentWorkspaceScope::workspaceOwnerIds()), true), 403);
+        }
+
         $ctx = array_filter([
-            'property_unit' => $data['property_unit'] ?? null,
+            'property_unit' => $unit->property?->name.'/'.$unit->label,
+            'property_unit_id' => (int) $unit->id,
             'deadline' => $data['deadline'] ?? null,
             'access_notes' => $data['access_notes'] ?? null,
         ], static fn ($v) => $v !== null && $v !== '');
 
-        PmPortalAction::query()->create([
+        $rfq = PmPortalAction::query()->create([
             'user_id' => $request->user()->id,
             'portal_role' => 'agent',
             'action_key' => 'create_vendor_rfq',
             'notes' => $data['scope'],
-            'context' => $ctx !== [] ? $ctx : null,
+            'context' => [...$ctx, 'status' => 'open', 'invitations' => []],
         ]);
+
+        $maintenanceRequest = PmMaintenanceRequest::query()->create([
+            'property_id' => (int) $unit->property_id,
+            'property_unit_id' => (int) $unit->id,
+            'reported_by_user_id' => (int) $request->user()->id,
+            'category' => 'vendor_rfq',
+            'description' => $data['scope'],
+            'urgency' => 'normal',
+            'status' => 'open',
+        ]);
+
+        $invitations = [];
+        foreach ($vendors as $vendor) {
+            $token = Str::random(48);
+            $job = PmMaintenanceJob::query()->create([
+                'pm_maintenance_request_id' => (int) $maintenanceRequest->id,
+                'pm_vendor_id' => (int) $vendor->id,
+                'status' => 'quoted',
+                'notes' => 'RFQ #'.$rfq->id.' — '.$data['scope'],
+            ]);
+            $invitations[] = ['vendor_id' => (int) $vendor->id, 'vendor_name' => $vendor->name, 'email' => $vendor->email, 'job_id' => (int) $job->id, 'token_hash' => hash('sha256', $token), 'status' => 'invited'];
+            try {
+                $url = route('property.vendors.rfq.respond', ['token' => $token]);
+                \Illuminate\Support\Facades\Mail::raw(
+                    "You are invited to quote on this work.\n\nScope: {$data['scope']}\nProperty / unit: ".($unit->property?->name.'/'.$unit->label)."\nDeadline: ".($data['deadline'] ?? 'Not specified')."\nAccess notes: ".($data['access_notes'] ?? 'None')."\n\nSubmit your quote securely: {$url}",
+                    fn ($message) => $message->to($vendor->email)->subject('Request for quote #'.$rfq->id)
+                );
+            } catch (\Throwable $exception) {
+                $invitations[array_key_last($invitations)]['status'] = 'delivery_failed';
+                report($exception);
+            }
+        }
+        $rfq->update(['context' => [...($rfq->context ?? []), 'invitations' => $invitations]]);
 
         return redirect()
             ->route('property.vendors.bidding')
-            ->with('success', 'RFQ draft saved. Vendors can be invited from your workflow when RFQs are wired to the database.');
+            ->with('success', 'RFQ #'.$rfq->id.' saved; vendor invitations were sent where email delivery succeeded.');
     }
 
     public function bidding(Request $request): View
@@ -914,22 +963,78 @@ class PmVendorWebController extends Controller
             ['label' => 'MTD', 'value' => (string) $rfqs->where('created_at', '>=', now()->startOfMonth())->count(), 'hint' => ''],
         ];
 
-        $rows = $rfqs->map(fn (PmPortalAction $a) => [
-            '#'.$a->id,
-            $a->context['property_unit'] ?? '—',
-            Str::limit($a->notes, 48),
-            ($a->context['deadline'] ?? '—'),
-            'Pending invites',
-            'Pending quotes',
-            'Draft',
-            new HtmlString('<a href="'.route('property.vendors.quotes').'" class="text-indigo-600 hover:text-indigo-700 font-medium">Open quotes</a>'),
-        ])->all();
+        $rows = $rfqs->map(function (PmPortalAction $a): array {
+            $failed = collect($a->context['invitations'] ?? [])->where('status', 'delivery_failed')->count();
+            $actions = '<a href="'.route('property.vendors.quotes').'" class="text-indigo-600 hover:text-indigo-700 font-medium">Open quotes</a>';
+            if ($failed > 0) {
+                $actions .= ' <form method="POST" action="'.route('property.vendors.bidding.resend_failed', $a). '" class="inline" data-swal-title="Resend failed invitations?">'.csrf_field().'<button class="ml-2 text-amber-700 hover:underline">Resend failed ('.$failed.')</button></form>';
+            }
+            return [
+                '#'.$a->id,
+                $a->context['property_unit'] ?? '—',
+                Str::limit($a->notes, 48),
+                ($a->context['deadline'] ?? '—'),
+                (string) collect($a->context['invitations'] ?? [])->where('status', 'invited')->count(),
+                (string) $failed,
+                (string) collect($a->context['invitations'] ?? [])->where('status', 'submitted')->count(),
+                ucfirst((string) ($a->context['status'] ?? 'draft')),
+                new HtmlString($actions),
+            ];
+        })->all();
 
         return property_view('property.agent.vendors.bidding', [
+            'vendors' => PmVendor::query()->where('status', 'active')->orderBy('name')->get(['id', 'name', 'email']),
+            'units' => PropertyUnit::query()->with('property')->orderBy('property_id')->orderBy('label')->get(),
             'stats' => $stats,
-            'columns' => ['RFQ #', 'Property / unit', 'Scope', 'Deadline', 'Invited', 'Quotes', 'Status', 'Actions'],
+            'columns' => ['RFQ #', 'Property / unit', 'Scope', 'Deadline', 'Invited', 'Delivery failed', 'Quotes', 'Status', 'Actions'],
             'tableRows' => $rows,
         ]);
+    }
+
+    public function resendFailedRfqInvitations(Request $request, int $rfq): RedirectResponse
+    {
+        $record = PmPortalAction::query()
+            ->whereKey($rfq)
+            ->where('user_id', $request->user()->id)
+            ->where('action_key', 'create_vendor_rfq')
+            ->firstOrFail();
+        $context = $record->context ?? [];
+        $invitations = $context['invitations'] ?? [];
+        $sent = 0;
+        $failed = 0;
+
+        foreach ($invitations as $index => $invitation) {
+            if (($invitation['status'] ?? '') !== 'delivery_failed') {
+                continue;
+            }
+            $vendor = PmVendor::query()->whereKey((int) ($invitation['vendor_id'] ?? 0))->where('status', 'active')->first();
+            if (! $vendor || blank($vendor->email)) {
+                $failed++;
+                continue;
+            }
+            $token = Str::random(48);
+            $invitations[$index]['email'] = $vendor->email;
+            $invitations[$index]['token_hash'] = hash('sha256', $token);
+            $invitations[$index]['status'] = 'invited';
+            try {
+                $unitName = (string) ($context['property_unit'] ?? 'Property not specified');
+                $url = route('property.vendors.rfq.respond', ['token' => $token]);
+                \Illuminate\Support\Facades\Mail::raw(
+                    "You are invited to quote on this work.\n\nScope: {$record->notes}\nProperty / unit: {$unitName}\nDeadline: ".($context['deadline'] ?? 'Not specified')."\nAccess notes: ".($context['access_notes'] ?? 'None')."\n\nSubmit your quote securely: {$url}",
+                    fn ($message) => $message->to($vendor->email)->subject('Request for quote #'.$record->id)
+                );
+                $sent++;
+            } catch (\Throwable $exception) {
+                $invitations[$index]['status'] = 'delivery_failed';
+                $failed++;
+                report($exception);
+            }
+        }
+
+        $context['invitations'] = $invitations;
+        $record->update(['context' => $context]);
+
+        return back()->with($failed > 0 ? 'warning' : 'success', "Resent {$sent} vendor invitation(s); {$failed} still failed.");
     }
 
     public function quotes(): View
@@ -940,13 +1045,22 @@ class PmVendorWebController extends Controller
             ->orderByDesc('id')
             ->limit(200)
             ->get();
+        $jobResponses = [];
+        PmPortalAction::query()->where('action_key', 'create_vendor_rfq')->get(['id', 'context'])->each(function (PmPortalAction $rfq) use (&$jobResponses): void {
+            foreach (($rfq->context['invitations'] ?? []) as $invitation) {
+                $jobId = (int) ($invitation['job_id'] ?? 0);
+                if ($jobId > 0 && ($invitation['status'] ?? '') === 'submitted') {
+                    $jobResponses[$jobId] = $invitation;
+                }
+            }
+        });
 
         $stats = [
             ['label' => 'Jobs with quote', 'value' => (string) $jobs->count(), 'hint' => 'Any status'],
             ['label' => 'With vendor', 'value' => (string) $jobs->filter(fn ($j) => $j->pm_vendor_id)->count(), 'hint' => ''],
         ];
 
-        $rows = $jobs->map(function (PmMaintenanceJob $j) {
+        $rows = $jobs->map(function (PmMaintenanceJob $j) use ($jobResponses) {
             $action = '—';
             if ($j->status === 'quoted' && $j->pm_vendor_id) {
                 $action = new HtmlString(
@@ -966,14 +1080,16 @@ class PmVendorWebController extends Controller
                 $j->quote_amount !== null ? PropertyMoney::kes((float) $j->quote_amount) : '—',
                 $j->created_at->format('Y-m-d'),
                 ucfirst(str_replace('_', ' ', $j->status)),
-                ((int) $j->created_at->diffInDays(now())).' days',
+                isset($jobResponses[$j->id]) ? (($jobResponses[$j->id]['lead_time_days'] ?? '—').' days') : '—',
+                $jobResponses[$j->id]['warranty'] ?? '—',
+                isset($jobResponses[$j->id]) ? Str::limit((string) ($jobResponses[$j->id]['response_notes'] ?? ''), 90) : Str::limit((string) $j->notes, 90),
                 $action,
             ];
         })->all();
 
         return property_view('property.agent.vendors.quotes', [
             'stats' => $stats,
-            'columns' => ['Job', 'Vendor', 'Unit', 'Quote', 'Date', 'Status', 'Lead time', 'Select'],
+            'columns' => ['Job', 'Vendor', 'Unit', 'Quote', 'Date', 'Status', 'Lead time', 'Warranty', 'Quote details', 'Select'],
             'tableRows' => $rows,
         ]);
     }
@@ -986,11 +1102,21 @@ class PmVendorWebController extends Controller
         if ($job->quote_amount === null) {
             return back()->with('error', 'Add a quote amount before awarding.');
         }
-        if (in_array($job->status, ['cancelled', 'done'], true)) {
+        if ($job->status !== 'quoted' || $job->tenant_charge_invoice_id !== null) {
             return back()->with('error', 'This job cannot be awarded in its current status.');
         }
 
-        $job->update(['status' => 'approved']);
+        $decision = app(PropertyHrWorkflowService::class)->decideMaintenanceApproval(
+            $job,
+            request()->user(),
+            'approved',
+            max((float) $job->quote_amount, (float) ($job->actual_amount ?? 0)),
+        );
+        $job->update(['status' => $decision['status']]);
+
+        if ($decision['status'] !== 'approved') {
+            return back()->with('error', $decision['notice'] ?? 'This quote needs high-value approval before it can be awarded.');
+        }
 
         return back()->with('success', 'Quote awarded and job moved to Approved.');
     }
@@ -1009,7 +1135,8 @@ class PmVendorWebController extends Controller
             /** @var Collection<int, PmMaintenanceJob> $group */
             $v = $group->first()->vendor;
             $done = $group->where('status', 'done')->count();
-            $sum = (float) $group->sum(fn (PmMaintenanceJob $j) => (float) ($j->quote_amount ?? 0));
+            $completedJobs = $group->where('status', 'done');
+            $sum = (float) $completedJobs->sum(fn (PmMaintenanceJob $j) => (float) ($j->actual_amount ?? 0));
 
             return [
                 $v?->name ?? '—',
@@ -1033,7 +1160,7 @@ class PmVendorWebController extends Controller
                 ['label' => 'Top vendor', 'value' => $top, 'hint' => 'By job count'],
                 ['label' => 'Done / all', 'value' => $doneRate !== null ? $doneRate.'%' : '—', 'hint' => 'Completion share'],
             ],
-            'columns' => ['Vendor', 'Jobs', 'Completed', 'Quoted total', 'Rating', 'SLA'],
+            'columns' => ['Vendor', 'Jobs', 'Completed', 'Completed actual cost', 'Rating', 'Completion rate'],
             'tableRows' => $rows,
             'scatterPoints' => PropertyChartSeries::vendorScatterPoints(),
         ]);
@@ -1053,7 +1180,7 @@ class PmVendorWebController extends Controller
             '#'.$j->id,
             $j->vendor?->name ?? '—',
             $j->request->unit->property->name.'/'.$j->request->unit->label,
-            $j->quote_amount !== null ? PropertyMoney::kes((float) $j->quote_amount) : '—',
+            $j->actual_amount !== null ? PropertyMoney::kes((float) $j->actual_amount) : 'Not recorded',
             Str::limit((string) $j->notes, 40),
             new HtmlString('<a href="'.route('property.maintenance.history').'" class="text-indigo-600 hover:text-indigo-700 font-medium">History</a>'),
         ])->all();
@@ -1062,7 +1189,7 @@ class PmVendorWebController extends Controller
             'stats' => [
                 ['label' => 'Records', 'value' => (string) $jobs->count(), 'hint' => 'Completed'],
             ],
-            'columns' => ['Date', 'Job', 'Vendor', 'Unit', 'Amount', 'Notes', 'Actions'],
+            'columns' => ['Date', 'Job', 'Vendor', 'Unit', 'Actual cost', 'Notes', 'Actions'],
             'tableRows' => $rows,
         ]);
     }

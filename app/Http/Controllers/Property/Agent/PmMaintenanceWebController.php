@@ -14,6 +14,7 @@ use App\Models\PropertyPortalSetting;
 use App\Models\PropertyUnit;
 use App\Support\CsvExport;
 use App\Support\TabularExport;
+use App\Support\Property\MaintenanceAttachmentType;
 use App\Services\Property\PropertyAccountingPostingService;
 use App\Services\Property\PropertyHrWorkflowService;
 use App\Services\Property\PropertyMoney;
@@ -445,6 +446,12 @@ class PmMaintenanceWebController extends Controller
 
     public function destroyRequest(PmMaintenanceRequest $requestItem): RedirectResponse
     {
+        if ($requestItem->jobs()->exists()) {
+            throw ValidationException::withMessages([
+                'request' => 'Delete eligible maintenance jobs before deleting this request. Completed or financially linked jobs must remain in the maintenance history.',
+            ]);
+        }
+
         $showUrl = route('property.maintenance.requests.show', $requestItem);
         $requestItem->delete();
         $previous = url()->previous();
@@ -696,7 +703,7 @@ class PmMaintenanceWebController extends Controller
             null,
             $request->user(),
             (string) $data['status'],
-            (float) ($data['quote_amount'] ?? 0),
+            max((float) ($data['quote_amount'] ?? 0), (float) ($data['actual_amount'] ?? 0)),
             true,
             (int) $data['pm_maintenance_request_id'],
         );
@@ -750,12 +757,18 @@ class PmMaintenanceWebController extends Controller
         if ($job->tenant_charge_invoice_id && $data['status'] !== 'done') {
             throw \Illuminate\Validation\ValidationException::withMessages(['status' => 'This job has an issued tenant recovery invoice. Issue a credit note before changing its completion status.']);
         }
+        if ($job->status === 'done' && $data['status'] !== 'done') {
+            throw ValidationException::withMessages(['status' => 'A completed job cannot be reopened or cancelled after its cost has been recorded.']);
+        }
 
         $decision = app(PropertyHrWorkflowService::class)->decideMaintenanceApproval(
             $job,
             $request->user(),
             (string) $data['status'],
-            (float) ($data['quote_amount'] ?? $job->quote_amount ?? 0),
+            max(
+                (float) ($data['quote_amount'] ?? $job->quote_amount ?? 0),
+                (float) ($data['actual_amount'] ?? $job->actual_amount ?? 0),
+            ),
         );
         $data['status'] = $decision['status'];
         $status = $data['status'];
@@ -798,7 +811,16 @@ class PmMaintenanceWebController extends Controller
 
     public function destroyJob(PmMaintenanceJob $job): RedirectResponse
     {
-        abort_if($job->tenant_charge_invoice_id, 422, 'This job has an issued tenant recovery invoice and cannot be deleted.');
+        $hasVendorBill = Schema::hasTable('pm_ezen_bills') && $job->vendorBill()->exists();
+        $hasExpenseRequisition = Schema::hasTable('pm_property_expense_requisitions') && $job->expenseRequisition()->exists();
+        abort_if(
+            $job->tenant_charge_invoice_id
+                || $job->status === 'done'
+                || $hasVendorBill
+                || $hasExpenseRequisition,
+            422,
+            'This job is completed or has linked financial records and cannot be deleted.'
+        );
         $job->delete();
 
         return back()->with('success', 'Job deleted.');
@@ -815,12 +837,15 @@ class PmMaintenanceWebController extends Controller
         if ($job->tenant_charge_invoice_id && $data['status'] !== 'done') {
             throw \Illuminate\Validation\ValidationException::withMessages(['status' => 'This job has an issued tenant recovery invoice. Issue a credit note before changing its completion status.']);
         }
+        if ($job->status === 'done' && $data['status'] !== 'done') {
+            throw ValidationException::withMessages(['status' => 'A completed job cannot be reopened or cancelled after its cost has been recorded.']);
+        }
 
         $decision = app(PropertyHrWorkflowService::class)->decideMaintenanceApproval(
             $job,
             $request->user(),
             (string) $data['status'],
-            (float) ($job->quote_amount ?? 0),
+            max((float) ($job->quote_amount ?? 0), (float) ($job->actual_amount ?? 0)),
         );
         $status = $decision['status'];
         $oldStatus = (string) $job->status;
@@ -1118,9 +1143,14 @@ class PmMaintenanceWebController extends Controller
         $disk = Storage::disk($file->disk ?: 'local');
         abort_unless($disk->exists($file->path), 404);
 
+        $safeInline = MaintenanceAttachmentType::isSafeStoredMime($file->mime_type);
+
         return response()->file($disk->path($file->path), [
-            'Content-Type' => $file->mime_type ?: 'application/octet-stream',
-            'Content-Disposition' => 'inline; filename="'.str_replace(['"', "\r", "\n"], '', (string) $file->original_name).'"',
+            'Content-Type' => $safeInline ? $file->mime_type : 'application/octet-stream',
+            'Content-Disposition' => ($safeInline ? 'inline' : 'attachment').'; filename="'.str_replace(['"', "\r", "\n"], '', (string) $file->original_name).'"',
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+            'Content-Security-Policy' => "default-src 'none'; sandbox",
         ]);
     }
 
@@ -1149,10 +1179,7 @@ class PmMaintenanceWebController extends Controller
         ]);
 
         foreach ($uploads as $file) {
-            $mime = (string) ($file->getMimeType() ?: '');
-            $extension = strtolower($file->getClientOriginalExtension());
-            $allowedExtensions = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'heic', 'heif', 'bmp', 'mp4', 'mov', 'webm', 'mkv', 'avi', '3gp', 'm4v', 'mpeg', 'mpg'];
-            if (! str_starts_with($mime, 'image/') && ! str_starts_with($mime, 'video/') && ! in_array($extension, $allowedExtensions, true)) {
+            if (MaintenanceAttachmentType::uploadedMime($file) === null) {
                 throw ValidationException::withMessages([
                     'attachments' => 'Only photos and videos can be attached.',
                 ]);
@@ -1188,12 +1215,9 @@ class PmMaintenanceWebController extends Controller
                     ]);
                 }
                 $stored[] = $path;
-                $mime = (string) ($file->getMimeType() ?: '');
-                if ($mime === '' || $mime === 'application/octet-stream') {
-                    $videoExtensions = ['mp4', 'mov', 'webm', 'mkv', 'avi', '3gp', 'm4v', 'mpeg', 'mpg'];
-                    $mime = in_array(strtolower($file->getClientOriginalExtension()), $videoExtensions, true)
-                        ? 'video/mp4'
-                        : 'image/jpeg';
+                $mime = MaintenanceAttachmentType::uploadedMime($file);
+                if ($mime === null) {
+                    throw ValidationException::withMessages(['attachments' => 'Only photos and videos can be attached.']);
                 }
                 $ticket->files()->create([
                     'disk' => 'local',

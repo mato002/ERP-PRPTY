@@ -548,9 +548,11 @@ final class FinancialReportingFormulaService
      */
     public function collectionRateMtd(float $targetPercent = 95.0): array
     {
-        $collected = $this->collectionsMtd();
+        $start = Carbon::now()->startOfMonth();
+        $end = Carbon::now()->endOfMonth();
+        $collected = $this->collectedOnIssuedBills($start, $end);
         $billed = $this->billedMtd();
-        $actual = $billed > 0 ? round(min(100.0, 100.0 * $collected / $billed), 1) : null;
+        $actual = $billed > 0 ? round(100.0 * $collected / $billed, 1) : null;
         $gapKes = max(0.0, $billed - $collected);
 
         return [
