@@ -46,8 +46,7 @@
                 : ['label' => 'Settings', 'route' => 'property.settings.index', 'patterns' => ['property.settings.*']],
             ['label' => 'Maintenance', 'route' => 'property.maintenance.requests', 'patterns' => ['property.maintenance.*']],
             ['label' => 'Listings', 'route' => 'property.listings.vacant', 'patterns' => ['property.listings.*']],
-            ['label' => 'Financials', 'route' => 'property.financials.index', 'patterns' => ['property.financials.*']],
-            ['label' => 'Accounting', 'route' => 'property.accounting.index', 'patterns' => ['property.accounting.*']],
+            ['label' => 'Accounting', 'route' => 'property.accounting.index', 'patterns' => ['property.accounting.*', 'property.financials.*']],
             ['label' => 'Settings', 'route' => 'property.settings.index', 'patterns' => ['property.settings.*']],
         ],
     };

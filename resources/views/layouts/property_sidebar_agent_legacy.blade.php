@@ -134,7 +134,6 @@
         'Tenants',
         'Revenue',
         'Accounting',
-        'Financials',
         'Maintenance',
         'Vendors',
         'Communications',

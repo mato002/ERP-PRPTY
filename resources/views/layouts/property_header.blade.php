@@ -59,8 +59,7 @@
                 ]],
                 ['label' => 'Maintenance', 'route' => 'property.maintenance.requests', 'patterns' => ['property.maintenance.*']],
                 ['label' => 'Listings', 'route' => 'property.listings.create', 'patterns' => ['property.listings.*']],
-                ['label' => 'Financials', 'route' => 'property.financials.index', 'patterns' => ['property.financials.*']],
-                ['label' => 'Accounting', 'route' => 'property.accounting.index', 'patterns' => ['property.accounting.*']],
+                ['label' => 'Accounting', 'route' => 'property.accounting.index', 'patterns' => ['property.accounting.*', 'property.financials.*']],
                 (($auth = Auth::user()) && (($auth->is_super_admin ?? false) === true))
                     ? ['label' => 'Property users', 'route' => 'property.settings.roles', 'patterns' => ['property.settings.roles']]
                     : ['label' => 'Settings', 'route' => 'property.settings.index', 'patterns' => ['property.settings.*']],

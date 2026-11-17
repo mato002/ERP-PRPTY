@@ -468,15 +468,22 @@
             ],
         ],
         [
-            'heading' => 'Financials',
-            'icon' => 'fa-coins',
-            'kicker' => 'Owner-facing money views',
+            'heading' => 'Accounting',
+            'icon' => 'fa-book',
+            'kicker' => 'Trust accounting and GL',
             'items' => [
+                [
+                    'label' => 'Financial overview',
+                    'sublabel' => 'Portfolio income and balances',
+                    'route' => 'property.financials.index',
+                    'active' => ['property.financials.index'],
+                    'badge' => null,
+                ],
                 [
                     'label' => 'Income & expenses',
                     'sublabel' => 'Profit & loss view',
                     'route' => 'property.financials.income_expenses',
-                    'active' => ['property.financials.index', 'property.financials.income_expenses'],
+                    'active' => ['property.financials.income_expenses'],
                     'badge' => null,
                 ],
                 [
@@ -500,13 +507,6 @@
                     'active' => ['property.financials.commission'],
                     'badge' => null,
                 ],
-            ],
-        ],
-        [
-            'heading' => 'Accounting',
-            'icon' => 'fa-book',
-            'kicker' => 'Trust accounting and GL',
-            'items' => [
                 [
                     'label' => 'Dashboard',
                     'sublabel' => 'Accounting overview',
@@ -934,7 +934,6 @@
         'Tenants',
         'Revenue',
         'Accounting',
-        'Financials',
         'Maintenance',
         'Vendors',
         'Communications',

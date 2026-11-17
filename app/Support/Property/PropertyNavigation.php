@@ -364,9 +364,15 @@ final class PropertyNavigation
                 'sidebar' => true,
                 'active' => [
                     'property.accounting.*',
+                    'property.financials.*',
                 ],
                 'flyout' => [
                     ['label' => 'Dashboard', 'route' => 'property.accounting.index', 'active' => ['property.accounting.index']],
+                    ['label' => 'Financial overview', 'route' => 'property.financials.index', 'active' => ['property.financials.index']],
+                    ['label' => 'Income & expenses', 'route' => 'property.financials.income_expenses', 'active' => ['property.financials.income_expenses']],
+                    ['label' => 'Cash flow', 'route' => 'property.financials.cash_flow', 'active' => ['property.financials.cash_flow']],
+                    ['label' => 'Owner balances', 'route' => 'property.financials.owner_balances', 'active' => ['property.financials.owner_balances']],
+                    ['label' => 'Earnings & commission', 'route' => 'property.financials.commission', 'active' => ['property.financials.commission']],
                     ['label' => 'Landlord payment & fees', 'route' => 'property.accounting.payables.landlord_payment_fees', 'active' => ['property.accounting.payables.landlord_payment_fees', 'property.accounting.payables.landlord_payment_fees.*']],
                     ['label' => 'Property commissions', 'route' => 'property.accounting.payables.property_commissions', 'active' => ['property.accounting.payables.property_commissions']],
                     ['label' => 'Payment vouchers', 'route' => 'property.accounting.payables.payment_vouchers', 'active' => ['property.accounting.payables.payment_vouchers']],
@@ -530,7 +536,7 @@ final class PropertyNavigation
      */
     public static function agentHeaderWorkspaces(?User $user = null): array
     {
-        return array_map(static function (array $workspace): array {
+        return array_values(array_filter(array_map(static function (array $workspace): array {
             return [
                 'key' => $workspace['key'],
                 'label' => $workspace['label'],
@@ -540,7 +546,7 @@ final class PropertyNavigation
                 'patterns' => $workspace['active'],
                 'badge' => (int) ($workspace['badge'] ?? 0),
             ];
-        }, self::allAgentWorkspaces($user));
+        }, self::allAgentWorkspaces($user)), static fn (array $workspace): bool => ($workspace['key'] ?? '') !== 'financials'));
     }
 
     public static function routeIsActive(string $routeName, array $patterns): bool
@@ -644,7 +650,7 @@ final class PropertyNavigation
             ];
         }
 
-        foreach (['vendors', 'communications', 'financials', 'analytics'] as $hiddenKey) {
+        foreach (['vendors', 'communications', 'analytics'] as $hiddenKey) {
             if (! PropertyMobileNavigationSettings::workspaceVisibleOnMobile($hiddenKey, $user)) {
                 continue;
             }
