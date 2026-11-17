@@ -309,10 +309,7 @@ final class AgentWorkspaceScope
         return $resolved;
     }
 
-    /**
-     * Passion Homes (or any agency) employee logins keep property_portal_role=agent,
-     * but their portfolio belongs to employees.agent_user_id, not their own user id.
-     */
+    /** Employee logins retain the agent role while their portfolio belongs to employees.agent_user_id. */
     public static function companyAgentIdForStaff(User $user): int
     {
         if (! Schema::hasTable('employees') || ! Schema::hasColumn('employees', 'agent_user_id')) {

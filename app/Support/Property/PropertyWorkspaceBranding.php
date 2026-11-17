@@ -401,7 +401,7 @@ final class PropertyWorkspaceBranding
         $kraPin = self::documentValue('contact_kra_pin', $agentUserId, '');
         $earbNo = self::documentValue('contact_earb_no', $agentUserId, '');
         $boraqsNo = self::documentValue('contact_boraqs_no', $agentUserId, '');
-        $paletteKey = PropertyBrandPalette::normalize(self::documentValue('brand_palette', $agentUserId, PropertyBrandPalette::PLATFORM));
+        $paletteKey = PropertyBrandPalette::normalize(self::documentValue('brand_palette', $agentUserId, PropertyBrandPalette::DEFAULT));
         $colour = PropertyBrandPalette::color($paletteKey, 'primary');
 
         $brandingRaw = self::documentValue('branding', $agentUserId, '');

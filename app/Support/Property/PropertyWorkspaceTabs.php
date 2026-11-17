@@ -494,8 +494,7 @@ final class PropertyWorkspaceTabs
     private static function settingsPrimaryTabsCatalog(): array
     {
         return [
-            ['key' => 'overview', 'label' => 'Overview', 'route' => 'property.settings.index', 'active' => ['property.settings.index'], 'query_default' => ['section' => 'overview']],
-            ['key' => 'people', 'label' => 'People & access', 'route' => 'property.settings.index', 'query' => ['section' => 'people'], 'query_route' => 'property.settings.index', 'active' => ['property.settings.index', 'property.settings.roles', 'property.settings.roles.*', 'property.settings.team_users.*', 'property.settings.permissions', 'property.settings.api_tokens', 'property.settings.api_tokens.*'], 'requires_any_pm_permission' => ['team.users.manage', 'settings.access.manage', 'settings.manage']],
+            ['key' => 'people', 'label' => 'People & access', 'route' => 'property.settings.index', 'query' => ['section' => 'people'], 'query_route' => 'property.settings.index', 'query_default' => ['section' => 'people'], 'active' => ['property.settings.index', 'property.settings.roles', 'property.settings.roles.*', 'property.settings.team_users.*', 'property.settings.permissions', 'property.settings.api_tokens', 'property.settings.api_tokens.*'], 'requires_any_pm_permission' => ['team.users.manage', 'settings.access.manage', 'settings.manage']],
             ['key' => 'payments', 'label' => 'Payments & imports', 'route' => 'property.settings.index', 'query' => ['section' => 'payments'], 'query_route' => 'property.settings.index', 'active' => ['property.settings.index', 'property.settings.payments', 'property.settings.payments.*', 'property.settings.register_imports', 'property.settings.register_imports.*', 'property.settings.bank', 'property.settings.bank.*', 'property.settings.bank_api', 'property.settings.bank_api.*', 'property.settings.etims', 'property.settings.etims.*', 'property.settings.forwarder', 'property.settings.forwarder.*']],
             ['key' => 'billing', 'label' => 'Fees & rules', 'route' => 'property.settings.index', 'query' => ['section' => 'billing'], 'query_route' => 'property.settings.index', 'active' => ['property.settings.index', 'property.settings.commission', 'property.settings.commission.*', 'property.settings.deposits', 'property.settings.deposits.*', 'property.settings.expenses', 'property.settings.expenses.*', 'property.settings.rules', 'property.settings.rules.*']],
             ['key' => 'workspace', 'label' => 'Workspace & messaging', 'route' => 'property.settings.index', 'query' => ['section' => 'workspace'], 'query_route' => 'property.settings.index', 'active' => ['property.settings.index', 'property.settings.branding', 'property.settings.branding.*', 'property.settings.region', 'property.settings.region.*', 'property.settings.sms', 'property.settings.sms.*']],
@@ -877,6 +876,27 @@ final class PropertyWorkspaceTabs
         $routeName = trim((string) $routeName);
         if ($routeName === '') {
             return null;
+        }
+
+        // The Settings landing route is also the section selector. Show the
+        // selected section's destination tabs immediately, without an overview
+        // card grid that repeats the primary Settings tabs.
+        if ($routeName === 'property.settings.index') {
+            $section = (string) request()->query('section', 'people');
+            $labels = [
+                'people' => 'People & access',
+                'payments' => 'Payments & imports',
+                'billing' => 'Fees & rules',
+                'workspace' => 'Workspace & messaging',
+                'system' => 'System setup',
+                'audit' => 'Activity & audit',
+            ];
+            $label = $labels[$section] ?? 'People & access';
+            foreach (self::subTabGroupsFor('settings') as $group) {
+                if (($group['label'] ?? '') === $label) {
+                    return $group;
+                }
+            }
         }
 
         if (PropertyNavigation::routeIsActive($routeName, self::settingsAdminRoutePatterns())) {

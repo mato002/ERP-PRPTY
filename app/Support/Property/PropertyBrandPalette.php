@@ -12,8 +12,6 @@ final class PropertyBrandPalette
 {
     public const PLATFORM = 'platform';
 
-    public const PASSION_HOMES = 'passion-homes';
-
     public const SLATE_ROYAL_BLUE = 'slate-royal-blue';
 
     public const CHARCOAL_INDIGO = 'charcoal-indigo';
@@ -36,12 +34,13 @@ final class PropertyBrandPalette
 
     public const REAL_ESTATE_DASHBOARD = 'real-estate-dashboard';
 
+    public const DEFAULT = self::CLEAN_LIGHT_MONOCHROME;
+
     private const SUPERADMIN_PALETTE_SETTING = 'superadmin_property_brand_palette';
 
     /** @var list<string> */
     public const OPTIONS = [
         self::PLATFORM,
-        self::PASSION_HOMES,
         self::SLATE_ROYAL_BLUE,
         self::CHARCOAL_INDIGO,
         self::CLEAN_LIGHT_MONOCHROME,
@@ -96,23 +95,6 @@ final class PropertyBrandPalette
                 'highlight' => '#6ee7b7',
                 'on_primary' => '#ffffff',
                 'canvas' => '#e8ecf1',
-            ],
-            self::PASSION_HOMES => [
-                'label' => 'Passion Homes',
-                'hint' => 'Business-card brick red and cerulean on a quiet slate shell. Red is for actions and the active mark. Blue is for links and secondary labels.',
-                'primary' => '#C0392B',
-                'primary_hover' => '#922B21',
-                'primary_dark' => '#7B1E16',
-                'primary_soft' => '#FDEDEC',
-                'cta' => '#C0392B',
-                'cta_hover' => '#8B0000',
-                'gold' => '#1B75BC',
-                'navy' => '#0F172A',
-                'navy_hover' => '#1E293B',
-                'navy_border' => '#1E293B',
-                'highlight' => '#F5B7B1',
-                'on_primary' => '#ffffff',
-                'canvas' => '#F8FAFC',
             ],
             self::SLATE_ROYAL_BLUE => [
                 'label' => 'Slate & Royal Blue',
@@ -309,7 +291,7 @@ final class PropertyBrandPalette
     {
         $key = strtolower(trim((string) $key));
 
-        return in_array($key, self::OPTIONS, true) ? $key : self::PLATFORM;
+        return in_array($key, self::OPTIONS, true) ? $key : self::DEFAULT;
     }
 
     /**
@@ -351,9 +333,9 @@ final class PropertyBrandPalette
         }
 
         $raw = match ($surface) {
-            'public' => PropertyWorkspaceBranding::forPublicSite('brand_palette', self::PLATFORM),
-            'guest' => PropertyWorkspaceBranding::forGuestPage('brand_palette', self::PLATFORM),
-            default => PropertyWorkspaceBranding::get('brand_palette', self::PLATFORM),
+            'public' => PropertyWorkspaceBranding::forPublicSite('brand_palette', self::DEFAULT),
+            'guest' => PropertyWorkspaceBranding::forGuestPage('brand_palette', self::DEFAULT),
+            default => PropertyWorkspaceBranding::get('brand_palette', self::DEFAULT),
         };
 
         return self::normalize($raw);

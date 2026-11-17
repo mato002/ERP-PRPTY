@@ -34,8 +34,6 @@
     /** Summary cards start open unless a page asks for them collapsed. */
     'statsExpanded' => true,
     'statsStorageKey' => 'property.workspace.summaryStatsVisible',
-    /** occupancy | invoices */
-    'rowAlertLegend' => 'occupancy',
 ])
 
 @php
@@ -67,9 +65,6 @@
             $customRowTones ? (string) ($tableRowTones[$__toneIndex] ?? '') : null
         );
     }
-    $showRowToneLegend = collect($resolvedRowTones)->contains(
-        static fn ($tone) => $tone !== ''
-    );
     $canShowDefaultSearch = (bool) $showSearch && $hasTable;
     $useResponsiveCards = ($responsiveCards ?? true) !== false && $hasTable;
     $routeColumnPreset = ResponsiveTableColumns::forRoute($routeName);
@@ -359,16 +354,6 @@
 
                 @if ($hasTable)
                     <div class="w-full min-w-0 space-y-2.5">
-                    @if ($showRowToneLegend)
-                        <div class="property-row-alert-legend print-hide px-0.5" aria-label="Row color key">
-                            @foreach (\App\Support\Property\WorkspaceRowAlert::legendItems((string) $rowAlertLegend) as $legendItem)
-                                <span class="property-row-alert-legend__item">
-                                    <span class="property-row-alert-swatch property-row-alert-swatch--{{ $legendItem['tone'] }}" aria-hidden="true"></span>
-                                    {{ $legendItem['label'] }}
-                                </span>
-                            @endforeach
-                        </div>
-                    @endif
                     <div @class([
                         'property-erp-panel rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 shadow-sm w-full min-w-0 overflow-visible',
                         'hidden md:block' => $useResponsiveCards,
@@ -408,13 +393,9 @@
                                                 }
                                                 $__rowTone = (string) ($resolvedRowTones[$rowIndex] ?? '');
                                                 $__rowToneClass = \App\Support\Property\WorkspaceRowAlert::trClass($__rowTone);
-                                                $__rowToneStyle = \App\Support\Property\WorkspaceRowAlert::cellStyle($__rowTone);
                                             @endphp
                                             <tr
                                                 class="border-t border-slate-100 dark:border-slate-700/80 {{ $__rowToneClass === '' ? 'hover:bg-slate-50/80 dark:hover:bg-slate-800/40' : '' }} {{ $__rowHref ? 'cursor-pointer' : '' }} {{ $__rowToneClass }}"
-                                                @if ($__rowToneStyle !== '')
-                                                    data-row-tone="{{ $__rowTone }}"
-                                                @endif
                                                 data-filter-text="{{ e($__filterText) }}"
                                                 @if ($__rowHref)
                                                     data-row-href="{{ $__rowHref }}"
@@ -431,9 +412,6 @@
                                                     @endphp
                                                     <td
                                                         class="px-2 sm:px-4 py-2 sm:py-3 text-slate-700 dark:text-slate-200 align-top text-xs sm:text-sm {{ $containsDropdown ? 'whitespace-normal overflow-visible' : 'whitespace-normal break-words min-w-[5rem]' }}"
-                                                        @if ($__rowToneStyle !== '')
-                                                            style="{{ $__rowToneStyle }}"
-                                                        @endif
                                                     >
                                                         @if ($isPhoneCol)
                                                             {!! \App\Support\Property\PhoneLink::html($cell) !!}

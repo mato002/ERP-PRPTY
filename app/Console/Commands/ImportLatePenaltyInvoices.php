@@ -11,7 +11,7 @@ class ImportLatePenaltyInvoices extends Command
 {
     protected $signature = 'property:import-late-penalty-invoices
                             {path : Server-side path to the prepared penalty CSV}
-                            {--agent-user-id= : Passion Homes agent user ID}
+                            {--agent-user-id= : Agent user ID}
                             {--property= : Optional property code filter}
                             {--limit= : Optional maximum number of rows}
                             {--apply : Create the invoices; without this flag the command is a dry run}
@@ -30,7 +30,7 @@ class ImportLatePenaltyInvoices extends Command
 
         $agentUserId = filter_var($this->option('agent-user-id'), FILTER_VALIDATE_INT);
         if (! $agentUserId || $agentUserId < 1) {
-            $this->error('Pass a valid --agent-user-id for the Passion Homes workspace.');
+            $this->error('Pass a valid --agent-user-id for the agency workspace.');
 
             return self::FAILURE;
         }

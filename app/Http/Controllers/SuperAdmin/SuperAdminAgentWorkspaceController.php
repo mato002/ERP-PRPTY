@@ -284,7 +284,7 @@ class SuperAdminAgentWorkspaceController extends Controller
                 PropertyWorkspaceBranding::getForAgent('portal_color_theme', $agentId, PropertyPortalTheme::LIGHT)
             ),
             'brandPalette' => PropertyBrandPalette::normalize(
-                PropertyWorkspaceBranding::getForAgent('brand_palette', $agentId, PropertyBrandPalette::PLATFORM)
+                PropertyWorkspaceBranding::getForAgent('brand_palette', $agentId, PropertyBrandPalette::DEFAULT)
             ),
         ]);
     }
@@ -333,7 +333,7 @@ class SuperAdminAgentWorkspaceController extends Controller
             PropertyPortalTheme::normalize($data['portal_color_theme'] ?? PropertyPortalTheme::LIGHT),
             $agentId
         );
-        PropertyBrandPalette::persist($data['brand_palette'] ?? PropertyBrandPalette::PLATFORM, $agentId);
+        PropertyBrandPalette::persist($data['brand_palette'] ?? PropertyBrandPalette::DEFAULT, $agentId);
 
         if (($data['remove_logo'] ?? '0') === '1') {
             PropertyWorkspaceBranding::set('company_logo_url', '', $agentId);

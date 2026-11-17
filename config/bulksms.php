@@ -17,7 +17,7 @@ return [
     | SMS provider driver
     |--------------------------------------------------------------------------
     | pradytec:        Pradytec AI CRM (Gaitho / current default)
-    | africastalking:  Africa's Talking REST (legacy Passion Homes API key + sender)
+    | africastalking:  Africa's Talking REST (legacy API key + sender)
     */
     'driver' => strtolower((string) env('BULKSMS_DRIVER', 'pradytec')),
 

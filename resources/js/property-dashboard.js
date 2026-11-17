@@ -219,19 +219,6 @@ async function loadHeavyDashboardMetrics(host) {
 
 const PIE_COLORS = ['#4f46e5', '#0891b2', '#059669', '#f59e0b', '#ef4444', '#8b5cf6', '#64748b', '#ec4899'];
 
-function passionPalette() {
-    return document.documentElement.dataset.brandPalette === 'passion-homes';
-}
-
-function paletteColor(token, fallback) {
-    if (!passionPalette()) {
-        return fallback;
-    }
-    const value = getComputedStyle(document.documentElement).getPropertyValue(token).trim();
-
-    return value || fallback;
-}
-
 function chartColors() {
     if (document.documentElement.dataset.brandPalette === 'real-estate-dashboard') {
         const style = getComputedStyle(document.documentElement);
@@ -254,31 +241,15 @@ function chartColors() {
         };
     }
 
-    if (!passionPalette()) {
-        return {
-            charge: '#ef4444',
-            collection: '#94a3b8',
-            invoices: '#059669',
-            payments: '#0d9488',
-            pies: PIE_COLORS,
-            split: ['#4f46e5', '#7c3aed'],
-            occupancy: ['#059669', '#f59e0b'],
-            billed: ['#0d9488', '#f97316'],
-        };
-    }
-
-    const red = paletteColor('--brand-primary', '#c0392b');
-    const blue = paletteColor('--brand-accent', '#1b75bc');
-
     return {
-        charge: red,
-        collection: blue,
-        invoices: red,
-        payments: blue,
-        pies: [red, blue, '#922b21', '#155f96', '#f5b7b1', '#7fb3d5'],
-        split: [red, blue],
-        occupancy: [blue, red],
-        billed: [blue, red],
+        charge: '#ef4444',
+        collection: '#94a3b8',
+        invoices: '#059669',
+        payments: '#0d9488',
+        pies: PIE_COLORS,
+        split: ['#4f46e5', '#7c3aed'],
+        occupancy: ['#059669', '#f59e0b'],
+        billed: ['#0d9488', '#f97316'],
     };
 }
 

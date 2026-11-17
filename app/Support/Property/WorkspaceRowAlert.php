@@ -129,9 +129,7 @@ final class WorkspaceRowAlert
 
     public static function cellStyle(?string $tone): string
     {
-        $color = self::fillColor($tone);
-
-        return $color === '' ? '' : 'background-color: '.$color.' !important';
+        return '';
     }
 
     /**

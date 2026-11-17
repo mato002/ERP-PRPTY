@@ -138,10 +138,7 @@ class PmTenant extends Model
         return 'TEN-'.str_pad((string) max(1, $tenantId), 6, '0', STR_PAD_LEFT);
     }
 
-    /**
-     * Next Passion Homes collection number: TNT plus the highest existing TNT sequence, padded to 6 digits.
-     * Co-op IPN matches this same Ac/No from the payment narration. It does not issue a separate tenant number.
-     */
+    /** Next tenant account number: TNT plus the highest existing sequence, padded to 6 digits. */
     public static function nextTntAccountNumber(?int $agentUserId = null): string
     {
         $query = static::query()->withoutGlobalScopes()->where('account_number', 'like', 'TNT%');

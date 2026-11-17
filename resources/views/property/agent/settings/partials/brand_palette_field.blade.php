@@ -1,6 +1,6 @@
 @php
     $brandPaletteOptions = \App\Support\Property\PropertyBrandPalette::all();
-    $selectedPalette = \App\Support\Property\PropertyBrandPalette::normalize(old('brand_palette', $brandPalette ?? \App\Support\Property\PropertyBrandPalette::PLATFORM));
+    $selectedPalette = \App\Support\Property\PropertyBrandPalette::normalize(old('brand_palette', $brandPalette ?? \App\Support\Property\PropertyBrandPalette::DEFAULT));
 @endphp
 <div>
     <p class="block text-xs font-medium text-slate-600 dark:text-slate-400">{{ $paletteFieldTitle ?? 'Brand color palette' }}</p>

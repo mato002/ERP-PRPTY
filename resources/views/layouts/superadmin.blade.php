@@ -210,7 +210,7 @@
                         href="{{ route('superadmin.dashboard') }}" data-turbo-frame="superadmin-main"
                         data-turbo-frame="superadmin-main"
                         class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition
-                            {{ request()->routeIs('superadmin.dashboard') ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'text-slate-700 hover:bg-slate-50 border border-transparent' }}"
+                            {{ request()->routeIs('superadmin.dashboard') ? 'bg-emerald-700 text-white border border-emerald-800 shadow-sm' : 'text-slate-700 hover:bg-emerald-50 hover:text-emerald-900 border border-transparent' }}"
                     >
                         <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z" />
@@ -338,7 +338,7 @@
                     <a
                         href="{{ route('superadmin.dashboard') }}" data-turbo-frame="superadmin-main"
                         class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition sa-collapse-center
-                            {{ request()->routeIs('superadmin.dashboard') ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900 border border-transparent' }}"
+                            {{ request()->routeIs('superadmin.dashboard') ? 'bg-emerald-700 text-white border border-emerald-800 shadow-sm' : 'text-slate-700 hover:bg-emerald-50 hover:text-emerald-900 border border-transparent' }}"
                     >
                         <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z" />
@@ -565,7 +565,7 @@
                 @include('layouts.partials.open-tasks', ['openTasksScope' => 'superadmin', 'openTasksFrame' => ''])
 
                 {{-- Content --}}
-                <main class="flex-1 min-w-0 min-h-0 overflow-y-auto overflow-x-hidden overscroll-x-contain px-4 sm:px-5 lg:px-6 py-3 bg-[#f4f7fb]">
+                <main class="flex-1 min-w-0 min-h-0 overflow-y-auto overflow-x-hidden overscroll-x-contain px-4 sm:px-5 lg:px-6 py-3 bg-[#F1F5F9]">
                     <div id="superadmin-frame-loading" class="mb-4 hidden items-center gap-2 rounded-xl border border-indigo-100 bg-white px-4 py-3 text-sm font-semibold text-indigo-800 shadow-sm" role="status" aria-live="polite">
                         <span class="h-2 w-2 animate-pulse rounded-full bg-indigo-600"></span> Loading page…
                     </div>

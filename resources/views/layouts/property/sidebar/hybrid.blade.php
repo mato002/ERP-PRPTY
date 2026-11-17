@@ -69,7 +69,7 @@
                 @if ($companyLogoUrl)
                     <img src="{{ $companyLogoUrl }}" onerror="this.onerror=null;this.src='{{ asset('pwa/icon-192.png') }}'" alt="{{ $companyName !== '' ? $companyName : 'Company logo' }}" class="h-7 w-7 object-cover rounded-md" />
                 @else
-                    <img src="{{ asset('pwa/icon-192.png') }}" alt="Wispay Properties ERP" class="h-7 w-7 object-cover rounded-md" />
+                    <i class="fa-solid fa-building text-base" style="color: var(--brand-primary)" aria-hidden="true"></i>
                 @endif
             </span>
             <span class="property-collapse-text relative z-10 flex flex-col min-w-0 gap-2 leading-tight text-left">

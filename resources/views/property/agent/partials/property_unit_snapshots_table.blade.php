@@ -6,37 +6,7 @@
     $unitsById = collect($units ?? [])->keyBy('id');
     $snapshots = $unitSnapshots ?? collect();
     $hasManage = auth()->check() && auth()->user()?->hasPmPermission('properties.manage');
-    $hasToneRows = $snapshots->isNotEmpty();
 @endphp
-
-@if ($hasToneRows)
-    <div class="property-row-alert-legend print-hide px-4 py-2 border-b border-slate-100 bg-slate-50/80" aria-label="Row color key">
-        <span class="property-row-alert-legend__item">
-            <span class="property-row-alert-swatch property-row-alert-swatch--occupied" aria-hidden="true"></span>
-            Occupied
-        </span>
-        <span class="property-row-alert-legend__item">
-            <span class="property-row-alert-swatch property-row-alert-swatch--vacant" aria-hidden="true"></span>
-            Vacant
-        </span>
-        <span class="property-row-alert-legend__item">
-            <span class="property-row-alert-swatch property-row-alert-swatch--vacant-long" aria-hidden="true"></span>
-            Vacant 90+ days
-        </span>
-        <span class="property-row-alert-legend__item">
-            <span class="property-row-alert-swatch property-row-alert-swatch--notice" aria-hidden="true"></span>
-            Notice
-        </span>
-        <span class="property-row-alert-legend__item">
-            <span class="property-row-alert-swatch property-row-alert-swatch--attention" aria-hidden="true"></span>
-            Needs attention
-        </span>
-        <span class="property-row-alert-legend__item">
-            <span class="inline-block h-3 w-3 rounded-sm bg-rose-100 ring-1 ring-rose-300" aria-hidden="true"></span>
-            Arrears cell
-        </span>
-    </div>
-@endif
 
 <div class="max-h-[22rem] overflow-auto">
 <table class="property-erp-table min-w-full border-collapse text-sm [&_th]:border [&_th]:border-slate-200 [&_td]:border [&_td]:border-slate-200">
