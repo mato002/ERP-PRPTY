@@ -721,7 +721,7 @@ class PmTenantDirectoryController extends Controller
                 'key' => 'OCCP / OCCUPIED / VACANT…',
                 'count' => $placeholders->count(),
                 'severity' => 'info',
-                'note' => 'Imported when the old register had no real resident name. These often explain a higher tenant count than Ezen. Rename to the real tenant or remove if the unit should be vacant.',
+                'note' => 'Imported when a legacy register had no resident name. Rename to the tenant or remove if the unit is vacant.',
                 'tenants' => $placeholders->map(fn (PmTenant $t) => $this->duplicateTenantCard($t))->all(),
             ];
         }

@@ -3114,7 +3114,7 @@ class PropertyAccountingController extends Controller
     {
         if (! Schema::hasTable('pm_ezen_payment_vouchers')) {
             return property_view('property.agent.accounting.payment_vouchers', [
-                'stats' => [['label' => 'Vouchers', 'value' => '0', 'hint' => 'Run migrations, then import the EZEN listing']],
+                'stats' => [['label' => 'Vouchers', 'value' => '0', 'hint' => 'Voucher register is unavailable until setup is complete']],
                 'columns' => ['Voucher #', 'Date', 'Property / unit', 'Method', 'Ref', 'Particulars', 'Paid to', 'Amount', 'Category', 'Status'],
                 'tableRows' => [],
                 'paginator' => null,
@@ -3212,7 +3212,7 @@ class PropertyAccountingController extends Controller
                     }
                 },
                 $format,
-                ['title' => 'EZEN Payment Vouchers'],
+                ['title' => 'Payment Vouchers'],
             );
         }
 
@@ -4339,7 +4339,7 @@ class PropertyAccountingController extends Controller
     {
         if (! Schema::hasTable('pm_ezen_bills')) {
             return property_view('property.agent.accounting.payables_accounts', [
-                'stats' => [['label' => 'Bills', 'value' => '0', 'hint' => 'Run migrations, then import the EZEN Bills Listing']],
+                'stats' => [['label' => 'Bills', 'value' => '0', 'hint' => 'Bill register is unavailable until setup is complete']],
                 'columns' => ['Bill #', 'Ven. Inv #', 'Date', 'Due date', 'Vendor', 'Property', 'Memo', 'Total', 'Paid', 'Due', 'Status'],
                 'tableRows' => [],
                 'paginator' => null,
@@ -4417,7 +4417,7 @@ class PropertyAccountingController extends Controller
                     }
                 },
                 $format,
-                ['title' => 'EZEN Bills Listing'],
+                ['title' => 'Vendor Bills'],
             );
         }
 

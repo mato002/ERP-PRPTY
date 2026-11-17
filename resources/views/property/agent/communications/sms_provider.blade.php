@@ -38,7 +38,6 @@
 
         @if (($smsDriver ?? 'pradytec') !== 'africastalking')
             @include('property.agent.communications.partials.sms_topup_card')
-            <p class="break-all text-[11px] text-slate-500 dark:text-slate-400">Webhook: <code>{{ $webhookUrl ?? url('/webhooks/property/communications/pradytec') }}</code></p>
         @endif
     </x-slot>
 

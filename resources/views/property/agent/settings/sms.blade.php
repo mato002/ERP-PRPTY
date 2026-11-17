@@ -30,9 +30,9 @@
                 <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Current provider</h3>
                 <p class="mt-1 text-xs text-slate-600 dark:text-slate-400">
                     @if ($usingDatabaseSetting)
-                        Using database setting: <span class="font-semibold text-blue-600 dark:text-blue-400">{{ strtoupper($effectiveDriver) }}</span>
+                        Using database setting: <span class="font-semibold text-blue-600 dark:text-blue-400">{{ $effectiveDriver === 'africastalking' ? "Africa's Talking" : 'Default SMS gateway' }}</span>
                     @else
-                        Using .env file setting: <span class="font-semibold text-blue-600 dark:text-blue-400">{{ strtoupper($effectiveDriver) }}</span>
+                        Using .env file setting: <span class="font-semibold text-blue-600 dark:text-blue-400">{{ $effectiveDriver === 'africastalking' ? "Africa's Talking" : 'Default SMS gateway' }}</span>
                     @endif
                 </p>
             </div>
@@ -40,7 +40,7 @@
             <div>
                 <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">SMS Provider</label>
                 <select name="bulksms_driver" x-model="driver" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
-                    <option value="pradytec" @selected(old('bulksms_driver', $effectiveDriver) === 'pradytec')>Pradytec AI CRM</option>
+                    <option value="pradytec" @selected(old('bulksms_driver', $effectiveDriver) === 'pradytec')>Default SMS gateway</option>
                     <option value="africastalking" @selected(old('bulksms_driver', $effectiveDriver) === 'africastalking')>Africa's Talking</option>
                 </select>
                 @error('bulksms_driver')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror

@@ -83,7 +83,23 @@ final class PropertyNavigation
                 $key = (string) ($workspace['key'] ?? '');
                 $required = PropertyModuleAccess::forWorkspace($key);
                 if ($required !== null && ! PropertyModuleAccess::userHasAny($user, $required)) {
-                    return false;
+                    $combinedModules = [
+                        'tenants' => ['listings'],
+                        'maintenance' => ['vendors'],
+                        'accounting' => ['financials'],
+                        'reports' => ['analytics'],
+                    ][$key] ?? [];
+                    $hasCombinedAccess = false;
+                    foreach ($combinedModules as $combinedModule) {
+                        $combinedPermissions = PropertyModuleAccess::forWorkspace($combinedModule);
+                        if ($combinedPermissions !== null && PropertyModuleAccess::userHasAny($user, $combinedPermissions)) {
+                            $hasCombinedAccess = true;
+                            break;
+                        }
+                    }
+                    if (! $hasCombinedAccess) {
+                        return false;
+                    }
                 }
 
                 $perm = $workspace['requires_pm_permission'] ?? null;
@@ -271,6 +287,7 @@ final class PropertyNavigation
                     'property.revenue.arrears.*',
                     'property.revenue.invoices',
                     'property.revenue.invoices.*',
+                    'property.revenue.invoice_groups.*',
                     'property.revenue.uninvoiced_leases',
                     'property.revenue.uninvoiced_leases.*',
                     'property.revenue.utilities',
@@ -278,6 +295,8 @@ final class PropertyNavigation
                     'property.revenue.tenant_credits',
                     'property.revenue.penalties',
                     'property.revenue.penalties.*',
+                    'property.revenue.rent_penalties.*',
+                    'property.revenue.etims.*',
                     'property.revenue.vacant_units',
                     'property.invoices.*',
                     'property.tenants.credit.*',
@@ -288,7 +307,6 @@ final class PropertyNavigation
                     ['label' => 'Arrears', 'route' => 'property.revenue.arrears', 'active' => ['property.revenue.arrears', 'property.revenue.arrears.*']],
                     ['label' => 'Invoices', 'route' => 'property.revenue.invoices', 'active' => ['property.revenue.invoices', 'property.revenue.invoices.*']],
                     ['label' => 'Utilities', 'route' => 'property.revenue.utilities', 'active' => ['property.revenue.utilities', 'property.revenue.utilities.*']],
-                    ['label' => 'Bulk messaging', 'route' => 'property.communications.bulk', 'active' => ['property.communications.bulk', 'property.communications.bulk.*']],
                     ['label' => 'Tenant credits', 'route' => 'property.revenue.tenant_credits', 'active' => ['property.revenue.tenant_credits', 'property.tenants.credit.*']],
                 ],
             ],
@@ -301,20 +319,25 @@ final class PropertyNavigation
                 'sidebar' => true,
                 'active' => [
                     'property.revenue.payments',
+                    'property.revenue.payments.*',
                     'property.payments.*',
                     'property.equity.*',
                     'property.revenue.receipts',
                     'property.revenue.mpesa_inbox',
+                    'property.revenue.mpesa_inbox.*',
                     'property.revenue.statements.*',
                     'property.accounting.payables.payment_vouchers',
                     'property.accounting.payables.landlord_payouts',
+                    'property.accounting.payables.landlord_settlements.*',
+                    'property.accounting.payables.landlord_payables',
                 ],
                 'flyout' => [
-                    ['label' => 'Payment activity', 'route' => 'property.revenue.payments', 'active' => ['property.revenue.payments', 'property.payments.*']],
+                    ['label' => 'Payment activity', 'route' => 'property.revenue.payments', 'active' => ['property.revenue.payments', 'property.revenue.payments.*', 'property.payments.*']],
                     ['label' => 'Receipts', 'route' => 'property.revenue.receipts', 'active' => ['property.revenue.receipts']],
+                    ['label' => 'eTIMS', 'route' => 'property.revenue.etims', 'active' => ['property.revenue.etims', 'property.revenue.etims.*']],
                     ['label' => 'Matched payments', 'route' => 'property.equity.matched', 'active' => ['property.equity.matched', 'property.equity.matched.*']],
                     ['label' => 'Unmatched payments', 'route' => 'property.equity.unmatched', 'active' => ['property.equity.unmatched', 'property.equity.unmatched.*', 'property.equity.all']],
-                    ['label' => 'M-Pesa inbox', 'route' => 'property.revenue.mpesa_inbox', 'active' => ['property.revenue.mpesa_inbox']],
+                    ['label' => 'M-Pesa inbox', 'route' => 'property.revenue.mpesa_inbox', 'active' => ['property.revenue.mpesa_inbox', 'property.revenue.mpesa_inbox.*']],
                     ['label' => 'Statement uploads', 'route' => 'property.revenue.statements.index', 'active' => ['property.revenue.statements.*']],
                     ['label' => 'Payment vouchers', 'route' => 'property.accounting.payables.payment_vouchers', 'active' => ['property.accounting.payables.payment_vouchers']],
                     ['label' => 'Landlord payouts', 'route' => 'property.accounting.payables.landlord_payouts', 'active' => ['property.accounting.payables.landlord_payouts']],

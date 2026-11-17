@@ -34,7 +34,6 @@
 >
     @include('property.agent.settings.partials.subnav', ['active' => 'property.settings.register_imports'])
     <x-slot name="actions">
-        <a href="{{ asset('docs/property-onboarding.md') }}" class="inline-flex rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50" target="_blank" rel="noopener">Workspace onboarding guide</a>
         <a href="{{ route('property.tenants.index') }}" class="inline-flex rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Tenants</a>
         <a href="{{ route('property.revenue.statements.index') }}" class="inline-flex rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Bank / M-Pesa statements</a>
         <a href="{{ route('property.revenue.receipts') }}" class="inline-flex rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Receipts</a>

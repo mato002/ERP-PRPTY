@@ -3,21 +3,20 @@
     :legacy-toolbar="false"
     :show-search="false"
     title="{{ ($ezenReceiptRegister ?? false) ? 'Rent receipt register' : 'Receipts (KRA eTIMS)' }}"
-    subtitle="{{ ($ezenReceiptRegister ?? false) ? 'Full receipt register imported into '.$appName.' — kept even when a tenant is not matched yet.' : 'Paid invoice records and the eTIMS integration outbox. Fiscal submission requires an approved provider.' }}"
+    subtitle="{{ ($ezenReceiptRegister ?? false) ? 'Imported receipt register, including unmatched records.' : 'Paid invoice records and the eTIMS integration outbox.' }}"
     back-route="property.revenue.index"
     :stats="$stats"
     :columns="$columns"
     :table-rows="$tableRows"
     :table-min-width="($ezenReceiptRegister ?? false) ? '1280px' : '720px'"
     empty-title="{{ ($ezenReceiptRegister ?? false) ? 'No receipt register rows yet' : 'No paid-invoice receipts listed' }}"
-    empty-hint="{{ ($ezenReceiptRegister ?? false) ? 'Upload a rent receipt listing under Settings → Register imports (register-only).' : 'Shows invoices marked paid; link eTIMS when your integration is ready.' }}"
+    empty-hint="{{ ($ezenReceiptRegister ?? false) ? 'No imported receipts yet.' : 'No paid invoices yet.' }}"
 >
     <x-slot name="secondary">
         @if ($ezenReceiptRegister ?? false)
             <div class="rounded-2xl border border-blue-200 bg-gradient-to-br from-blue-50 to-white p-5 shadow-sm max-w-3xl">
                 <p class="text-lg font-semibold text-slate-900">Receipt register</p>
                 <p class="mt-1 text-sm text-slate-600">Every imported receipt row is stored with receipt #, M-Pesa ref, and payment method. Re-run the register import after adding tenants to refresh links to Payments.</p>
-                <a href="{{ route('property.settings.register_imports') }}" class="mt-3 inline-flex text-sm font-semibold text-teal-800 hover:underline">Open register imports →</a>
             </div>
         @else
             <p class="text-lg font-semibold text-slate-900">Receipts</p>

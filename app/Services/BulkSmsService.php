@@ -118,7 +118,7 @@ class BulkSmsService
 
     public function providerLabel(): string
     {
-        return $this->isAfricasTalkingDriver() ? "Africa's Talking" : 'Pradytec';
+        return $this->isAfricasTalkingDriver() ? "Africa's Talking" : 'Default SMS gateway';
     }
 
     private function billingMode(): string
@@ -454,7 +454,7 @@ class BulkSmsService
         if ($this->isAfricasTalkingDriver()) {
             return [
                 'ok' => false,
-                'error' => 'Provider SMS history is only available for the Pradytec driver.',
+                'error' => 'Provider SMS history is not available for the selected gateway.',
                 'data' => [],
                 'meta' => [],
             ];
@@ -500,7 +500,7 @@ class BulkSmsService
     public function providerSmsStatistics(): array
     {
         if ($this->isAfricasTalkingDriver()) {
-            return ['ok' => false, 'error' => 'Provider SMS statistics are only available for the Pradytec driver.'];
+            return ['ok' => false, 'error' => 'Provider SMS statistics are not available for the selected gateway.'];
         }
 
         if (! $this->providerConfigured()) {
@@ -788,7 +788,7 @@ class BulkSmsService
                 'max_amount' => $this->maxTopupAmount(),
                 'currency' => $this->currency(),
                 'payment_method' => 'mpesa',
-                'error' => 'In-app M-Pesa top-up is only available with the Pradytec SMS driver. Top up your Africa\'s Talking wallet from their dashboard.',
+                'error' => 'In-app M-Pesa top-up is unavailable with this gateway. Top up your Africa\'s Talking wallet from their dashboard.',
             ];
         }
 
@@ -832,7 +832,7 @@ class BulkSmsService
         if ($this->isAfricasTalkingDriver()) {
             return [
                 'ok' => false,
-                'error' => 'In-app M-Pesa top-up is only available with the Pradytec SMS driver.',
+                'error' => 'In-app M-Pesa top-up is unavailable with this gateway.',
             ];
         }
 
@@ -1280,7 +1280,7 @@ class BulkSmsService
             $headline = 'SMS balance available';
             if ($maxRecipients === null) {
                 $detail = sprintf(
-                    '%s account has %s %s. Sends use that balance. This provider is not billed at the Pradytec 0.60 rate.',
+                    '%s account has %s %s. Sends use that balance.',
                     $providerLabel,
                     number_format($balance, 2),
                     $currency
@@ -1299,7 +1299,7 @@ class BulkSmsService
 
         $balanceSourceLabel = match (true) {
             $this->isAfricasTalkingDriver() && $providerOk => "Africa's Talking account",
-            $source === 'provider' || ($source === 'auto' && $providerOk) => 'Pradytec account',
+            $source === 'provider' || ($source === 'auto' && $providerOk) => 'SMS provider account',
             default => 'Local SMS wallet',
         };
 

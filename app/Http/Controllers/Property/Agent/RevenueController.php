@@ -2044,7 +2044,7 @@ class RevenueController extends Controller
         $unmatchedPaymentCount = (clone $query)->whereNull('pm_payment_id')->count();
 
         $stats = [
-            ['label' => 'EZEN receipts', 'value' => (string) $receipts->total(), 'hint' => 'Imported from legacy receipt listing', 'emphasis' => true],
+            ['label' => 'Imported receipts', 'value' => (string) $receipts->total(), 'hint' => 'Legacy receipt register', 'emphasis' => true],
             ['label' => 'Total amount', 'value' => PropertyMoney::kes((float) $totalAmount), 'hint' => 'Filtered register total'],
             ['label' => 'Linked to payment', 'value' => (string) $linkedCount, 'hint' => 'Matched in Collections → Payments'],
             ['label' => 'Unmatched payment', 'value' => (string) $unmatchedPaymentCount, 'hint' => 'Receipt with no PAY- row yet — use Match filter'],

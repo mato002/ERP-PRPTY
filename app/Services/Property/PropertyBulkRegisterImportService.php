@@ -53,7 +53,7 @@ final class PropertyBulkRegisterImportService
             ],
             self::TYPE_RENT_RECEIPTS => [
                 'label' => 'Rent receipt listing',
-                'description' => 'Import tenant receipt listings into '.$app.' (allocate to open invoices or store in the receipt register). Supports CSV, text, PDF, and EZEN Excel XML (.xls) listings.',
+                'description' => 'Import tenant receipt listings into '.$app.' (allocate to open invoices or store in the receipt register). Supports CSV, text, PDF, and legacy Excel XML (.xls) files.',
                 'accept' => '.csv,.txt,.pdf,.xls',
             ],
             self::TYPE_PAYMENT_VOUCHERS => [
@@ -73,12 +73,12 @@ final class PropertyBulkRegisterImportService
             ],
             self::TYPE_LATE_PENALTY_INVOICES => [
                 'label' => 'Late penalty invoices',
-                'description' => 'Import late-payment penalty invoices from CSV or the EZEN Excel XML (.xls) register. The report Paid column is retained for review and never posted as a payment.',
+                'description' => 'Import late-payment penalty invoices from CSV or legacy Excel XML (.xls) files. The Paid column is retained for review and never posted as a payment.',
                 'accept' => '.csv,.xls',
             ],
             self::TYPE_TENANT_STATEMENT => [
-                'label' => 'EZEN tenant statement (.xls)',
-                'description' => 'Import supported charge and deposit lines from an EZEN Tenant/Resident Statement of Account. Dry run first to confirm the matched tenant, unit, and lines. Legacy receipt rows are not posted as payments; import verified bank/M-Pesa activity separately.',
+                'label' => 'Tenant statement (.xls)',
+                'description' => 'Import supported charge and deposit lines from a tenant statement. Legacy receipt rows are not posted as payments.',
                 'accept' => '.xls',
             ],
             self::TYPE_DEPOSITS => [
@@ -98,7 +98,7 @@ final class PropertyBulkRegisterImportService
             ],
             self::TYPE_LANDLORD_INVOICES => [
                 'label' => 'Landlord invoices (management fees)',
-                'description' => 'EZEN Landlords Invoices listing (management fees by property and month) into the landlord-invoice register. Accepts a JSON array of rows.',
+                'description' => 'Import management fees by property and month into the landlord invoice register. Accepts a JSON array of rows.',
                 'accept' => '.json',
             ],
             self::TYPE_STATEMENT_BALANCES => [
@@ -128,7 +128,7 @@ final class PropertyBulkRegisterImportService
         $directory = 'pm-register-imports/'.now()->format('Y/m');
         // Keep the user's extension: importers select their parser from it.
         // Laravel's store() uses the detected MIME extension, which can turn
-        // EZEN's XML-based .xls export into .xml/.txt and route it as CSV.
+        // Legacy XML-based .xls exports are normalized to .xml/.txt and routed as CSV.
         $extension = strtolower((string) $file->getClientOriginalExtension());
         $extension = preg_replace('/[^a-z0-9]+/', '', $extension) ?? '';
         $filename = Str::random(40).($extension !== '' ? '.'.$extension : '');
