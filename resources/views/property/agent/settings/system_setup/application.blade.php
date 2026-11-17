@@ -12,18 +12,14 @@
 
             <section>
                 <label for="property_nav_placement" class="block text-sm font-semibold text-slate-900 dark:text-white">Main module navigation</label>
-                <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Choose where agents see the main property modules. On smaller screens, the sidebar remains available as the navigation menu.</p>
-                <select id="property_nav_placement" name="property_nav_placement" class="mt-2 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-gray-900 dark:text-white">
-                    <option value="sidebar" @selected(old('property_nav_placement', $navigationPlacement) === 'sidebar')>Sidebar only</option>
-                    <option value="header" @selected(old('property_nav_placement', $navigationPlacement) === 'header')>Header only</option>
-                    <option value="both" @selected(old('property_nav_placement', $navigationPlacement) === 'both')>Both sidebar and header</option>
-                </select>
+                <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Agents use the horizontal navigation bar across the top of the workspace.</p>
+                <input id="property_nav_placement" type="hidden" name="property_nav_placement" value="header" />
                 @error('property_nav_placement')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
             </section>
 
             <section>
-                <label for="property_nav_mode" class="block text-sm font-semibold text-slate-900 dark:text-white">Sidebar style</label>
-                <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Choose how property modules appear in the sidebar.</p>
+                <label for="property_nav_mode" class="block text-sm font-semibold text-slate-900 dark:text-white">Navigation grouping</label>
+                <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Choose how module groups and shortcuts appear in the top navigation.</p>
                 <select id="property_nav_mode" name="property_nav_mode" class="mt-2 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-gray-900 dark:text-white">
                     <option value="classic" @selected(old('property_nav_mode', $navigationMode) === 'classic')>Classic — expanded sections and links</option>
                     <option value="workspace" @selected(old('property_nav_mode', $navigationMode) === 'workspace')>Workspace — main modules with shortcut flyouts</option>
