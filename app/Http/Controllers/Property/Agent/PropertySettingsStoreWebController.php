@@ -1209,37 +1209,49 @@ class PropertySettingsStoreWebController extends Controller
             'commission_default_percent' => ['nullable', 'string', 'max:32'],
             'commission_vat_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'commission_notes' => ['nullable', 'string', 'max:2000'],
-            'property_commission_overrides' => ['nullable', 'array'],
-            'property_commission_overrides.*' => ['nullable', 'numeric', 'min:0', 'max:100'],
         ]);
 
         PropertyPortalSetting::setValue('commission_default_percent', $data['commission_default_percent'] ?? '');
         PropertyPortalSetting::setValue('commission_vat_percent', isset($data['commission_vat_percent']) ? (string) $data['commission_vat_percent'] : '0');
         PropertyPortalSetting::setValue('commission_notes', $data['commission_notes'] ?? '');
 
-        $overrides = [];
-        foreach (($data['property_commission_overrides'] ?? []) as $propertyId => $percent) {
-            $pid = (int) $propertyId;
-            if ($pid <= 0) {
-                continue;
-            }
-            $value = is_numeric($percent) ? trim((string) $percent) : '';
-            if ($value === '') {
-                continue;
-            }
-            $overrides[(string) $pid] = (float) $value;
+        $this->logSettingsActivity('commission', 'Commission settings updated', [
+            'default_percent' => $data['commission_default_percent'] ?? '',
+        ]);
+
+        return back()->with('success', __('Commission settings saved.'));
+    }
+
+    public function storePropertyCommission(Request $request, int $property): RedirectResponse
+    {
+        Property::query()->findOrFail($property);
+        $data = $request->validate([
+            'commission_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
+        ]);
+
+        $raw = PropertyPortalSetting::getValue('commission_property_overrides_json', '[]');
+        $overrides = is_string($raw) ? json_decode($raw, true) : [];
+        $overrides = is_array($overrides) ? $overrides : [];
+        $key = (string) $property;
+        $value = trim((string) ($data['commission_percent'] ?? ''));
+
+        if ($value === '') {
+            unset($overrides[$key]);
+        } else {
+            $overrides[$key] = (float) $value;
         }
+
         PropertyPortalSetting::setValue(
             'commission_property_overrides_json',
             json_encode($overrides, JSON_UNESCAPED_UNICODE)
         );
 
-        $this->logSettingsActivity('commission', 'Commission settings updated', [
-            'default_percent' => $data['commission_default_percent'] ?? '',
-            'override_count' => count($overrides),
+        $this->logSettingsActivity('commission', 'Property commission override updated', [
+            'property_id' => $property,
+            'commission_percent' => $value,
         ]);
 
-        return back()->with('success', __('Commission settings saved.'));
+        return back()->with('success', __('Property commission saved.'));
     }
 
     public function payments(): View

@@ -739,6 +739,7 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::post('/settings/team-users', [PropertyTeamUserController::class, 'store'])->middleware('property.permission:team.users.manage')->name('settings.team_users.store');
     Route::get('/settings/commission', [PropertySettingsStoreWebController::class, 'commission'])->name('settings.commission');
     Route::post('/settings/commission', [PropertySettingsStoreWebController::class, 'storeCommission'])->middleware('property.permission:settings.manage')->name('settings.commission.store');
+    Route::post('/settings/commission/property/{property}/override', [PropertySettingsStoreWebController::class, 'storePropertyCommission'])->whereNumber('property')->middleware('property.permission:settings.manage')->name('settings.commission.property.store');
     Route::get('/settings/payments', [PropertySettingsStoreWebController::class, 'payments'])->name('settings.payments');
     Route::post('/settings/payments', [PropertySettingsStoreWebController::class, 'storePayments'])->middleware('property.permission:settings.manage')->name('settings.payments.store');
     Route::get('/settings/register-imports', [PropertyBulkRegisterImportController::class, 'index'])->middleware('property.permission:settings.manage')->name('settings.register_imports');

@@ -45,9 +45,15 @@ final class PropertyNavigation
      */
     private static function filterWorkspacesForSidebar(array $workspaces): array
     {
+        // These destinations live inside the Residents, Service Desk, Accounting,
+        // and Insights workspaces. Keep their legacy workspace definitions for
+        // route matching, but never render duplicate standalone sidebar entries.
+        $mergedWorkspaceKeys = ['listings', 'vendors', 'financials', 'analytics'];
+
         return array_values(array_filter(
             $workspaces,
-            static fn (array $workspace): bool => ($workspace['sidebar'] ?? true) === true,
+            static fn (array $workspace): bool => ($workspace['sidebar'] ?? true) === true
+                && ! in_array((string) ($workspace['key'] ?? ''), $mergedWorkspaceKeys, true),
         ));
     }
 
