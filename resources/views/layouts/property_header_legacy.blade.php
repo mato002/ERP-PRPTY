@@ -71,20 +71,26 @@
         $baseNotifQuery = \App\Models\PmMessageLog::query()
             ->where('channel', 'system')
             ->orderByDesc('id');
+        if (auth()->user()->is_super_admin ?? false) {
+            $baseNotifQuery->where('user_id', $uid);
+        }
 
         $notificationItems = (clone $baseNotifQuery)
             ->limit(8)
             ->get(['id', 'channel', 'subject', 'body', 'delivery_status', 'created_at']);
 
         if (\Illuminate\Support\Facades\Schema::hasTable('pm_message_reads')) {
-            $notificationUnread = (int) \App\Models\PmMessageLog::query()
+            $unreadQuery = \App\Models\PmMessageLog::query()
                 ->leftJoin('pm_message_reads as pmr', function ($join) use ($uid) {
                     $join->on('pm_message_logs.id', '=', 'pmr.pm_message_log_id')
                         ->where('pmr.user_id', '=', $uid);
                 })
                 ->where('pm_message_logs.channel', 'system')
-                ->whereNull('pmr.id')
-                ->count();
+                ->whereNull('pmr.id');
+            if (auth()->user()->is_super_admin ?? false) {
+                $unreadQuery->where('pm_message_logs.user_id', $uid);
+            }
+            $notificationUnread = (int) $unreadQuery->count();
         }
     }
 @endphp

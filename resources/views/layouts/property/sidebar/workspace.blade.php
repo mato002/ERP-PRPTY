@@ -3,7 +3,6 @@
 
     $companyLogoUrl = \App\Models\PropertyPortalSetting::getValue('company_logo_url', '');
     $companyName = \App\Models\PropertyPortalSetting::getValue('company_name', '');
-    $activeSince = \App\Support\Property\PropertySessionActivity::activeSince();
     $workspaces = PropertyNavigation::agentWorkspaces();
     $navActive = fn (array $patterns): bool => PropertyNavigation::navActive($patterns);
     $patternsFor = static function (array $workspace): string {
@@ -68,14 +67,14 @@
         >
             <span class="property-sidebar-brand-logo relative z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-950/45 ring-1 ring-white/30 shadow-inner">
                 @if ($companyLogoUrl)
-                    <img src="{{ $companyLogoUrl }}" alt="{{ $companyName !== '' ? $companyName : 'Company logo' }}" class="h-8 w-8 object-contain rounded-md bg-white/95 p-0.5" />
+                    <img src="{{ $companyLogoUrl }}" onerror="this.onerror=null;this.src='{{ asset('pwa/icon-192.png') }}'" alt="{{ $companyName !== '' ? $companyName : 'Company logo' }}" class="h-8 w-8 object-cover rounded-md" />
                 @else
-                    <i class="fa-solid fa-building text-xl text-white" aria-hidden="true"></i>
+                    <img src="{{ asset('pwa/icon-192.png') }}" alt="Wispay Properties ERP" class="h-8 w-8 object-cover rounded-md" />
                 @endif
             </span>
             <span class="property-collapse-text relative z-10 flex min-w-0 flex-col gap-2 leading-tight text-left text-white">
                 <span class="property-brand-name truncate text-base font-bold tracking-tight text-white">{{ $companyName !== '' ? $companyName : 'Wispay Properties ERP' }}</span>
-                @include('layouts.partials.property_session_activity')
+                @include('layouts.partials.property_workspace_status')
             </span>
         </a>
         @if (app()->environment('local'))
