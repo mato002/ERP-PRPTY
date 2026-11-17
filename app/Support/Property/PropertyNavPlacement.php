@@ -13,6 +13,10 @@ final class PropertyNavPlacement
 
     public static function current(): string
     {
-        return self::HEADER;
+        $placement = strtolower(trim((string) (\App\Models\PropertyPortalSetting::getGlobalValue('property_nav_placement') ?? self::HEADER)));
+
+        return in_array($placement, [self::SIDEBAR, self::HEADER, self::BOTH], true)
+            ? $placement
+            : self::HEADER;
     }
 }

@@ -12,8 +12,12 @@
 
             <section>
                 <label for="property_nav_placement" class="block text-sm font-semibold text-slate-900 dark:text-white">Main module navigation</label>
-                <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Agents use the horizontal navigation bar across the top of the workspace.</p>
-                <input id="property_nav_placement" type="hidden" name="property_nav_placement" value="header" />
+                <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Choose where agents see the main module navigation.</p>
+                <select id="property_nav_placement" name="property_nav_placement" class="mt-2 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-gray-900 dark:text-white">
+                    <option value="sidebar" @selected(old('property_nav_placement', $navigationPlacement) === 'sidebar')>Sidebar</option>
+                    <option value="header" @selected(old('property_nav_placement', $navigationPlacement) === 'header')>Header</option>
+                    <option value="both" @selected(old('property_nav_placement', $navigationPlacement) === 'both')>Sidebar and header</option>
+                </select>
                 @error('property_nav_placement')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
             </section>
 

@@ -162,11 +162,12 @@ final class PropertyNavigation
             'portfolio',
             'tenants',
             'collections',
+            'payments',
             'maintenance',
-            'hr',
-            'listings',
-            'reports',
             'accounting',
+            'communications',
+            'hr',
+            'reports',
             'settings',
         ];
     }
@@ -216,8 +217,8 @@ final class PropertyNavigation
             ],
             'tenants' => [
                 'key' => 'tenants',
-                'label' => 'Residents',
-                'sublabel' => 'People, agreements and move activity',
+                'label' => 'Residents & Leasing',
+                'sublabel' => 'People, leases and rental applications',
                 'icon' => 'fa-address-book',
                 'route' => 'property.tenants.index',
                 'sidebar' => true,
@@ -242,26 +243,43 @@ final class PropertyNavigation
                     'property.tenants.notices',
                     'property.tenants.notices.*',
                     'property.leases.*',
+                    'property.listings.*',
                 ],
                 'flyout' => [
                     ['label' => 'Tenant directory', 'route' => 'property.tenants.directory', 'active' => ['property.tenants.directory', 'property.tenants.profiles']],
                     ['label' => 'Leases', 'route' => 'property.tenants.leases', 'active' => ['property.tenants.leases', 'property.leases.*']],
                     ['label' => 'Movements', 'route' => 'property.tenants.movements', 'active' => ['property.tenants.movements', 'property.tenants.movements.*']],
                     ['label' => 'Notices', 'route' => 'property.tenants.notices', 'active' => ['property.tenants.notices', 'property.tenants.notices.*']],
+                    ['label' => 'Vacant units', 'route' => 'property.listings.vacant', 'active' => ['property.listings.vacant', 'property.listings.vacant.*']],
+                    ['label' => 'Live listings', 'route' => 'property.listings.ads', 'active' => ['property.listings.ads']],
+                    ['label' => 'Leads', 'route' => 'property.listings.leads', 'active' => ['property.listings.leads', 'property.listings.leads.*']],
+                    ['label' => 'Applications', 'route' => 'property.listings.applications', 'active' => ['property.listings.applications', 'property.listings.applications.*']],
                 ],
             ],
             'collections' => [
                 'key' => 'collections',
                 'label' => 'Revenue',
-                'sublabel' => 'Rent roll, receipts and utilities',
+                'sublabel' => 'Rent charges, invoices and utilities',
                 'icon' => 'fa-sack-dollar',
                 'route' => 'property.revenue.overview',
                 'sidebar' => true,
                 'active' => [
-                    'property.revenue.*',
-                    'property.equity.*',
+                    'property.revenue.overview',
+                    'property.revenue.index',
+                    'property.revenue.rent_roll',
+                    'property.revenue.arrears',
+                    'property.revenue.arrears.*',
+                    'property.revenue.invoices',
+                    'property.revenue.invoices.*',
+                    'property.revenue.uninvoiced_leases',
+                    'property.revenue.uninvoiced_leases.*',
+                    'property.revenue.utilities',
+                    'property.revenue.utilities.*',
+                    'property.revenue.tenant_credits',
+                    'property.revenue.penalties',
+                    'property.revenue.penalties.*',
+                    'property.revenue.vacant_units',
                     'property.invoices.*',
-                    'property.payments.*',
                     'property.tenants.credit.*',
                     'property.tenants.utility.statement',
                 ],
@@ -269,12 +287,37 @@ final class PropertyNavigation
                     ['label' => 'Rent roll', 'route' => 'property.revenue.rent_roll', 'active' => ['property.revenue.rent_roll']],
                     ['label' => 'Arrears', 'route' => 'property.revenue.arrears', 'active' => ['property.revenue.arrears', 'property.revenue.arrears.*']],
                     ['label' => 'Invoices', 'route' => 'property.revenue.invoices', 'active' => ['property.revenue.invoices', 'property.revenue.invoices.*']],
-                    ['label' => 'Payments', 'route' => 'property.revenue.payments', 'active' => ['property.revenue.payments', 'property.payments.*']],
                     ['label' => 'Utilities', 'route' => 'property.revenue.utilities', 'active' => ['property.revenue.utilities', 'property.revenue.utilities.*']],
                     ['label' => 'Bulk messaging', 'route' => 'property.communications.bulk', 'active' => ['property.communications.bulk', 'property.communications.bulk.*']],
-                    ['label' => 'Matched payments', 'route' => 'property.equity.matched', 'active' => ['property.equity.matched', 'property.equity.matched.*']],
-                    ['label' => 'Unmatched payments', 'route' => 'property.equity.unmatched', 'active' => ['property.equity.unmatched', 'property.equity.unmatched.*']],
                     ['label' => 'Tenant credits', 'route' => 'property.revenue.tenant_credits', 'active' => ['property.revenue.tenant_credits', 'property.tenants.credit.*']],
+                ],
+            ],
+            'payments' => [
+                'key' => 'payments',
+                'label' => 'Payments',
+                'sublabel' => 'Money received, matched and paid out',
+                'icon' => 'fa-money-bill-transfer',
+                'route' => 'property.revenue.payments',
+                'sidebar' => true,
+                'active' => [
+                    'property.revenue.payments',
+                    'property.payments.*',
+                    'property.equity.*',
+                    'property.revenue.receipts',
+                    'property.revenue.mpesa_inbox',
+                    'property.revenue.statements.*',
+                    'property.accounting.payables.payment_vouchers',
+                    'property.accounting.payables.landlord_payouts',
+                ],
+                'flyout' => [
+                    ['label' => 'Payment activity', 'route' => 'property.revenue.payments', 'active' => ['property.revenue.payments', 'property.payments.*']],
+                    ['label' => 'Receipts', 'route' => 'property.revenue.receipts', 'active' => ['property.revenue.receipts']],
+                    ['label' => 'Matched payments', 'route' => 'property.equity.matched', 'active' => ['property.equity.matched', 'property.equity.matched.*']],
+                    ['label' => 'Unmatched payments', 'route' => 'property.equity.unmatched', 'active' => ['property.equity.unmatched', 'property.equity.unmatched.*', 'property.equity.all']],
+                    ['label' => 'M-Pesa inbox', 'route' => 'property.revenue.mpesa_inbox', 'active' => ['property.revenue.mpesa_inbox']],
+                    ['label' => 'Statement uploads', 'route' => 'property.revenue.statements.index', 'active' => ['property.revenue.statements.*']],
+                    ['label' => 'Payment vouchers', 'route' => 'property.accounting.payables.payment_vouchers', 'active' => ['property.accounting.payables.payment_vouchers']],
+                    ['label' => 'Landlord payouts', 'route' => 'property.accounting.payables.landlord_payouts', 'active' => ['property.accounting.payables.landlord_payouts']],
                 ],
             ],
             'maintenance' => [
@@ -286,6 +329,7 @@ final class PropertyNavigation
                 'sidebar' => true,
                 'active' => [
                     'property.maintenance.*',
+                    'property.vendors.*',
                 ],
                 'flyout' => [
                     ['label' => 'Requests', 'route' => 'property.maintenance.requests', 'active' => ['property.maintenance.requests', 'property.maintenance.requests.*']],
@@ -295,11 +339,15 @@ final class PropertyNavigation
                     ['label' => 'Issue frequency', 'route' => 'property.maintenance.frequency', 'active' => ['property.maintenance.frequency']],
                     ['label' => 'Vendor directory', 'route' => 'property.vendors.directory', 'active' => ['property.vendors.directory', 'property.vendors.store', 'property.vendors.show', 'property.vendors.edit']],
                     ['label' => 'RFQ & bidding', 'route' => 'property.vendors.bidding', 'active' => ['property.vendors.bidding', 'property.vendors.bidding.*']],
+                    ['label' => 'Vendor directory', 'route' => 'property.vendors.directory', 'active' => ['property.vendors.directory', 'property.vendors.store', 'property.vendors.show', 'property.vendors.edit']],
+                    ['label' => 'Quotes', 'route' => 'property.vendors.quotes', 'active' => ['property.vendors.quotes']],
+                    ['label' => 'Work records', 'route' => 'property.vendors.work_records', 'active' => ['property.vendors.work_records']],
+                    ['label' => 'Vendor performance', 'route' => 'property.vendors.performance', 'active' => ['property.vendors.performance']],
                 ],
             ],
             'hr' => [
                 'key' => 'hr',
-                'label' => 'HR',
+                'label' => 'People & HR',
                 'sublabel' => 'Employees, attendance, recruitment, leave',
                 'icon' => 'fa-id-badge',
                 'route' => 'property.hr.index',
@@ -322,7 +370,7 @@ final class PropertyNavigation
                 'sublabel' => 'Vacancies, leads, applications',
                 'icon' => 'fa-sign-hanging',
                 'route' => 'property.listings.create',
-                'sidebar' => true,
+                'sidebar' => false,
                 'active' => [
                     'property.listings.*',
                 ],
@@ -336,14 +384,15 @@ final class PropertyNavigation
             ],
             'reports' => [
                 'key' => 'reports',
-                'label' => 'Reports',
-                'sublabel' => 'Tenant, landlord, financials',
+                'label' => 'Insights',
+                'sublabel' => 'Reports and portfolio trends',
                 'icon' => 'fa-file-lines',
                 'route' => 'property.reports.center',
                 'sidebar' => true,
                 'active' => [
                     'property.reports.*',
                     'property.exports.*',
+                    'property.performance.*',
                 ],
                 'flyout' => [
                     ['label' => 'Report center', 'route' => 'property.reports.center', 'active' => ['property.reports.center']],
@@ -353,6 +402,10 @@ final class PropertyNavigation
                     ['label' => 'Income & expenses', 'route' => 'property.financials.income_expenses', 'active' => ['property.financials.income_expenses']],
                     ['label' => 'Analytics hub', 'route' => 'property.performance.index', 'active' => ['property.performance.index']],
                     ['label' => 'Arrears trends', 'route' => 'property.performance.arrears_trends', 'active' => ['property.performance.arrears_trends']],
+                    ['label' => 'Collection rate', 'route' => 'property.performance.collection_rate', 'active' => ['property.performance.collection_rate']],
+                    ['label' => 'Vacancy trends', 'route' => 'property.performance.vacancy', 'active' => ['property.performance.vacancy']],
+                    ['label' => 'Maintenance trends', 'route' => 'property.performance.maintenance_trends', 'active' => ['property.performance.maintenance_trends']],
+                    ['label' => 'Tenant reliability', 'route' => 'property.performance.tenant_reliability', 'active' => ['property.performance.tenant_reliability']],
                 ],
             ],
             'accounting' => [
@@ -422,7 +475,7 @@ final class PropertyNavigation
                 'sublabel' => 'SMS, email, templates',
                 'icon' => 'fa-comments',
                 'route' => 'property.communications.index',
-                'sidebar' => false,
+                'sidebar' => true,
                 'active' => [
                     'property.communications.*',
                     'property.notifications',
@@ -546,7 +599,7 @@ final class PropertyNavigation
                 'patterns' => $workspace['active'],
                 'badge' => (int) ($workspace['badge'] ?? 0),
             ];
-        }, self::allAgentWorkspaces($user)), static fn (array $workspace): bool => ($workspace['key'] ?? '') !== 'financials'));
+        }, self::allAgentWorkspaces($user)), static fn (array $workspace): bool => ! in_array(($workspace['key'] ?? ''), ['financials', 'listings', 'vendors', 'analytics'], true)));
     }
 
     public static function routeIsActive(string $routeName, array $patterns): bool
@@ -650,7 +703,7 @@ final class PropertyNavigation
             ];
         }
 
-        foreach (['vendors', 'communications', 'analytics'] as $hiddenKey) {
+        foreach ([] as $hiddenKey) {
             if (! PropertyMobileNavigationSettings::workspaceVisibleOnMobile($hiddenKey, $user)) {
                 continue;
             }

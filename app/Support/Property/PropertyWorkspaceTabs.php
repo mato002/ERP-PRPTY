@@ -30,6 +30,7 @@ final class PropertyWorkspaceTabs
             'portfolio',
             'tenants',
             'collections',
+            'payments',
             'maintenance',
             'hr',
             'vendors',
@@ -267,6 +268,10 @@ final class PropertyWorkspaceTabs
                 ['key' => 'notices', 'label' => 'Notices', 'route' => 'property.tenants.notices', 'active' => ['property.tenants.notices', 'property.tenants.notices.*']],
                 ['key' => 'movements', 'label' => 'Move-ins/out', 'route' => 'property.tenants.movements', 'active' => ['property.tenants.movements', 'property.tenants.movements.*']],
                 ['key' => 'compliance', 'label' => 'Compliance', 'route' => 'property.tenants.profiles', 'active' => ['property.tenants.profiles', 'property.tenants.import', 'property.tenants.import.*']],
+                ['key' => 'vacant', 'label' => 'Vacant units', 'route' => 'property.listings.vacant', 'active' => ['property.listings.vacant', 'property.listings.vacant.*']],
+                ['key' => 'ads', 'label' => 'Live listings', 'route' => 'property.listings.ads', 'active' => ['property.listings.ads']],
+                ['key' => 'leads', 'label' => 'Leads', 'route' => 'property.listings.leads', 'active' => ['property.listings.leads', 'property.listings.leads.*']],
+                ['key' => 'applications', 'label' => 'Applications', 'route' => 'property.listings.applications', 'active' => ['property.listings.applications', 'property.listings.applications.*']],
             ],
             'collections' => [
                 ['key' => 'overview', 'label' => 'Overview', 'route' => 'property.revenue.overview', 'active' => ['property.revenue.overview', 'property.revenue.index']],
@@ -274,15 +279,19 @@ final class PropertyWorkspaceTabs
                 ['key' => 'arrears', 'label' => 'Arrears', 'route' => 'property.revenue.arrears', 'active' => ['property.revenue.arrears', 'property.revenue.arrears.*']],
                 ['key' => 'invoices', 'label' => 'Invoices', 'route' => 'property.revenue.invoices', 'active' => ['property.revenue.invoices', 'property.revenue.invoices.*', 'property.invoices.*']],
                 ['key' => 'uninvoiced', 'label' => 'Uninvoiced leases', 'route' => 'property.revenue.uninvoiced_leases', 'active' => ['property.revenue.uninvoiced_leases', 'property.revenue.uninvoiced_leases.*']],
-                ['key' => 'payments', 'label' => 'Payments', 'route' => 'property.revenue.payments', 'active' => ['property.revenue.payments', 'property.payments.*']],
-                ['key' => 'matched', 'label' => 'Matched payments', 'route' => 'property.equity.matched', 'active' => ['property.equity.matched', 'property.equity.matched.*']],
-                ['key' => 'unmatched', 'label' => 'Unmatched', 'route' => 'property.equity.unmatched', 'active' => ['property.equity.unmatched', 'property.equity.unmatched.*', 'property.equity.all']],
-                ['key' => 'mpesa_inbox', 'label' => 'M-Pesa inbox', 'route' => 'property.revenue.mpesa_inbox', 'active' => ['property.revenue.mpesa_inbox']],
-                ['key' => 'statements', 'label' => 'Statement upload', 'route' => 'property.revenue.statements.index', 'active' => ['property.revenue.statements.*']],
                 ['key' => 'tenant_credits', 'label' => 'Tenant credits', 'route' => 'property.revenue.tenant_credits', 'active' => ['property.revenue.tenant_credits', 'property.tenants.credit.*']],
-                ['key' => 'receipts', 'label' => 'Receipts', 'route' => 'property.revenue.receipts', 'active' => ['property.revenue.receipts']],
                 ['key' => 'utilities', 'label' => 'Utilities', 'route' => 'property.revenue.utilities', 'active' => ['property.revenue.utilities', 'property.revenue.utilities.*', 'property.tenants.utility.statement']],
                 ['key' => 'penalties', 'label' => 'Penalties', 'route' => 'property.revenue.penalties', 'active' => ['property.revenue.penalties', 'property.revenue.penalties.*']],
+            ],
+            'payments' => [
+                ['key' => 'payments', 'label' => 'Payment activity', 'route' => 'property.revenue.payments', 'active' => ['property.revenue.payments', 'property.payments.*']],
+                ['key' => 'receipts', 'label' => 'Receipts', 'route' => 'property.revenue.receipts', 'active' => ['property.revenue.receipts']],
+                ['key' => 'matched', 'label' => 'Matched', 'route' => 'property.equity.matched', 'active' => ['property.equity.matched', 'property.equity.matched.*']],
+                ['key' => 'unmatched', 'label' => 'Unmatched', 'route' => 'property.equity.unmatched', 'active' => ['property.equity.unmatched', 'property.equity.unmatched.*', 'property.equity.all']],
+                ['key' => 'mpesa_inbox', 'label' => 'M-Pesa inbox', 'route' => 'property.revenue.mpesa_inbox', 'active' => ['property.revenue.mpesa_inbox']],
+                ['key' => 'statements', 'label' => 'Statement uploads', 'route' => 'property.revenue.statements.index', 'active' => ['property.revenue.statements.*']],
+                ['key' => 'vouchers', 'label' => 'Payment vouchers', 'route' => 'property.accounting.payables.payment_vouchers', 'active' => ['property.accounting.payables.payment_vouchers']],
+                ['key' => 'landlord_payouts', 'label' => 'Landlord payouts', 'route' => 'property.accounting.payables.landlord_payouts', 'active' => ['property.accounting.payables.landlord_payouts']],
             ],
             'maintenance' => [
                 ['key' => 'requests', 'label' => 'Requests', 'route' => 'property.maintenance.requests', 'active' => ['property.maintenance.requests', 'property.maintenance.requests.*']],
@@ -290,6 +299,11 @@ final class PropertyWorkspaceTabs
                 ['key' => 'history', 'label' => 'History', 'route' => 'property.maintenance.history', 'active' => ['property.maintenance.history']],
                 ['key' => 'costs', 'label' => 'Costs', 'route' => 'property.maintenance.costs', 'active' => ['property.maintenance.costs']],
                 ['key' => 'frequency', 'label' => 'Issue frequency', 'route' => 'property.maintenance.frequency', 'active' => ['property.maintenance.frequency']],
+                ['key' => 'vendors', 'label' => 'Vendor directory', 'route' => 'property.vendors.directory', 'active' => ['property.vendors.directory', 'property.vendors.store', 'property.vendors.show', 'property.vendors.edit', 'property.vendors.update', 'property.vendors.destroy']],
+                ['key' => 'bidding', 'label' => 'RFQ & bidding', 'route' => 'property.vendors.bidding', 'active' => ['property.vendors.bidding', 'property.vendors.bidding.*']],
+                ['key' => 'quotes', 'label' => 'Quotes', 'route' => 'property.vendors.quotes', 'active' => ['property.vendors.quotes']],
+                ['key' => 'work_records', 'label' => 'Work records', 'route' => 'property.vendors.work_records', 'active' => ['property.vendors.work_records']],
+                ['key' => 'vendor_performance', 'label' => 'Vendor performance', 'route' => 'property.vendors.performance', 'active' => ['property.vendors.performance']],
             ],
             'hr' => [
                 ['key' => 'my_hr', 'label' => 'My HR', 'route' => 'property.hr.me', 'active' => ['property.hr.me']],
@@ -342,6 +356,12 @@ final class PropertyWorkspaceTabs
                 ['key' => 'expense', 'label' => 'Expense', 'route' => 'property.reports.expense', 'active' => ['property.reports.expense', 'property.reports.expense.*']],
                 ['key' => 'maintenance', 'label' => 'Maintenance', 'route' => 'property.reports.maintenance', 'active' => ['property.reports.maintenance', 'property.reports.maintenance.*']],
                 ['key' => 'financial', 'label' => 'Financial', 'route' => 'property.reports.financial', 'active' => ['property.reports.financial', 'property.reports.financial.*']],
+                ['key' => 'analytics', 'label' => 'Portfolio trends', 'route' => 'property.performance.index', 'active' => ['property.performance.index']],
+                ['key' => 'collection_rate', 'label' => 'Collection rate', 'route' => 'property.performance.collection_rate', 'active' => ['property.performance.collection_rate']],
+                ['key' => 'vacancy_trends', 'label' => 'Vacancy trends', 'route' => 'property.performance.vacancy', 'active' => ['property.performance.vacancy']],
+                ['key' => 'arrears_trends', 'label' => 'Arrears trends', 'route' => 'property.performance.arrears_trends', 'active' => ['property.performance.arrears_trends']],
+                ['key' => 'maintenance_trends', 'label' => 'Maintenance trends', 'route' => 'property.performance.maintenance_trends', 'active' => ['property.performance.maintenance_trends']],
+                ['key' => 'tenant_reliability', 'label' => 'Tenant reliability', 'route' => 'property.performance.tenant_reliability', 'active' => ['property.performance.tenant_reliability']],
             ],
             'analytics' => [
                 ['key' => 'overview', 'label' => 'Overview', 'route' => 'property.performance.index', 'active' => ['property.performance.index']],
@@ -353,6 +373,7 @@ final class PropertyWorkspaceTabs
             ],
             'accounting' => [
                 ['key' => 'overview', 'label' => 'Overview', 'route' => 'property.accounting.index', 'active' => ['property.accounting.index']],
+                ['key' => 'financial_overview', 'label' => 'Financial overview', 'route' => 'property.financials.index', 'active' => ['property.financials.*']],
                 ['key' => 'gl', 'label' => 'GL', 'route' => 'property.accounting.entries', 'active' => ['property.accounting.entries', 'property.accounting.entries.*', 'property.accounting.gl.*']],
                 ['key' => 'receivables', 'label' => 'Receivables', 'route' => 'property.accounting.receivables.accounts', 'active' => ['property.accounting.receivables.*']],
                 ['key' => 'payables', 'label' => 'Payables', 'route' => 'property.accounting.payables.landlord_payment_fees', 'active' => ['property.accounting.payables.*']],
@@ -868,6 +889,16 @@ final class PropertyWorkspaceTabs
     private static function accountingSubTabGroups(): array
     {
         return [
+            [
+                'label' => 'Financial overview',
+                'tabs' => [
+                    ['key' => 'summary', 'label' => 'Overview', 'route' => 'property.financials.index', 'active' => ['property.financials.index']],
+                    ['key' => 'income_expenses', 'label' => 'Income & expenses', 'route' => 'property.financials.income_expenses', 'active' => ['property.financials.income_expenses']],
+                    ['key' => 'cash_flow', 'label' => 'Cash flow', 'route' => 'property.financials.cash_flow', 'active' => ['property.financials.cash_flow']],
+                    ['key' => 'owner_balances', 'label' => 'Owner balances', 'route' => 'property.financials.owner_balances', 'active' => ['property.financials.owner_balances']],
+                    ['key' => 'commission', 'label' => 'Earnings & commission', 'route' => 'property.financials.commission', 'active' => ['property.financials.commission']],
+                ],
+            ],
             [
                 'label' => 'GL',
                 'tabs' => [

@@ -7,6 +7,7 @@
     $companyName = \App\Models\PropertyPortalSetting::getValue('company_name', '');
     $portalRole = $propertyPortal ?? 'agent';
     $agentNavMode = $portalRole === 'agent' ? PropertyNavMode::current() : PropertyNavMode::CLASSIC;
+    $agentNavPlacement = $portalRole === 'agent' ? \App\Support\Property\PropertyNavPlacement::current() : 'both';
     $homeRoute = match ($portalRole) {
         'landlord' => 'property.landlord.portfolio',
         'tenant' => 'property.tenant.home',
@@ -354,7 +355,7 @@
         </div>
 
         {{-- Agent workspace strip. Stays visible with the sidebar so the maintenance count is on the tab. --}}
-        @if ($portalRole === 'agent' && $agentWorkspaceLinks !== [])
+        @if ($portalRole === 'agent' && $agentNavPlacement !== 'sidebar' && $agentWorkspaceLinks !== [])
             <div
                 @class([
                     'relative z-[20] hidden lg:block border-t border-white/15 bg-emerald-800/40 backdrop-blur-sm',
