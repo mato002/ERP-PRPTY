@@ -163,8 +163,8 @@ final class PropertyNavigation
             'tenants',
             'collections',
             'payments',
-            'maintenance',
             'accounting',
+            'maintenance',
             'communications',
             'hr',
             'reports',
@@ -197,7 +197,7 @@ final class PropertyNavigation
             ],
             'portfolio' => [
                 'key' => 'portfolio',
-                'label' => 'Assets',
+                'label' => 'Portfolio',
                 'sublabel' => 'Buildings, spaces and ownership',
                 'icon' => 'fa-city',
                 'route' => 'property.properties.index',
@@ -318,6 +318,8 @@ final class PropertyNavigation
                     ['label' => 'Statement uploads', 'route' => 'property.revenue.statements.index', 'active' => ['property.revenue.statements.*']],
                     ['label' => 'Payment vouchers', 'route' => 'property.accounting.payables.payment_vouchers', 'active' => ['property.accounting.payables.payment_vouchers']],
                     ['label' => 'Landlord payouts', 'route' => 'property.accounting.payables.landlord_payouts', 'active' => ['property.accounting.payables.landlord_payouts']],
+                    ['label' => 'Landlord settlements', 'route' => 'property.accounting.payables.landlord_settlements', 'active' => ['property.accounting.payables.landlord_settlements', 'property.accounting.payables.landlord_settlements.*']],
+                    ['label' => 'Landlord payables', 'route' => 'property.accounting.payables.landlord_payables', 'active' => ['property.accounting.payables.landlord_payables']],
                 ],
             ],
             'maintenance' => [
@@ -339,10 +341,12 @@ final class PropertyNavigation
                     ['label' => 'Issue frequency', 'route' => 'property.maintenance.frequency', 'active' => ['property.maintenance.frequency']],
                     ['label' => 'Vendor directory', 'route' => 'property.vendors.directory', 'active' => ['property.vendors.directory', 'property.vendors.store', 'property.vendors.show', 'property.vendors.edit']],
                     ['label' => 'RFQ & bidding', 'route' => 'property.vendors.bidding', 'active' => ['property.vendors.bidding', 'property.vendors.bidding.*']],
-                    ['label' => 'Vendor directory', 'route' => 'property.vendors.directory', 'active' => ['property.vendors.directory', 'property.vendors.store', 'property.vendors.show', 'property.vendors.edit']],
+                    ['label' => 'Vendor hub', 'route' => 'property.vendors.index', 'active' => ['property.vendors.index']],
                     ['label' => 'Quotes', 'route' => 'property.vendors.quotes', 'active' => ['property.vendors.quotes']],
                     ['label' => 'Work records', 'route' => 'property.vendors.work_records', 'active' => ['property.vendors.work_records']],
                     ['label' => 'Vendor performance', 'route' => 'property.vendors.performance', 'active' => ['property.vendors.performance']],
+                    ['label' => 'Vendor bills', 'route' => 'property.vendors.bills', 'active' => ['property.vendors.bills', 'property.vendors.bills.*']],
+                    ['label' => 'Expense requisitions', 'route' => 'property.vendors.expense_requisitions', 'active' => ['property.vendors.expense_requisitions', 'property.vendors.expense_requisitions.*']],
                 ],
             ],
             'hr' => [
@@ -650,8 +654,8 @@ final class PropertyNavigation
         $labels = [
             'dashboard' => ['label' => 'Home', 'longLabel' => 'Dashboard'],
             'portfolio' => ['label' => 'Portfolio', 'longLabel' => 'Portfolio'],
-            'tenants' => ['label' => 'Tenants', 'longLabel' => 'Tenants & Leasing'],
-            'collections' => ['label' => 'Collect', 'longLabel' => 'Collections'],
+            'tenants' => ['label' => 'Leasing', 'longLabel' => 'Residents & Leasing'],
+            'collections' => ['label' => 'Revenue', 'longLabel' => 'Revenue'],
         ];
 
         $nav = [];
@@ -701,24 +705,6 @@ final class PropertyNavigation
                 'patterns' => $workspace['active'] ?? [],
                 'badge' => (int) ($workspace['badge'] ?? 0),
             ];
-        }
-
-        foreach ([] as $hiddenKey) {
-            if (! PropertyMobileNavigationSettings::workspaceVisibleOnMobile($hiddenKey, $user)) {
-                continue;
-            }
-            foreach (self::allAgentWorkspaces($user) as $workspace) {
-                if (($workspace['key'] ?? '') !== $hiddenKey) {
-                    continue;
-                }
-                $nav[] = [
-                    'label' => (string) ($workspace['label'] ?? $hiddenKey),
-                    'icon' => (string) ($workspace['icon'] ?? 'fa-circle'),
-                    'route' => (string) ($workspace['route'] ?? 'property.dashboard'),
-                    'patterns' => $workspace['active'] ?? [],
-                ];
-                break;
-            }
         }
 
         $nav[] = [

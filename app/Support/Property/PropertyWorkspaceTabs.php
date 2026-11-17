@@ -268,10 +268,7 @@ final class PropertyWorkspaceTabs
                 ['key' => 'notices', 'label' => 'Notices', 'route' => 'property.tenants.notices', 'active' => ['property.tenants.notices', 'property.tenants.notices.*']],
                 ['key' => 'movements', 'label' => 'Move-ins/out', 'route' => 'property.tenants.movements', 'active' => ['property.tenants.movements', 'property.tenants.movements.*']],
                 ['key' => 'compliance', 'label' => 'Compliance', 'route' => 'property.tenants.profiles', 'active' => ['property.tenants.profiles', 'property.tenants.import', 'property.tenants.import.*']],
-                ['key' => 'vacant', 'label' => 'Vacant units', 'route' => 'property.listings.vacant', 'active' => ['property.listings.vacant', 'property.listings.vacant.*']],
-                ['key' => 'ads', 'label' => 'Live listings', 'route' => 'property.listings.ads', 'active' => ['property.listings.ads']],
-                ['key' => 'leads', 'label' => 'Leads', 'route' => 'property.listings.leads', 'active' => ['property.listings.leads', 'property.listings.leads.*']],
-                ['key' => 'applications', 'label' => 'Applications', 'route' => 'property.listings.applications', 'active' => ['property.listings.applications', 'property.listings.applications.*']],
+                ['key' => 'listings', 'label' => 'Listings', 'route' => 'property.listings.vacant', 'active' => ['property.listings.*']],
             ],
             'collections' => [
                 ['key' => 'overview', 'label' => 'Overview', 'route' => 'property.revenue.overview', 'active' => ['property.revenue.overview', 'property.revenue.index']],
@@ -299,11 +296,7 @@ final class PropertyWorkspaceTabs
                 ['key' => 'history', 'label' => 'History', 'route' => 'property.maintenance.history', 'active' => ['property.maintenance.history']],
                 ['key' => 'costs', 'label' => 'Costs', 'route' => 'property.maintenance.costs', 'active' => ['property.maintenance.costs']],
                 ['key' => 'frequency', 'label' => 'Issue frequency', 'route' => 'property.maintenance.frequency', 'active' => ['property.maintenance.frequency']],
-                ['key' => 'vendors', 'label' => 'Vendor directory', 'route' => 'property.vendors.directory', 'active' => ['property.vendors.directory', 'property.vendors.store', 'property.vendors.show', 'property.vendors.edit', 'property.vendors.update', 'property.vendors.destroy']],
-                ['key' => 'bidding', 'label' => 'RFQ & bidding', 'route' => 'property.vendors.bidding', 'active' => ['property.vendors.bidding', 'property.vendors.bidding.*']],
-                ['key' => 'quotes', 'label' => 'Quotes', 'route' => 'property.vendors.quotes', 'active' => ['property.vendors.quotes']],
-                ['key' => 'work_records', 'label' => 'Work records', 'route' => 'property.vendors.work_records', 'active' => ['property.vendors.work_records']],
-                ['key' => 'vendor_performance', 'label' => 'Vendor performance', 'route' => 'property.vendors.performance', 'active' => ['property.vendors.performance']],
+                ['key' => 'vendors', 'label' => 'Suppliers', 'route' => 'property.vendors.directory', 'active' => ['property.vendors.*']],
             ],
             'hr' => [
                 ['key' => 'my_hr', 'label' => 'My HR', 'route' => 'property.hr.me', 'active' => ['property.hr.me']],
@@ -356,12 +349,7 @@ final class PropertyWorkspaceTabs
                 ['key' => 'expense', 'label' => 'Expense', 'route' => 'property.reports.expense', 'active' => ['property.reports.expense', 'property.reports.expense.*']],
                 ['key' => 'maintenance', 'label' => 'Maintenance', 'route' => 'property.reports.maintenance', 'active' => ['property.reports.maintenance', 'property.reports.maintenance.*']],
                 ['key' => 'financial', 'label' => 'Financial', 'route' => 'property.reports.financial', 'active' => ['property.reports.financial', 'property.reports.financial.*']],
-                ['key' => 'analytics', 'label' => 'Portfolio trends', 'route' => 'property.performance.index', 'active' => ['property.performance.index']],
-                ['key' => 'collection_rate', 'label' => 'Collection rate', 'route' => 'property.performance.collection_rate', 'active' => ['property.performance.collection_rate']],
-                ['key' => 'vacancy_trends', 'label' => 'Vacancy trends', 'route' => 'property.performance.vacancy', 'active' => ['property.performance.vacancy']],
-                ['key' => 'arrears_trends', 'label' => 'Arrears trends', 'route' => 'property.performance.arrears_trends', 'active' => ['property.performance.arrears_trends']],
-                ['key' => 'maintenance_trends', 'label' => 'Maintenance trends', 'route' => 'property.performance.maintenance_trends', 'active' => ['property.performance.maintenance_trends']],
-                ['key' => 'tenant_reliability', 'label' => 'Tenant reliability', 'route' => 'property.performance.tenant_reliability', 'active' => ['property.performance.tenant_reliability']],
+                ['key' => 'analytics', 'label' => 'Analytics', 'route' => 'property.performance.index', 'active' => ['property.performance.*']],
             ],
             'analytics' => [
                 ['key' => 'overview', 'label' => 'Overview', 'route' => 'property.performance.index', 'active' => ['property.performance.index']],
@@ -707,6 +695,7 @@ final class PropertyWorkspaceTabs
         $groups = match ($workspaceKey) {
             'collections' => self::collectionsSubTabGroups(),
             'tenants' => self::tenantsSubTabGroups(),
+            'maintenance' => self::maintenanceSubTabGroups(),
             'settings' => self::settingsSubTabGroups(),
             'accounting' => self::accountingSubTabGroups(),
             'reports' => self::reportsSubTabGroups(),
@@ -764,7 +753,34 @@ final class PropertyWorkspaceTabs
                     ['key' => 'expiry', 'label' => 'Expiring soon', 'route' => 'property.tenants.leases', 'query' => ['tab' => 'expiry'], 'active' => ['property.tenants.leases']],
                 ],
             ],
+            [
+                'label' => 'Listings',
+                'tabs' => [
+                    ['key' => 'vacant', 'label' => 'Vacant units', 'route' => 'property.listings.vacant', 'active' => ['property.listings.vacant', 'property.listings.vacant.*']],
+                    ['key' => 'ads', 'label' => 'Live listings', 'route' => 'property.listings.ads', 'active' => ['property.listings.ads']],
+                    ['key' => 'leads', 'label' => 'Leads', 'route' => 'property.listings.leads', 'active' => ['property.listings.leads', 'property.listings.leads.*']],
+                    ['key' => 'applications', 'label' => 'Applications', 'route' => 'property.listings.applications', 'active' => ['property.listings.applications', 'property.listings.applications.*']],
+                ],
+            ],
         ];
+    }
+
+    /** @return list<array{label: string, tabs: list<array<string, mixed>>}> */
+    private static function maintenanceSubTabGroups(): array
+    {
+        return [[
+            'label' => 'Suppliers',
+            'tabs' => [
+                ['key' => 'vendor_hub', 'label' => 'Vendor hub', 'route' => 'property.vendors.index', 'active' => ['property.vendors.index']],
+                ['key' => 'directory', 'label' => 'Directory', 'route' => 'property.vendors.directory', 'active' => ['property.vendors.directory', 'property.vendors.store', 'property.vendors.show', 'property.vendors.edit', 'property.vendors.update', 'property.vendors.destroy']],
+                ['key' => 'bidding', 'label' => 'RFQ & bidding', 'route' => 'property.vendors.bidding', 'active' => ['property.vendors.bidding', 'property.vendors.bidding.*']],
+                ['key' => 'quotes', 'label' => 'Quotes', 'route' => 'property.vendors.quotes', 'active' => ['property.vendors.quotes']],
+                ['key' => 'work_records', 'label' => 'Work records', 'route' => 'property.vendors.work_records', 'active' => ['property.vendors.work_records']],
+                ['key' => 'performance', 'label' => 'Performance', 'route' => 'property.vendors.performance', 'active' => ['property.vendors.performance']],
+                ['key' => 'bills', 'label' => 'Vendor bills', 'route' => 'property.vendors.bills', 'active' => ['property.vendors.bills', 'property.vendors.bills.*']],
+                ['key' => 'expense_requisitions', 'label' => 'Expense requisitions', 'route' => 'property.vendors.expense_requisitions', 'active' => ['property.vendors.expense_requisitions', 'property.vendors.expense_requisitions.*']],
+            ],
+        ]];
     }
 
     /**
@@ -971,6 +987,17 @@ final class PropertyWorkspaceTabs
     private static function reportsSubTabGroups(): array
     {
         return [
+            [
+                'label' => 'Analytics',
+                'tabs' => [
+                    ['key' => 'overview', 'label' => 'Overview', 'route' => 'property.performance.index', 'active' => ['property.performance.index']],
+                    ['key' => 'collection_rate', 'label' => 'Collection rate', 'route' => 'property.performance.collection_rate', 'active' => ['property.performance.collection_rate']],
+                    ['key' => 'vacancy', 'label' => 'Vacancy', 'route' => 'property.performance.vacancy', 'active' => ['property.performance.vacancy']],
+                    ['key' => 'arrears_trends', 'label' => 'Arrears trends', 'route' => 'property.performance.arrears_trends', 'active' => ['property.performance.arrears_trends']],
+                    ['key' => 'maintenance_trends', 'label' => 'Maintenance trends', 'route' => 'property.performance.maintenance_trends', 'active' => ['property.performance.maintenance_trends']],
+                    ['key' => 'tenant_reliability', 'label' => 'Tenant reliability', 'route' => 'property.performance.tenant_reliability', 'active' => ['property.performance.tenant_reliability']],
+                ],
+            ],
             [
                 'label' => 'Tenant',
                 'tabs' => [

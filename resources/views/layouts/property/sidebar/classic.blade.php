@@ -862,15 +862,13 @@
     $preferredSectionOrder = [
         '',
         'Properties',
-        'Listings',
-        'Tenants',
+        'Residents & Leasing',
         'Revenue',
+        'Payments',
         'Accounting',
         'Maintenance',
-        'Vendors',
         'Communications',
-        'Analytics',
-        'Reports',
+        'Insights',
         'AI advisor',
         'Settings',
     ];
