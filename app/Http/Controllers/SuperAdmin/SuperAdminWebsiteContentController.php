@@ -73,6 +73,9 @@ final class SuperAdminWebsiteContentController extends Controller
                 'feature5_title' => 'Feature 5 title', 'feature5_body' => 'Feature 5 description', 'feature6_title' => 'Feature 6 title', 'feature6_body' => 'Feature 6 description',
                 'feature7_title' => 'Feature 7 title', 'feature7_body' => 'Feature 7 description', 'feature8_title' => 'Feature 8 title', 'feature8_body' => 'Feature 8 description',
             ],
+            'Data import callout' => [
+                'import_eyebrow' => 'Section label', 'import_title' => 'Headline', 'import_body' => 'Description', 'import_button' => 'Button label',
+            ],
             'Product preview, pricing and call to action' => [
                 'walkthrough_eyebrow' => 'Preview label', 'walkthrough_title' => 'Preview headline', 'walkthrough_body' => 'Preview description',
                 'pricing_eyebrow' => 'Pricing label', 'pricing_title' => 'Pricing headline', 'pricing_body' => 'Pricing description', 'popular_package' => 'Popular package name',
