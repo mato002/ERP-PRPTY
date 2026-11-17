@@ -318,15 +318,25 @@
                         class="absolute right-0 mt-2 w-56 rounded-xl bg-white text-slate-800 shadow-xl border border-slate-200/80 py-1.5 z-[100] overflow-hidden"
                         x-cloak
                     >
-                        <div class="px-4 py-2.5 border-b border-slate-100 bg-slate-50/80 md:hidden">
+                        <div class="px-4 py-3 border-b border-slate-100 bg-slate-50/80">
                             <p class="text-sm font-semibold text-slate-900">{{ Auth::user()->name ?? 'User' }}</p>
                             <p class="text-xs text-slate-500 truncate">{{ Auth::user()->email ?? '' }}</p>
+                            @if (Auth::user()->is_super_admin ?? false)
+                                <span class="mt-2 inline-flex rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-800">Super Administrator</span>
+                            @endif
                         </div>
 
                         <a href="{{ route('profile.edit') }}" data-turbo-frame="property-main" class="flex items-center gap-2 px-4 py-2.5 text-sm text-slate-700 hover:bg-emerald-50 hover:text-emerald-800 transition-colors">
                             <i class="fa-regular fa-user w-4 text-center text-slate-400" aria-hidden="true"></i>
                             Profile settings
                         </a>
+
+                        @if (Auth::user()->is_super_admin ?? false)
+                            <a href="{{ route('superadmin.dashboard') }}" data-turbo="false" class="flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-emerald-50 hover:text-emerald-800 transition-colors">
+                                <i class="fa-solid fa-shield-halved w-4 text-center text-emerald-700" aria-hidden="true"></i>
+                                Super Admin console
+                            </a>
+                        @endif
 
 
                         <div class="border-t border-slate-100 my-1"></div>

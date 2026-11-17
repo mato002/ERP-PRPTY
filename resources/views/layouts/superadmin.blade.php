@@ -540,6 +540,16 @@
                                     >
                                         My profile
                                     </a>
+                                    <a
+                                        href="{{ route('property.dashboard') }}"
+                                        data-turbo="false"
+                                        class="flex items-center gap-2 px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50"
+                                        role="menuitem"
+                                        @click="saProfileOpen = false"
+                                    >
+                                        <svg class="h-4 w-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M3 10.5 12 3l9 7.5M5.5 9v11h13V9M9 20v-6h6v6" /></svg>
+                                        Property workspace
+                                    </a>
                                     <form method="POST" action="{{ route('logout') }}" class="border-t border-slate-100">
                                         @csrf
                                         <button type="submit" class="w-full text-left px-4 py-2.5 text-sm font-medium text-rose-700 hover:bg-rose-50">

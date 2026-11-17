@@ -76,18 +76,6 @@
 
     <nav class="flex-1 min-h-0 overflow-y-auto overscroll-contain py-4 px-2.5 custom-scrollbar">
         <div class="flex min-h-full flex-col space-y-1">
-        @if (auth()->check() && (auth()->user()->is_super_admin ?? false))
-            <a
-                href="{{ route('superadmin.users.index') }}"
-            class="mb-3 flex items-center gap-3 rounded-xl border border-[#406866]/60 bg-[#243d3d]/35 px-3 py-2.5 text-sm font-semibold text-white hover:bg-[#406866]/50 transition-colors property-collapse-center"
-            >
-                <svg class="h-5 w-5 text-[#c5ebe8]" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3l7 4v6c0 5-3 9-7 9s-7-4-7-9V7l7-4z" />
-                </svg>
-                <span class="property-collapse-text">Super Admin</span>
-            </a>
-        @endif
-
         <a
             href="{{ route('property.tenant.home') }}"
             data-turbo-frame="property-main"

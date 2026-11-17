@@ -80,19 +80,6 @@
     </div>
 
     <nav class="flex-1 min-h-0 overflow-y-auto py-2 px-2 custom-scrollbar" aria-label="Property navigation groups">
-        @if (auth()->check() && (auth()->user()->is_super_admin ?? false))
-            <div class="px-2 pt-2 pb-2">
-                <a
-                    href="{{ route('superadmin.users.index') }}"
-                    class="flex items-center gap-2.5 rounded-xl border border-[#406866]/60 bg-[#243d3d]/35 px-2.5 py-2 text-[#d4e4e3] hover:bg-[#406866]/50 hover:text-white transition-colors property-collapse-center property-collapse-compact"
-                    :title="sidebarDesktopOpen ? '' : 'Super Admin'"
-                >
-                    <i class="fa-solid fa-shield-halved text-[#c5ebe8]" aria-hidden="true"></i>
-                    <span class="property-collapse-text text-sm font-semibold">Super Admin</span>
-                </a>
-            </div>
-        @endif
-
         @foreach ($workspaces as $wi => $workspace)
             @php
                 $active = $navActive($workspace['active']);

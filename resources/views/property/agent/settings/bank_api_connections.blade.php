@@ -1,10 +1,10 @@
 <x-property-layout>
     <x-slot name="header">Workspace bank API connections</x-slot>
-    <x-property.page title="Workspace bank API connections" subtitle="Store bank-issued API configuration per agency workspace, separately from the platform collection setup.">
+    <x-property.page title="Workspace bank API connections">
         @include('property.agent.settings.partials.subnav', ['active' => 'property.settings.bank_api'])
-        <div class="mx-auto max-w-4xl space-y-4">
-            <div class="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
-                Credentials are encrypted at rest. Pull attempts only work when the bank has approved access and a provider adapter is registered. Enabling a connection does not imply the bank has approved production access.
+        <div class="w-full space-y-4">
+            <div class="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+                Use bank-issued credentials. Production access requires bank approval.
             </div>
             <div class="flex flex-wrap gap-2">
                 @foreach ($providers as $id => $meta)
@@ -15,20 +15,20 @@
                 @csrf
                 <input type="hidden" name="provider" value="{{ $selectedProvider }}" />
                 <h2 class="font-semibold">{{ $providers[$selectedProvider]['label'] ?? strtoupper($selectedProvider) }}</h2>
-                <p class="text-sm text-slate-600">Adapter status: <strong>{{ $hasPullAdapter ? 'registered' : 'not registered yet' }}</strong></p>
+                <p class="text-sm text-slate-600">Adapter: <strong>{{ $hasPullAdapter ? 'Ready' : 'Unavailable' }}</strong></p>
                 <label class="block text-sm">Environment
                     <select name="environment" class="mt-1 w-full rounded-lg border-slate-300 dark:border-slate-600 dark:bg-gray-900">
                         <option value="sandbox" @selected(old('environment', $connection?->environment ?? 'sandbox') === 'sandbox')>Sandbox</option>
                         <option value="production" @selected(old('environment', $connection?->environment) === 'production')>Production (requires bank approval)</option>
                     </select>
                 </label>
-                <label class="block text-sm">Bank API configuration (JSON; saved encrypted and never shown again)
+                <label class="block text-sm">API configuration (JSON)
                     <textarea name="credentials_json" rows="6" placeholder='{"base_url":"https://…","client_id":"…","client_secret":"…","account_reference":"…"}' class="mt-1 w-full rounded-lg border-slate-300 font-mono text-xs dark:border-slate-600 dark:bg-gray-900"></textarea>
-                    <span class="text-xs text-slate-500">Leave blank to keep saved settings. Use only values issued for this workspace.</span>
+                    <span class="text-xs text-slate-500">Leave blank to keep saved settings.</span>
                     @error('credentials_json')<span class="block text-xs text-red-600">{{ $message }}</span>@enderror
                 </label>
-                <label class="flex items-start gap-2 text-sm"><input type="checkbox" name="enabled" value="1" @checked(old('enabled', $connection?->status === 'active')) class="mt-1 rounded border-slate-300" /><span>Enable pull attempts for this workspace. This does not certify or verify the connection.</span></label>
-                <p class="text-xs text-slate-500">Saved status: {{ $connection?->status ?? 'not configured' }} · Last test: {{ $connection?->last_tested_at?->format('Y-m-d H:i') ?? 'not tested' }}</p>
+                <label class="flex items-start gap-2 text-sm"><input type="checkbox" name="enabled" value="1" @checked(old('enabled', $connection?->status === 'active')) class="mt-1 rounded border-slate-300" /><span>Enable connection</span></label>
+                <p class="text-xs text-slate-500">{{ ucfirst($connection?->status ?? 'Not configured') }} · Last test: {{ $connection?->last_tested_at?->format('Y-m-d H:i') ?? 'Never' }}</p>
                 <button class="rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white">Save workspace connection</button>
             </form>
             <a href="{{ route('property.settings.bank', absolute: false) }}" class="text-sm font-semibold text-teal-800 hover:underline">Open collection and webhook settings →</a>
