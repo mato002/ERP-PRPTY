@@ -1,6 +1,7 @@
 <x-property-layout>
     <x-slot name="header">eTIMS integration setup</x-slot>
     <x-property.page title="eTIMS integration setup" subtitle="Prepare taxpayer, branch, device, and code mappings for a future KRA-approved provider adapter.">
+        @include('property.agent.settings.partials.subnav', ['active' => 'property.settings.etims'])
         <div class="mx-auto max-w-4xl space-y-4">
             <div class="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
                 This page saves integration configuration only. The Local sandbox adapter is a software contract test; it never contacts KRA and cannot issue a fiscal receipt. Production stays blocked until an approved provider adapter, taxpayer device approval, and production credentials are configured.

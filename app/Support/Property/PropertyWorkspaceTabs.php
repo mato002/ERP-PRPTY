@@ -58,7 +58,6 @@ final class PropertyWorkspaceTabs
             'property.listings.index',
             'property.communications.index',
             'property.performance.index',
-            'property.settings.index',
             'property.hr.index',
         ];
     }
@@ -363,7 +362,7 @@ final class PropertyWorkspaceTabs
                 ['key' => 'payroll', 'label' => 'Payroll', 'route' => 'property.accounting.payroll', 'active' => ['property.accounting.payroll', 'property.accounting.payroll.*']],
                 ['key' => 'setup', 'label' => 'Setup', 'route' => 'property.accounting.settings.account_mapping', 'active' => ['property.accounting.settings.*', 'property.accounting.payroll.settings', 'property.accounting.payroll.settings.*']],
             ],
-            'settings' => self::settingsTabsCatalog(),
+            'settings' => self::settingsPrimaryTabsCatalog(),
             default => [],
         };
 
@@ -404,10 +403,7 @@ final class PropertyWorkspaceTabs
     public static function settingsHubItems(?User $user = null): array
     {
         $items = [];
-        foreach (self::tabsFor('settings', $user) as $tab) {
-            if (($tab['key'] ?? '') === 'hub') {
-                continue;
-            }
+        foreach (self::filterTabsForUser(self::settingsDetailCatalog(), $user) as $tab) {
             $description = trim((string) ($tab['hub_description'] ?? ''));
             if ($description === '') {
                 continue;
@@ -420,6 +416,51 @@ final class PropertyWorkspaceTabs
         }
 
         return $items;
+    }
+
+    /** @return list<array{key: string, title: string, description: string, items: list<array{route: string, title: string, description: string}>}> */
+    public static function settingsHubSections(?User $user = null): array
+    {
+        $titles = [
+            'people' => ['People & access', 'Staff accounts, roles, access rules, and API credentials.'],
+            'payments' => ['Payments & imports', 'M-Pesa and bank connections, tax setup, data imports, and SMS payment forwarding.'],
+            'billing' => ['Fees & billing rules', 'Commission, deposits, expenses, and automated billing rules.'],
+            'workspace' => ['Workspace & communications', 'Regional defaults, company identity, and SMS provider settings.'],
+            'system' => ['System setup', 'Customize navigation, forms, workflows, templates, and fields.'],
+            'audit' => ['Activity & audit', 'Review changes made across the workspace.'],
+        ];
+        $keys = [
+            'people' => ['roles', 'permissions', 'api_tokens'],
+            'payments' => ['payments', 'bank', 'bank_api', 'etims', 'register_imports', 'forwarder'],
+            'billing' => ['commission', 'deposits', 'expenses', 'rules'],
+            'workspace' => ['branding', 'region', 'sms'],
+            'system' => ['system_setup'],
+            'audit' => ['activity'],
+        ];
+        $tabs = self::filterTabsForUser(self::settingsDetailCatalog(), $user);
+        $byKey = [];
+        foreach ($tabs as $tab) {
+            $byKey[(string) ($tab['key'] ?? '')] = $tab;
+        }
+
+        $sections = [];
+        foreach ($keys as $key => $sectionKeys) {
+            $items = [];
+            foreach ($sectionKeys as $sectionKey) {
+                $tab = $byKey[$sectionKey] ?? null;
+                if (! is_array($tab)) continue;
+                $items[] = [
+                    'route' => (string) $tab['route'],
+                    'title' => (string) ($tab['hub_title'] ?? $tab['label']),
+                    'description' => (string) ($tab['hub_description'] ?? ''),
+                ];
+            }
+            if ($items === []) continue;
+            [$title, $description] = $titles[$key];
+            $sections[] = compact('key', 'title', 'description', 'items');
+        }
+
+        return $sections;
     }
 
     /**
@@ -441,10 +482,22 @@ final class PropertyWorkspaceTabs
      *
      * @return list<array<string, mixed>>
      */
-    private static function settingsTabsCatalog(): array
+    private static function settingsPrimaryTabsCatalog(): array
     {
         return [
-            ['key' => 'hub', 'label' => 'Overview', 'route' => 'property.settings.index', 'active' => ['property.settings.index']],
+            ['key' => 'overview', 'label' => 'Overview', 'route' => 'property.settings.index', 'active' => ['property.settings.index'], 'query_default' => ['section' => 'overview']],
+            ['key' => 'people', 'label' => 'People & access', 'route' => 'property.settings.index', 'query' => ['section' => 'people'], 'query_route' => 'property.settings.index', 'active' => ['property.settings.index', 'property.settings.roles', 'property.settings.roles.*', 'property.settings.team_users.*', 'property.settings.permissions', 'property.settings.api_tokens', 'property.settings.api_tokens.*'], 'requires_any_pm_permission' => ['team.users.manage', 'settings.access.manage', 'settings.manage']],
+            ['key' => 'payments', 'label' => 'Payments & imports', 'route' => 'property.settings.index', 'query' => ['section' => 'payments'], 'query_route' => 'property.settings.index', 'active' => ['property.settings.index', 'property.settings.payments', 'property.settings.payments.*', 'property.settings.register_imports', 'property.settings.register_imports.*', 'property.settings.bank', 'property.settings.bank.*', 'property.settings.bank_api', 'property.settings.bank_api.*', 'property.settings.etims', 'property.settings.etims.*', 'property.settings.forwarder', 'property.settings.forwarder.*']],
+            ['key' => 'billing', 'label' => 'Fees & rules', 'route' => 'property.settings.index', 'query' => ['section' => 'billing'], 'query_route' => 'property.settings.index', 'active' => ['property.settings.index', 'property.settings.commission', 'property.settings.commission.*', 'property.settings.deposits', 'property.settings.deposits.*', 'property.settings.expenses', 'property.settings.expenses.*', 'property.settings.rules', 'property.settings.rules.*']],
+            ['key' => 'workspace', 'label' => 'Workspace & messaging', 'route' => 'property.settings.index', 'query' => ['section' => 'workspace'], 'query_route' => 'property.settings.index', 'active' => ['property.settings.index', 'property.settings.branding', 'property.settings.branding.*', 'property.settings.region', 'property.settings.region.*', 'property.settings.sms', 'property.settings.sms.*']],
+            ['key' => 'system', 'label' => 'System setup', 'route' => 'property.settings.index', 'query' => ['section' => 'system'], 'query_route' => 'property.settings.index', 'active' => ['property.settings.index', 'property.settings.system_setup', 'property.settings.system_setup.*'], 'requires_any_pm_permission' => ['settings.manage']],
+            ['key' => 'audit', 'label' => 'Activity & audit', 'route' => 'property.settings.index', 'query' => ['section' => 'audit'], 'query_route' => 'property.settings.index', 'active' => ['property.settings.index', 'property.settings.activity_log'], 'requires_any_pm_permission' => ['settings.manage', 'settings.access.manage']],
+        ];
+    }
+
+    private static function settingsDetailCatalog(): array
+    {
+        return [
             [
                 'key' => 'roles',
                 'label' => 'Users & roles',
@@ -462,6 +515,15 @@ final class PropertyWorkspaceTabs
                 'requires_any_pm_permission' => ['settings.access.manage'],
                 'hub_title' => 'Permissions',
                 'hub_description' => 'View all permission keys and usage.',
+            ],
+            [
+                'key' => 'api_tokens',
+                'label' => 'API tokens',
+                'route' => 'property.settings.api_tokens',
+                'active' => ['property.settings.api_tokens', 'property.settings.api_tokens.*'],
+                'requires_any_pm_permission' => ['settings.manage'],
+                'hub_title' => 'API tokens',
+                'hub_description' => 'Create and revoke workspace API credentials.',
             ],
             [
                 'key' => 'commission',
@@ -521,6 +583,15 @@ final class PropertyWorkspaceTabs
                 'active' => ['property.settings.branding', 'property.settings.branding.*'],
                 'hub_title' => 'Branding',
                 'hub_description' => 'Company name and logo used in printable docs.',
+            ],
+            [
+                'key' => 'region',
+                'label' => 'Region & currency',
+                'route' => 'property.settings.region',
+                'active' => ['property.settings.region', 'property.settings.region.*'],
+                'requires_any_pm_permission' => ['settings.manage'],
+                'hub_title' => 'Region & currency',
+                'hub_description' => 'Set the workspace country, timezone, currency, and regional defaults.',
             ],
             [
                 'key' => 'sms',
@@ -681,6 +752,48 @@ final class PropertyWorkspaceTabs
     private static function settingsSubTabGroups(): array
     {
         return [
+            [
+                'label' => 'People & access',
+                'tabs' => [
+                    ['key' => 'roles', 'label' => 'Users & roles', 'route' => 'property.settings.roles', 'active' => ['property.settings.roles', 'property.settings.roles.*', 'property.settings.team_users.*'], 'requires_any_pm_permission' => ['team.users.manage']],
+                    ['key' => 'permissions', 'label' => 'Permissions', 'route' => 'property.settings.permissions', 'active' => ['property.settings.permissions'], 'requires_any_pm_permission' => ['settings.access.manage']],
+                    ['key' => 'api_tokens', 'label' => 'API tokens', 'route' => 'property.settings.api_tokens', 'active' => ['property.settings.api_tokens', 'property.settings.api_tokens.*'], 'requires_any_pm_permission' => ['settings.manage']],
+                ],
+            ],
+            [
+                'label' => 'Payments & imports',
+                'tabs' => [
+                    ['key' => 'payments', 'label' => 'M-Pesa', 'route' => 'property.settings.payments', 'active' => ['property.settings.payments', 'property.settings.payments.*'], 'requires_any_pm_permission' => ['settings.manage']],
+                    ['key' => 'bank', 'label' => 'Bank sync', 'route' => 'property.settings.bank', 'active' => ['property.settings.bank', 'property.settings.bank.*']],
+                    ['key' => 'bank_api', 'label' => 'Bank APIs', 'route' => 'property.settings.bank_api', 'active' => ['property.settings.bank_api', 'property.settings.bank_api.*'], 'requires_any_pm_permission' => ['settings.manage']],
+                    ['key' => 'etims', 'label' => 'eTIMS', 'route' => 'property.settings.etims', 'active' => ['property.settings.etims', 'property.settings.etims.*'], 'requires_any_pm_permission' => ['settings.manage']],
+                    ['key' => 'register_imports', 'label' => 'Register imports', 'route' => 'property.settings.register_imports', 'active' => ['property.settings.register_imports', 'property.settings.register_imports.*'], 'requires_any_pm_permission' => ['settings.manage']],
+                    ['key' => 'forwarder', 'label' => 'M-Pesa SMS forwarder', 'route' => 'property.settings.forwarder', 'active' => ['property.settings.forwarder', 'property.settings.forwarder.*']],
+                ],
+            ],
+            [
+                'label' => 'Fees & rules',
+                'tabs' => [
+                    ['key' => 'commission', 'label' => 'Commission', 'route' => 'property.settings.commission', 'active' => ['property.settings.commission', 'property.settings.commission.*']],
+                    ['key' => 'deposits', 'label' => 'Deposits', 'route' => 'property.settings.deposits', 'active' => ['property.settings.deposits', 'property.settings.deposits.*']],
+                    ['key' => 'expenses', 'label' => 'Expenses', 'route' => 'property.settings.expenses', 'active' => ['property.settings.expenses', 'property.settings.expenses.*']],
+                    ['key' => 'rules', 'label' => 'Automation', 'route' => 'property.settings.rules', 'active' => ['property.settings.rules', 'property.settings.rules.*']],
+                ],
+            ],
+            [
+                'label' => 'Workspace & messaging',
+                'tabs' => [
+                    ['key' => 'branding', 'label' => 'Branding', 'route' => 'property.settings.branding', 'active' => ['property.settings.branding', 'property.settings.branding.*']],
+                    ['key' => 'region', 'label' => 'Region & currency', 'route' => 'property.settings.region', 'active' => ['property.settings.region', 'property.settings.region.*'], 'requires_any_pm_permission' => ['settings.manage']],
+                    ['key' => 'sms', 'label' => 'SMS provider', 'route' => 'property.settings.sms', 'active' => ['property.settings.sms', 'property.settings.sms.*'], 'requires_any_pm_permission' => ['settings.manage']],
+                ],
+            ],
+            [
+                'label' => 'Activity & audit',
+                'tabs' => [
+                    ['key' => 'activity', 'label' => 'Activity log', 'route' => 'property.settings.activity_log', 'active' => ['property.settings.activity_log'], 'requires_any_pm_permission' => ['settings.manage', 'settings.access.manage']],
+                ],
+            ],
             [
                 'label' => 'System setup',
                 'tabs' => [
@@ -928,7 +1041,8 @@ final class PropertyWorkspaceTabs
             return false;
         }
 
-        if (! empty($tab['query']) && is_array($tab['query'])) {
+        $checkQuery = empty($tab['query_route']) || $routeName === (string) $tab['query_route'];
+        if ($checkQuery && ! empty($tab['query']) && is_array($tab['query'])) {
             foreach ($tab['query'] as $key => $expected) {
                 if ((string) request()->query($key, '') !== (string) $expected) {
                     return false;
@@ -936,7 +1050,7 @@ final class PropertyWorkspaceTabs
             }
         }
 
-        if (! empty($tab['query_default']) && is_array($tab['query_default'])) {
+        if ($checkQuery && ! empty($tab['query_default']) && is_array($tab['query_default'])) {
             foreach ($tab['query_default'] as $key => $expected) {
                 $actual = request()->query($key, $expected);
                 if ((string) $actual !== (string) $expected) {

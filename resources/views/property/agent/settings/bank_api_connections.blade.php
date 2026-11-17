@@ -1,6 +1,7 @@
 <x-property-layout>
     <x-slot name="header">Workspace bank API connections</x-slot>
     <x-property.page title="Workspace bank API connections" subtitle="Store bank-issued API configuration per agency workspace, separately from the platform collection setup.">
+        @include('property.agent.settings.partials.subnav', ['active' => 'property.settings.bank_api'])
         <div class="mx-auto max-w-4xl space-y-4">
             <div class="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
                 Credentials are encrypted at rest. Pull attempts only work when the bank has approved access and a provider adapter is registered. Enabling a connection does not imply the bank has approved production access.

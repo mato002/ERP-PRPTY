@@ -813,7 +813,9 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::post('/settings/system-setup/access/matrix', [PropertySettingsStoreWebController::class, 'storeSystemSetupAccessMatrix'])->middleware('property.permission:settings.access.manage')->name('settings.system_setup.access.matrix.store');
     Route::post('/settings/system-setup/access/users/{user}/roles', [PropertySettingsStoreWebController::class, 'storeSystemSetupUserRoles'])->middleware('property.permission:settings.access.manage')->name('settings.system_setup.access.users.roles.store');
     Route::post('/settings/system-setup/access/users/{user}/permissions', [PropertySettingsStoreWebController::class, 'storeSystemSetupUserPermissions'])->middleware('property.permission:settings.access.manage')->name('settings.system_setup.access.users.permissions.store');
-    Route::get('/settings', fn () => PropertyWorkspaceTabs::redirectToDefaultEntry('settings'))->name('settings.index');
+    Route::get('/settings', fn () => property_view('property.agent.settings.index', [
+        'sections' => PropertyWorkspaceTabs::settingsHubSections(),
+    ]))->name('settings.index');
 
     Route::get('/advisor', [PropertyAdvisorWebController::class, 'show'])->name('advisor');
     Route::post('/advisor/ask', [PropertyAdvisorWebController::class, 'ask'])->name('advisor.ask');
