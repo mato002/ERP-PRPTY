@@ -150,7 +150,6 @@
     <div class="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
         <div>
             <h3 class="text-sm font-semibold text-slate-900">Deposit rules</h3>
-            <p class="text-xs text-slate-500">Add, edit, or delete deposit types for this property, then save.</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
             <button type="button" @click="openAdd()" class="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white shadow-sm shadow-blue-200 hover:bg-blue-700">
@@ -217,7 +216,6 @@
             <div>
                 <label class="block text-xs font-medium text-slate-600">Deposit key</label>
                 <input x-model="draft.deposit_key" type="text" class="mt-1 w-full rounded-lg border border-slate-200 bg-white text-sm px-3 py-2" placeholder="water_deposit" />
-                <p class="mt-1 text-xs text-slate-500">Leave blank to generate from the label.</p>
             </div>
             <div class="grid gap-2 sm:grid-cols-2">
                 <div>

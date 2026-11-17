@@ -78,7 +78,6 @@
                         @endif
                     </dd></div>
                 </dl>
-                <p class="mt-2 text-xs text-slate-500">These values are maintained by the accounting and tenant recovery workflows.</p>
             </section>
 
             <div>

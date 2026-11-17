@@ -25,7 +25,6 @@
         @csrf
         @method('PUT')
         <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Landlord details</h3>
-        <p class="text-xs text-slate-500 dark:text-slate-400">Provide at least one of email or phone so the landlord can sign in to the portal.</p>
 
         <div>
             <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Full name</label>

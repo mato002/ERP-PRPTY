@@ -179,9 +179,9 @@ final class PropertyNavigation
         return [
             'dashboard' => [
                 'key' => 'dashboard',
-                'label' => 'Dashboard',
-                'sublabel' => 'Alerts, KPIs, notifications',
-                'icon' => 'fa-gauge-high',
+                'label' => 'Overview',
+                'sublabel' => 'Portfolio pulse, cash flow and open work',
+                'icon' => 'fa-chart-line',
                 'route' => 'property.dashboard',
                 'sidebar' => true,
                 'active' => [
@@ -196,9 +196,9 @@ final class PropertyNavigation
             ],
             'portfolio' => [
                 'key' => 'portfolio',
-                'label' => 'Portfolio',
-                'sublabel' => 'Properties, units, landlords',
-                'icon' => 'fa-building',
+                'label' => 'Assets',
+                'sublabel' => 'Buildings, spaces and ownership',
+                'icon' => 'fa-city',
                 'route' => 'property.properties.index',
                 'sidebar' => true,
                 'active' => [
@@ -216,9 +216,9 @@ final class PropertyNavigation
             ],
             'tenants' => [
                 'key' => 'tenants',
-                'label' => 'Tenants & Leasing',
-                'sublabel' => 'Directory, leases, notices',
-                'icon' => 'fa-users',
+                'label' => 'Residents',
+                'sublabel' => 'People, agreements and move activity',
+                'icon' => 'fa-address-book',
                 'route' => 'property.tenants.index',
                 'sidebar' => true,
                 'active' => [
@@ -252,8 +252,8 @@ final class PropertyNavigation
             ],
             'collections' => [
                 'key' => 'collections',
-                'label' => 'Collections',
-                'sublabel' => 'Rent, billing, payments, utilities',
+                'label' => 'Revenue',
+                'sublabel' => 'Rent roll, receipts and utilities',
                 'icon' => 'fa-sack-dollar',
                 'route' => 'property.revenue.overview',
                 'sidebar' => true,
@@ -279,9 +279,9 @@ final class PropertyNavigation
             ],
             'maintenance' => [
                 'key' => 'maintenance',
-                'label' => 'Maintenance',
-                'sublabel' => 'Requests, jobs, vendors',
-                'icon' => 'fa-screwdriver-wrench',
+                'label' => 'Service Desk',
+                'sublabel' => 'Repairs, inspections and suppliers',
+                'icon' => 'fa-clipboard-check',
                 'route' => 'property.maintenance.index',
                 'sidebar' => true,
                 'active' => [

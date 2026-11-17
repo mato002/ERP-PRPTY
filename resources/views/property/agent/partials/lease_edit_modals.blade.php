@@ -242,7 +242,6 @@
     max-width="md"
     :z-index="7110"
 >
-    <p class="text-xs text-slate-500 dark:text-slate-400 -mt-1 mb-3">Create a new charge type for this lease form.</p>
     <div>
         <label for="new-charge-type-input" class="block text-xs font-medium text-slate-600 dark:text-slate-400">Charge type</label>
         <input id="new-charge-type-input" type="text" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="e.g. Security" />

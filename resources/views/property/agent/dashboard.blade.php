@@ -1,12 +1,12 @@
 <x-property-layout>
-    <x-slot name="header">Dashboard</x-slot>
+    <x-slot name="header">Overview</x-slot>
 
     @php
         $chartYear = $chartYear ?? (int) now()->year;
     @endphp
     <x-property.page
-        title="Dashboard"
-        subtitle="Portfolio snapshot — counts, cash movement, maintenance intake, and year-to-date billing vs collections ({{ $chartYear }})."
+        title="Portfolio overview"
+        subtitle="A live view of occupancy, income and work that needs attention."
     >
         @include('property.agent.partials.dashboard_stats_light')
 

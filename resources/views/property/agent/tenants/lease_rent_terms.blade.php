@@ -8,7 +8,6 @@
     <div class="space-y-6">
         <section class="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
             <h2 class="font-semibold">Add a rent term or temporary concession</h2>
-            <p class="mt-1 text-sm text-slate-500">Each term overrides rent from its effective date. A term with an end date can represent a temporary discount; the earlier term resumes after it ends.</p>
             <form method="post" action="{{ route('property.leases.rent_terms.store', $lease, false) }}" class="mt-4 grid gap-3 md:grid-cols-4">
                 @csrf
                 <label class="text-sm">Effective from<input required type="date" name="effective_from" class="mt-1 block w-full rounded border-slate-300" value="{{ old('effective_from') }}"></label>
@@ -27,7 +26,6 @@
 
         <section class="rounded-xl border border-amber-200 bg-white p-4 dark:border-amber-900 dark:bg-slate-900">
             <h2 class="font-semibold">Notice and move-out workflow</h2>
-            <p class="mt-1 text-sm text-slate-500">Opening a case records the vacate date and limits generated rent through that date. Finish final utility billing and refund clearance from their respective ledgers.</p>
             <form method="post" action="{{ route('property.leases.moveout.store', $lease, false) }}" class="mt-4 grid gap-3 md:grid-cols-4">
                 @csrf
                 <label class="text-sm">Notice received<input type="date" name="notice_received_on" class="mt-1 block w-full rounded border-slate-300"></label>
@@ -57,7 +55,6 @@
 
         <section class="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
             <h2 class="font-semibold">Itemized deposit deductions</h2>
-            <p class="mt-1 text-sm text-slate-500">Claims are limited to amounts paid against each lease deposit line. Drafts require approval before they count in the settlement.</p>
             @php($paidDepositTotal = (float) $lease->depositLines->where('is_refundable', true)->sum('paid_amount'))
             @php($approvedDeductionsTotal = (float) $lease->depositDeductions->where('status', 'approved')->sum('amount'))
             @php($draftDeductionsTotal = (float) $lease->depositDeductions->where('status', 'draft')->sum('amount'))
@@ -76,7 +73,6 @@
 
         <section class="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
             <h2 class="font-semibold">Lease parties and payers</h2>
-            <p class="mt-1 text-sm text-slate-500">Invoices remain on the primary tenant account. Listed co-tenants can pay those invoices and their payments are attributed to their own payment records.</p>
             <form method="post" action="{{ route('property.leases.parties.store', $lease, false) }}" class="mt-4 grid gap-3 md:grid-cols-5">
                 @csrf
                 <label class="text-sm md:col-span-2">Tenant<select required name="pm_tenant_id" class="mt-1 block w-full rounded border-slate-300"><option value="">Select tenant</option>@foreach ($tenants as $tenant)<option value="{{ $tenant->id }}">{{ $tenant->name }} · {{ $tenant->phone }}</option>@endforeach</select></label>

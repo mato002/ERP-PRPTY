@@ -118,7 +118,6 @@
                 </div>
             @endif
             <h3 class="property-attention-title dark:text-white">Add Tenant</h3>
-            <p class="property-attention-hint dark:text-slate-300">{{ ($conversionApplication ?? null) ? 'Confirm the applicant details. The next screen will open a lease with the approved unit selected.' : 'Add the tenant profile and verified next of kin details before lease allocation.' }}</p>
             <div>
                 <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Full legal name</label>
                 <input type="text" name="name" value="{{ old('name', $conversionApplication?->applicant_name ?? '') }}" @required($tenantRequired('name', true)) class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />

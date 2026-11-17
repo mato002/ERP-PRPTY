@@ -13,7 +13,6 @@
             <p class="mt-1 text-sm text-slate-600 dark:text-slate-400">
                 {{ $selectedUnit->property->name }} — <span class="font-medium text-slate-800 dark:text-slate-200">{{ $selectedUnit->label }}</span>
             </p>
-            <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Vacant units are already live on the website with a default image. Add photos anytime — they update online immediately.</p>
         </div>
         <button
             type="button"

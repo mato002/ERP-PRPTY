@@ -233,6 +233,27 @@ function paletteColor(token, fallback) {
 }
 
 function chartColors() {
+    if (document.documentElement.dataset.brandPalette === 'real-estate-dashboard') {
+        const style = getComputedStyle(document.documentElement);
+        const color = (token, fallback) => style.getPropertyValue(token).trim() || fallback;
+        const blue = color('--brand-chart-blue', '#2697F3');
+        const red = color('--brand-chart-red', '#EF4B55');
+        const teal = color('--brand-chart-teal', '#20B4B2');
+        const yellow = color('--brand-chart-yellow', '#FFCC45');
+        const orange = color('--brand-chart-orange', '#FF8A00');
+
+        return {
+            charge: red,
+            collection: blue,
+            invoices: orange,
+            payments: teal,
+            pies: [blue, teal, red, yellow, orange],
+            split: [blue, red],
+            occupancy: [teal, red],
+            billed: [blue, orange],
+        };
+    }
+
     if (!passionPalette()) {
         return {
             charge: '#ef4444',

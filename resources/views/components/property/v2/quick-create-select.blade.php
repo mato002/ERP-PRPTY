@@ -73,10 +73,6 @@
             :title="(string) ($create['title'] ?? 'Create')"
             :max-width="$createModalMaxWidth"
         >
-            @if (!empty($create['subtitle']))
-                <p class="mb-3 text-xs text-slate-500 dark:text-slate-400">{{ $create['subtitle'] }}</p>
-            @endif
-
             <div class="grid gap-3 sm:grid-cols-2">
                 @foreach ((array) ($create['fields'] ?? []) as $f)
                     <div class="{{ (($f['span'] ?? '') === '2' ? 'sm:col-span-2' : '') }}">

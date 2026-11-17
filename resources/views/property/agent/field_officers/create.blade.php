@@ -15,7 +15,6 @@
 
         <div>
             <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Officer details</h3>
-            <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">After saving, assign this officer to properties from each property&apos;s profile or portfolio list.</p>
         </div>
 
         @if (($agents ?? []) !== [])

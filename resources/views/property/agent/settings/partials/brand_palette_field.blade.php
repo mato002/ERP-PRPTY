@@ -17,6 +17,9 @@
                             <span class="h-4 w-4 rounded-full ring-1 ring-black/10" style="background: {{ $palette['gold'] }}"></span>
                         @endif
                         <span class="h-4 w-4 rounded-full ring-1 ring-black/10" style="background: {{ $palette['navy'] }}"></span>
+                        @foreach (($palette['chart_colors'] ?? []) as $paletteColor)
+                            <span class="h-4 w-4 rounded-full ring-1 ring-black/10" style="background: {{ $paletteColor }}"></span>
+                        @endforeach
                     </span>
                     <span class="mt-1.5 block text-sm font-semibold text-slate-900 dark:text-white">{{ $palette['label'] }}</span>
                     <span class="mt-0.5 block text-[11px] leading-4 text-slate-500 dark:text-slate-400">{{ $palette['hint'] }}</span>

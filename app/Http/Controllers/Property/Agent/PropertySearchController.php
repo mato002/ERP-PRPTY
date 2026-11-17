@@ -442,7 +442,7 @@ class PropertySearchController extends Controller
     private function searchablePages(string $needle): array
     {
         $catalog = [
-            ['title' => 'Dashboard', 'subtitle' => 'Portfolio snapshot and quick actions', 'route' => 'property.dashboard', 'keywords' => 'home summary overview'],
+            ['title' => 'Overview', 'subtitle' => 'Occupancy, income and work needing attention', 'route' => 'property.dashboard', 'keywords' => 'home summary overview'],
             ['title' => 'Collections overview', 'subtitle' => 'Rent roll, arrears, invoices and payments', 'route' => 'property.revenue.overview', 'keywords' => 'revenue collections billing receipts income rent overview'],
             ['title' => 'Properties', 'subtitle' => 'Manage properties list', 'route' => 'property.properties.list', 'keywords' => 'buildings real estate assets'],
             ['title' => 'Units', 'subtitle' => 'Manage property units', 'route' => 'property.properties.units', 'keywords' => 'rooms apartments occupancy'],

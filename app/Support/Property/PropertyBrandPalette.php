@@ -34,6 +34,8 @@ final class PropertyBrandPalette
 
     public const CPANEL_BLUE_SLATE = 'cpanel-blue-slate';
 
+    public const REAL_ESTATE_DASHBOARD = 'real-estate-dashboard';
+
     private const SUPERADMIN_PALETTE_SETTING = 'superadmin_property_brand_palette';
 
     /** @var list<string> */
@@ -50,6 +52,7 @@ final class PropertyBrandPalette
         self::INDUSTRIAL_STEEL_AMBER,
         self::VELVET_ROSE_CHAMPAGNE,
         self::CPANEL_BLUE_SLATE,
+        self::REAL_ESTATE_DASHBOARD,
     ];
 
     /**
@@ -70,7 +73,8 @@ final class PropertyBrandPalette
      *     navy_border: string,
      *     highlight: string,
      *     on_primary: string,
-     *     canvas: string
+     *     canvas: string,
+     *     chart_colors?: list<string>
      * }>
      */
     public static function all(): array
@@ -280,6 +284,24 @@ final class PropertyBrandPalette
                 'on_primary' => '#ffffff',
                 'canvas' => '#F3F5F7',
             ],
+            self::REAL_ESTATE_DASHBOARD => [
+                'label' => 'Real Estate Dashboard',
+                'hint' => 'White workspace, navy text, bright blue actions, and a clear blue, red, teal, yellow, and orange chart palette.',
+                'primary' => '#2697F3',
+                'primary_hover' => '#167FD4',
+                'primary_dark' => '#0B2148',
+                'primary_soft' => '#EAF4FF',
+                'cta' => '#2697F3',
+                'cta_hover' => '#167FD4',
+                'gold' => '#FFC83D',
+                'navy' => '#FFFFFF',
+                'navy_hover' => '#F3F6FA',
+                'navy_border' => '#DFE4EC',
+                'highlight' => '#EF4B55',
+                'on_primary' => '#FFFFFF',
+                'canvas' => '#F7F8FA',
+                'chart_colors' => ['#2697F3', '#EF4B55', '#20B4B2', '#FFCC45', '#FF8A00'],
+            ],
         ];
     }
 
@@ -374,6 +396,13 @@ final class PropertyBrandPalette
             '--brand-on-primary: '.$t['on_primary'],
             '--brand-canvas: '.($t['canvas'] ?? '#e8ecf1'),
             '--brand-accent: '.$t['gold'],
+            ...(array_key_exists('chart_colors', $t) ? [
+                '--brand-chart-blue: '.$t['chart_colors'][0],
+                '--brand-chart-red: '.$t['chart_colors'][1],
+                '--brand-chart-teal: '.$t['chart_colors'][2],
+                '--brand-chart-yellow: '.$t['chart_colors'][3],
+                '--brand-chart-orange: '.$t['chart_colors'][4],
+            ] : []),
         ]);
     }
 

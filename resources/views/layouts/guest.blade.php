@@ -35,7 +35,13 @@
                             {{ $slot }}
                         @endif
                     </div>
-                    <div class="auth-panel-footer">Secure access to your workspace</div>
+                    <div class="auth-panel-footer">
+                        <p>Secure access to your workspace</p>
+                        <nav class="mt-2 flex items-center justify-center gap-4" aria-label="Legal information">
+                            <a href="{{ route('public.terms') }}" data-turbo-frame="_top" class="underline underline-offset-2 hover:text-[#3f7a70]">Terms of Service</a>
+                            <a href="{{ route('public.privacy') }}" data-turbo-frame="_top" class="underline underline-offset-2 hover:text-[#3f7a70]">Privacy Policy</a>
+                        </nav>
+                    </div>
                 </section>
                 <aside class="auth-visual" style="background-image:url('{{ $heroImage }}')" aria-label="Modern property architecture" role="img">
                     <div class="auth-visual-copy"><span class="eyebrow">{{ $heroCardLabel ?? __('Property ERP') }}</span><h2>{{ $heroTitle }}</h2><p>{{ $heroSubtitle }}</p></div>

@@ -33,7 +33,6 @@
                         </option>
                     @endforeach
                 </select>
-                <p class="mt-1 text-xs text-slate-500" data-bill-link-hint>Select the vendor bill being paid. Saving the voucher will apply the payment to its balance automatically.</p>
                 @error('pm_ezen_bill_id')<p class="text-xs text-red-600">{{ $message }}</p>@enderror
             </div>
         </div>
@@ -113,7 +112,6 @@
 
         <div id="voucher-lines">
             <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Lines</h3>
-            <p class="mt-1 text-xs text-slate-500">Leave a row blank if you are not using it. Tax and line total fill in from the amount and tax rate.</p>
             @error('lines')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
             <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-700">
                 <table class="min-w-[920px] w-full text-xs">

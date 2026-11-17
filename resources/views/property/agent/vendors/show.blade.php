@@ -83,7 +83,6 @@
             <div class="flex flex-wrap items-start justify-between gap-3">
                 <div>
                     <p class="text-sm font-semibold text-slate-900">Recurring service agreements</p>
-                    <p class="mt-1 text-xs text-slate-500">Set a fixed monthly provider cost for a property, then generate one payable bill per month.</p>
                 </div>
                 <a href="{{ route('property.vendors.bills', ['vendor' => $vendor->name], false) }}" data-turbo-frame="property-main" class="text-sm font-medium text-indigo-700 hover:underline">Open bills</a>
             </div>

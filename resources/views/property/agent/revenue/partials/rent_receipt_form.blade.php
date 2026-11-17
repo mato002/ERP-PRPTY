@@ -26,7 +26,6 @@
 
     <div class="flex flex-wrap items-end justify-between gap-3">
         <p class="text-sm font-semibold text-rose-700">Rent receipt</p>
-        <p class="text-xs text-slate-500">Receipt no. is assigned when this is saved.</p>
     </div>
     @error('withholding')<p class="rounded-lg bg-rose-50 p-2 text-sm text-rose-700">{{ $message }}</p>@enderror
 

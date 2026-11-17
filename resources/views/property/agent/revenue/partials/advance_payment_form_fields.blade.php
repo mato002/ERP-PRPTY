@@ -95,7 +95,6 @@
         <div class="sm:col-span-2">
             <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Attach slip / receipt image (optional)</label>
             <input type="file" name="proof_attachment" accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm" />
-            <p class="mt-1 text-xs text-slate-500">JPG, PNG, WebP, or PDF · up to 10 MB. Stored privately with this payment.</p>
             @error('proof_attachment')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
         </div>
         <div class="sm:col-span-2">

@@ -359,7 +359,6 @@
             <div class="flex items-start justify-between gap-3">
                 <div>
                     <h4 class="text-sm font-semibold text-slate-900 dark:text-white">Add charge type</h4>
-                    <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Create a new charge type for this lease form.</p>
                 </div>
                 <button type="button" id="close-charge-type-modal" class="rounded-md border border-slate-300 dark:border-slate-600 px-2 py-1 text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/60">Close</button>
             </div>

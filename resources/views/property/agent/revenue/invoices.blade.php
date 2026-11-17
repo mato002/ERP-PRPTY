@@ -53,7 +53,6 @@
         <form method="post" action="{{ route('property.invoices.store') }}" class="space-y-3" data-lease-info-url="{{ route('property.invoices.lease_info', ['lease' => 'LEASE_ID'], false) }}" data-initial-tenant-id="{{ old('pm_tenant_id') }}">
             @csrf
             <h3 class="property-attention-title dark:text-white">Create Invoice</h3>
-            <p class="property-attention-hint dark:text-slate-300">Create a draft or issued bill with separate rent, utility, and service charge lines.</p>
             <div class="grid gap-3 sm:grid-cols-2">
                 <div class="sm:col-span-2">
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Lease (required for rent)</label>

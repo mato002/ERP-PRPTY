@@ -64,9 +64,14 @@ use App\Http\Controllers\Property\Tenant\TenantPortalController;
 use App\Http\Controllers\Property\Tenant\TenantWorkspaceFormController;
 use Illuminate\Support\Facades\Route;
 
+Route::middleware(['property.portal:agent', 'property.module', 'property.subscription', 'property.package_feature', \App\Http\Middleware\QueueReportExportRequests::class])->group(function () {
+    Route::get('/workspace/home', [DashboardController::class, 'commandCenter'])->name('property.dashboard');
+    Route::get('/workspace/home/metrics', [DashboardController::class, 'metricsFrame'])->name('property.dashboard.metrics');
+});
+
 Route::middleware(['property.portal:agent', 'property.module', 'property.subscription', 'property.package_feature', \App\Http\Middleware\QueueReportExportRequests::class])->prefix('property')->name('property.')->group(function () {
-    Route::get('/dashboard', [DashboardController::class, 'commandCenter'])->name('dashboard');
-    Route::get('/dashboard/metrics', [DashboardController::class, 'metricsFrame'])->name('dashboard.metrics');
+    Route::get('/dashboard', fn () => redirect()->route('property.dashboard', status: 301))->name('dashboard.legacy');
+    Route::get('/dashboard/metrics', fn () => redirect()->route('property.dashboard.metrics', status: 301))->name('dashboard.metrics.legacy');
     Route::get('/search', [PropertySearchController::class, 'index'])->name('search');
     Route::get('/search/suggest', [PropertySearchController::class, 'suggest'])->name('search.suggest');
 

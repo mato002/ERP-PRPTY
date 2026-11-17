@@ -145,7 +145,7 @@
                         @if ($companyName !== '')
                             <span class="block text-[15px] sm:text-lg font-bold tracking-tight text-white truncate">{{ $companyName }}</span>
                         @elseif ($portalRole === 'agent')
-                            <span class="block text-[15px] sm:text-lg font-bold tracking-tight text-white truncate">Agent workspace</span>
+                            <span class="block text-[15px] sm:text-lg font-bold tracking-tight text-white truncate">Operations Desk</span>
                         @elseif ($portalRole === 'landlord')
                             <span class="block text-[15px] sm:text-lg font-bold tracking-tight text-white truncate">Landlord portal</span>
                         @else

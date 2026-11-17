@@ -17,7 +17,6 @@
         <div>
             <label for="email" class="block text-sm font-medium text-slate-700 dark:text-slate-300">{{ __('Work email (login)') }}</label>
             <input id="email" name="email" type="email" value="{{ old('email') }}" required maxlength="255" class="mt-1 w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900/40 px-4 py-3 text-sm" />
-            <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ __('Used as the username for sign-in. They can change password after first login.') }}</p>
         </div>
         @if (\Illuminate\Support\Facades\Schema::hasColumn('users', 'phone'))
             <div>
@@ -27,7 +26,6 @@
         @endif
         <fieldset>
             <legend class="block text-sm font-medium text-slate-700 dark:text-slate-300">{{ __('Property roles') }}</legend>
-            <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{{ __('Permissions come from these roles. You can adjust them later under Access control.') }}</p>
             <div class="mt-2 max-h-56 space-y-2 overflow-y-auto rounded-lg border border-slate-200 dark:border-slate-600 p-3">
                 @foreach ($roles as $role)
                     <label class="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">

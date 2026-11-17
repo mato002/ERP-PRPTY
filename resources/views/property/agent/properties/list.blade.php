@@ -151,7 +151,6 @@
             >
                 @csrf
                 <h3 class="property-attention-title dark:text-white">Property basics</h3>
-                <p class="property-attention-hint dark:text-slate-300">Capture the essentials. You can update detailed settings from the property record later.</p>
                 <div>
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Property name <span class="text-rose-600">*</span></label>
                     <input type="text" name="name" value="{{ old('name') }}" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
@@ -209,7 +208,6 @@
                 @if ($canManagePropertyCollectionRouting ?? false)
                 <div class="rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50/70 dark:bg-slate-900/40 p-3">
                     <h4 class="text-sm font-semibold text-slate-800 dark:text-slate-100">Collection routing <span class="font-normal text-slate-500">(optional)</span></h4>
-                    <p class="mt-1 text-xs text-slate-500">For {{ $collectionBankProviderLabel ?? 'the active bank provider' }}. Manage other provider mappings in Settings → Bank sync.</p>
                     <div class="mt-3 grid gap-3 sm:grid-cols-2">
                         <div>
                             <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Paybill / till number</label>
@@ -231,7 +229,6 @@
                     </div>
                 </div>
                 @endif
-                <p class="text-xs text-slate-500">Property code is generated automatically after saving.</p>
                 <details class="rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50/70 dark:bg-slate-900/40 p-3">
                     <summary class="cursor-pointer text-sm font-semibold text-slate-700 dark:text-slate-200">Additional property settings</summary>
                     <div class="mt-3">
@@ -379,7 +376,6 @@
                     </button>
                 </div>
                 @csrf
-                <p class="property-attention-hint dark:text-slate-300">Assign a landlord account to a property so ownership and statements are connected.</p>
                 <div>
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Property</label>
                     <x-property.quick-create-select

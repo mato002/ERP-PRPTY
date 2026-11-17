@@ -62,18 +62,15 @@
                 <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">End</label>
                 <input type="date" name="end_date" value="{{ old('end_date', optional($lease->end_date)->format('Y-m-d')) }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
                 @error('end_date')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
-                <p class="mt-1 text-xs text-slate-500">Optional for open-ended leases.</p>
             </div>
             <div>
                 <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Rent due day override</label>
                 <input type="number" name="rent_due_day" value="{{ old('rent_due_day', $lease->rent_due_day) }}" min="1" max="31" class="mt-1 w-full sm:max-w-xs rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="Blank = property / system default" />
-                <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">If blank, the system uses the property default. If property default is blank, it uses system default ({{ app(\App\Services\Property\RentDueDayResolver::class)->systemDefaultDueDay() }}). Move-in date does not set rent due day.</p>
                 @error('rent_due_day')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
             </div>
             <div>
                 <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Monthly rent</label>
                 <input id="lease-monthly-rent" type="number" name="monthly_rent" value="{{ old('monthly_rent', $lease->monthly_rent) }}" step="0.01" min="0" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
-                <p class="mt-1 text-xs text-slate-500">Auto-fills from selected unit rent.</p>
                 @error('monthly_rent')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
             </div>
             <div>
@@ -147,7 +144,6 @@
                     <option value="{{ $u->id }}" data-property-id="{{ $u->property_id }}" data-rent="{{ (float) ($u->rent_amount ?? 0) }}" @selected((string) collect(old('property_unit_ids', $lease->units->pluck('id')->all()))->first() === (string) $u->id)>{{ $u->property->name }} / {{ $u->label }}</option>
                 @endforeach
             </select>
-            <p class="mt-1 text-xs text-slate-500">A tenant can only be assigned one unit.</p>
             @error('property_unit_ids')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
             @error('property_unit_ids.*')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
         </div>
@@ -351,7 +347,6 @@
             <div class="flex items-start justify-between gap-3">
                 <div>
                     <h4 class="text-sm font-semibold text-slate-900 dark:text-white">Add charge type</h4>
-                    <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Create a new charge type for this lease form.</p>
                 </div>
                 <button type="button" id="close-charge-type-modal" class="rounded-md border border-slate-300 dark:border-slate-600 px-2 py-1 text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/60">Close</button>
             </div>

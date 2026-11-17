@@ -82,7 +82,6 @@
 
         <section class="rounded-xl border border-indigo-100 bg-indigo-50/70 p-4" x-data="{ pricingMode: @js(old('service_amount_mode', $defaultPricingMode)), selectedPropertyIds: @js(array_map('strval', old('service_property_ids', $agreementPropertyIds))) }">
             <h4 class="text-sm font-semibold text-slate-800">Service and assigned properties</h4>
-            <p class="mt-1 text-xs text-slate-600">Update the properties and monthly price for this service. If generated bills already use an agreement, its history is retained and a new agreement is created for the changed terms.</p>
             <input type="hidden" name="service_group_name" value="{{ old('service_group_name', $serviceGroupName ?? '') }}" />
             <div class="mt-3 grid gap-3 sm:grid-cols-2">
                 <div>

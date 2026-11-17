@@ -106,7 +106,6 @@
                 </div>
                 <div class="sm:col-span-2 rounded-xl border border-indigo-100 bg-indigo-50/70 p-3" x-data="{ pricingMode: @js(old('service_amount_mode', 'shared')), selectedPropertyIds: @js(array_map('strval', old('service_property_ids', []))) }">
                     <h4 class="text-sm font-semibold text-slate-800">Assign properties and service</h4>
-                    <p class="mt-1 text-xs text-slate-600">Choose every property this vendor serves. For recurring work such as garbage collection, the system creates a separate monthly agreement for each selected property.</p>
                     <div class="mt-3 grid gap-3 sm:grid-cols-2">
                         <div>
                             <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Service provided</label>
@@ -149,7 +148,6 @@
                             <input type="number" name="service_monthly_amount" min="0.01" step="0.01" value="{{ old('service_monthly_amount') }}" :required="pricingMode === 'shared' && selectedPropertyIds.length > 0" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
                             @error('service_monthly_amount')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                         </div>
-                        <p class="text-xs text-slate-600 sm:col-span-2" x-text="pricingMode === 'shared' ? 'The same monthly amount will be saved for each selected property.' : 'Enter a separate monthly amount beside each selected property.'"></p>
                         <div>
                             <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Agreement starts</label>
                             <input type="date" name="service_starts_on" value="{{ old('service_starts_on', now()->toDateString()) }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />

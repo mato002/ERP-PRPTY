@@ -98,7 +98,6 @@
                 <h3 id="unit_meta_modal_title" class="text-base font-semibold text-slate-900">Add option</h3>
                 <button type="button" class="text-slate-500 hover:text-slate-700" data-unit-meta-close>&times;</button>
             </div>
-            <p id="unit_meta_modal_hint" class="mt-1 text-xs text-slate-500">Add your own values and use them immediately in this form.</p>
             <div class="mt-4 grid gap-3 sm:grid-cols-2">
                 <div id="modal_type_label_wrap" class="sm:col-span-2">
                     <label for="modal_unit_type_label" class="block text-xs font-medium text-slate-600">Unit type label <span class="text-red-600">*</span></label>
