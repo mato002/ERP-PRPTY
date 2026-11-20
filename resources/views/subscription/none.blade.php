@@ -1,6 +1,6 @@
 @extends('platform.layout')
 
-@section('title', 'Choose your Property ERP plan')
+@section('title', 'Choose your '.\App\Support\Property\PlatformWebsiteContent::get('site_name').' plan')
 
 @section('content')
 <style>
@@ -47,7 +47,7 @@
 
 <main class="wrap resume-page resume-wrap">
     <header class="resume-intro">
-        <span class="eyebrow">Welcome to Property ERP</span>
+        <span class="eyebrow">Welcome to {{ \App\Support\Property\PlatformWebsiteContent::brandNameForCurrentSite() }}</span>
             <h1>{{ ($isWorkspaceStaff ?? false) ? 'Workspace subscription' : ($activeSubscription ? 'Choose your next package.' : 'Choose a plan to open your workspace.') }}</h1>
             @if ($isWorkspaceStaff ?? false)
                 <p class="lead">Subscription access is managed by your workspace owner. Employee accounts do not need a separate plan.</p>

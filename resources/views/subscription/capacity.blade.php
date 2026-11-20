@@ -1,6 +1,6 @@
 @extends('platform.layout')
 
-@section('title', 'Add managed unit capacity | Property ERP')
+@section('title', 'Add managed unit capacity | '.\App\Support\Property\PlatformWebsiteContent::get('site_name'))
 
 @section('content')
 <style>

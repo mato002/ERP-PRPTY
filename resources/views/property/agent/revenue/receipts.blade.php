@@ -1,4 +1,4 @@
-@php $appName = config('app.name', 'Property ERP'); @endphp
+@php $appName = \App\Support\Property\PlatformWebsiteContent::brandNameForCurrentSite(); @endphp
 <x-property.workspace
     :legacy-toolbar="false"
     :show-search="false"

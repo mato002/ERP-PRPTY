@@ -9,7 +9,7 @@
 .hero{height:min(680px,calc(100vh - 82px));min-height:570px}.wrap{padding-top:56px;padding-bottom:56px}.section-head{margin-bottom:28px}.card{padding:21px}.card .icon-box{margin-bottom:16px}.logo-strip-inner{padding-top:20px;padding-bottom:20px}.wide-cta-inner{padding-top:60px;padding-bottom:60px}
 @media(max-width:760px){.hero{height:650px;min-height:560px}.wrap{padding-top:42px;padding-bottom:42px}.card{padding:18px}.wide-cta-inner{padding-top:44px;padding-bottom:44px}}
 </style>
-<section class="hero" aria-label="Property ERP overview">
+<section class="hero" aria-label="{{ $siteContent['site_name'] }} overview">
     <div class="hero-slides" aria-hidden="true">
         <div class="hero-slide is-active" data-title="{{ $siteContent['hero_title'] }}" data-caption="{{ $siteContent['hero_caption'] }}" style="background-image:url('{{ $siteContent['hero_image'] }}')"></div>
         <div class="hero-slide" data-title="{{ $siteContent['hero_slide2_title'] }}" data-caption="{{ $siteContent['hero_slide2_caption'] }}" style="background-image:url('{{ $siteContent['hero_slide2_image'] }}')"></div>
@@ -45,6 +45,15 @@
         <h2 id="walkthrough-title">{{ $siteContent['walkthrough_title'] }}</h2>
         <p class="lead" style="margin-left:auto;margin-right:auto">{{ $siteContent['walkthrough_body'] }}</p>
     </div>
+    @if (trim($siteContent['walkthrough_video_url']) !== '')
+        <figure class="reveal" style="max-width:1000px;margin:0 auto 24px;border:1px solid var(--line);border-radius:20px;overflow:hidden;background:#092d29;box-shadow:var(--shadow)">
+            <video controls playsinline preload="none" class="walkthrough-video" poster="{{ $siteContent['walkthrough_poster_url'] !== '' ? $siteContent['walkthrough_poster_url'] : $siteContent['hero_slide2_image'] }}">
+                <source src="{{ $siteContent['walkthrough_video_url'] }}">
+                Your browser does not support the product walkthrough video.
+            </video>
+            <figcaption class="walkthrough-caption">A short, on-demand product walkthrough. No video loads until you press play.</figcaption>
+        </figure>
+    @endif
     <div style="max-width:1000px;margin:auto;border:1px solid var(--line);border-radius:20px;background:#f5f9f7;padding:clamp(14px,3vw,28px);box-shadow:var(--shadow)" class="reveal" data-product-preview>
         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px">
             <div><span class="eyebrow">Interactive product preview</span><h3 style="margin:8px 0 0" data-preview-title>Portfolio operations</h3></div>
@@ -63,6 +72,7 @@
 
 <section class="wide-cta"><div class="wide-cta-inner"><div><div class="eyebrow" style="color:#b2e6d0">{{ $siteContent['cta_eyebrow'] }}</div><h2>{{ $siteContent['cta_title'] }}</h2><p>{{ $siteContent['cta_body'] }}</p></div><a class="button light" href="{{ route('platform.signup') }}">{{ $siteContent['cta_button'] }} <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14m-6-6 6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg></a></div></section>
 <style>
+.walkthrough-video{display:block;width:100%;max-height:620px;aspect-ratio:16/9;object-fit:contain;background:#092d29}.walkthrough-caption{padding:11px 16px;color:var(--muted);background:#fff;font-size:12px}
 .preview-tab{border:1px solid var(--line);border-radius:9px;background:#fff;padding:9px 14px;color:var(--ink);font:700 13px/1.4 "DM Sans",sans-serif;white-space:nowrap;cursor:pointer}.preview-tab[aria-selected="true"]{background:var(--green);border-color:var(--green);color:#fff}.preview-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.preview-metric{background:var(--wash);border:1px solid var(--line);padding:14px;border-radius:10px}.preview-metric small{display:block;color:var(--muted);font-size:11px}.preview-metric strong{font:800 20px Manrope,sans-serif;color:var(--ink)}.preview-table{width:100%;border-collapse:collapse;margin-top:14px;font-size:13px}.preview-table th,.preview-table td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line)}.preview-table th{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.06em}.preview-status{color:#08734f;background:#e4f5ec;border-radius:99px;padding:3px 8px;font-size:11px;font-weight:700}@media(max-width:560px){.preview-metrics{grid-template-columns:1fr}.preview-table{font-size:12px}}
 </style>
 <script>
@@ -86,7 +96,9 @@ document.addEventListener('click', event => {
     const popup = window.open('', '_blank', 'width=520,height=640');
     if (!popup) return;
     const url = button.dataset.qrUrl;
-    popup.document.write(`<!doctype html><html><head><title>Property ERP website QR</title><style>body{font:16px Arial,sans-serif;text-align:center;padding:36px;color:#102e2a}img{width:300px;height:300px}h1{font-size:24px}p{font-size:14px;overflow-wrap:anywhere}</style></head><body><h1>Visit Property ERP</h1><img src="${button.dataset.qrImage}" alt="QR code linking to the website"><p>Scan to visit our website</p><p>${url}</p></body></html>`);
+    const brandName = String(button.dataset.brandName || '');
+    const safeBrandName = brandName.replace(/[&<>"']/g, character => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]));
+    popup.document.write(`<!doctype html><html><head><title>${safeBrandName} website QR</title><style>body{font:16px Arial,sans-serif;text-align:center;padding:36px;color:#102e2a}img{width:300px;height:300px}h1{font-size:24px}p{font-size:14px;overflow-wrap:anywhere}</style></head><body><h1>Visit ${safeBrandName}</h1><img src="${button.dataset.qrImage}" alt="QR code linking to the website"><p>Scan to visit our website</p><p>${url}</p></body></html>`);
     popup.document.close();
     popup.onload = () => { popup.focus(); popup.print(); };
 }));

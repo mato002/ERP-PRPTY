@@ -1,4 +1,4 @@
-<x-guest-layout :title="__('Sign in').' — '.config('app.name')">
+<x-guest-layout :title="__('Sign in').' — '.\App\Support\Property\PlatformWebsiteContent::brandNameForCurrentSite()">
     @php
         $emailErr = $errors->first('email');
         $passErr = $errors->first('password');
@@ -7,7 +7,7 @@
     @endphp
 
     <div class="text-center mb-5">
-        <p class="{{ $badgeClass }}">{{ __('Property ERP') }}</p>
+        <p class="{{ $badgeClass }}">{{ \App\Support\Property\PlatformWebsiteContent::brandNameForCurrentSite() }}</p>
         <h1 class="mt-3 text-xl sm:text-2xl font-bold tracking-tight text-slate-900">{{ __('Welcome back') }}</h1>
         <p class="mt-1.5 text-sm leading-snug text-slate-500">
             {{ __('Sign in to continue to your workspace.') }}

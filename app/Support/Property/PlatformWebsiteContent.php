@@ -52,6 +52,8 @@ final class PlatformWebsiteContent
             'walkthrough_eyebrow' => 'A look inside',
             'walkthrough_title' => 'See how a normal workday connects.',
             'walkthrough_body' => 'Explore a sample portfolio, tenancy, collections or maintenance screen. The records shown are fictional examples of the product workflow.',
+            'walkthrough_video_url' => '',
+            'walkthrough_poster_url' => '',
             'import_eyebrow' => 'Switching from spreadsheets?',
             'import_title' => 'Bring supported records into your workspace.',
             'import_body' => 'Use CSV and compatible register imports for supported property, tenant and finance data. Book a demo to confirm your file format and import scope.',
@@ -100,6 +102,17 @@ final class PlatformWebsiteContent
         }
 
         $content = array_replace($defaults, array_intersect_key($saved, $defaults));
+        if (trim($content['site_name']) === '') {
+            $content['site_name'] = $defaults['site_name'];
+        }
+        // Older saved website copy may still contain the original product name.
+        // Keep that copy in sync with the configurable public brand name.
+        $brandName = trim($content['site_name']) !== '' ? trim($content['site_name']) : $defaults['site_name'];
+        foreach ($content as $key => $value) {
+            if ($key !== 'site_name' && is_string($value)) {
+                $content[$key] = str_replace('Property ERP', $brandName, $value);
+            }
+        }
         $copyRefreshes = [
             'hero_checkout_note' => [
                 'M-Pesa and card checkout for your subscription. Rent payment recording and tracking inside the workspace.',
@@ -137,6 +150,11 @@ final class PlatformWebsiteContent
     public static function get(string $key): string
     {
         return self::all()[$key] ?? '';
+    }
+
+    public static function brandNameForCurrentSite(): string
+    {
+        return PropertyWorkspaceBranding::publicSiteSnapshot(self::get('site_name'))['company_name'];
     }
 
     /** @param array<string, string> $content */

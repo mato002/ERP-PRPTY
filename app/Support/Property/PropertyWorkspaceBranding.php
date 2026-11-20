@@ -316,12 +316,16 @@ final class PropertyWorkspaceBranding
      *     public_site_agent_user_id: int|null
      * }
      */
-    public static function publicSiteSnapshot(): array
+    public static function publicSiteSnapshot(?string $defaultCompanyName = null): array
     {
         $agentUserId = self::resolvePublicSiteAgentUserId();
+        $fallbackCompanyName = $defaultCompanyName ?? config('app.name', 'Property Platform');
+        $companyName = $agentUserId === null && filled($defaultCompanyName)
+            ? $defaultCompanyName
+            : (self::forPublicSite('company_name', $fallbackCompanyName) ?? $fallbackCompanyName);
 
         return [
-            'company_name' => (string) (self::forPublicSite('company_name', config('app.name', 'Property Platform')) ?? config('app.name', 'Property Platform')),
+            'company_name' => (string) $companyName,
             'company_logo_url' => self::resolveAssetUrl((string) (self::forPublicSite('company_logo_url', '') ?? '')),
             'site_favicon_url' => self::resolveAssetUrl((string) (self::forPublicSite('site_favicon_url', '') ?? '')),
             'contact_email_primary' => (string) (self::forPublicSite('contact_email_primary', '') ?? ''),

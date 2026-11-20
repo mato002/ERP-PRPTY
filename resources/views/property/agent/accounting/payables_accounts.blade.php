@@ -1,5 +1,5 @@
 @php
-    $appName = config('app.name', 'Property ERP');
+    $appName = \App\Support\Property\PlatformWebsiteContent::brandNameForCurrentSite();
     $vendorWorkspaceRoute = request()->routeIs('property.vendors.bills');
     $billsRoute = $vendorWorkspaceRoute ? 'property.vendors.bills' : 'property.accounting.payables.accounts_payable';
     $expenseRequisitionsRoute = $vendorWorkspaceRoute ? 'property.vendors.expense_requisitions' : 'property.accounting.payables.expense_requisitions';

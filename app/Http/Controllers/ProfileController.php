@@ -188,7 +188,7 @@ class ProfileController extends Controller
                 'method' => $checkout->payment_method === 'paystack' ? 'Paystack (M-Pesa / card)' : (string) $checkout->payment_method,
                 'reference' => $checkout->mpesa_receipt ?: $checkout->paystack_reference,
                 'paid_at' => $checkout->paid_at,
-                'package' => $checkout->package?->name ?? 'Property ERP subscription',
+                'package' => $checkout->package?->name ?? (\App\Support\Property\PlatformWebsiteContent::brandNameForCurrentSite().' subscription'),
                 'units' => (int) $checkout->units_count,
                 'billing_term' => (string) $checkout->billing_term,
                 'period_start' => data_get($meta, 'activation_starts_at'),
@@ -218,7 +218,7 @@ class ProfileController extends Controller
                 'method' => (string) ($metadata['payment_method'] ?? $payment->provider),
                 'reference' => (string) ($payment->provider_reference ?? ''),
                 'paid_at' => $payment->paid_at,
-                'package' => (string) ($snapshot['package_name'] ?? 'Property ERP subscription'),
+                'package' => (string) ($snapshot['package_name'] ?? (\App\Support\Property\PlatformWebsiteContent::brandNameForCurrentSite().' subscription')),
                 'units' => (int) ($snapshot['units'] ?? 0),
                 'billing_term' => (string) ($snapshot['billing_term'] ?? ''),
                 'period_start' => $payment->period_start,
@@ -317,7 +317,7 @@ class ProfileController extends Controller
             ? (float) ($checkout->package?->annual_price_ksh ?? max(0, (float) ($snapshot['annual_total'] ?? 0) - ($extra * 10)))
             : $base;
         if ($baseAmount > 0) {
-            $items[] = ['description' => ($checkout->package?->name ?? 'Property ERP').' subscription ('.$checkout->billing_term.')', 'quantity' => 1, 'amount' => $baseAmount];
+            $items[] = ['description' => ($checkout->package?->name ?? \App\Support\Property\PlatformWebsiteContent::brandNameForCurrentSite()).' subscription ('.$checkout->billing_term.')', 'quantity' => 1, 'amount' => $baseAmount];
         }
         if ($extra > 0) {
             $items[] = ['description' => 'Additional units', 'quantity' => (int) ($snapshot['extra_units'] ?? 0), 'amount' => $extra * $termMonths];
@@ -327,7 +327,7 @@ class ProfileController extends Controller
             $items[] = ['description' => 'One-time onboarding', 'quantity' => 1, 'amount' => $onboarding];
         }
 
-        return $items !== [] ? $items : [['description' => 'Property ERP subscription payment', 'quantity' => 1, 'amount' => (float) $checkout->amount]];
+        return $items !== [] ? $items : [['description' => \App\Support\Property\PlatformWebsiteContent::brandNameForCurrentSite().' subscription payment', 'quantity' => 1, 'amount' => (float) $checkout->amount]];
     }
 
     /**

@@ -1,3 +1,5 @@
+@php($publicBrandName = \App\Support\Property\PlatformWebsiteContent::brandNameForCurrentSite())
+
 <x-public-layout
     :page-title="$publicPageTitle ?? null"
     :page-description="$publicPageDescription ?? null"
@@ -12,7 +14,7 @@
         </h1>
         <p class="text-base text-gray-500 max-w-lg text-center mb-8 leading-relaxed">
             @if (($thankYouType ?? 'application') === 'demo_booked')
-                Your Property ERP walkthrough is confirmed for {{ $demoMeetingTime }}. Google Calendar has sent the invitation to your email.
+                Your {{ $publicBrandName }} walkthrough is confirmed for {{ $demoMeetingTime }}. Google Calendar has sent the invitation to your email.
                 @if ($demoMeetUrl)<a class="mt-3 block font-bold text-emerald-700 underline" href="{{ $demoMeetUrl }}" rel="noopener noreferrer">Join the Google Meet</a>@endif
             @elseif (($thankYouType ?? 'application') === 'contact')
                 Thank you for reaching out. A property advisor will respond within 24 hours via phone, email, or WhatsApp.

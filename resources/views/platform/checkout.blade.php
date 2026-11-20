@@ -1,6 +1,6 @@
 @extends('platform.layout')
 
-@section('title', 'Subscription payment | Property ERP')
+@section('title', 'Subscription payment | '.\App\Support\Property\PlatformWebsiteContent::get('site_name'))
 
 @section('content')
 <style>
@@ -28,19 +28,19 @@
             @if($activationIssue)
                 <h1>Payment received · action needed</h1>
                 <div class="notice error">{{ $activationIssue }}</div>
-                <a class="button checkout-action" href="{{ route('property.dashboard') }}">Open Property ERP</a>
+                <a class="button checkout-action" href="{{ route('property.dashboard') }}">Open your workspace</a>
             @elseif($activationResult === 'capacity_topup')
                 <h1>Unit capacity increased</h1>
                 <div class="notice">Your paid allowance is now {{ number_format((int) data_get($checkout->meta, 'unit_capacity_topup.new_allowance')) }} managed units. The change is active now.</div>
-                <a class="button checkout-action" href="{{ route('property.dashboard') }}">Open Property ERP</a>
+                <a class="button checkout-action" href="{{ route('property.dashboard') }}">Open your workspace</a>
             @elseif($activationResult === 'scheduled_renewal')
                 <h1>Plan upgrade scheduled</h1>
                 <div class="notice">Payment is confirmed. Your new {{ $checkout->package->name }} plan starts on {{ data_get($checkout->meta, 'activation_starts_at') }} after your current subscription period ends.</div>
-                <a class="button checkout-action" href="{{ route('property.dashboard') }}">Open Property ERP</a>
+                <a class="button checkout-action" href="{{ route('property.dashboard') }}">Open your workspace</a>
             @else
                 <h1>Workspace active</h1>
                 <div class="notice">Your subscription is active and your Property workspace is ready.</div>
-                <a class="button checkout-action" href="{{ route('property.dashboard') }}">Open Property ERP</a>
+                <a class="button checkout-action" href="{{ route('property.dashboard') }}">Open your workspace</a>
             @endif
         @elseif ($checkoutStatus === 'pending')
             <div class="checkout-status-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>

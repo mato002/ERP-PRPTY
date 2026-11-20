@@ -22,7 +22,7 @@ final class SuperAdminWebsiteContentController extends Controller
     {
         $keys = array_keys(PlatformWebsiteContent::defaults());
         $rules = array_fill_keys($keys, ['nullable', 'string', 'max:4000']);
-        foreach (['hero_image', 'hero_slide2_image', 'hero_slide3_image', 'favicon_url', 'logo_url'] as $key) {
+        foreach (['hero_image', 'hero_slide2_image', 'hero_slide3_image', 'walkthrough_poster_url', 'favicon_url', 'logo_url'] as $key) {
             $rules[$key] = ['nullable', 'string', 'max:2048', function (string $attribute, mixed $value, \Closure $fail): void {
                 if ($value === null || trim((string) $value) === '') return;
                 $value = trim((string) $value);
@@ -31,6 +31,13 @@ final class SuperAdminWebsiteContentController extends Controller
                 }
             }];
         }
+        $rules['walkthrough_video_url'] = ['nullable', 'string', 'max:2048', function (string $attribute, mixed $value, \Closure $fail): void {
+            if ($value === null || trim((string) $value) === '') return;
+            $value = trim((string) $value);
+            if (! str_starts_with($value, '/') && ! filter_var($value, FILTER_VALIDATE_URL)) {
+                $fail('Enter a valid absolute URL or a path beginning with /.');
+            }
+        }];
 
         $validated = $request->validate($rules);
         $content = PlatformWebsiteContent::defaults();
@@ -78,6 +85,7 @@ final class SuperAdminWebsiteContentController extends Controller
             ],
             'Product preview, pricing and call to action' => [
                 'walkthrough_eyebrow' => 'Preview label', 'walkthrough_title' => 'Preview headline', 'walkthrough_body' => 'Preview description',
+                'walkthrough_video_url' => 'Optional product walkthrough video URL (MP4 or WebM)', 'walkthrough_poster_url' => 'Optional video poster image URL',
                 'pricing_eyebrow' => 'Pricing label', 'pricing_title' => 'Pricing headline', 'pricing_body' => 'Pricing description', 'popular_package' => 'Popular package name',
                 'pricing_page_title' => 'Packages page headline', 'pricing_page_body' => 'Packages page intro',
                 'pricing_units_question' => 'Unit FAQ question', 'pricing_units_answer' => 'Unit FAQ answer',

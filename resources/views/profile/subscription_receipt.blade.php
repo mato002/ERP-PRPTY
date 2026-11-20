@@ -1,3 +1,4 @@
+@php($brandName = \App\Support\Property\PlatformWebsiteContent::brandNameForCurrentSite())
 <!doctype html>
 <html lang="en">
 <head>
@@ -10,7 +11,7 @@
 <body>
     <main class="receipt">
         <div class="top">
-            <div><div class="brand">Property ERP</div><div class="muted">Subscription payment receipt</div></div>
+            <div><div class="brand">{{ $brandName }}</div><div class="muted">Subscription payment receipt</div></div>
             <div style="text-align:right"><div class="label">Receipt number</div><div class="value">{{ $receipt['number'] }}</div></div>
         </div>
         <h1>Payment received</h1>
@@ -29,12 +30,12 @@
                 @forelse ($receipt['items'] as $item)
                     <tr><td>{{ $item['description'] ?? 'Subscription charge' }}</td><td>{{ $item['quantity'] ?? 1 }}</td><td>{{ $receipt['currency'] }} {{ number_format((float) ($item['amount'] ?? 0), 2) }}</td></tr>
                 @empty
-                    <tr><td>Property ERP subscription payment</td><td>1</td><td>{{ $receipt['currency'] }} {{ number_format((float) $receipt['amount'], 2) }}</td></tr>
+                    <tr><td>{{ $brandName }} subscription payment</td><td>1</td><td>{{ $receipt['currency'] }} {{ number_format((float) $receipt['amount'], 2) }}</td></tr>
                 @endforelse
             </tbody>
         </table>
         <div class="total">Total paid: {{ $receipt['currency'] }} {{ number_format((float) $receipt['amount'], 2) }}</div>
-        <div class="footer">Keep this receipt for your records. Receipt data reflects the confirmed payment stored by Property ERP.</div>
+        <div class="footer">Keep this receipt for your records. Receipt data reflects the confirmed payment stored by {{ $brandName }}.</div>
     </main>
 </body>
 </html>

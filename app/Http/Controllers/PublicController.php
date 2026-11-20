@@ -469,16 +469,17 @@ class PublicController extends Controller
             ]);
 
             $timeLabel = $start->format('l, j M Y · g:i A').' '.$timezone;
-            $confirmation = "Your Property ERP demo is booked for {$timeLabel}.".($event['meet_url'] ? " Join the Google Meet: {$event['meet_url']}" : ' Google Calendar will send the meeting invitation shortly.');
+            $brandName = PropertyWorkspaceBranding::publicSiteSnapshot(PlatformWebsiteContent::get('site_name'))['company_name'];
+            $confirmation = "Your {$brandName} demo is booked for {$timeLabel}.".($event['meet_url'] ? " Join the Google Meet: {$event['meet_url']}" : ' Google Calendar will send the meeting invitation shortly.');
             try {
-                Mail::raw($confirmation, fn ($mail) => $mail->to($booking->email)->subject('Your Property ERP demo is confirmed'));
+                Mail::raw($confirmation, fn ($mail) => $mail->to($booking->email)->subject("Your {$brandName} demo is confirmed"));
             } catch (\Throwable $exception) {
                 Log::error('Demo booking confirmation email failed.', ['booking_id' => $booking->id, 'exception' => $exception->getMessage()]);
             }
             if (filled(config('demo_booking.notification_email'))) {
                 try {
                     Mail::raw("{$name} booked a demo for {$timeLabel}.\nEmail: {$booking->email}\nPhone: ".($booking->phone ?: '—')."\nMessage: ".($booking->message ?: '—')."\nMeet: ".($booking->meet_url ?: 'pending'),
-                        fn ($mail) => $mail->to(config('demo_booking.notification_email'))->subject('New Property ERP demo booking'));
+                        fn ($mail) => $mail->to(config('demo_booking.notification_email'))->subject("New {$brandName} demo booking"));
                 } catch (\Throwable $exception) {
                     Log::error('Demo booking team notification failed.', ['booking_id' => $booking->id, 'exception' => $exception->getMessage()]);
                 }
@@ -488,7 +489,7 @@ class PublicController extends Controller
                 'user_id' => null,
                 'channel' => 'system',
                 'to_address' => 'demo-booking',
-                'subject' => 'Confirmed Property ERP demo — '.$name,
+                'subject' => "Confirmed {$brandName} demo — ".$name,
                 'body' => "Booking #{$booking->id} | {$booking->email} | {$timeLabel} | ".($booking->meet_url ?: 'Meet link pending'),
                 'delivery_status' => 'confirmed',
                 'delivery_error' => null,
@@ -700,6 +701,7 @@ class PublicController extends Controller
 
         return view('public.thank_you', [
             'thankYouType' => $type,
+            'publicBrandName' => PropertyWorkspaceBranding::publicSiteSnapshot(PlatformWebsiteContent::get('site_name'))['company_name'],
             'demoMeetingTime' => $type === 'demo_booked' ? $request->query('meeting_time') : null,
             'demoMeetUrl' => $type === 'demo_booked' && parse_url((string) $request->query('meet_url'), PHP_URL_HOST) === 'meet.google.com'
                 ? $request->query('meet_url') : null,

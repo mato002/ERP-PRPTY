@@ -1,7 +1,7 @@
 @php
     use App\Support\Property\PropertyWorkspaceBranding;
 
-    $publicBrand = PropertyWorkspaceBranding::publicSiteSnapshot();
+    $publicBrand = PropertyWorkspaceBranding::publicSiteSnapshot(\App\Support\Property\PlatformWebsiteContent::get('site_name'));
     $brandName = $publicBrand['company_name'];
     $contactEmailPrimary = $publicBrand['contact_email_primary'];
     $contactEmailSupport = $publicBrand['contact_email_support'] ?: $contactEmailPrimary;
@@ -15,7 +15,7 @@
         'viewing' => 'Schedule a viewing',
         'landlord' => 'Landlord inquiry',
         'callback' => 'Request a callback',
-        'platform_demo' => 'Book a Property ERP demo',
+        'platform_demo' => 'Book a '.$brandName.' demo',
         default => 'Get in touch',
     };
 @endphp

@@ -1,5 +1,5 @@
 @php
-    $appName = $appName ?? config('app.name', 'Property ERP');
+    $appName = $appName ?? \App\Support\Property\PlatformWebsiteContent::brandNameForCurrentSite();
     $catalog = $catalog ?? [];
     $selectedType = $selectedType ?? array_key_first($catalog);
     $lastImportResult = is_array($lastImportResult ?? null)

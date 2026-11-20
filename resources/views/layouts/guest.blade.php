@@ -44,7 +44,7 @@
                     </div>
                 </section>
                 <aside class="auth-visual" style="background-image:url('{{ $heroImage }}')" aria-label="Modern property architecture" role="img">
-                    <div class="auth-visual-copy"><span class="eyebrow">{{ $heroCardLabel ?? __('Property ERP') }}</span><h2>{{ $heroTitle }}</h2><p>{{ $heroSubtitle }}</p></div>
+                    <div class="auth-visual-copy"><span class="eyebrow">{{ $heroCardLabel ?? \App\Support\Property\PlatformWebsiteContent::brandNameForCurrentSite() }}</span><h2>{{ $heroTitle }}</h2><p>{{ $heroSubtitle }}</p></div>
                 </aside>
             </div>
         </main>

@@ -13,7 +13,7 @@ class PropertyBulkRegisterImportController extends Controller
 {
     public function index(): View
     {
-        $appName = (string) config('app.name', 'Property ERP');
+        $appName = \App\Support\Property\PlatformWebsiteContent::brandNameForCurrentSite();
 
         return property_view('property.agent.settings.register_imports', [
             'appName' => $appName,

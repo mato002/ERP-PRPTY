@@ -1,7 +1,7 @@
 @php
     use App\Support\Property\PropertyWorkspaceBranding;
 
-    $publicBrand = PropertyWorkspaceBranding::publicSiteSnapshot();
+    $publicBrand = PropertyWorkspaceBranding::publicSiteSnapshot(\App\Support\Property\PlatformWebsiteContent::get('site_name'));
     $companyName = $publicBrand['company_name'];
     $contactEmail = $publicBrand['contact_email_primary'];
 @endphp

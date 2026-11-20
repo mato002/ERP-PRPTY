@@ -1,6 +1,6 @@
 @extends('platform.layout')
 
-@section('title', 'Create your agent workspace | Property ERP')
+@section('title', 'Create your agent workspace | '.\App\Support\Property\PlatformWebsiteContent::get('site_name'))
 
 @section('content')
 <style>

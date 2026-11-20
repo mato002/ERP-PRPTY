@@ -1,16 +1,11 @@
 @php
     use App\Support\Property\PropertyWorkspaceBranding;
 
-    $publicBrand = PropertyWorkspaceBranding::publicSiteSnapshot();
+    $publicBrand = PropertyWorkspaceBranding::publicSiteSnapshot(\App\Support\Property\PlatformWebsiteContent::get('site_name'));
     $brandName = $publicBrand['company_name'];
     $contactEmail = $publicBrand['contact_email_primary'];
     $contactPhone = $publicBrand['contact_phone'];
 @endphp
-
-@push('head')
-    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
-@endpush
 
 <x-public-layout
     :page-title="$publicPageTitle ?? 'About Us'"
@@ -52,13 +47,13 @@
             <h2 class="public-section-title mb-8">Services for landlords</h2>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 @foreach ([
-                    ['title' => 'Rent collection', 'desc' => 'Automated follow-ups with clear payment records.', 'icon' => 'fa-money-bill-transfer'],
-                    ['title' => 'Tenant screening', 'desc' => 'Structured applications and onboarding workflow.', 'icon' => 'fa-user-check'],
-                    ['title' => 'Maintenance', 'desc' => 'Track requests from report to resolution.', 'icon' => 'fa-screwdriver-wrench'],
-                    ['title' => 'Monthly reports', 'desc' => 'Statements, collections, and performance at a glance.', 'icon' => 'fa-chart-line'],
+                    ['title' => 'Rent collection', 'desc' => 'Automated follow-ups with clear payment records.', 'icon' => 'M12 2v20m5-16H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6'],
+                    ['title' => 'Tenant screening', 'desc' => 'Structured applications and onboarding workflow.', 'icon' => 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m8-10a4 4 0 1 0 0-8 4 4 0 0 0 0 8m4 2 2 2 4-4'],
+                    ['title' => 'Maintenance', 'desc' => 'Track requests from report to resolution.', 'icon' => 'M14.7 6.3a5 5 0 0 0-6.4 6.4L3 18l3 3 5.3-5.3a5 5 0 0 0 6.4-6.4L14 12l-2-2z'],
+                    ['title' => 'Monthly reports', 'desc' => 'Statements, collections, and performance at a glance.', 'icon' => 'M4 19V5m0 14h16M8 15l3-4 3 2 5-7'],
                 ] as $service)
                     <div class="rounded-xl bg-white border border-gray-100 p-5 shadow-sm public-animate-in">
-                        <span class="mb-4 inline-flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700" aria-hidden="true"><i class="fa-solid {{ $service['icon'] }} text-lg"></i></span>
+                        <span class="mb-4 inline-flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700" aria-hidden="true"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{ $service['icon'] }}"/></svg></span>
                         <h3 class="font-black text-gray-900 mb-2">{{ $service['title'] }}</h3>
                         <p class="text-sm text-gray-600">{{ $service['desc'] }}</p>
                     </div>

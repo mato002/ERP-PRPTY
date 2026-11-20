@@ -1,7 +1,8 @@
 @php
     use App\Support\Property\PropertyWorkspaceBranding;
+    use App\Support\Property\PlatformWebsiteContent;
 
-    $companyName = PropertyWorkspaceBranding::forPublicSite('company_name', config('app.name', 'Property Platform'));
+    $companyName = PlatformWebsiteContent::brandNameForCurrentSite();
 @endphp
 
 <x-public-layout :page-title="__('Terms of Service')">
