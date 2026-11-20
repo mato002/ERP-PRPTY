@@ -6,6 +6,7 @@ use App\Models\PmInvoice;
 use App\Models\PmInvoiceEvent;
 use App\Models\PmLease;
 use App\Models\PmWaterReading;
+use App\Models\ExpenseDefinition;
 use App\Models\PropertyPortalSetting;
 use App\Models\PropertyUnit;
 use App\Models\User;
@@ -86,6 +87,9 @@ class WaterBillingService
 
         $isMeterReset = (bool) ($data['is_meter_reset'] ?? false);
         $isEstimated = (bool) ($data['is_estimated'] ?? false);
+        $taxType = (string) ($data['tax_type'] ?? ExpenseDefinition::query()
+            ->where('property_id', (int) PropertyUnit::query()->whereKey($unitId)->value('property_id'))
+            ->where('charge_key', 'water')->where('is_active', true)->value('tax_type') ?: 'pass_through');
 
         $exists = PmWaterReading::query()
             ->where('property_unit_id', $unitId)
@@ -109,7 +113,7 @@ class WaterBillingService
             $isMeterReset,
         );
 
-        return DB::transaction(function () use ($data, $unitId, $month, $prev, $calc, $isMeterReset, $isEstimated, $actor) {
+        return DB::transaction(function () use ($data, $unitId, $month, $prev, $calc, $isMeterReset, $isEstimated, $actor, $taxType) {
             $reading = PmWaterReading::query()->create([
                 'property_unit_id' => $unitId,
                 'billing_month' => $month,
@@ -122,6 +126,8 @@ class WaterBillingService
                 'status' => 'recorded',
                 'is_estimated' => $isEstimated,
                 'is_meter_reset' => $isMeterReset,
+                'tax_type' => $taxType,
+                'photo_path' => $data['photo_path'] ?? null,
                 'notes' => $data['notes'] ?? null,
             ]);
 
@@ -375,7 +381,11 @@ class WaterBillingService
                 }
 
                 $agentUserId = $locked->unit?->property?->agent_user_id;
-                $amount = round((float) $locked->amount, 2);
+                $netAmount = round((float) $locked->amount, 2);
+                $taxType = (string) ($locked->tax_type ?: 'pass_through');
+                $taxPct = $taxType === 'vat_16' ? 16.0 : 0.0;
+                $taxAmount = round($netAmount * $taxPct / 100, 2);
+                $amount = round($netAmount + $taxAmount, 2);
                 if ($amount <= 0) {
                     return;
                 }
@@ -390,13 +400,31 @@ class WaterBillingService
                     'due_date' => $dueDate,
                     'amount' => $amount,
                     'amount_paid' => 0,
-                    'subtotal_amount' => $amount,
+                    'subtotal_amount' => $netAmount,
                     'total_amount' => $amount,
+                    'tax_amount' => $taxAmount,
                     'status' => PmInvoice::STATUS_SENT,
                     'sent_at' => now(),
                     'invoice_type' => PmInvoice::TYPE_WATER,
                     'billing_period' => $billingMonth,
                     'description' => 'Water bill '.$billingMonth.' ('.number_format((float) $locked->units_used, 3).' units)',
+                ]);
+                $invoice->items()->create([
+                    'line_no' => 1,
+                    'type' => PmInvoice::TYPE_WATER,
+                    'description' => 'Water '.$billingMonth.': previous '.number_format((float) $locked->previous_reading, 3).', current '.number_format((float) $locked->current_reading, 3).', '.number_format((float) $locked->units_used, 3).' units × KES '.number_format((float) $locked->rate_per_unit, 2).((float) $locked->fixed_charge > 0 ? ' + fixed KES '.number_format((float) $locked->fixed_charge, 2) : ''),
+                    'quantity' => 1,
+                    'unit_price' => $netAmount,
+                    'line_subtotal' => $netAmount,
+                    'discount_pct' => 0,
+                    'discount_amount' => 0,
+                    'tax_pct' => $taxType === 'exempt' || $taxType === 'pass_through' ? null : $taxPct,
+                    'tax_amount' => $taxAmount,
+                    'line_total' => $amount,
+                    'source_type' => 'pm_water_reading',
+                    'source_id' => $locked->id,
+                    'tax_type' => $taxType,
+                    'amount' => $amount,
                 ]);
                 $invoice->refreshComputedStatus();
 

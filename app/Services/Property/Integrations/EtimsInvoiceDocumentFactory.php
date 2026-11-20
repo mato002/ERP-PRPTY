@@ -27,7 +27,14 @@ final class EtimsInvoiceDocumentFactory
             $tax = round((float) ($item->tax_amount ?? 0), 2);
             $net = round($lineGross - $tax, 2);
             $type = (string) ($item->type ?: $item->source_type ?: '');
-            $rateKey = $item->tax_pct === null ? 'exempt' : (string) (float) $item->tax_pct;
+            $taxType = trim((string) ($item->tax_type ?? ''));
+            $rateKey = match ($taxType) {
+                'vat_16' => 'vat_16',
+                'zero_rated' => 'zero_rated',
+                'exempt' => 'exempt',
+                'pass_through' => 'pass_through',
+                default => $item->tax_pct === null ? 'exempt' : (string) (float) $item->tax_pct,
+            };
 
             return [
                 'description' => trim((string) ($item->description ?: $item->type ?: $item->source_type ?: 'Property charge')),
@@ -35,8 +42,11 @@ final class EtimsInvoiceDocumentFactory
                 'unit_price' => round((float) ($item->unit_price ?? ($lineGross / $qty)), 2),
                 'net_amount' => $net,
                 'tax_rate' => $item->tax_pct !== null ? (float) $item->tax_pct : null,
+                'tax_type' => $taxType,
                 'tax_amount' => $tax,
-                'tax_category_code' => isset($taxCodeMap[$rateKey]) ? (string) $taxCodeMap[$rateKey] : null,
+                'tax_category_code' => isset($taxCodeMap[$rateKey])
+                    ? (string) $taxCodeMap[$rateKey]
+                    : (isset($taxCodeMap[$item->tax_pct === null ? 'exempt' : (string) (float) $item->tax_pct]) ? (string) $taxCodeMap[$item->tax_pct === null ? 'exempt' : (string) (float) $item->tax_pct] : null),
                 'item_code' => isset($itemCodeMap[$type]) ? (string) $itemCodeMap[$type] : null,
             ];
         })->values()->all();

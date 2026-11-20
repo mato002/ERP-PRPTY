@@ -2176,7 +2176,7 @@ SQL;
 
     public function rentTerms(PmLease $lease): View
     {
-        $lease->load(['pmTenant:id,name', 'units:id,label,property_id', 'units.property:id,name', 'rentTerms', 'amendments', 'parties.tenant:id,name,phone', 'moveoutCases.unit:id,label,property_id', 'moveoutCases.unit.property:id,name', 'depositDeductions.depositLine', 'depositLines']);
+        $lease->load(['pmTenant:id,name', 'units:id,label,property_id', 'units.property:id,name', 'rentTerms', 'amendments', 'parties.tenant:id,name,phone', 'moveoutCases.unit:id,label,property_id', 'moveoutCases.unit.property:id,name', 'moveoutCases.finalUtilityInvoice:id,invoice_no,amount,amount_paid,status', 'depositDeductions.depositLine', 'depositLines']);
         $tenants = PmTenant::query()->orderBy('name')->get(['id', 'name', 'phone']);
         return view('property.agent.tenants.lease_rent_terms', compact('lease', 'tenants'));
     }
@@ -2347,12 +2347,15 @@ SQL;
             array_map(fn ($value) => (bool) $value, $data),
         );
         $complete = ! in_array(false, $checklist, true);
+        if (($checklist['utilities_finalized'] ?? false) === true) {
+            app(\App\Services\Property\MoveoutUtilitySettlementService::class)->settle($case->fresh(), $request->user()?->id);
+        }
         $case->update([
             'checklist' => $checklist,
             'status' => $complete ? 'completed' : 'checkout',
             'completed_at' => $complete ? now() : null,
         ]);
-        return redirect()->route('property.leases.rent_terms', $lease)->with('success', $complete ? 'Move-out checklist complete.' : 'Move-out checklist updated.');
+        return redirect()->route('property.leases.rent_terms', $lease)->with('success', $complete ? 'Move-out checklist complete and final utilities settled.' : 'Move-out checklist updated.');
     }
 
     public function storeDepositDeduction(Request $request, PmLease $lease): RedirectResponse

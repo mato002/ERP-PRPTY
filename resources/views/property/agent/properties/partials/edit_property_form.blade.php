@@ -46,6 +46,16 @@
         @error('rent_due_day')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
     </div>
     <div>
+        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Payment allocation priority</label>
+        <select name="payment_allocation_mode" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
+            <option value="utilities_first" @selected(old('payment_allocation_mode', $property->payment_allocation_mode ?? 'utilities_first') === 'utilities_first')>Arrears, utilities, rent, then other charges</option>
+            <option value="rent_first" @selected(old('payment_allocation_mode', $property->payment_allocation_mode ?? 'utilities_first') === 'rent_first')>Arrears, rent, utilities, then other charges</option>
+            <option value="oldest_due_first" @selected(old('payment_allocation_mode', $property->payment_allocation_mode ?? 'utilities_first') === 'oldest_due_first')>Oldest due invoice first</option>
+        </select>
+        <p class="mt-1 text-xs text-slate-500">Used for automatic tenant payment allocation for this property.</p>
+        @error('payment_allocation_mode')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+    </div>
+    <div>
         <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Commission %</label>
         <input type="number" name="commission_percent" value="{{ old('commission_percent', $propertyCommissionPercent ?? null) }}" min="0" max="100" step="0.01" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="Optional (uses default if empty)" />
         @error('commission_percent')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror

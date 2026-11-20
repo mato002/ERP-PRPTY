@@ -637,7 +637,7 @@ class PropertyPaymentSettlementService
     /**
      * Create one allocation row and derive invoice.amount_paid from allocations.
      */
-    public function createAllocation(PmPayment $payment, PmInvoice $invoice, float $amount, bool $syncTenantCredit = true): PmPaymentAllocation
+    public function createAllocation(PmPayment $payment, PmInvoice $invoice, float $amount, bool $syncTenantCredit = true, ?int $leaseDepositLineId = null): PmPaymentAllocation
     {
         $payment = $this->lockPayment($payment);
         $invoice = PmInvoice::query()->whereKey($invoice->id)->lockForUpdate()->firstOrFail();
@@ -681,6 +681,7 @@ class PropertyPaymentSettlementService
         $allocation = PmPaymentAllocation::query()->create([
             'pm_payment_id' => $payment->id,
             'pm_invoice_id' => $invoice->id,
+            'lease_deposit_line_id' => $leaseDepositLineId,
             'amount' => $amount,
         ]);
 

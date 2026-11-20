@@ -644,13 +644,23 @@ class LandlordReportService
                 MAX(t.name) as tenant_name,
                 MAX(u.label) as unit_label,
                 MAX(p.name) as property_name,
-                COALESCE(SUM(CASE WHEN i.invoice_type = 'rent' THEN i.amount ELSE 0 END),0) as rent_invoices,
+                COALESCE(SUM(CASE WHEN i.invoice_type = 'rent' THEN GREATEST(0, i.amount - COALESCE((
+                    SELECT SUM(pa.amount) FROM pm_invoice_penalty_applications pa
+                    WHERE pa.pm_invoice_id = i.id AND pa.reversed_at IS NULL
+                ),0)) ELSE 0 END),0) as rent_invoices,
                 COALESCE(SUM(CASE
+                    WHEN i.invoice_type IN ('rent', 'water') THEN COALESCE((
+                        SELECT SUM(pa.amount) FROM pm_invoice_penalty_applications pa
+                        WHERE pa.pm_invoice_id = i.id AND pa.reversed_at IS NULL
+                    ),0)
                     WHEN (i.invoice_type = 'mixed' AND LOWER(COALESCE(i.description, '')) LIKE '%penalty%')
                       OR (i.invoice_type NOT IN ('rent', 'water', 'garbage', 'mixed'))
                     THEN i.amount ELSE 0 END),0) as penalties_invoices,
                 COALESCE(SUM(CASE WHEN i.invoice_type = 'garbage' THEN i.amount ELSE 0 END),0) as garbage_invoices,
-                COALESCE(SUM(CASE WHEN i.invoice_type = 'water' THEN i.amount ELSE 0 END),0) as water_invoices,
+                COALESCE(SUM(CASE WHEN i.invoice_type = 'water' THEN GREATEST(0, i.amount - COALESCE((
+                    SELECT SUM(pa.amount) FROM pm_invoice_penalty_applications pa
+                    WHERE pa.pm_invoice_id = i.id AND pa.reversed_at IS NULL
+                ),0)) ELSE 0 END),0) as water_invoices,
                 COALESCE(SUM(CASE
                     WHEN i.invoice_type = 'mixed' AND LOWER(COALESCE(i.description, '')) NOT LIKE '%penalty%'
                       OR i.invoice_type IN ('electricity', 'service', 'other')
@@ -684,9 +694,25 @@ class LandlordReportService
                 MAX(t.name) as tenant_name,
                 MAX(u.label) as unit_label,
                 MAX(p.name) as property_name,
-                COALESCE(SUM(CASE WHEN i.invoice_type = 'rent' THEN a.amount ELSE 0 END),0) as rent_received,
+                COALESCE(SUM(CASE WHEN i.invoice_type = 'rent' THEN LEAST(a.amount, GREATEST(0,
+                    i.amount - COALESCE((SELECT SUM(pa.amount) FROM pm_invoice_penalty_applications pa WHERE pa.pm_invoice_id = i.id AND pa.reversed_at IS NULL),0)
+                    - COALESCE((SELECT SUM(a0.amount) FROM pm_payment_allocations a0 JOIN pm_payments p0 ON p0.id = a0.pm_payment_id
+                        WHERE a0.pm_invoice_id = i.id AND p0.status = 'completed'
+                          AND (p0.paid_at < pay.paid_at OR (p0.paid_at = pay.paid_at AND a0.id < a.id))),0)
+                )) ELSE 0 END),0) as rent_received,
                 COALESCE(SUM(CASE WHEN i.invoice_type = 'garbage' THEN a.amount ELSE 0 END),0) as garbage_received,
-                COALESCE(SUM(CASE WHEN i.invoice_type = 'water' THEN a.amount ELSE 0 END),0) as water_received,
+                COALESCE(SUM(CASE WHEN i.invoice_type = 'water' THEN LEAST(a.amount, GREATEST(0,
+                    i.amount - COALESCE((SELECT SUM(pa.amount) FROM pm_invoice_penalty_applications pa WHERE pa.pm_invoice_id = i.id AND pa.reversed_at IS NULL),0)
+                    - COALESCE((SELECT SUM(a0.amount) FROM pm_payment_allocations a0 JOIN pm_payments p0 ON p0.id = a0.pm_payment_id
+                        WHERE a0.pm_invoice_id = i.id AND p0.status = 'completed'
+                          AND (p0.paid_at < pay.paid_at OR (p0.paid_at = pay.paid_at AND a0.id < a.id))),0)
+                )) ELSE 0 END),0) as water_received,
+                COALESCE(SUM(CASE WHEN i.invoice_type IN ('rent', 'water') THEN a.amount - LEAST(a.amount, GREATEST(0,
+                    i.amount - COALESCE((SELECT SUM(pa.amount) FROM pm_invoice_penalty_applications pa WHERE pa.pm_invoice_id = i.id AND pa.reversed_at IS NULL),0)
+                    - COALESCE((SELECT SUM(a0.amount) FROM pm_payment_allocations a0 JOIN pm_payments p0 ON p0.id = a0.pm_payment_id
+                        WHERE a0.pm_invoice_id = i.id AND p0.status = 'completed'
+                          AND (p0.paid_at < pay.paid_at OR (p0.paid_at = pay.paid_at AND a0.id < a.id))),0)
+                )) ELSE 0 END),0) as penalties_received,
                 COALESCE(SUM(a.amount),0) as payments_received
             ")
 			->groupBy('pay.pm_tenant_id', 'i.property_unit_id');
@@ -711,6 +737,7 @@ class LandlordReportService
 				'other_bills_invoices' => 0.0,
 				'invoices_total' => 0.0,
 				'rent_received' => 0.0,
+                'penalties_received' => 0.0,
 				'garbage_received' => 0.0,
 				'water_received' => 0.0,
 				'payments_received' => 0.0,
@@ -745,6 +772,7 @@ class LandlordReportService
 				'property_name' => (string) ($r->property_name ?? '—'),
 				'payments_received' => (float) ($r->payments_received ?? 0),
 				'rent_received' => (float) ($r->rent_received ?? 0),
+                'penalties_received' => (float) ($r->penalties_received ?? 0),
 				'garbage_received' => (float) ($r->garbage_received ?? 0),
 				'water_received' => (float) ($r->water_received ?? 0),
 			]);
@@ -761,6 +789,7 @@ class LandlordReportService
 				$invTotal = $rent + $pen + $garbage + $water + $otherBills;
 				$paid = (float) ($r['payments_received'] ?? 0);
 				$rentPaid = (float) ($r['rent_received'] ?? 0);
+				$penaltiesPaid = (float) ($r['penalties_received'] ?? 0);
 				$garbagePaid = (float) ($r['garbage_received'] ?? 0);
 				$waterPaid = (float) ($r['water_received'] ?? 0);
 				$closing = max(0.0, $opening + $invTotal - $paid);
@@ -776,6 +805,7 @@ class LandlordReportService
 					'water' => $water,
 					'other_bills' => $otherBills,
 					'rent_paid' => $rentPaid,
+					'penalties_paid' => $penaltiesPaid,
 					'garbage_paid' => $garbagePaid,
 					'water_paid' => $waterPaid,
 					'paid' => $paid,
@@ -811,6 +841,7 @@ class LandlordReportService
 			$this->money((float) $r['penalty']),
 			$this->money((float) $r['other_bills']),
 			$this->money((float) $r['rent_paid']),
+			$this->money((float) $r['penalties_paid']),
 			$this->money((float) $r['garbage_paid']),
 			$this->money((float) $r['water_paid']),
 			$this->money((float) $r['paid']),
@@ -861,6 +892,7 @@ class LandlordReportService
 				'Invoices: Penalties',
 				'Invoices: Other bills',
 				'Received: Rent',
+				'Received: Penalties',
 				'Received: Garbage',
 				'Received: Water',
 				'Payments received',
@@ -879,6 +911,7 @@ class LandlordReportService
 				'InvoicesPenalties',
 				'InvoicesOtherBills',
 				'ReceivedRent',
+				'ReceivedPenalties',
 				'ReceivedGarbage',
 				'ReceivedWater',
 				'PaymentsReceived',
@@ -896,6 +929,7 @@ class LandlordReportService
 				number_format((float) $r['penalty'], 2, '.', ''),
 				number_format((float) $r['other_bills'], 2, '.', ''),
 				number_format((float) $r['rent_paid'], 2, '.', ''),
+				number_format((float) $r['penalties_paid'], 2, '.', ''),
 				number_format((float) $r['garbage_paid'], 2, '.', ''),
 				number_format((float) $r['water_paid'], 2, '.', ''),
 				number_format((float) $r['paid'], 2, '.', ''),

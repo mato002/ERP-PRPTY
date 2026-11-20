@@ -62,6 +62,8 @@ Route::middleware(['property.portal:tenant'])->prefix('property/tenant')->name('
     Route::get('/payments', [TenantPortalController::class, 'paymentsIndex'])->name('payments.index');
 
     Route::get('/invoices', [TenantPortalController::class, 'invoices'])->name('invoices.index');
+    Route::get('/statement', [TenantPortalController::class, 'statement'])->name('statement');
+    Route::get('/statement/pdf', [TenantPortalController::class, 'statementPdf'])->name('statement.pdf');
     Route::get('/invoices/{invoice}', [TenantPortalController::class, 'invoiceShow'])
         ->whereNumber('invoice')
         ->name('invoices.show');

@@ -15,14 +15,25 @@ final class PaymentAllocationPriority
             return 0;
         }
 
-        return $invoiceType === PmInvoice::TYPE_RENT ? 2 : 1;
+        return match ($invoiceType) {
+            PmInvoice::TYPE_RENT => 2,
+            default => 1,
+        };
     }
 
     public static function apply(Builder $query, CarbonInterface $asOf): Builder
     {
         return $query
-            ->orderByRaw('CASE WHEN due_date < ? THEN 0 WHEN invoice_type = ? THEN 2 ELSE 1 END', [
+            ->orderByRaw("CASE
+                WHEN COALESCE((SELECT p.payment_allocation_mode FROM properties p JOIN property_units u ON u.property_id = p.id WHERE u.id = pm_invoices.property_unit_id LIMIT 1), 'utilities_first') = 'oldest_due_first' THEN 0
+                WHEN due_date < ? THEN 0
+                WHEN COALESCE((SELECT p.payment_allocation_mode FROM properties p JOIN property_units u ON u.property_id = p.id WHERE u.id = pm_invoices.property_unit_id LIMIT 1), 'utilities_first') = 'rent_first' AND invoice_type = ? THEN 1
+                WHEN COALESCE((SELECT p.payment_allocation_mode FROM properties p JOIN property_units u ON u.property_id = p.id WHERE u.id = pm_invoices.property_unit_id LIMIT 1), 'utilities_first') = 'rent_first' AND invoice_type IN ('water','electricity','garbage','service') THEN 2
+                WHEN COALESCE((SELECT p.payment_allocation_mode FROM properties p JOIN property_units u ON u.property_id = p.id WHERE u.id = pm_invoices.property_unit_id LIMIT 1), 'utilities_first') = 'utilities_first' AND invoice_type IN ('water','electricity','garbage','service') THEN 1
+                WHEN COALESCE((SELECT p.payment_allocation_mode FROM properties p JOIN property_units u ON u.property_id = p.id WHERE u.id = pm_invoices.property_unit_id LIMIT 1), 'utilities_first') = 'utilities_first' AND invoice_type = ? THEN 2
+                ELSE 3 END", [
                 $asOf->toDateString(),
+                PmInvoice::TYPE_RENT,
                 PmInvoice::TYPE_RENT,
             ])
             ->orderBy('due_date')

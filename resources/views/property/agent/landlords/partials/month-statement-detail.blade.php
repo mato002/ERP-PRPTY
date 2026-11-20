@@ -34,9 +34,11 @@
                     <th class="px-2 py-2 text-right border border-slate-200 dark:border-slate-700">Inv. rent</th>
                     <th class="px-2 py-2 text-right border border-slate-200 dark:border-slate-700">Inv. garbage</th>
                     <th class="px-2 py-2 text-right border border-slate-200 dark:border-slate-700">Inv. water</th>
+                    <th class="px-2 py-2 text-right border border-slate-200 dark:border-slate-700">Inv. penalties</th>
                     <th class="px-2 py-2 text-right border border-slate-200 dark:border-slate-700">Rec. rent</th>
                     <th class="px-2 py-2 text-right border border-slate-200 dark:border-slate-700">Rec. garbage</th>
                     <th class="px-2 py-2 text-right border border-slate-200 dark:border-slate-700">Rec. water</th>
+                    <th class="px-2 py-2 text-right border border-slate-200 dark:border-slate-700">Rec. penalties</th>
                     <th class="px-2 py-2 text-right border border-slate-200 dark:border-slate-700 bg-slate-200/70 dark:bg-slate-800">Total inv.</th>
                     <th class="px-2 py-2 text-right border border-slate-200 dark:border-slate-700 bg-teal-100/80 dark:bg-teal-900/40">Total rec.</th>
                 </tr>
@@ -65,15 +67,17 @@
                         <td class="px-2 py-1.5 text-right tabular-nums border border-slate-200 dark:border-slate-700">{{ $kes((float) ($line['rent_billed'] ?? 0)) }}</td>
                         <td class="px-2 py-1.5 text-right tabular-nums border border-slate-200 dark:border-slate-700">{{ $kes((float) ($line['garbage_billed'] ?? 0)) }}</td>
                         <td class="px-2 py-1.5 text-right tabular-nums border border-slate-200 dark:border-slate-700">{{ $kes((float) ($line['water_billed'] ?? 0)) }}</td>
+                        <td class="px-2 py-1.5 text-right tabular-nums border border-slate-200 dark:border-slate-700">{{ $kes((float) ($line['penalties_billed'] ?? 0)) }}</td>
                         <td class="px-2 py-1.5 text-right tabular-nums border border-slate-200 dark:border-slate-700">{{ $kes((float) ($line['rent_received'] ?? 0)) }}</td>
                         <td class="px-2 py-1.5 text-right tabular-nums border border-slate-200 dark:border-slate-700">{{ $kes((float) ($line['garbage_received'] ?? 0)) }}</td>
                         <td class="px-2 py-1.5 text-right tabular-nums border border-slate-200 dark:border-slate-700">{{ $kes((float) ($line['water_received'] ?? 0)) }}</td>
+                        <td class="px-2 py-1.5 text-right tabular-nums border border-slate-200 dark:border-slate-700">{{ $kes((float) ($line['penalties_received'] ?? 0)) }}</td>
                         <td class="px-2 py-1.5 text-right tabular-nums font-semibold border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/30">{{ $kes($totalInv) }}</td>
                         <td class="px-2 py-1.5 text-right tabular-nums font-semibold border border-slate-200 dark:border-slate-700 bg-teal-50/80 dark:bg-teal-900/20">{{ $kes($totalRec) }}</td>
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="14" class="px-3 py-4 text-center text-slate-500">No units on this property.</td>
+                        <td colspan="16" class="px-3 py-4 text-center text-slate-500">No units on this property.</td>
                     </tr>
                 @endforelse
                 @if (! empty($settlement['unit_lines']))
@@ -98,9 +102,11 @@
                         <td class="px-2 py-2 text-right tabular-nums border border-slate-200 dark:border-slate-700">{{ $kes((float) ($unitTotals['rent_billed'] ?? 0)) }}</td>
                         <td class="px-2 py-2 text-right tabular-nums border border-slate-200 dark:border-slate-700">{{ $kes((float) ($unitTotals['garbage_billed'] ?? 0)) }}</td>
                         <td class="px-2 py-2 text-right tabular-nums border border-slate-200 dark:border-slate-700">{{ $kes((float) ($unitTotals['water_billed'] ?? 0)) }}</td>
+                        <td class="px-2 py-2 text-right tabular-nums border border-slate-200 dark:border-slate-700">{{ $kes((float) ($unitTotals['penalties_billed'] ?? 0)) }}</td>
                         <td class="px-2 py-2 text-right tabular-nums border border-slate-200 dark:border-slate-700">{{ $kes((float) ($unitTotals['rent_received'] ?? 0)) }}</td>
                         <td class="px-2 py-2 text-right tabular-nums border border-slate-200 dark:border-slate-700">{{ $kes((float) ($unitTotals['garbage_received'] ?? 0)) }}</td>
                         <td class="px-2 py-2 text-right tabular-nums border border-slate-200 dark:border-slate-700">{{ $kes((float) ($unitTotals['water_received'] ?? 0)) }}</td>
+                        <td class="px-2 py-2 text-right tabular-nums border border-slate-200 dark:border-slate-700">{{ $kes((float) ($unitTotals['penalties_received'] ?? 0)) }}</td>
                         <td class="px-2 py-2 text-right tabular-nums border border-slate-200 dark:border-slate-700 bg-slate-200/70 dark:bg-slate-800">{{ $kes($footerInv) }}</td>
                         <td class="px-2 py-2 text-right tabular-nums border border-slate-200 dark:border-slate-700 bg-teal-100/80 dark:bg-teal-900/40">{{ $kes($footerRec) }}</td>
                     </tr>

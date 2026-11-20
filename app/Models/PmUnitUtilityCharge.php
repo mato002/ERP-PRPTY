@@ -24,6 +24,8 @@ class PmUnitUtilityCharge extends Model
         'amount',
         'notes',
         'is_invoiced',
+        'tax_type',
+        'photo_path',
         'pm_invoice_id',
     ];
 

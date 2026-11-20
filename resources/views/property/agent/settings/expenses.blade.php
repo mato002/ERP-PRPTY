@@ -55,7 +55,11 @@
                             <select name="definitions[{{ $idx }}][amount_mode]" class="rounded-lg border border-slate-200 px-2 py-2 text-sm">
                                 <option value="rate_per_unit" {{ (($row['amount_mode'] ?? 'fixed') === 'rate_per_unit') ? 'selected' : '' }}>Rate per unit (meter/usage)</option>
                                 <option value="fixed" {{ (($row['amount_mode'] ?? 'fixed') === 'fixed') ? 'selected' : '' }}>Flat charge (monthly fixed)</option>
-                                <option value="split_total_per_occupied_unit" {{ (($row['amount_mode'] ?? 'fixed') === 'split_total_per_occupied_unit') ? 'selected' : '' }}>Shared property total split by occupied units</option>
+                                <option value="split_total_per_occupied_unit" {{ (($row['amount_mode'] ?? 'fixed') === 'split_total_per_occupied_unit') ? 'selected' : '' }}>Shared total split equally by occupied units</option>
+                                <option value="split_total_by_occupants" @selected(($row['amount_mode'] ?? '') === 'split_total_by_occupants')>Shared total split by tenant headcount</option>
+                            </select>
+                            <select name="definitions[{{ $idx }}][tax_type]" class="rounded-lg border border-slate-200 px-2 py-2 text-sm">
+                                @foreach (['pass_through' => 'Pass-through (no VAT)', 'exempt' => 'Exempt', 'zero_rated' => 'Zero rated', 'vat_16' => 'VAT 16%'] as $key => $label)<option value="{{ $key }}" @selected(($row['tax_type'] ?? 'pass_through') === $key)>{{ $label }}</option>@endforeach
                             </select>
                             <input type="number" name="definitions[{{ $idx }}][amount_value]" value="{{ $row['amount_value'] ?? 0 }}" step="0.01" min="0" class="rounded-lg border border-slate-200 px-2 py-2 text-sm" placeholder="Rate or flat amount" />
                             <input type="text" name="definitions[{{ $idx }}][ledger_account]" value="{{ $row['ledger_account'] ?? '' }}" placeholder="Ledger mapping (optional)" class="rounded-lg border border-slate-200 px-2 py-2 text-sm" />
@@ -99,7 +103,8 @@
                     </div>
                     <input type="text" name="definitions[${idx}][label]" placeholder="Water charge" class="rounded-lg border border-slate-200 px-2 py-2 text-sm" />
                     <label class="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-2 text-xs"><input type="checkbox" name="definitions[${idx}][is_required]" value="1">Req</label>
-                    <select name="definitions[${idx}][amount_mode]" class="rounded-lg border border-slate-200 px-2 py-2 text-sm"><option value="rate_per_unit">Rate per unit (meter/usage)</option><option value="fixed">Flat charge (monthly fixed)</option><option value="split_total_per_occupied_unit">Shared property total split by occupied units</option></select>
+                    <select name="definitions[${idx}][amount_mode]" class="rounded-lg border border-slate-200 px-2 py-2 text-sm"><option value="rate_per_unit">Rate per unit (meter/usage)</option><option value="fixed">Flat charge (monthly fixed)</option><option value="split_total_per_occupied_unit">Shared total split equally by occupied units</option><option value="split_total_by_occupants">Shared total split by tenant headcount</option></select>
+                    <select name="definitions[${idx}][tax_type]" class="rounded-lg border border-slate-200 px-2 py-2 text-sm"><option value="pass_through">Pass-through (no VAT)</option><option value="exempt">Exempt</option><option value="zero_rated">Zero rated</option><option value="vat_16">VAT 16%</option></select>
                     <input type="number" name="definitions[${idx}][amount_value]" value="0" step="0.01" min="0" class="rounded-lg border border-slate-200 px-2 py-2 text-sm" />
                     <input type="text" name="definitions[${idx}][ledger_account]" placeholder="Ledger mapping (optional)" class="rounded-lg border border-slate-200 px-2 py-2 text-sm" />
                     <button type="button" class="remove-definition-row rounded-lg border border-red-200 px-2 py-2 text-xs text-red-700 hover:bg-red-50">Remove</button>

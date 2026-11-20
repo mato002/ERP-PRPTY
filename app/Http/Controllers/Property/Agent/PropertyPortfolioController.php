@@ -1189,6 +1189,7 @@ class PropertyPortfolioController extends Controller
             'address_line' => ['nullable', 'string', 'max:255'],
             'city' => ['nullable', 'string', 'max:128'],
             'rent_due_day' => ['nullable', 'integer', 'min:1', 'max:31'],
+            'payment_allocation_mode' => ['nullable', 'in:utilities_first,rent_first,oldest_due_first'],
             'commission_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'field_officer_id' => ['nullable', 'integer', 'exists:pm_field_officers,id'],
             ...$this->propertyRecordFieldRules(),
@@ -1209,7 +1210,8 @@ class PropertyPortfolioController extends Controller
             'expense_definitions.*.charge_key' => ['nullable', 'string', 'max:64'],
             'expense_definitions.*.label' => ['nullable', 'string', 'max:120'],
             'expense_definitions.*.is_required' => ['nullable', 'in:0,1'],
-            'expense_definitions.*.amount_mode' => ['nullable', 'in:fixed,rate_per_unit'],
+            'expense_definitions.*.amount_mode' => ['nullable', 'in:fixed,rate_per_unit,split_total_per_occupied_unit,split_total_by_occupants'],
+            'expense_definitions.*.tax_type' => ['nullable', 'in:vat_16,exempt,zero_rated,pass_through'],
             'expense_definitions.*.amount_value' => ['nullable', 'numeric', 'min:0'],
             'expense_definitions.*.ledger_account' => ['nullable', 'string', 'max:120'],
             'expense_definitions.*.sort_order' => ['nullable', 'integer', 'min:0', 'max:9999'],
@@ -4022,6 +4024,7 @@ class PropertyPortfolioController extends Controller
                 'charge_type' => $chargeType,
                 'label' => $label !== '' ? $label : ucfirst(str_replace('_', ' ', $chargeType)),
                 'amount_mode' => $amountMode,
+                'tax_type' => (string) ($row['tax_type'] ?? 'pass_through'),
                 'rate_per_unit' => round($rate, 2),
                 'fixed_charge' => round($fixed, 2),
                 'vat_rate' => is_numeric($row['vat_rate'] ?? null) ? round(max(0.0, (float) $row['vat_rate']), 2) : null,
@@ -4397,7 +4400,7 @@ class PropertyPortfolioController extends Controller
                 ->trim('_');
             $label = trim((string) ($row['label'] ?? ''));
             $amountMode = (string) ($row['amount_mode'] ?? ExpenseDefinition::MODE_FLAT_CHARGE);
-            $amountMode = in_array($amountMode, [ExpenseDefinition::MODE_FLAT_CHARGE, ExpenseDefinition::MODE_RATE_PER_UNIT], true)
+            $amountMode = in_array($amountMode, [ExpenseDefinition::MODE_FLAT_CHARGE, ExpenseDefinition::MODE_RATE_PER_UNIT, ExpenseDefinition::MODE_SPLIT_TOTAL_PER_OCCUPIED_UNIT, ExpenseDefinition::MODE_SPLIT_TOTAL_BY_OCCUPANTS], true)
                 ? $amountMode
                 : ExpenseDefinition::MODE_FLAT_CHARGE;
             $amountValue = is_numeric($row['amount_value'] ?? null) ? max(0, (float) $row['amount_value']) : 0.0;
@@ -4415,6 +4418,7 @@ class PropertyPortfolioController extends Controller
                 'is_required' => (string) ($row['is_required'] ?? '0') === '1',
                 'amount_mode' => $amountMode,
                 'amount_value' => round($amountValue, 2),
+                'tax_type' => (string) ($row['tax_type'] ?? 'pass_through'),
                 'ledger_account' => ($tmp = trim((string) ($row['ledger_account'] ?? ''))) !== '' ? Str::limit($tmp, 120, '') : null,
                 'sort_order' => is_numeric($row['sort_order'] ?? null) ? (int) $row['sort_order'] : (int) $index,
                 'is_active' => (string) ($row['is_active'] ?? '1') === '1',

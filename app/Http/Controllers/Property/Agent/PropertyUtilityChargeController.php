@@ -477,6 +477,7 @@ class PropertyUtilityChargeController extends Controller
             'units_consumed' => ['nullable', 'numeric', 'min:0'],
             'rate_per_unit' => ['nullable', 'numeric', 'min:0'],
             'fixed_charge' => ['nullable', 'numeric', 'min:0'],
+            'tax_type' => ['nullable', 'in:vat_16,exempt,zero_rated,pass_through'],
             'notes' => ['nullable', 'string', 'max:500'],
         ]);
 

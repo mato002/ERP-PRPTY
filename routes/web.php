@@ -247,10 +247,6 @@ Route::middleware(['auth', 'auth.session', 'verified'])->group(function () {
     })->name('dashboard');
 
     Route::get('/choose-module', [ChooseModuleController::class, 'show'])->name('choose_module');
-    Route::match(['get', 'post'], '/choose-module/activate/{module}', [ChooseModuleController::class, 'activate'])
-        ->where('module', 'property')
-        ->name('choose_module.activate');
-
     Route::get('/switch-module/{module}', [ChooseModuleController::class, 'activate'])
         ->where('module', 'property')
         ->name('module.switch');

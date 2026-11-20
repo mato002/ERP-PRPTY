@@ -11,8 +11,12 @@ final class EtimsDocumentReadiness
     {
         $issues = [];
         foreach ($document->lines as $index => $line) {
-            $rateKey = $line['tax_rate'] === null ? 'exempt' : (string) (float) $line['tax_rate'];
-            if (empty($line['tax_category_code']) || ! isset($taxCodeMap[$rateKey]) || trim((string) $taxCodeMap[$rateKey]) === '') {
+            $type = trim((string) ($line['tax_type'] ?? ''));
+            $rateKey = in_array($type, ['vat_16', 'zero_rated', 'exempt', 'pass_through'], true)
+                ? $type
+                : ($line['tax_rate'] === null ? 'exempt' : (string) (float) $line['tax_rate']);
+            $legacyKey = $line['tax_rate'] === null ? 'exempt' : (string) (float) $line['tax_rate'];
+            if (empty($line['tax_category_code']) || (! isset($taxCodeMap[$rateKey]) && ! isset($taxCodeMap[$legacyKey])) || trim((string) ($taxCodeMap[$rateKey] ?? $taxCodeMap[$legacyKey] ?? '')) === '') {
                 $issues[] = 'Line '.($index + 1).' has no configured KRA tax category mapping for '.$rateKey.'.';
             }
             if (empty($line['item_code'])) {

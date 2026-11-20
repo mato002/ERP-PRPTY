@@ -44,4 +44,9 @@ class PmInvoicePenaltyApplication extends Model
     {
         return $this->belongsTo(PmPenaltyRule::class, 'pm_penalty_rule_id');
     }
+
+    public function reversedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reversed_by');
+    }
 }

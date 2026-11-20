@@ -268,6 +268,7 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
         ->middleware('property.permission:communications.manage')
         ->name('tenants.collection_contacts.complete');
     Route::get('/tenants/{tenant}/statement', [PmTenantDirectoryController::class, 'statement'])->whereNumber('tenant')->name('tenants.statement');
+    Route::post('/tenants/{tenant}/statement/send', [PmTenantDirectoryController::class, 'sendStatement'])->whereNumber('tenant')->middleware('property.permission:tenants.manage')->name('tenants.statement.send');
     Route::post('/tenants/{tenant}/repair-allocations', [PmTenantDirectoryController::class, 'repairAllocations'])
         ->whereNumber('tenant')
         ->middleware('property.permission:payments.settle')
@@ -390,6 +391,7 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::get('/field/readings', [PropertyFieldReadingsController::class, 'index'])->name('field.readings');
     Route::get('/field/readings/pack', [PropertyFieldReadingsController::class, 'pack'])->name('field.readings.pack');
     Route::post('/field/readings/sync', [PropertyFieldReadingsController::class, 'sync'])->name('field.readings.sync');
+    Route::get('/field/readings/{type}/{reading_id}/photo', [PropertyFieldReadingsController::class, 'photo'])->whereIn('type', ['water', 'electricity', 'other'])->whereNumber('reading_id')->name('field.readings.photo');
     Route::get('/field-officers', [FieldOfficerController::class, 'index'])->name('field_officers.index');
     Route::get('/field-officers/create', [FieldOfficerController::class, 'create'])->middleware('property.hr.manage')->name('field_officers.create');
     Route::post('/field-officers', [FieldOfficerController::class, 'store'])->middleware('property.hr.manage')->name('field_officers.store');

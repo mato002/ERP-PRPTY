@@ -10,6 +10,7 @@ use App\Models\PmMessageLog;
 use App\Models\PmMessageRead;
 use App\Models\PmPayment;
 use App\Models\PmPaymentAllocation;
+use App\Models\PmTenant;
 use App\Models\PmTenantPortalRequest;
 use App\Models\PropertyUnit;
 use App\Services\Integrations\MpesaDarajaService;
@@ -18,6 +19,7 @@ use App\Support\Property\TenantBankPaymentInstructions;
 use App\Services\Property\PropertyMoney;
 use App\Services\Property\PropertyPaymentSettlementService;
 use App\Services\Property\TenantCreditService;
+use App\Services\Property\TenantStatementPdfService;
 use App\Support\Property\BankIntegrationConfig;
 use App\Support\Property\BankIntegrationRegistry;
 use Carbon\Carbon;
@@ -36,6 +38,37 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class TenantPortalController extends Controller
 {
+    public function statement(Request $request): View
+    {
+        $tenant = $request->user()->pmTenantProfile;
+        abort_unless($tenant instanceof PmTenant, 404);
+        [$from, $to] = $this->tenantStatementDates($request);
+
+        return property_view('property.tenant.statement', app(TenantStatementPdfService::class)->statementData($tenant, $from, $to));
+    }
+
+    public function statementPdf(Request $request): StreamedResponse
+    {
+        $tenant = $request->user()->pmTenantProfile;
+        abort_unless($tenant instanceof PmTenant, 404);
+        [$from, $to] = $this->tenantStatementDates($request);
+        $binary = app(TenantStatementPdfService::class)->buildBinary($tenant, $from, $to);
+        $filename = 'tenant-statement-'.(int) $tenant->id.'-'.now()->format('Ymd').'.pdf';
+
+        return response()->streamDownload(static function () use ($binary): void {
+            echo $binary;
+        }, $filename, ['Content-Type' => 'application/pdf']);
+    }
+
+    private function tenantStatementDates(Request $request): array
+    {
+        $data = $request->validate(['from' => ['nullable', 'date'], 'to' => ['nullable', 'date', 'after_or_equal:from']]);
+        return [
+            isset($data['from']) ? Carbon::parse($data['from'])->startOfDay() : null,
+            isset($data['to']) ? Carbon::parse($data['to'])->endOfDay() : null,
+        ];
+    }
+
     public function notifications(Request $request): View
     {
         $userId = (int) $request->user()->id;

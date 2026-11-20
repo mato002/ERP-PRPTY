@@ -42,6 +42,11 @@
                     <div><dt class="inline font-medium">Notice received:</dt> <dd class="inline">{{ $case->notice_received_on?->format('Y-m-d') ?? 'Not recorded' }}</dd></div>
                     <div><dt class="inline font-medium">Final water:</dt> <dd class="inline">{{ data_get($case->final_meter_readings, 'water') ?? 'Not recorded' }}</dd></div>
                     <div><dt class="inline font-medium">Final electricity:</dt> <dd class="inline">{{ data_get($case->final_meter_readings, 'electricity') ?? 'Not recorded' }}</dd></div>
+                    @if ($case->finalUtilityInvoice)
+                        <div class="sm:col-span-2"><dt class="inline font-medium">Final utility invoice:</dt> <dd class="inline">{{ $case->finalUtilityInvoice->invoice_no }} · KES {{ number_format((float) $case->finalUtilityInvoice->amount, 2) }} · {{ ucfirst((string) $case->finalUtilityInvoice->status) }}</dd></div>
+                    @elseif ($case->utilities_settled_at)
+                        <div class="sm:col-span-2"><dt class="inline font-medium">Utility settlement:</dt> <dd class="inline">No final usage charge due.</dd></div>
+                    @endif
                     @if (filled(data_get($case->final_meter_readings, 'notes')))
                         <div class="sm:col-span-2"><dt class="inline font-medium">Checkout notes:</dt> <dd class="inline whitespace-pre-line">{{ data_get($case->final_meter_readings, 'notes') }}</dd></div>
                     @endif

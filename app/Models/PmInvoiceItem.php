@@ -25,6 +25,7 @@ class PmInvoiceItem extends Model
         'source_type',
         'source_id',
         'type',
+        'tax_type',
         'amount',
     ];
 

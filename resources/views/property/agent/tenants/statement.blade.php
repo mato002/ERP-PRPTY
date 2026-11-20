@@ -59,6 +59,17 @@
                 'layout' => 'split',
                 'formats' => ['pdf', 'xls', 'csv', 'word'],
             ])
+            <form method="post" action="{{ route('property.tenants.statement.send', $tenant, false) }}" class="flex flex-wrap items-end gap-2 rounded-xl border border-slate-200 bg-white p-3">
+                @csrf
+                <input type="hidden" name="from" value="{{ $filters['from'] ?? '' }}">
+                <input type="hidden" name="to" value="{{ $filters['to'] ?? '' }}">
+                <label class="text-xs text-slate-600">Send statement
+                    <select name="channel" class="mt-1 block rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm">
+                        <option value="email">Email PDF</option><option value="whatsapp">WhatsApp portal link</option><option value="both">Email and WhatsApp</option>
+                    </select>
+                </label>
+                <button type="submit" class="rounded-lg bg-teal-700 px-3 py-2 text-sm font-medium text-white">Send</button>
+            </form>
         </div>
     </x-slot>
 

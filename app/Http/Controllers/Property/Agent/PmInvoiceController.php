@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Property\Agent;
 
 use App\Http\Controllers\Controller;
 use App\Models\PmInvoice;
+use App\Models\PmEtimsSubmission;
 use App\Models\PmInvoiceGroup;
 use App\Models\PmTenantCreditBalance;
 use App\Models\PmInvoiceEvent;
@@ -121,6 +122,9 @@ class PmInvoiceController extends Controller
 
     public function update(Request $request, PmInvoice $invoice): RedirectResponse|Response
     {
+        if ($this->hasAcceptedEtimsSubmission($invoice)) {
+            return back()->withErrors(['invoice' => 'This invoice has been accepted by eTIMS and is locked. Issue a credit note to adjust it.'])->withInput();
+        }
         // The status select on this form only exposes statuses an agent can
         // _set manually_: draft, sent, cancelled. Computed statuses
         // (partial, paid, overdue) cannot be hand-edited and the form
@@ -245,6 +249,9 @@ class PmInvoiceController extends Controller
 
     public function destroy(Request $request, PmInvoice $invoice): RedirectResponse
     {
+        if ($this->hasAcceptedEtimsSubmission($invoice)) {
+            return back()->withErrors(['invoice' => 'This invoice has been accepted by eTIMS and cannot be deleted. Issue a credit note to adjust it.']);
+        }
         if ((float) $invoice->amount_paid > 0 || $invoice->allocations()->exists()) {
             return back()->withErrors([
                 'invoice' => 'Cannot delete an invoice that already has payment allocations. Cancel it or issue a credit note instead.',
@@ -295,6 +302,9 @@ class PmInvoiceController extends Controller
 
     public function updateStatus(Request $request, PmInvoice $invoice): RedirectResponse
     {
+        if ($this->hasAcceptedEtimsSubmission($invoice)) {
+            return back()->withErrors(['invoice' => 'This invoice has been accepted by eTIMS and its status cannot be changed. Issue a credit note to adjust it.']);
+        }
         $data = $request->validate([
             'status' => ['required', 'in:draft,sent,cancelled'],
             'cancelled_reason' => ['nullable', 'string', 'max:255'],
@@ -341,6 +351,14 @@ class PmInvoiceController extends Controller
         });
 
         return back()->with('success', 'Invoice '.$invoice->invoice_no.' status updated to '.ucfirst($target).'.');
+    }
+
+    private function hasAcceptedEtimsSubmission(PmInvoice $invoice): bool
+    {
+        return PmEtimsSubmission::query()
+            ->where('pm_invoice_id', (int) $invoice->id)
+            ->where('status', PmEtimsSubmission::STATUS_SUBMITTED)
+            ->exists();
     }
 
     public function leaseInfo(PmLease $lease)
@@ -551,6 +569,7 @@ class PmInvoiceController extends Controller
             'items.*.quantity' => ['required_with:items', 'numeric', 'gt:0', 'max:1000000'],
             'items.*.unit_price' => ['required_with:items', 'numeric', 'min:0', 'max:1000000000'],
             'items.*.water_reading_id' => ['nullable', 'integer', 'distinct', 'exists:pm_water_readings,id'],
+            'items.*.tax_type' => ['nullable', 'in:vat_16,exempt,zero_rated,pass_through'],
             'description' => ['nullable', 'string', 'max:500'],
             'notes' => ['nullable', 'string', 'max:5000'],
             'status' => ['required', 'in:draft,sent'],
@@ -615,6 +634,12 @@ class PmInvoiceController extends Controller
                     return back()->withErrors(['items.'.$index.'.unit_price' => 'Each charge line must have an amount greater than zero.'])->withInput();
                 }
 
+                $taxType = (string) ($line['tax_type'] ?? ($readingId > 0
+                    ? ($reading?->tax_type ?: 'pass_through')
+                    : (\App\Models\ExpenseDefinition::query()->where('property_id', (int) $unit->property_id)->where('charge_key', $type)->where('is_active', true)->value('tax_type') ?: 'pass_through')));
+                $taxPct = $taxType === 'vat_16' ? 16.0 : 0.0;
+                $taxAmount = round($lineAmount * $taxPct / 100, 2);
+                $lineTotal = round($lineAmount + $taxAmount, 2);
                 $invoiceItems[] = [
                     'line_no' => $index + 1,
                     'type' => $type,
@@ -624,12 +649,13 @@ class PmInvoiceController extends Controller
                     'line_subtotal' => $lineAmount,
                     'discount_pct' => 0,
                     'discount_amount' => 0,
-                    'tax_pct' => 0,
-                    'tax_amount' => 0,
-                    'line_total' => $lineAmount,
+                    'tax_pct' => in_array($taxType, ['exempt', 'pass_through'], true) ? null : $taxPct,
+                    'tax_amount' => $taxAmount,
+                    'line_total' => $lineTotal,
                     'source_type' => $readingId > 0 ? 'pm_water_reading' : $type,
+                    'tax_type' => $taxType,
                     'source_id' => $readingId > 0 ? $readingId : null,
-                    'amount' => $lineAmount,
+                    'amount' => $lineTotal,
                 ];
                 $lineSubtotal += $lineAmount;
                 if ($type === PmInvoice::TYPE_RENT) {
@@ -638,6 +664,7 @@ class PmInvoiceController extends Controller
             }
 
             $data['amount'] = round(array_sum(array_column($invoiceItems, 'line_total')), 2);
+            $data['tax_amount'] = round(array_sum(array_column($invoiceItems, 'tax_amount')), 2);
             $data['invoice_type'] = count(array_unique(array_column($invoiceItems, 'type'))) > 1
                 ? PmInvoice::TYPE_MIXED
                 : (string) $invoiceItems[0]['type'];
@@ -772,7 +799,7 @@ class PmInvoiceController extends Controller
                 'due_date' => $data['due_date'],
                 'amount' => $amount,
                 'subtotal_amount' => round($lineSubtotal, 2),
-                'tax_amount' => 0,
+                'tax_amount' => round(array_sum(array_column($invoiceItems, 'tax_amount')), 2),
                 'total_amount' => $amount,
                 'amount_paid' => 0,
                 'invoice_no' => $invoiceNo,

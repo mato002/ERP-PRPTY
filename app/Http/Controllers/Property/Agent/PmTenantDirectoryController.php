@@ -45,6 +45,7 @@ use App\Services\Property\PropertyPaymentAllocationRepairService;
 use App\Services\Property\TenantCreditService;
 use App\Services\Property\TenantCollectionPromiseService;
 use App\Services\Property\TenantStatementLedgerService;
+use App\Services\Property\TenantStatementDeliveryService;
 use App\Support\Property\PropertyEntityHub;
 use App\Support\Property\LeaseStandingCharges;
 use App\Support\Property\PropertyFilterCascadeCatalog;
@@ -1867,6 +1868,36 @@ class PmTenantDirectoryController extends Controller
             'embed' => $embed,
             'canRepairAllocations' => (bool) auth()->user()?->hasPmPermission('payments.settle'),
         ]);
+    }
+
+    public function sendStatement(Request $request, PmTenant $tenant, TenantStatementDeliveryService $delivery): RedirectResponse
+    {
+        $data = $request->validate([
+            'channel' => ['required', 'in:email,whatsapp,both'],
+            'from' => ['nullable', 'date'],
+            'to' => ['nullable', 'date', 'after_or_equal:from'],
+            'email' => ['nullable', 'email', 'max:255'],
+            'phone' => ['nullable', 'string', 'max:32'],
+        ]);
+        $from = isset($data['from']) ? Carbon::parse($data['from'])->startOfDay() : null;
+        $to = isset($data['to']) ? Carbon::parse($data['to'])->endOfDay() : null;
+        $result = $delivery->deliver($tenant, $request->user(), (string) $data['channel'], $from, $to, $data);
+        if ($result['sent'] === [] && ($result['queued'] ?? []) === []) {
+            return back()->withErrors(['channel' => implode(' ', $result['errors']) ?: 'Statement could not be sent.']);
+        }
+
+        $parts = [];
+        if ($result['sent'] !== []) {
+            $parts[] = 'Statement emailed.';
+        }
+        if (($result['queued'] ?? []) !== []) {
+            $parts[] = 'WhatsApp notification queued.';
+        }
+        $message = implode(' ', $parts);
+        if ($result['errors'] !== []) {
+            $message .= ' '.implode(' ', $result['errors']);
+        }
+        return back()->with('success', $message);
     }
 
     public function repairAllocations(

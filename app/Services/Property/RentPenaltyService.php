@@ -56,11 +56,17 @@ final class RentPenaltyService
                         ]);
                         $invoice = PmInvoice::query()->whereKey($invoice->id)->lockForUpdate()->firstOrFail();
                         $invoice->syncAmountPaidFromAllocations();
+                        $invoice->ensureDefaultRentLineItem((float) $invoice->amount, 'Rent');
                         $invoice->amount = round((float) $invoice->amount + $amount, 2);
                         $invoice->total_amount = $invoice->amount;
                         $invoice->description = trim((string) $invoice->description.' | Rent penalty '.$rule->name.' '.$asOfDate);
                         $invoice->save();
                         $invoice->syncAmountPaidFromAllocations();
+                        app(PenaltyInvoiceLineService::class)->add(
+                            $invoice,
+                            $application,
+                            'Late rent penalty — '.$rule->name.' ('.$asOfDate.')',
+                        );
                         PropertyAccountingPostingService::postRentPenalty($invoice, $amount, (int) $application->id, $actor);
                         PmInvoiceEvent::record((int) $invoice->id, PmInvoiceEvent::EVENT_PENALTY_APPLIED, $actor?->id, 'Rent penalty applied: '.$rule->name.' (KES '.number_format($amount, 2).')', ['rule_id' => (int) $rule->id, 'application_id' => (int) $application->id, 'source' => $source, 'days_overdue' => $simulation['days_overdue'], 'grace_days' => $grace]);
                         PmFinanceAuditLog::record(PmFinanceAuditLog::ACTION_PENALTY_APPLIED, 'pm_invoice_penalty_application', (int) $application->id, ['pm_invoice_id' => (int) $invoice->id, 'actor_user_id' => $actor?->id, 'summary' => 'Rent penalty applied on '.$invoice->invoice_no.': KES '.number_format($amount, 2), 'payload' => ['rule' => $rule->name, 'amount' => $amount, 'source' => $source, 'days_overdue' => $simulation['days_overdue'], 'grace_days' => $grace]]);
@@ -90,6 +96,7 @@ final class RentPenaltyService
             $invoice->description = trim(preg_replace('/\s*\|\s*Rent penalty[^|]*/', '', (string) $invoice->description) ?: (string) $invoice->description);
             $invoice->save();
             $invoice->syncAmountPaidFromAllocations();
+            app(PenaltyInvoiceLineService::class)->remove($application);
             PropertyAccountingPostingService::reverseRentPenalty($invoice, $amount, (int) $application->id, $actor, $reason);
             $application->update(['reversed_at' => now(), 'reversed_by' => $actor->id, 'reversal_reason' => trim($reason)]);
             PmInvoiceEvent::record((int) $invoice->id, PmInvoiceEvent::EVENT_PENALTY_APPLIED, $actor->id, 'Rent penalty reversed: KES '.number_format($amount, 2), ['penalty_application_id' => (int) $application->id, 'reversed' => true, 'reason' => trim($reason)]);

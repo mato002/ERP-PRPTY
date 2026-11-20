@@ -81,7 +81,7 @@ final class AttachedUtilityChargeService
                 (int) $rule['property_id'],
                 $rule['property_unit_id'] !== null ? (int) $rule['property_unit_id'] : null,
             );
-            if (($rule['amount_mode'] ?? '') === ExpenseDefinition::MODE_SPLIT_TOTAL_PER_OCCUPIED_UNIT) {
+            if (in_array(($rule['amount_mode'] ?? ''), [ExpenseDefinition::MODE_SPLIT_TOTAL_PER_OCCUPIED_UNIT, ExpenseDefinition::MODE_SPLIT_TOTAL_BY_OCCUPANTS], true)) {
                 $splittableUnitIds = array_values(array_filter($unitIds, function (int $unitId) use ($rule, $specificUnits, $chargeType): bool {
                     $specificKey = ((int) $rule['property_id']).'|'.$chargeType;
                     return $this->unitHasActiveLease($unitId)
@@ -90,11 +90,21 @@ final class AttachedUtilityChargeService
                 $totalCents = (int) round(max(0.0, (float) ($rule['amount_value'] ?? 0)) * 100);
                 $unitCount = count($splittableUnitIds);
                 if ($unitCount > 0 && $totalCents > 0) {
-                    $baseCents = intdiv($totalCents, $unitCount);
-                    $extraCents = $totalCents % $unitCount;
+                    $weights = [];
+                    foreach ($splittableUnitIds as $splitUnitId) {
+                        $weights[$splitUnitId] = ($rule['amount_mode'] ?? '') === ExpenseDefinition::MODE_SPLIT_TOTAL_BY_OCCUPANTS
+                            ? $this->occupantCountForUnit($splitUnitId)
+                            : 1;
+                    }
+                    $totalWeight = max(1, array_sum($weights));
+                    $allocatedCents = 0;
                     $rule['amount_by_unit'] = [];
                     foreach ($splittableUnitIds as $index => $splitUnitId) {
-                        $rule['amount_by_unit'][$splitUnitId] = ($baseCents + ($index < $extraCents ? 1 : 0)) / 100;
+                        $cents = $index === $unitCount - 1
+                            ? $totalCents - $allocatedCents
+                            : (int) floor($totalCents * ($weights[$splitUnitId] / $totalWeight));
+                        $rule['amount_by_unit'][$splitUnitId] = $cents / 100;
+                        $allocatedCents += $cents;
                     }
                 }
             }
@@ -139,6 +149,7 @@ final class AttachedUtilityChargeService
                     'charge_type' => $chargeType,
                     'billing_month' => $billingMonth,
                     'label' => (string) $rule['label'],
+                    'tax_type' => (string) ($rule['tax_type'] ?? 'pass_through'),
                     'amount' => $amounts['amount'],
                     'units_consumed' => $amounts['units_consumed'],
                     'rate_per_unit' => $amounts['rate_per_unit'],
@@ -196,6 +207,7 @@ final class AttachedUtilityChargeService
                     'fixed_charge' => in_array($definition->amount_mode, [ExpenseDefinition::MODE_RATE_PER_UNIT, ExpenseDefinition::MODE_SPLIT_TOTAL_PER_OCCUPIED_UNIT], true) ? 0.0 : (float) $definition->amount_value,
                     'amount_mode' => (string) $definition->amount_mode,
                     'amount_value' => (float) $definition->amount_value,
+                    'tax_type' => (string) ($definition->tax_type ?: 'pass_through'),
                     'notes' => '',
                 ];
             }
@@ -248,6 +260,7 @@ final class AttachedUtilityChargeService
                     'charge_type' => $chargeType,
                     'label' => $label !== '' ? $label : Str::of($chargeType)->replace('_', ' ')->title()->toString(),
                     'amount_mode' => $this->normalizeAmountMode($row),
+                    'tax_type' => (string) ($row['tax_type'] ?? 'pass_through'),
                     'rate_per_unit' => $rate,
                     'fixed_charge' => $fixed,
                     'notes' => trim((string) ($row['notes'] ?? '')),
@@ -372,8 +385,8 @@ final class AttachedUtilityChargeService
     private function normalizeAmountMode(array $row): string
     {
         $mode = strtolower(trim((string) ($row['amount_mode'] ?? '')));
-        if ($mode === ExpenseDefinition::MODE_SPLIT_TOTAL_PER_OCCUPIED_UNIT) {
-            return ExpenseDefinition::MODE_SPLIT_TOTAL_PER_OCCUPIED_UNIT;
+        if (in_array($mode, [ExpenseDefinition::MODE_SPLIT_TOTAL_PER_OCCUPIED_UNIT, ExpenseDefinition::MODE_SPLIT_TOTAL_BY_OCCUPANTS], true)) {
+            return $mode;
         }
         if ($mode === 'per_unit') {
             return 'per_unit';
@@ -427,6 +440,17 @@ final class AttachedUtilityChargeService
             ->where('status', PmLease::STATUS_ACTIVE)
             ->whereHas('units', fn ($q) => $q->where('property_units.id', $unitId))
             ->exists();
+    }
+
+    private function occupantCountForUnit(int $unitId): int
+    {
+        $lease = PmLease::query()
+            ->where('status', PmLease::STATUS_ACTIVE)
+            ->whereHas('units', fn ($q) => $q->where('property_units.id', $unitId))
+            ->withCount(['parties as occupant_count' => fn ($q) => $q->whereIn('role', ['tenant', 'roommate', 'corporate'])])
+            ->first();
+
+        return max(1, (int) ($lease?->occupant_count ?? 0));
     }
 
     private function chargeExists(int $unitId, string $billingMonth, string $chargeType): bool

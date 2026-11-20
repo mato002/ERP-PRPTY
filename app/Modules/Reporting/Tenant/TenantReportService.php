@@ -3,8 +3,8 @@
 namespace App\Modules\Reporting\Tenant;
 
 use App\Models\PmInvoice;
+use App\Models\PmInvoicePenaltyApplication;
 use App\Models\PmLease;
-use App\Models\PmPenaltyRule;
 use App\Models\PmUnitMovement;
 use App\Modules\Reporting\Support\ReportFilters;
 use App\Modules\Reporting\Support\ReportScope;
@@ -18,85 +18,45 @@ class TenantReportService
 	 */
 	public function buildPenaltyRulesReport(): array
 	{
-		$rules = PmPenaltyRule::query()
-			->where('is_active', true)
-			->where('scope', 'rent')
-			->orderBy('id')
-			->get();
+		$filters = ReportScope::fromRequest();
+		$query = PmInvoicePenaltyApplication::query()
+			->with(['invoice.tenant', 'invoice.unit.property', 'rule', 'reversedBy'])
+			->whereHas('invoice', function ($invoiceQuery) use ($filters): void {
+				$invoiceQuery->where('invoice_type', PmInvoice::TYPE_RENT);
+				ReportScope::applyToInvoice($invoiceQuery, $filters);
+			});
+		$this->applyDateRange($query, 'applied_at');
+		$applications = $query->orderByDesc('applied_at')->orderByDesc('id')->limit(2000)->get();
 
-		$invoiceQuery = PmInvoice::query()
-			->with(['tenant', 'unit.property'])
-			->where('invoice_type', PmInvoice::TYPE_RENT)
-			->whereColumn('amount_paid', '<', 'amount');
-		$this->applyDateRange($invoiceQuery, 'due_date');
-		ReportScope::applyToInvoice($invoiceQuery, ReportScope::fromRequest());
-		$invoices = $invoiceQuery->orderBy('due_date')->limit(2000)->get();
+		$rows = $applications->map(function (PmInvoicePenaltyApplication $application): array {
+			$invoice = $application->invoice;
+			$unitLabel = trim(($invoice?->unit?->property?->name ?? '—').' / '.($invoice?->unit?->label ?? '—'));
+			$amount = round((float) $application->amount, 2);
+			$reversed = $application->reversed_at !== null ? $amount : 0.0;
 
-		$today = now()->startOfDay();
-		$rows = collect();
-		$totalPenalty = 0.0;
-
-		foreach ($invoices as $invoice) {
-			$dueDate = $invoice->due_date;
-			if ($dueDate === null) {
-				continue;
-			}
-
-			$daysLate = $today->diffInDays($dueDate, false) * -1;
-			if ($daysLate <= 0) {
-				continue;
-			}
-
-			$base = max(0.0, (float) $invoice->amount - (float) $invoice->amount_paid);
-			if ($base <= 0) {
-				continue;
-			}
-
-			$penalty = 0.0;
-			foreach ($rules as $rule) {
-				$grace = (int) ($rule->grace_days ?? 0);
-				if ($daysLate <= $grace) {
-					continue;
-				}
-
-				$value = 0.0;
-				if ($rule->formula === 'flat') {
-					$value = (float) ($rule->amount ?? 0);
-				} elseif ($rule->formula === 'percent' || $rule->formula === 'percent_plus_flat') {
-					$value = $base * (((float) ($rule->percent ?? 0)) / 100);
-					if ($rule->formula === 'percent_plus_flat') {
-						$value += (float) ($rule->amount ?? 0);
-					}
-				}
-
-				if ($rule->cap !== null) {
-					$value = min($value, (float) $rule->cap);
-				}
-				$penalty += max(0.0, $value);
-			}
-
-			if ($penalty <= 0) {
-				continue;
-			}
-
-			$unitLabel = trim(($invoice->unit?->property?->name ?? '—').' / '.($invoice->unit?->label ?? '—'));
-			$rows->push([
-				$this->date((string) $dueDate),
-				(string) ($invoice->invoice_no ?? ('INV-'.$invoice->id)),
-				(string) ($invoice->tenant?->name ?? '—'),
+			return [
+				$this->dateTime($application->applied_at?->toDateTimeString()),
+				(string) ($invoice?->invoice_no ?? ('INV-'.$application->pm_invoice_id)),
+				(string) ($invoice?->tenant?->name ?? '—'),
 				$unitLabel,
-				$this->money($penalty),
-			]);
-			$totalPenalty += $penalty;
-		}
+				(string) ($application->rule?->name ?? '—'),
+				$this->money($amount),
+				$this->money($reversed),
+				(string) ($application->reversal_reason ?: '—'),
+				(string) ($application->reversedBy?->name ?? '—'),
+			];
+		});
+		$totalApplied = (float) $applications->sum(fn ($application) => (float) $application->amount);
+		$totalReversed = (float) $applications->filter(fn ($application) => $application->reversed_at !== null)
+			->sum(fn ($application) => (float) $application->amount);
 
 		return [
 			'stats' => [
-				['label' => 'Penalty rows', 'value' => (string) $rows->count(), 'hint' => 'Computed'],
-				['label' => 'Active rent rules', 'value' => (string) $rules->count(), 'hint' => 'Applied'],
-				['label' => 'Total penalty', 'value' => $this->money($totalPenalty), 'hint' => 'From report rows'],
+				['label' => 'Penalty applications', 'value' => (string) $applications->count(), 'hint' => 'Recorded'],
+				['label' => 'Applied amount', 'value' => $this->money($totalApplied), 'hint' => 'Recorded applications'],
+				['label' => 'Reversed / waived', 'value' => $this->money($totalReversed), 'hint' => 'Audit records'],
 			],
-			'columns' => ['Date', 'Transaction ID', 'Tenant Name', 'Unit', 'Penalty'],
+			'columns' => ['Applied at', 'Invoice', 'Tenant', 'Unit', 'Rule', 'Applied amount', 'Reversed / waived', 'Reason', 'Waived by'],
 			'tableRows' => $rows->all(),
 		];
 	}

@@ -12,6 +12,7 @@ use App\Models\PropertyPortalSetting;
 use App\Models\PropertyUnit;
 use App\Models\User;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 class FieldMeterCaptureService
@@ -38,6 +39,12 @@ class FieldMeterCaptureService
         return $employee !== null
             && ! $employee->isOffboarded()
             && $this->hr->isFieldOfficerEmployee($employee);
+    }
+
+    /** @return list<int> */
+    public function allowedUnitIdsFor(?User $actor): array
+    {
+        return $actor ? $this->allowedUnitIds($actor) : [];
     }
 
     /**
@@ -150,7 +157,17 @@ class FieldMeterCaptureService
         $rate = round(max(0, (float) ($row['rate_per_unit'] ?? 0)), 2);
         $fixed = round(max(0, (float) ($row['fixed_charge'] ?? 0)), 2);
         $reset = (bool) ($row['is_meter_reset'] ?? false);
+        $propertyId = (int) PropertyUnit::query()->whereKey($unitId)->value('property_id');
+        $chargeKey = $meter === 'water' ? 'water' : ($meter === 'electricity' ? 'electricity' : 'other');
+        $definition = ExpenseDefinition::query()->where('property_id', $propertyId)->where('charge_key', $chargeKey)->where('is_active', true)->first();
+        $taxType = (string) ($row['tax_type'] ?? $definition?->tax_type ?? 'pass_through');
         $note = 'Recorded in the field by '.$actor->name;
+        $photoPath = null;
+        if (($row['photo'] ?? null) instanceof \Illuminate\Http\UploadedFile) {
+            $agentId = (int) PropertyUnit::query()->whereKey($unitId)->value('property_id');
+            $agentId = $agentId > 0 ? (int) (\App\Models\Property::query()->whereKey($agentId)->value('agent_user_id') ?? $actor->id) : (int) $actor->id;
+            $photoPath = Storage::disk('private')->putFile('workspaces/'.$agentId.'/readings', $row['photo']);
+        }
 
         if ($meter === 'water') {
             $this->water->recordReading([
@@ -162,6 +179,8 @@ class FieldMeterCaptureService
                 'fixed_charge' => $fixed,
                 'is_meter_reset' => $reset,
                 'notes' => $note,
+                'photo_path' => $photoPath,
+                'tax_type' => $taxType,
             ], $actor);
 
             return 'Water reading saved.';
@@ -214,6 +233,8 @@ class FieldMeterCaptureService
             'amount' => round((max(0, $units) * $rate) + $fixed, 2),
             'notes' => $note.' · meter '.$previous.' → '.$current,
             'is_invoiced' => false,
+            'photo_path' => $photoPath,
+            'tax_type' => $taxType,
         ];
         if (Schema::hasColumn('pm_unit_utility_charges', 'previous_reading')) {
             $payload['previous_reading'] = $previous;
@@ -297,6 +318,9 @@ class FieldMeterCaptureService
             'rate' => round((float) ($snap['rate'] ?? 0), 2),
             'fixed' => round((float) ($snap['fixed'] ?? 0), 2),
             'already_recorded' => $recorded,
+            'photo_url' => ! empty($snap['has_photo']) && ! empty($snap['reading_id'])
+                ? route('property.field.readings.photo', ['type' => $kind, 'reading_id' => $snap['reading_id']], false)
+                : null,
         ];
     }
 
@@ -314,7 +338,7 @@ class FieldMeterCaptureService
             ->whereIn('property_unit_id', $unitIds)
             ->orderByDesc('billing_month')
             ->orderByDesc('id')
-            ->get(['property_unit_id', 'billing_month', 'previous_reading', 'current_reading', 'rate_per_unit', 'fixed_charge']);
+            ->get(['id', 'property_unit_id', 'billing_month', 'previous_reading', 'current_reading', 'rate_per_unit', 'fixed_charge', 'photo_path']);
 
         $grouped = [];
         foreach ($rows as $row) {
@@ -343,6 +367,8 @@ class FieldMeterCaptureService
                 'fixed' => (float) $source->fixed_charge,
                 'recorded' => $thisMonth !== null,
                 'has_history' => true,
+                'reading_id' => $thisMonth?->id,
+                'has_photo' => filled($thisMonth?->photo_path),
             ];
         }
 
@@ -361,7 +387,7 @@ class FieldMeterCaptureService
 
         $hasCurrent = Schema::hasColumn('pm_unit_utility_charges', 'current_reading');
         $hasPrevious = Schema::hasColumn('pm_unit_utility_charges', 'previous_reading');
-        $columns = ['property_unit_id', 'charge_type', 'billing_month', 'rate_per_unit', 'fixed_charge', 'notes'];
+        $columns = ['id', 'property_unit_id', 'charge_type', 'billing_month', 'rate_per_unit', 'fixed_charge', 'notes', 'photo_path'];
         if ($hasCurrent) {
             $columns[] = 'current_reading';
         }
@@ -410,6 +436,8 @@ class FieldMeterCaptureService
                     'fixed' => (float) $source->fixed_charge,
                     'recorded' => $thisMonth !== null && ((float) $currentParsed['current'] > 0 || (float) $currentParsed['previous'] > 0),
                     'has_history' => $hasHistory,
+                    'reading_id' => $thisMonth[0]->id ?? null,
+                    'has_photo' => filled($thisMonth[0]->photo_path ?? null),
                 ];
             }
         }

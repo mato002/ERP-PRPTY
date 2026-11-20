@@ -43,15 +43,15 @@
             <th rowspan="2" class="left">Tenant / resident</th>
             <th rowspan="2">Per month</th>
             <th colspan="3" class="group">Balance B/F</th>
-            <th colspan="3" class="group">Amount invoiced</th>
-            <th colspan="3" class="group">Amount received</th>
+            <th colspan="4" class="group">Amount invoiced</th>
+            <th colspan="4" class="group">Amount received</th>
             <th rowspan="2">Total inv.</th>
             <th rowspan="2">Total rec.</th>
         </tr>
         <tr>
             <th>Rent</th><th>Garbage</th><th>Water</th>
-            <th>Rent</th><th>Garbage</th><th>Water</th>
-            <th>Rent</th><th>Garbage</th><th>Water</th>
+            <th>Rent</th><th>Garbage</th><th>Water</th><th>Penalty</th>
+            <th>Rent</th><th>Garbage</th><th>Water</th><th>Penalty</th>
         </tr>
     </thead>
     <tbody>
@@ -78,14 +78,16 @@
                 <td class="num">{{ $kes((float) ($line['rent_billed'] ?? 0)) }}</td>
                 <td class="num">{{ $kes((float) ($line['garbage_billed'] ?? 0)) }}</td>
                 <td class="num">{{ $kes((float) ($line['water_billed'] ?? 0)) }}</td>
+                <td class="num">{{ $kes((float) ($line['penalties_billed'] ?? 0)) }}</td>
                 <td class="num">{{ $kes((float) ($line['rent_received'] ?? 0)) }}</td>
                 <td class="num">{{ $kes((float) ($line['garbage_received'] ?? 0)) }}</td>
                 <td class="num">{{ $kes((float) ($line['water_received'] ?? 0)) }}</td>
+                <td class="num">{{ $kes((float) ($line['penalties_received'] ?? 0)) }}</td>
                 <td class="num">{{ $kes($lineInv) }}</td>
                 <td class="num">{{ $kes($lineRec) }}</td>
             </tr>
         @empty
-            <tr><td colspan="14" class="left">No units on this property.</td></tr>
+            <tr><td colspan="16" class="left">No units on this property.</td></tr>
         @endforelse
         @if (! empty($s['unit_lines']))
             @php
@@ -109,9 +111,11 @@
                 <td class="num">{{ $kes((float) ($unitTotals['rent_billed'] ?? 0)) }}</td>
                 <td class="num">{{ $kes((float) ($unitTotals['garbage_billed'] ?? 0)) }}</td>
                 <td class="num">{{ $kes((float) ($unitTotals['water_billed'] ?? 0)) }}</td>
+                <td class="num">{{ $kes((float) ($unitTotals['penalties_billed'] ?? 0)) }}</td>
                 <td class="num">{{ $kes((float) ($unitTotals['rent_received'] ?? 0)) }}</td>
                 <td class="num">{{ $kes((float) ($unitTotals['garbage_received'] ?? 0)) }}</td>
                 <td class="num">{{ $kes((float) ($unitTotals['water_received'] ?? 0)) }}</td>
+                <td class="num">{{ $kes((float) ($unitTotals['penalties_received'] ?? 0)) }}</td>
                 <td class="num">{{ $kes($footerInv) }}</td>
                 <td class="num">{{ $kes($footerRec) }}</td>
             </tr>

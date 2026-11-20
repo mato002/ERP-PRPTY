@@ -1808,7 +1808,8 @@ class PropertySettingsStoreWebController extends Controller
             'definitions.*.charge_key' => ['required', 'string', 'max:64'],
             'definitions.*.label' => ['required', 'string', 'max:120'],
             'definitions.*.is_required' => ['nullable', 'in:0,1'],
-            'definitions.*.amount_mode' => ['required', Rule::in([ExpenseDefinition::MODE_FLAT_CHARGE, ExpenseDefinition::MODE_RATE_PER_UNIT, ExpenseDefinition::MODE_SPLIT_TOTAL_PER_OCCUPIED_UNIT])],
+            'definitions.*.amount_mode' => ['required', Rule::in([ExpenseDefinition::MODE_FLAT_CHARGE, ExpenseDefinition::MODE_RATE_PER_UNIT, ExpenseDefinition::MODE_SPLIT_TOTAL_PER_OCCUPIED_UNIT, ExpenseDefinition::MODE_SPLIT_TOTAL_BY_OCCUPANTS])],
+            'definitions.*.tax_type' => ['nullable', Rule::in(['vat_16', 'exempt', 'zero_rated', 'pass_through'])],
             'definitions.*.amount_value' => ['nullable', 'numeric', 'min:0'],
             'definitions.*.ledger_account' => ['nullable', 'string', 'max:120'],
             'definitions.*.sort_order' => ['nullable', 'integer', 'min:0', 'max:9999'],
@@ -1824,6 +1825,7 @@ class PropertySettingsStoreWebController extends Controller
                     'label' => trim((string) ($row['label'] ?? '')),
                     'is_required' => (string) ($row['is_required'] ?? '0') === '1',
                     'amount_mode' => (string) ($row['amount_mode'] ?? ExpenseDefinition::MODE_FLAT_CHARGE),
+                    'tax_type' => (string) ($row['tax_type'] ?? 'pass_through'),
                     'amount_value' => (float) ($row['amount_value'] ?? 0),
                     'ledger_account' => trim((string) ($row['ledger_account'] ?? '')) ?: null,
                     'sort_order' => (int) ($row['sort_order'] ?? 0),
@@ -1870,6 +1872,7 @@ class PropertySettingsStoreWebController extends Controller
                             'rate_per_unit' => $mode === ExpenseDefinition::MODE_RATE_PER_UNIT ? round($amount, 2) : 0.0,
                             'fixed_charge' => $mode === ExpenseDefinition::MODE_RATE_PER_UNIT ? 0.0 : round($amount, 2),
                             'amount_mode' => $mode,
+                            'tax_type' => (string) ($row['tax_type'] ?? 'pass_through'),
                             'notes' => '',
                         ];
                     })

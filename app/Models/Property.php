@@ -79,6 +79,7 @@ class Property extends Model
         'exclude_from_fee_summary',
         'communication_exemptions',
         'rent_due_day',
+        'payment_allocation_mode',
         'management_status',
         'management_ended_at',
         'management_end_reason',

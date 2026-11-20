@@ -13,6 +13,8 @@ class ExpenseDefinition extends Model
 
     public const MODE_SPLIT_TOTAL_PER_OCCUPIED_UNIT = 'split_total_per_occupied_unit';
 
+    public const MODE_SPLIT_TOTAL_BY_OCCUPANTS = 'split_total_by_occupants';
+
     // Backward compatibility if older records still contain these values.
     public const MODE_FIXED = self::MODE_FLAT_CHARGE;
 
@@ -29,6 +31,7 @@ class ExpenseDefinition extends Model
         'ledger_account',
         'sort_order',
         'is_active',
+        'tax_type',
     ];
 
     protected function casts(): array

@@ -14,6 +14,7 @@ use App\Services\Property\RentInvoiceGenerator;
 use App\Services\Property\TenantCreditService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Cache;
 
 class GenerateMonthlyRentInvoices extends Command
 {
@@ -73,7 +74,13 @@ class GenerateMonthlyRentInvoices extends Command
 
         $created = 0;
         $skipped = 0;
+        $generationLock = Cache::lock('rent_gen_'.$ym, 3600);
+        if (! $generationLock->get()) {
+            $this->info("Rent invoice generation for {$ym} is already running. Skipping this run.");
+            return self::SUCCESS;
+        }
 
+        try {
         foreach ($leases as $lease) {
             $units = $lease->units;
             if ($units->isEmpty()) {
@@ -171,6 +178,9 @@ class GenerateMonthlyRentInvoices extends Command
                     $created++;
                 });
             }
+        }
+        } finally {
+            $generationLock->release();
         }
 
         $this->info("Rent invoices for {$ym}: created={$created}, skipped_existing={$skipped}.");

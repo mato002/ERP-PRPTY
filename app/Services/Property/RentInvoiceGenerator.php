@@ -11,6 +11,7 @@ use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Cache;
 
 final class RentInvoiceGenerator
 {
@@ -264,26 +265,34 @@ final class RentInvoiceGenerator
         $created = 0;
         $skipped = 0;
         $errors = [];
-
-        $missingRows = collect($this->reportRows($period['ym']))
-            ->filter(fn (array $r) => $r['reason'] === self::REASON_MISSING);
-
-        if ($keys !== null) {
-            $keySet = array_fill_keys($keys, true);
-            $missingRows = $missingRows->filter(fn (array $r) => isset($keySet[$r['key']]));
+        $lock = Cache::lock('rent_gen_'.$period['ym'], 3600);
+        if (! $lock->get()) {
+            return ['created' => 0, 'skipped' => 0, 'errors' => ['Rent invoice generation is already running for '.$period['ym'].'.']];
         }
 
-        foreach ($missingRows as $row) {
-            try {
-                $invoice = $this->createInvoiceForRow($row, $period, $actor);
-                if ($invoice) {
-                    $created++;
-                } else {
-                    $skipped++;
-                }
-            } catch (\Throwable $e) {
-                $errors[] = ($row['tenant_name'] ?? 'Tenant').': '.$e->getMessage();
+        try {
+            $missingRows = collect($this->reportRows($period['ym']))
+                ->filter(fn (array $r) => $r['reason'] === self::REASON_MISSING);
+
+            if ($keys !== null) {
+                $keySet = array_fill_keys($keys, true);
+                $missingRows = $missingRows->filter(fn (array $r) => isset($keySet[$r['key']]));
             }
+
+            foreach ($missingRows as $row) {
+                try {
+                    $invoice = $this->createInvoiceForRow($row, $period, $actor);
+                    if ($invoice) {
+                        $created++;
+                    } else {
+                        $skipped++;
+                    }
+                } catch (\Throwable $e) {
+                    $errors[] = ($row['tenant_name'] ?? 'Tenant').': '.$e->getMessage();
+                }
+            }
+        } finally {
+            $lock->release();
         }
 
         return ['created' => $created, 'skipped' => $skipped, 'errors' => $errors];
@@ -356,8 +365,15 @@ final class RentInvoiceGenerator
         }
 
         $period = $this->resolveBillingMonth($ym);
-
-        return $this->createInvoiceForRow($row, $period, $actor);
+        $lock = Cache::lock('rent_gen_'.$period['ym'], 3600);
+        if (! $lock->get()) {
+            return null;
+        }
+        try {
+            return $this->createInvoiceForRow($row, $period, $actor);
+        } finally {
+            $lock->release();
+        }
     }
 
     /**

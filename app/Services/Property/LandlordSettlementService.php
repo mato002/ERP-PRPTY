@@ -78,7 +78,8 @@ final class LandlordSettlementService
             'garbage' => round($collected['garbage'] * $ownershipFactor, 2),
             'water' => round($collected['water'] * $ownershipFactor, 2),
             'other' => round($collected['other'] * $ownershipFactor, 2),
-            'total' => round($collected['total'] * $ownershipFactor, 2),
+            'penalties' => round($collected['penalties'] * $ownershipFactor, 2),
+            'total' => round(max(0.0, $collected['total'] - $collected['penalties']) * $ownershipFactor, 2),
         ];
 
         $settlementBasis = in_array((string) ($link->settlement_basis ?? 'collected'), ['collected', 'guaranteed_rent'], true)
@@ -142,6 +143,7 @@ final class LandlordSettlementService
             'collected' => $collected,
             'owner_collected' => $ownerCollected,
             'rent_received' => round($collected['rent'], 2),
+            'penalties_received' => round($collected['penalties'], 2),
             'utility_received' => $utilityReceived,
             'other_expenses' => $otherExpenses,
             'management_fee' => $managementFee,
@@ -390,10 +392,11 @@ final class LandlordSettlementService
     }
 
     /**
-     * @return array{rent: float, garbage: float, water: float, other: float, total: float}
+     * @return array{rent: float, garbage: float, water: float, other: float, penalties: float, total: float}
      */
     public function collectedByTypeForProperty(int $propertyId, Carbon $start, Carbon $end): array
     {
+        $principalPiece = $this->principalAllocationSql();
         $row = DB::table('pm_payment_allocations as a')
             ->join('pm_payments as pay', 'pay.id', '=', 'a.pm_payment_id')
             ->join('pm_invoices as i', 'i.id', '=', 'a.pm_invoice_id')
@@ -402,10 +405,11 @@ final class LandlordSettlementService
             ->where('pay.status', PmPayment::STATUS_COMPLETED)
             ->whereBetween('pay.paid_at', [$start, $end])
             ->selectRaw("
-                COALESCE(SUM(CASE WHEN i.invoice_type = '".PmInvoice::TYPE_RENT."' THEN a.amount ELSE 0 END), 0) as rent,
+                COALESCE(SUM(CASE WHEN i.invoice_type = '".PmInvoice::TYPE_RENT."' THEN {$principalPiece} ELSE 0 END), 0) as rent,
                 COALESCE(SUM(CASE WHEN i.invoice_type = '".PmInvoice::TYPE_GARBAGE."' THEN a.amount ELSE 0 END), 0) as garbage,
-                COALESCE(SUM(CASE WHEN i.invoice_type = '".PmInvoice::TYPE_WATER."' THEN a.amount ELSE 0 END), 0) as water,
+                COALESCE(SUM(CASE WHEN i.invoice_type = '".PmInvoice::TYPE_WATER."' THEN {$principalPiece} ELSE 0 END), 0) as water,
                 COALESCE(SUM(CASE WHEN i.invoice_type NOT IN ('".PmInvoice::TYPE_RENT."', '".PmInvoice::TYPE_GARBAGE."', '".PmInvoice::TYPE_WATER."') THEN a.amount ELSE 0 END), 0) as other,
+                COALESCE(SUM(CASE WHEN i.invoice_type IN ('".PmInvoice::TYPE_RENT."', '".PmInvoice::TYPE_WATER."') THEN a.amount - {$principalPiece} ELSE 0 END), 0) as penalties,
                 COALESCE(SUM(a.amount), 0) as total
             ")
             ->first();
@@ -415,8 +419,21 @@ final class LandlordSettlementService
             'garbage' => round((float) ($row->garbage ?? 0), 2),
             'water' => round((float) ($row->water ?? 0), 2),
             'other' => round((float) ($row->other ?? 0), 2),
+            'penalties' => round((float) ($row->penalties ?? 0), 2),
             'total' => round((float) ($row->total ?? 0), 2),
         ];
+    }
+
+    private function principalAllocationSql(string $allocation = 'a', string $payment = 'pay', string $invoice = 'i'): string
+    {
+        return "LEAST({$allocation}.amount, GREATEST(0,
+            {$invoice}.amount - COALESCE((SELECT SUM(pa.amount) FROM pm_invoice_penalty_applications pa
+                WHERE pa.pm_invoice_id = {$invoice}.id AND pa.reversed_at IS NULL), 0)
+            - COALESCE((SELECT SUM(a0.amount) FROM pm_payment_allocations a0
+                JOIN pm_payments p0 ON p0.id = a0.pm_payment_id
+                WHERE a0.pm_invoice_id = {$invoice}.id AND p0.status = '".PmPayment::STATUS_COMPLETED."'
+                  AND (p0.paid_at < {$payment}.paid_at OR (p0.paid_at = {$payment}.paid_at AND a0.id < {$allocation}.id))), 0)
+        ))";
     }
 
     private function contractedRentForPeriod(int $propertyId, Carbon $start, Carbon $end): float
@@ -489,13 +506,15 @@ final class LandlordSettlementService
             ->groupBy('i.property_unit_id')
             ->selectRaw('i.property_unit_id as unit_id')
             ->selectRaw("
-                COALESCE(SUM(CASE WHEN i.invoice_type = '".PmInvoice::TYPE_RENT."' THEN i.amount ELSE 0 END), 0) as rent_billed,
+                COALESCE(SUM(CASE WHEN i.invoice_type = '".PmInvoice::TYPE_RENT."' THEN GREATEST(0, i.amount - COALESCE((SELECT SUM(pa.amount) FROM pm_invoice_penalty_applications pa WHERE pa.pm_invoice_id = i.id AND pa.reversed_at IS NULL),0)) ELSE 0 END), 0) as rent_billed,
                 COALESCE(SUM(CASE WHEN i.invoice_type = '".PmInvoice::TYPE_GARBAGE."' THEN i.amount ELSE 0 END), 0) as garbage_billed,
-                COALESCE(SUM(CASE WHEN i.invoice_type = '".PmInvoice::TYPE_WATER."' THEN i.amount ELSE 0 END), 0) as water_billed
+                COALESCE(SUM(CASE WHEN i.invoice_type = '".PmInvoice::TYPE_WATER."' THEN GREATEST(0, i.amount - COALESCE((SELECT SUM(pa.amount) FROM pm_invoice_penalty_applications pa WHERE pa.pm_invoice_id = i.id AND pa.reversed_at IS NULL),0)) ELSE 0 END), 0) as water_billed,
+                COALESCE(SUM(CASE WHEN i.invoice_type IN ('".PmInvoice::TYPE_RENT."', '".PmInvoice::TYPE_WATER."') THEN COALESCE((SELECT SUM(pa.amount) FROM pm_invoice_penalty_applications pa WHERE pa.pm_invoice_id = i.id AND pa.reversed_at IS NULL),0) ELSE 0 END), 0) as penalties_billed
             ")
             ->get()
             ->keyBy('unit_id');
 
+        $principalPiece = $this->principalAllocationSql();
         $paidByUnit = DB::table('pm_payment_allocations as a')
             ->join('pm_payments as pay', 'pay.id', '=', 'a.pm_payment_id')
             ->join('pm_invoices as i', 'i.id', '=', 'a.pm_invoice_id')
@@ -505,9 +524,10 @@ final class LandlordSettlementService
             ->groupBy('i.property_unit_id')
             ->selectRaw('i.property_unit_id as unit_id')
             ->selectRaw("
-                COALESCE(SUM(CASE WHEN i.invoice_type = '".PmInvoice::TYPE_RENT."' THEN a.amount ELSE 0 END), 0) as rent_received,
+                COALESCE(SUM(CASE WHEN i.invoice_type = '".PmInvoice::TYPE_RENT."' THEN {$principalPiece} ELSE 0 END), 0) as rent_received,
                 COALESCE(SUM(CASE WHEN i.invoice_type = '".PmInvoice::TYPE_GARBAGE."' THEN a.amount ELSE 0 END), 0) as garbage_received,
-                COALESCE(SUM(CASE WHEN i.invoice_type = '".PmInvoice::TYPE_WATER."' THEN a.amount ELSE 0 END), 0) as water_received,
+                COALESCE(SUM(CASE WHEN i.invoice_type = '".PmInvoice::TYPE_WATER."' THEN {$principalPiece} ELSE 0 END), 0) as water_received,
+                COALESCE(SUM(CASE WHEN i.invoice_type IN ('".PmInvoice::TYPE_RENT."', '".PmInvoice::TYPE_WATER."') THEN a.amount - {$principalPiece} ELSE 0 END), 0) as penalties_received,
                 COALESCE(SUM(a.amount), 0) as total_received
             ")
             ->get()
@@ -525,10 +545,12 @@ final class LandlordSettlementService
             $rentBilled = round((float) ($billed->rent_billed ?? 0), 2);
             $garbageBilled = round((float) ($billed->garbage_billed ?? 0), 2);
             $waterBilled = round((float) ($billed->water_billed ?? 0), 2);
+            $penaltiesBilled = round((float) ($billed->penalties_billed ?? 0), 2);
             $rentReceived = round((float) ($paid->rent_received ?? 0), 2);
             $garbageReceived = round((float) ($paid->garbage_received ?? 0), 2);
             $waterReceived = round((float) ($paid->water_received ?? 0), 2);
-            $totalReceived = round((float) ($paid->total_received ?? ($rentReceived + $garbageReceived + $waterReceived)), 2);
+            $penaltiesReceived = round((float) ($paid->penalties_received ?? 0), 2);
+            $totalReceived = round(max(0.0, (float) ($paid->total_received ?? ($rentReceived + $garbageReceived + $waterReceived)) - $penaltiesReceived), 2);
 
             $status = (string) $unit->status;
             $tenantName = trim((string) ($tenantRow->name ?? ''));
@@ -555,10 +577,12 @@ final class LandlordSettlementService
                 'rent_billed' => $rentBilled,
                 'garbage_billed' => $garbageBilled,
                 'water_billed' => $waterBilled,
+                'penalties_billed' => $penaltiesBilled,
                 'rent_received' => $rentReceived,
                 'garbage_received' => $garbageReceived,
                 'water_received' => $waterReceived,
-                'total_billed' => round($rentBilled + $garbageBilled + $waterBilled, 2),
+                'penalties_received' => $penaltiesReceived,
+                'total_billed' => round($rentBilled + $garbageBilled + $waterBilled + $penaltiesBilled, 2),
                 'total_received' => $totalReceived,
                 'rent_closing' => round(max(0.0, $rentBf + $rentBilled - $rentReceived), 2),
                 'garbage_closing' => round(max(0.0, $garbageBf + $garbageBilled - $garbageReceived), 2),
@@ -811,8 +835,8 @@ final class LandlordSettlementService
     {
         $keys = [
             'rent_per_month', 'rent_bf', 'garbage_bf', 'water_bf',
-            'rent_billed', 'garbage_billed', 'water_billed', 'total_billed',
-            'rent_received', 'garbage_received', 'water_received', 'total_received',
+            'rent_billed', 'garbage_billed', 'water_billed', 'penalties_billed', 'total_billed',
+            'rent_received', 'garbage_received', 'water_received', 'penalties_received', 'total_received',
             'rent_closing', 'garbage_closing', 'water_closing',
         ];
         $totals = array_fill_keys($keys, 0.0);

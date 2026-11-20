@@ -353,6 +353,7 @@ class WaterPenaltyService
 
 
 
+            app(PenaltyInvoiceLineService::class)->remove($application);
             PropertyAccountingPostingService::reverseWaterPenalty($invoice, $penaltyAmount, (int) $application->id, $actor, $reason);
 
 
@@ -499,6 +500,8 @@ class WaterPenaltyService
 
                 $invoice->syncAmountPaidFromAllocations();
 
+                $invoice->ensureDefaultRentLineItem((float) $invoice->amount, 'Water charges');
+
                 $invoice->amount = round((float) $invoice->amount + $penalty, 2);
 
                 $invoice->total_amount = $invoice->amount;
@@ -511,6 +514,7 @@ class WaterPenaltyService
 
 
 
+                app(PenaltyInvoiceLineService::class)->add($invoice, $application, 'Water late penalty — '.$rule->name.' ('.$today.')');
                 PropertyAccountingPostingService::postWaterPenalty($invoice, $penalty, (int) $application->id, $actor);
 
 

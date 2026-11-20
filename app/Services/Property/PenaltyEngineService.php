@@ -5,6 +5,7 @@ namespace App\Services\Property;
 use App\Models\PmInvoice;
 use App\Models\PmInvoicePenaltyApplication;
 use App\Models\PmPenaltyRule;
+use Illuminate\Support\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 
 final class PenaltyEngineService
@@ -66,7 +67,16 @@ final class PenaltyEngineService
 
     public function openPenaltyBase(PmInvoice $invoice): float
     {
-        return max(0.0, round((float) $invoice->amount - (float) $invoice->amount_paid, 2));
+        $activePenalties = (float) PmInvoicePenaltyApplication::query()
+            ->where('pm_invoice_id', $invoice->id)
+            ->whereNull('reversed_at')
+            ->sum('amount');
+
+        // Payments are treated as reducing principal first. Penalties stay out
+        // of the base for every rule, including rules applied later in the run.
+        $principal = max(0.0, (float) $invoice->amount - $activePenalties);
+
+        return max(0.0, round($principal - (float) $invoice->amount_paid, 2));
     }
 
     public function daysOverdue(PmInvoice $invoice, string $asOfDate, int $graceDays): int
@@ -105,10 +115,9 @@ final class PenaltyEngineService
         $graceDays = max(0, $graceDaysOverride ?? (int) ($rule->grace_days ?? 0));
         $daysOverdue = $this->daysOverdue($invoice, $asOfDate, $graceDays);
         $cumulativeApplied = $this->cumulativeAppliedAmount((int) $invoice->id, (int) $rule->id);
-        // Keep the compounding principal stable across runs; invoice totals include prior penalties.
-        $base = $cumulativeApplied > 0
-            ? $this->originalPenaltyBase((int) $invoice->id, (int) $rule->id, $this->openPenaltyBase($invoice))
-            : $this->openPenaltyBase($invoice);
+        // Recompute principal outstanding on every run. This reflects payments
+        // received since the previous accrual and excludes all active penalties.
+        $base = $this->openPenaltyBase($invoice);
 
         if ($base <= 0 || $daysOverdue <= 0) {
             return [
@@ -121,11 +130,31 @@ final class PenaltyEngineService
             ];
         }
 
-        $targetPenalty = $this->calculatePenaltyAmount($rule, $base, $daysOverdue, $mode);
-        $penalty = $mode === PmPenaltyRule::COMPOUNDING_DAILY
-            ? max(0.0, $targetPenalty - $cumulativeApplied)
-            : $targetPenalty;
-        $penalty = $this->applyCumulativeCap($rule, $penalty, $cumulativeApplied);
+        if ($mode === PmPenaltyRule::COMPOUNDING_DAILY) {
+            $lastThreshold = PmInvoicePenaltyApplication::query()
+                ->where('pm_invoice_id', $invoice->id)
+                ->where('pm_penalty_rule_id', $rule->id)
+                ->whereNull('reversed_at')
+                ->max('threshold_date');
+            $elapsedDays = $lastThreshold === null
+                ? $daysOverdue
+                : max(0, Carbon::parse($lastThreshold)->diffInDays(Carbon::parse($thresholdDate), false));
+            if ($elapsedDays <= 0) {
+                return [
+                    'penalty' => 0.0,
+                    'base' => $base,
+                    'days_overdue' => $daysOverdue,
+                    'compounding_mode' => $mode,
+                    'cumulative_applied' => $cumulativeApplied,
+                    'warnings' => $warnings,
+                ];
+            }
+            $penalty = $this->calculateDailyAccrual($rule, $base, $elapsedDays, $cumulativeApplied <= 0);
+        } else {
+            $penalty = $this->calculatePenaltyAmount($rule, $base, $daysOverdue, $mode);
+        }
+
+        $penalty = $this->applyTotalCaps($rule, $penalty, $cumulativeApplied);
 
         return [
             'penalty' => round(max(0.0, $penalty), 2),
@@ -169,16 +198,32 @@ final class PenaltyEngineService
             ->sum('amount'), 2);
     }
 
-    private function originalPenaltyBase(int $invoiceId, int $ruleId, float $fallback): float
+    private function calculateDailyAccrual(PmPenaltyRule $rule, float $base, int $days, bool $firstApplication): float
     {
-        $original = PmInvoicePenaltyApplication::query()
-            ->where('pm_invoice_id', $invoiceId)
-            ->where('pm_penalty_rule_id', $ruleId)
-            ->whereNull('reversed_at')
-            ->orderBy('id')
-            ->value('base_amount');
+        if (in_array((string) $rule->formula, ['flat', 'fixed'], true)) {
+            return round((float) ($rule->amount ?? 0) * $days, 2);
+        }
 
-        return max(0.0, round((float) ($original ?? $fallback), 2));
+        $rate = (float) ($rule->percent ?? 0) / 100;
+        $amount = $base * (pow(1 + $rate, $days) - 1);
+        if ($firstApplication && (string) $rule->formula === 'percent_plus_flat') {
+            $amount += (float) ($rule->amount ?? 0);
+        }
+
+        return round(max(0.0, $amount), 2);
+    }
+
+    private function applyTotalCaps(PmPenaltyRule $rule, float $penalty, float $cumulativeApplied): float
+    {
+        $caps = array_values(array_filter([
+            (float) ($rule->cap ?? 0),
+            (float) ($rule->cumulative_cap ?? 0),
+        ], static fn (float $cap): bool => $cap > 0));
+        if ($caps === []) {
+            return max(0.0, $penalty);
+        }
+
+        return min(max(0.0, $penalty), max(0.0, min($caps) - $cumulativeApplied));
     }
 
     public function calculatePenaltyAmount(

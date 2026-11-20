@@ -25,6 +25,8 @@ class PmWaterReading extends Model
         'notes',
         'is_estimated',
         'is_meter_reset',
+        'tax_type',
+        'photo_path',
     ];
 
     protected function casts(): array
