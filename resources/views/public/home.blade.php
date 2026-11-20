@@ -56,33 +56,19 @@
     </section>
 
     <x-public.why-choose-us :stats="$publicStats ?? []" />
-    <x-public.testimonials />
 
-    {{-- Landlord CTA --}}
-    <section class="py-12 sm:py-16 bg-gradient-to-br from-slate-900 via-emerald-950 to-slate-900">
+    <section class="public-home-next-step">
         <div class="public-container">
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 items-center public-animate-in">
-                <div>
-                    <p class="text-emerald-300 text-xs font-bold uppercase tracking-wider mb-2">For property owners</p>
-                    <h2 class="text-2xl sm:text-4xl font-black text-white tracking-tight mb-4">List with a team that operates, not just advertises</h2>
-                    <p class="text-slate-300 text-sm sm:text-base leading-relaxed">Full rent collection, tenant screening, maintenance coordination, and transparent monthly reporting — all in one platform.</p>
+            <div class="public-home-next-step-inner public-animate-in">
+                <div class="max-w-2xl">
+                    <p class="text-emerald-700 text-xs font-bold uppercase tracking-[0.14em] mb-2">For property owners</p>
+                    <h2 class="text-2xl sm:text-3xl font-bold text-gray-950 tracking-tight mb-3">Need help managing a property?</h2>
+                    <p class="text-gray-600 leading-relaxed">Talk with our team about tenant placement, rent collection, and ongoing care for your property.</p>
                 </div>
-                <div class="flex flex-col sm:flex-row lg:flex-col xl:flex-row gap-3 lg:items-start">
-                    <a href="{{ route('public.about') }}" class="public-btn public-btn-primary !rounded-xl">Landlord onboarding</a>
-                    <a href="{{ route('public.contact', ['intent' => 'landlord']) }}" class="public-btn public-btn-ghost !rounded-xl">Request callback</a>
+                <div class="flex flex-col sm:flex-row gap-3 sm:items-center">
+                    <a href="{{ route('public.contact', ['intent' => 'landlord']) }}" class="public-btn public-btn-primary !rounded-xl">Talk to our team</a>
+                    <a href="{{ route('public.about') }}" class="public-link-subtle">How management works <span aria-hidden="true">→</span></a>
                 </div>
-            </div>
-        </div>
-    </section>
-
-    {{-- Final tenant CTA --}}
-    <section class="py-12 sm:py-16 bg-emerald-600">
-        <div class="public-container text-center public-animate-in">
-            <h2 class="text-2xl sm:text-4xl font-black text-white mb-3">Ready to find your next home?</h2>
-            <p class="text-emerald-100 mb-6 max-w-xl mx-auto">Browse verified listings, save favorites, and apply online in minutes.</p>
-            <div class="flex flex-col sm:flex-row gap-3 justify-center">
-                <a href="{{ route('public.properties') }}" class="public-btn bg-white text-emerald-700 hover:bg-emerald-50 !shadow-xl">Browse available homes</a>
-                <a href="{{ route('public.apply') }}" class="public-btn public-btn-ghost">Start application</a>
             </div>
         </div>
     </section>

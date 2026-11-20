@@ -87,6 +87,10 @@ return [
     */
     'public_site_agent_user_id' => env('PROPERTY_PUBLIC_SITE_AGENT_ID'),
 
+    // Wildcard tenant websites use {workspace-slug}.{public-base-domain}.
+    'public_base_domain' => env('PROPERTY_PUBLIC_BASE_DOMAIN', 'bomaledger.co.ke'),
+    'custom_domain_cname_target' => env('PROPERTY_CUSTOM_DOMAIN_CNAME_TARGET', 'custom.bomaledger.co.ke'),
+
     'public_site_domains' => (static function (): array {
         $raw = trim((string) env('PROPERTY_PUBLIC_SITE_DOMAINS', ''));
         if ($raw === '') {
@@ -101,7 +105,6 @@ return [
             }
             [$host, $agentId] = explode(':', $pair, 2);
             $host = strtolower(trim($host));
-            $host = str_starts_with($host, 'www.') ? substr($host, 4) : $host;
             if ($host !== '' && is_numeric(trim($agentId))) {
                 $out[$host] = (int) trim($agentId);
             }

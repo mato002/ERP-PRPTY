@@ -15,6 +15,10 @@ final class PropertyWorkspaceBranding
         'company_logo_url',
         'site_favicon_url',
         'public_website_domain',
+        'public_workspace_slug',
+        'custom_domain_verification_token',
+        'custom_domain_verified_at',
+        'custom_domain_addon_enabled',
         'contact_email_primary',
         'contact_email_support',
         'contact_phone',
@@ -645,43 +649,127 @@ final class PropertyWorkspaceBranding
 
     public static function resolvePublicSiteAgentUserId(?string $host = null): ?int
     {
-        static $cache = [];
-
+        $request = request();
         $normalizedHost = self::normalizePublicHost($host ?? (string) request()->getHost());
+        $cache = $request->attributes->get('__property_public_site_agent_by_host', []);
         if (array_key_exists($normalizedHost, $cache)) {
             return $cache[$normalizedHost];
         }
+        $remember = static function (?int $agentUserId) use ($request, $normalizedHost): ?int {
+            $hosts = $request->attributes->get('__property_public_site_agent_by_host', []);
+            $hosts[$normalizedHost] = $agentUserId;
+            $request->attributes->set('__property_public_site_agent_by_host', $hosts);
+
+            return $agentUserId;
+        };
 
         $map = config('property.public_site_domains', []);
         if ($normalizedHost !== '' && isset($map[$normalizedHost])) {
-            return $cache[$normalizedHost] = (int) $map[$normalizedHost];
+            return $remember((int) $map[$normalizedHost]);
+        }
+
+        $baseDomain = self::normalizePublicHost((string) config('property.public_base_domain', ''));
+        if ($baseDomain !== '' && str_ends_with($normalizedHost, '.'.$baseDomain)) {
+            $slug = substr($normalizedHost, 0, -strlen('.'.$baseDomain));
+            if ($slug !== '' && ! str_contains($slug, '.') && Schema::hasColumn('property_portal_settings', 'agent_user_id')) {
+                $slugMatch = PropertyPortalSetting::query()
+                    ->where('key', 'public_workspace_slug')
+                    ->where('value', $slug)
+                    ->whereNotNull('agent_user_id')
+                    ->first(['agent_user_id']);
+
+                if ($slugMatch) {
+                    return $remember((int) $slugMatch->agent_user_id);
+                }
+            }
+
+            // Never fall through to a platform/default workspace for an unknown
+            // wildcard tenant host.
+            return $remember(null);
         }
 
         if ($normalizedHost !== '' && Schema::hasColumn('property_portal_settings', 'agent_user_id')) {
-            $matches = PropertyPortalSetting::query()
+            $match = PropertyPortalSetting::query()
                 ->where('key', 'public_website_domain')
                 ->whereNotNull('agent_user_id')
-                ->where('value', '!=', '')
-                ->get(['agent_user_id', 'value']);
+                ->where('value', $normalizedHost)
+                ->first(['agent_user_id']);
 
-            foreach ($matches as $row) {
-                if (self::normalizePublicHost((string) $row->value) === $normalizedHost) {
-                    return $cache[$normalizedHost] = (int) $row->agent_user_id;
+            if ($match) {
+                $agentUserId = (int) $match->agent_user_id;
+                $verificationToken = self::readScopedValue('custom_domain_verification_token', $agentUserId);
+                $verifiedAt = self::readScopedValue('custom_domain_verified_at', $agentUserId);
+                // Existing manually configured domains remain available. New domains
+                // are not resolved until their DNS ownership check is complete.
+                if (trim((string) $verificationToken) !== '' && trim((string) $verifiedAt) === '') {
+                    return $remember(null);
                 }
+
+                if (trim((string) $verificationToken) !== '') {
+                    $domainOwner = User::query()->find($agentUserId);
+                    $subscription = $domainOwner?->agentSubscription();
+                    if (self::readScopedValue('custom_domain_addon_enabled', $agentUserId) !== '1'
+                        || ! $subscription?->isActive()
+                        || (int) ($subscription?->subscriptionPackage?->min_units ?? 0) < 151) {
+                        return $remember(null);
+                    }
+                }
+
+                return $remember($agentUserId);
             }
         }
 
         $configured = config('property.public_site_agent_user_id');
         if ($configured !== null && $configured !== '') {
-            return $cache[$normalizedHost] = (int) $configured;
+            return $remember((int) $configured);
         }
 
         $loginAgent = self::loginBrandingAgentUserId();
         if ($loginAgent !== null) {
-            return $cache[$normalizedHost] = $loginAgent;
+            return $remember($loginAgent);
         }
 
-        return $cache[$normalizedHost] = null;
+        return $remember(null);
+    }
+
+    public static function isManagedPublicWorkspaceHost(?string $host = null): bool
+    {
+        $normalizedHost = self::normalizePublicHost($host ?? (string) request()->getHost());
+        $baseDomain = self::normalizePublicHost((string) config('property.public_base_domain', ''));
+        if ($baseDomain !== '' && str_ends_with($normalizedHost, '.'.$baseDomain)) {
+            return true;
+        }
+
+        if (isset(config('property.public_site_domains', [])[$normalizedHost])) {
+            return true;
+        }
+
+        $request = request();
+        $cache = $request->attributes->get('__property_managed_public_hosts', []);
+        if (array_key_exists($normalizedHost, $cache)) {
+            return $cache[$normalizedHost];
+        }
+
+        $remember = static function (bool $managed) use ($request, $normalizedHost): bool {
+            $hosts = $request->attributes->get('__property_managed_public_hosts', []);
+            $hosts[$normalizedHost] = $managed;
+            $request->attributes->set('__property_managed_public_hosts', $hosts);
+
+            return $managed;
+        };
+
+        if (! Schema::hasTable('property_portal_settings')) {
+            return $remember(false);
+        }
+
+        $query = PropertyPortalSetting::query()
+            ->where('key', 'public_website_domain')
+            ->where('value', $normalizedHost);
+        if (Schema::hasColumn('property_portal_settings', 'agent_user_id')) {
+            $query->whereNotNull('agent_user_id');
+        }
+
+        return $remember($query->exists());
     }
 
     public static function normalizePublicHost(string $host): string
@@ -689,7 +777,7 @@ final class PropertyWorkspaceBranding
         $host = strtolower(trim($host));
         $host = preg_replace('/:\d+$/', '', $host) ?? $host;
 
-        return str_starts_with($host, 'www.') ? substr($host, 4) : $host;
+        return $host;
     }
 
     private static function readPublicWebsiteDomainForAgent(?int $agentUserId): ?string

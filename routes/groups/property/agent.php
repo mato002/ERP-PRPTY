@@ -758,6 +758,7 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::get('/settings/equity', [PropertySettingsStoreWebController::class, 'equity'])->name('settings.equity');
     Route::get('/settings/branding', [PropertySettingsStoreWebController::class, 'branding'])->name('settings.branding');
     Route::post('/settings/branding', [PropertySettingsStoreWebController::class, 'storeBranding'])->middleware('property.permission:settings.manage')->name('settings.branding.store');
+    Route::post('/settings/branding/domain/verify', [PropertySettingsStoreWebController::class, 'verifyCustomDomain'])->middleware(['property.permission:settings.manage', 'throttle:5,1'])->name('settings.branding.domain.verify');
     Route::get('/settings/sms', [PropertySettingsStoreWebController::class, 'smsSettings'])->name('settings.sms');
     Route::post('/settings/sms', [PropertySettingsStoreWebController::class, 'storeSmsSettings'])->middleware('property.permission:settings.manage')->name('settings.sms.store');
 

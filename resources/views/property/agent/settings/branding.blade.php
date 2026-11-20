@@ -48,9 +48,20 @@
                 </div>
 
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Public website domain</label>
-                    <input type="text" name="public_website_domain" value="{{ old('public_website_domain', $publicWebsiteDomain ?? '') }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="e.g. gaithoproperties.co.ke" />
-                    <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">When visitors open this domain, they see this workspace’s name, logo, favicon, and contact details. Your hosting administrator must point DNS to this ERP, add the hostname to the web server, and enable HTTPS before it will load. Leave blank if you use env mapping or a single-tenant deployment.</p>
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Default public website address</label>
+                    <input type="text" name="public_workspace_slug" value="{{ old('public_workspace_slug', $publicWorkspaceSlug ?? '') }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="e.g. agency-name" pattern="[a-zA-Z0-9]+(-[a-zA-Z0-9]+)*" maxlength="48" />
+                    @if (($publicBaseDomain ?? '') !== '')
+                        <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Your standard website will use <span class="font-semibold text-slate-700 dark:text-slate-200">{{ old('public_workspace_slug', $publicWorkspaceSlug ?: 'your-agency') }}.{{ $publicBaseDomain }}</span>. Wildcard DNS and HTTPS must be configured for the platform host.</p>
+                    @else
+                        <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Choose the subdomain visitors will use for your standard public website.</p>
+                    @endif
+                    @error('public_workspace_slug')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                </div>
+
+                <div class="rounded-xl border border-slate-200 dark:border-slate-700 p-4">
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Custom client subdomain <span class="font-normal">(premium add-on)</span></label>
+                    <input type="text" name="public_website_domain" value="{{ old('public_website_domain', $publicWebsiteDomain ?? '') }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="portal.youragency.co.ke" autocomplete="off" />
+                    <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">Use a subdomain such as <span class="font-medium">portal.youragency.co.ke</span>. Root domains are not accepted. Available on Professional and Enterprise plans, plus a separate setup fee.</p>
                     @error('public_website_domain')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                 </div>
 
@@ -153,8 +164,8 @@
             </form>
 
             <div class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-5 shadow-sm">
-                <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Current preview</h2>
-                <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">This is how your branding is loaded by payroll payslip templates.</p>
+                <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Public website preview</h2>
+                <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">This branding appears on the public website and rental listings.</p>
 
                 <div class="mt-4 rounded-xl border border-slate-200 dark:border-slate-700 p-4">
                     <p class="text-sm font-semibold text-slate-900 dark:text-white">{{ $companyName !== '' ? $companyName : 'Company name not set' }}</p>
@@ -171,6 +182,57 @@
                     @endif
                 </div>
             </div>
+
+            @if (trim((string) ($publicWebsiteDomain ?? '')) !== '')
+                <div class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-5 shadow-sm lg:col-start-2">
+                    <div class="flex flex-wrap items-start justify-between gap-2">
+                        <div>
+                            <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Custom domain connection</h2>
+                            <p class="mt-1 text-xs text-slate-600 dark:text-slate-300">{{ $publicWebsiteDomain }}</p>
+                        </div>
+                        @if (trim((string) ($customDomainVerifiedAt ?? '')) !== '')
+                            @if ($customDomainEligible ?? false)
+                                <span class="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200">DNS verified</span>
+                            @elseif (! ($customDomainPlanEligible ?? false))
+                                <span class="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">Plan upgrade required</span>
+                            @else
+                                <span class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700 dark:bg-slate-700 dark:text-slate-200">Add-on inactive</span>
+                            @endif
+                        @elseif (trim((string) ($customDomainVerificationToken ?? '')) !== '')
+                            <span class="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">Awaiting DNS verification</span>
+                        @else
+                            <span class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700 dark:bg-slate-700 dark:text-slate-200">Existing mapping</span>
+                        @endif
+                    </div>
+
+                    <dl class="mt-4 space-y-3 text-xs">
+                        <div>
+                            <dt class="font-semibold text-slate-700 dark:text-slate-200">CNAME record</dt>
+                            <dd class="mt-1 break-all text-slate-600 dark:text-slate-300"><code>{{ $publicWebsiteDomain }}</code> → <code>{{ $customDomainCnameTarget ?: 'Set PROPERTY_CUSTOM_DOMAIN_CNAME_TARGET on the server' }}</code></dd>
+                        </div>
+                        @if (trim((string) ($customDomainVerificationToken ?? '')) !== '')
+                            <div>
+                                <dt class="font-semibold text-slate-700 dark:text-slate-200">Ownership TXT record</dt>
+                                <dd class="mt-1 break-all text-slate-600 dark:text-slate-300"><code>_property-verification.{{ $publicWebsiteDomain }}</code> = <code>{{ $customDomainVerificationToken }}</code></dd>
+                            </div>
+                        @endif
+                    </dl>
+
+                    @if (trim((string) ($customDomainVerificationToken ?? '')) !== '')
+                        <form method="post" action="{{ route('property.settings.branding.domain.verify') }}" class="mt-4">
+                            @csrf
+                            <button type="submit" @disabled(!($customDomainEligible ?? false)) class="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50">Check DNS records</button>
+                            @if (! ($customDomainPlanEligible ?? false))
+                                <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">Upgrade to Professional or Enterprise, then contact the platform team to purchase and activate the custom-domain setup add-on.</p>
+                            @elseif (! ($customDomainAddonEnabled ?? false))
+                                <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">The platform team must activate the custom-domain add-on after setup payment.</p>
+                            @elseif (trim((string) ($customDomainVerifiedAt ?? '')) !== '')
+                                <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">DNS ownership is confirmed. HTTPS still needs to be enabled at the hosting edge.</p>
+                            @endif
+                        </form>
+                    @endif
+                </div>
+            @endif
         </div>
 
         <div class="mt-6">

@@ -10,23 +10,6 @@
 
 <footer class="bg-gray-950 text-gray-300 pt-12 sm:pt-16 pb-28 md:pb-10 border-t border-gray-800">
     <div class="public-container">
-        {{-- Newsletter --}}
-        <div class="public-newsletter mb-10 sm:mb-12 public-animate-in">
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-center">
-                <div>
-                    <p class="text-emerald-300 text-xs font-bold uppercase tracking-wider mb-2">Stay updated</p>
-                    <h3 class="text-xl sm:text-2xl font-black text-white mb-2">Get new listings in your inbox</h3>
-                    <p class="text-sm text-emerald-100/80">Be first to know when verified homes match your area and budget.</p>
-                </div>
-                <form action="{{ route('public.contact.store') }}" method="POST" class="flex flex-col sm:flex-row gap-2">
-                    @csrf
-                    <input type="hidden" name="intent" value="newsletter">
-                    <input type="email" name="email" required placeholder="Your email address" class="flex-1 min-h-[2.75rem] rounded-xl border-0 px-4 text-sm text-gray-900 outline-none focus:ring-2 focus:ring-emerald-300">
-                    <button type="submit" class="public-btn public-btn-primary !rounded-xl whitespace-nowrap">Subscribe</button>
-                </form>
-            </div>
-        </div>
-
         <div class="grid grid-cols-2 lg:grid-cols-5 gap-8 lg:gap-6">
             <div class="col-span-2 lg:col-span-1">
                 <a href="{{ route('public.home') }}" class="inline-flex items-center gap-2 mb-4">

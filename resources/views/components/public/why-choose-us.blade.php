@@ -2,57 +2,50 @@
     'stats' => [],
 ])
 
-@php
-    use App\Support\Property\PropertyWorkspaceBranding;
-
-    $brandName = PropertyWorkspaceBranding::forPublicSite('company_name', config('app.name', 'Property Platform'));
-@endphp
-
-<section {{ $attributes->merge(['class' => 'py-12 sm:py-16 bg-white border-y border-gray-100']) }}>
+<section {{ $attributes->merge(['class' => 'public-operations-section']) }}>
     <div class="public-container">
-        <div class="text-center mb-8 sm:mb-12 public-animate-in">
-            <p class="text-xs font-bold uppercase tracking-[0.18em] text-emerald-600 mb-2">Why choose us</p>
-            <h2 class="public-section-title">More than listings — full property operations</h2>
-            <p class="public-section-subtitle mx-auto">We combine marketplace discovery with professional management so renters get transparency and landlords get results.</p>
+        <div class="public-operations-heading public-animate-in">
+            <div>
+                <p class="text-xs font-bold uppercase tracking-[0.14em] text-emerald-700 mb-2">Property, properly managed</p>
+                <h2 class="public-section-title">A clearer way to rent and manage</h2>
+            </div>
+            <p class="public-section-subtitle">Find an available home, apply online, or speak with our team about managing your property.</p>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+        <div class="public-operations-list">
             @foreach ([
-                ['title' => 'Verified property badge', 'desc' => 'Listings are reviewed and managed by our team — reducing fake inventory and building renter confidence.', 'icon' => 'M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z'],
-                ['title' => 'Managed by professionals', 'desc' => 'Rent collection, tenant communication, and maintenance — handled through one connected platform.', 'icon' => 'M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z'],
-                ['title' => 'Fast maintenance support', 'desc' => 'Tenants report issues online. Our team tracks resolution so properties stay in great condition.', 'icon' => 'M13 10V3L4 14h7v7l9-11h-7z'],
-                ['title' => 'Live occupancy metrics', 'desc' => 'Real vacancy status synced from operations — what you see online reflects what is actually available.', 'icon' => 'M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z'],
-                ['title' => 'Digital applications', 'desc' => 'Apply online, schedule viewings, and get follow-up via phone or WhatsApp — no endless back-and-forth.', 'icon' => 'M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z'],
-                ['title' => 'Landlord onboarding', 'desc' => 'Property owners get transparent reporting, monthly statements, and a dedicated landlord portal.', 'icon' => 'M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6'],
+                ['number' => '01', 'title' => 'Find a home', 'desc' => 'Search current vacancies by location, property type, rent, and bedrooms.', 'icon' => 'M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z'],
+                ['number' => '02', 'title' => 'Apply and arrange a viewing', 'desc' => 'Send an application or contact the team to discuss a property and next steps.', 'icon' => 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z'],
+                ['number' => '03', 'title' => 'Get support from the management team', 'desc' => 'Tenants and owners can reach the team about payments, maintenance, and property management.', 'icon' => 'M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z'],
             ] as $item)
-                <div class="rounded-2xl border border-gray-100 bg-gray-50/80 p-5 sm:p-6 hover:shadow-lg hover:border-emerald-100 transition-all public-animate-in">
-                    <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center mb-4">
+                <article class="public-operation-item">
+                    <span class="public-operation-number">{{ $item['number'] }}</span>
+                    <div class="public-operation-icon">
                         <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="{{ $item['icon'] }}"/></svg>
                     </div>
-                    <h3 class="text-base sm:text-lg font-black text-gray-900 mb-2">{{ $item['title'] }}</h3>
-                    <p class="text-sm text-gray-600 leading-relaxed">{{ $item['desc'] }}</p>
-                </div>
+                    <div>
+                        <h3 class="text-base sm:text-lg font-semibold text-gray-900 mb-1">{{ $item['title'] }}</h3>
+                        <p class="text-sm text-gray-600 leading-relaxed">{{ $item['desc'] }}</p>
+                    </div>
+                </article>
             @endforeach
         </div>
 
-        @if (! empty($stats))
+        @if (collect($stats)->contains(fn ($value) => (int) $value > 0))
             <div class="public-stats-bar mt-10 sm:mt-14 public-animate-in">
-                <div class="text-center">
-                    <p class="public-stat-value">{{ number_format((int) ($stats['properties'] ?? 0)) }}</p>
-                    <p class="public-stat-label">Properties managed</p>
-                </div>
-                <div class="text-center">
-                    <p class="public-stat-value">{{ number_format((int) ($stats['vacant_listings'] ?? 0)) }}</p>
-                    <p class="public-stat-label">Available now</p>
-                </div>
-                <div class="text-center">
-                    <p class="public-stat-value">{{ number_format((int) ($stats['landlords'] ?? 0)) }}</p>
-                    <p class="public-stat-label">Landlord partners</p>
-                </div>
-                <div class="text-center">
-                    <p class="public-stat-value">{{ number_format((int) ($stats['tenants'] ?? 0)) }}</p>
-                    <p class="public-stat-label">Active tenants</p>
-                </div>
+                @foreach ([
+                    'properties' => 'Properties managed',
+                    'vacant_listings' => 'Available now',
+                    'landlords' => 'Landlord partners',
+                    'tenants' => 'Active tenants',
+                ] as $key => $label)
+                    @if ((int) ($stats[$key] ?? 0) > 0)
+                        <div class="text-center">
+                            <p class="public-stat-value">{{ number_format((int) $stats[$key]) }}</p>
+                            <p class="public-stat-label">{{ $label }}</p>
+                        </div>
+                    @endif
+                @endforeach
             </div>
         @endif
     </div>

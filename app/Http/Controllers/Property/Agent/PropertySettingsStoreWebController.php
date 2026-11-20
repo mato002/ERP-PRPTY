@@ -1887,6 +1887,16 @@ class PropertySettingsStoreWebController extends Controller
 
     public function branding(): View
     {
+        $brandingEditorId = PropertyWorkspaceBranding::settingsEditorAgentUserId();
+        $brandingAgent = $brandingEditorId ? User::query()->find($brandingEditorId) : null;
+        $publicWorkspaceSlug = PropertyWorkspaceBranding::getForSettings('public_workspace_slug', '');
+        if (trim((string) $publicWorkspaceSlug) === '') {
+            $publicWorkspaceSlug = Str::slug((string) PropertyWorkspaceBranding::getForSettings('company_name', ''));
+            if ($publicWorkspaceSlug === '' && $brandingEditorId) {
+                $publicWorkspaceSlug = 'agency-'.$brandingEditorId;
+            }
+        }
+
         return property_view('property.agent.settings.branding', [
             'companyName' => PropertyWorkspaceBranding::getForSettings('company_name', ''),
             'companyLogoUrl' => PropertyWorkspaceBranding::getForSettings('company_logo_url', ''),
@@ -1902,6 +1912,14 @@ class PropertySettingsStoreWebController extends Controller
             'contactBoraqsNo' => PropertyWorkspaceBranding::getForSettings('contact_boraqs_no', ''),
             'contactMapEmbedUrl' => PropertyWorkspaceBranding::getForSettings('contact_map_embed_url', ''),
             'publicWebsiteDomain' => PropertyWorkspaceBranding::getForSettings('public_website_domain', ''),
+            'publicWorkspaceSlug' => $publicWorkspaceSlug,
+            'customDomainVerificationToken' => PropertyWorkspaceBranding::getForSettings('custom_domain_verification_token', ''),
+            'customDomainVerifiedAt' => PropertyWorkspaceBranding::getForSettings('custom_domain_verified_at', ''),
+            'publicBaseDomain' => PropertyWorkspaceBranding::normalizePublicHost((string) config('property.public_base_domain', '')),
+            'customDomainCnameTarget' => PropertyWorkspaceBranding::normalizePublicHost((string) config('property.custom_domain_cname_target', '')),
+            'customDomainPlanEligible' => $this->customDomainPlanEligible($brandingAgent),
+            'customDomainAddonEnabled' => PropertyWorkspaceBranding::getForSettings('custom_domain_addon_enabled', '0') === '1',
+            'customDomainEligible' => $this->customDomainEligible($brandingAgent),
             'portalColorTheme' => PropertyPortalTheme::normalize(PropertyWorkspaceBranding::getForSettings('portal_color_theme', PropertyPortalTheme::LIGHT)),
             'brandPalette' => PropertyBrandPalette::normalize(PropertyWorkspaceBranding::getForSettings('brand_palette', PropertyBrandPalette::DEFAULT)),
             'brandingEditorAgentUserId' => PropertyWorkspaceBranding::settingsEditorAgentUserId(),
@@ -1932,12 +1950,52 @@ class PropertySettingsStoreWebController extends Controller
             'contact_earb_no' => ['nullable', 'string', 'max:64'],
             'contact_boraqs_no' => ['nullable', 'string', 'max:64'],
             'contact_map_embed_url' => ['nullable', 'url', 'max:2048'],
-            'public_website_domain' => ['nullable', 'string', 'max:255'],
+            'public_website_domain' => ['nullable', 'string', 'max:253', 'regex:/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i'],
+            'public_workspace_slug' => ['nullable', 'string', 'max:48', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/i'],
             'portal_color_theme' => ['nullable', Rule::in(PropertyPortalTheme::OPTIONS)],
             'brand_palette' => ['nullable', Rule::in(PropertyBrandPalette::OPTIONS)],
             'remove_logo' => ['nullable', 'in:0,1'],
             'remove_favicon' => ['nullable', 'in:0,1'],
         ]);
+
+        $editorId = PropertyWorkspaceBranding::settingsEditorAgentUserId($request->user());
+        $domainOwner = $editorId ? User::query()->find($editorId) : null;
+        $domain = $this->normalizeCustomDomain((string) ($data['public_website_domain'] ?? ''));
+        $currentDomain = $this->normalizeCustomDomain((string) PropertyWorkspaceBranding::getForSettings('public_website_domain', ''));
+        if ($domain !== '' && $domain !== $currentDomain) {
+        if (! $this->customDomainEligible($domainOwner)) {
+                return back()->withInput()->withErrors([
+                    'public_website_domain' => __('Custom domains require an active Professional or Enterprise plan and platform activation of the paid setup add-on.'),
+                ]);
+            }
+
+            if (! $this->isClientSubdomain($domain)) {
+                return back()->withInput()->withErrors([
+                    'public_website_domain' => __('Enter a client subdomain, for example portal.youragency.co.ke. Root domains cannot be connected.'),
+                ]);
+            }
+        }
+
+        $workspaceSlug = strtolower(trim((string) ($data['public_workspace_slug'] ?? '')));
+        if ($workspaceSlug === '') {
+            $workspaceSlug = Str::slug((string) ($data['company_name'] ?? ''));
+            if ($workspaceSlug === '') {
+                $workspaceSlug = 'agency-'.($editorId ?: $request->user()->id);
+            }
+        }
+        $slugQuery = PropertyPortalSetting::query()
+            ->where('key', 'public_workspace_slug')
+            ->where('value', $workspaceSlug);
+        if (Schema::hasColumn('property_portal_settings', 'agent_user_id') && $editorId !== null) {
+            $slugQuery->where('agent_user_id', '<>', $editorId ?? 0);
+        } elseif (Schema::hasColumn('property_portal_settings', 'agent_user_id')) {
+            $slugQuery->whereNotNull('agent_user_id');
+        }
+        if ($slugQuery->exists()) {
+            return back()->withInput()->withErrors([
+                'public_workspace_slug' => __('That public website address is already in use. Choose a different one.'),
+            ]);
+        }
 
         PropertyWorkspaceBranding::setForSettings('company_name', $data['company_name'] ?? '', $request->user());
         PropertyWorkspaceBranding::setForSettings('contact_email_primary', $data['contact_email_primary'] ?? '', $request->user());
@@ -1950,11 +2008,12 @@ class PropertySettingsStoreWebController extends Controller
         PropertyWorkspaceBranding::setForSettings('contact_earb_no', $data['contact_earb_no'] ?? '', $request->user());
         PropertyWorkspaceBranding::setForSettings('contact_boraqs_no', $data['contact_boraqs_no'] ?? '', $request->user());
         PropertyWorkspaceBranding::setForSettings('contact_map_embed_url', $data['contact_map_embed_url'] ?? '', $request->user());
-        PropertyWorkspaceBranding::setForSettings(
-            'public_website_domain',
-            PropertyWorkspaceBranding::normalizePublicHost((string) ($data['public_website_domain'] ?? '')),
-            $request->user()
-        );
+        PropertyWorkspaceBranding::setForSettings('public_workspace_slug', $workspaceSlug, $request->user());
+        if ($domain !== $currentDomain) {
+            PropertyWorkspaceBranding::setForSettings('public_website_domain', $domain, $request->user());
+            PropertyWorkspaceBranding::setForSettings('custom_domain_verification_token', $domain !== '' ? Str::random(48) : '', $request->user());
+            PropertyWorkspaceBranding::setForSettings('custom_domain_verified_at', '', $request->user());
+        }
         PropertyWorkspaceBranding::setForSettings(
             'portal_color_theme',
             PropertyPortalTheme::normalize($data['portal_color_theme'] ?? PropertyPortalTheme::LIGHT),
@@ -1989,6 +2048,103 @@ class PropertySettingsStoreWebController extends Controller
         ]);
 
         return back()->with('success', __('Branding settings saved.'));
+    }
+
+    public function verifyCustomDomain(Request $request): RedirectResponse
+    {
+        if (! PropertyWorkspaceBranding::canEditSettingsBranding($request->user())) {
+            return back()->withErrors(['public_website_domain' => __('You do not have permission to verify this workspace domain.')]);
+        }
+
+        $editorId = PropertyWorkspaceBranding::settingsEditorAgentUserId($request->user());
+        $domainOwner = $editorId ? User::query()->find($editorId) : null;
+        if (! $this->customDomainEligible($domainOwner)) {
+            return back()->withErrors(['public_website_domain' => __('Custom domains require an active Professional or Enterprise plan and platform activation of the paid setup add-on.')]);
+        }
+
+        $domain = $this->normalizeCustomDomain((string) PropertyWorkspaceBranding::getForSettings('public_website_domain', ''));
+        $token = trim((string) PropertyWorkspaceBranding::getForSettings('custom_domain_verification_token', ''));
+        if ($domain === '' || $token === '' || ! $this->isClientSubdomain($domain)) {
+            return back()->withErrors(['public_website_domain' => __('Save a valid client subdomain before verifying it.')]);
+        }
+
+        $verificationHost = '_property-verification.'.$domain;
+        $cnameTarget = rtrim(strtolower((string) config('property.custom_domain_cname_target', '')), '.');
+        try {
+            $txtRecords = @dns_get_record($verificationHost, DNS_TXT) ?: [];
+            $tokenFound = collect($txtRecords)->contains(function (array $record) use ($token): bool {
+                $text = (string) ($record['txt'] ?? implode('', (array) ($record['entries'] ?? [])));
+
+                return hash_equals($token, trim($text, " \t\n\r\0\x0B\""));
+            });
+
+            if (! $tokenFound) {
+                return back()->withErrors(['public_website_domain' => __('The ownership TXT record was not found yet. DNS changes can take time to propagate.')]);
+            }
+
+            if ($cnameTarget !== '') {
+                $cnameRecords = @dns_get_record($domain, DNS_CNAME) ?: [];
+                $cnameFound = collect($cnameRecords)->contains(fn (array $record): bool =>
+                    rtrim(strtolower((string) ($record['target'] ?? '')), '.') === $cnameTarget
+                );
+                if (! $cnameFound) {
+                    return back()->withErrors(['public_website_domain' => __('The CNAME record does not point to the configured platform target yet.')]);
+                }
+            }
+        } catch (\Throwable) {
+            return back()->withErrors(['public_website_domain' => __('DNS could not be checked right now. Try again after the records have propagated.')]);
+        }
+
+        PropertyWorkspaceBranding::setForSettings('custom_domain_verified_at', now()->toIso8601String(), $request->user());
+
+        return back()->with('success', __('Custom domain verified. It will serve this workspace once the hosting edge has issued HTTPS for it.'));
+    }
+
+    private function customDomainPlanEligible(?User $user): bool
+    {
+        if (! $user || (string) ($user->property_portal_role ?? '') !== 'agent') {
+            return false;
+        }
+
+        $subscription = $user->agentSubscription();
+        $package = $subscription?->subscriptionPackage;
+
+        return $subscription?->isActive() === true && (int) ($package?->min_units ?? 0) >= 151;
+    }
+
+    private function customDomainEligible(?User $user): bool
+    {
+        return $this->customDomainPlanEligible($user)
+            && $user !== null
+            && PropertyWorkspaceBranding::getForAgent('custom_domain_addon_enabled', (int) $user->id, '0') === '1';
+    }
+
+    private function normalizeCustomDomain(string $domain): string
+    {
+        return rtrim(strtolower(trim($domain)), '.');
+    }
+
+    private function isClientSubdomain(string $domain): bool
+    {
+        if ($domain === '' || filter_var($domain, FILTER_VALIDATE_IP)) {
+            return false;
+        }
+
+        $baseDomain = PropertyWorkspaceBranding::normalizePublicHost((string) config('property.public_base_domain', ''));
+        if ($baseDomain !== '' && ($domain === $baseDomain || str_ends_with($domain, '.'.$baseDomain))) {
+            return false;
+        }
+
+        $labels = explode('.', $domain);
+        $compoundSuffixes = [
+            'co.ke', 'or.ke', 'ac.ke', 'go.ke', 'sc.ke', 'me.ke', 'ne.ke', 'mobi.ke', 'info.ke',
+            'co.uk', 'org.uk', 'ac.uk', 'gov.uk', 'com.au', 'net.au', 'org.au', 'co.nz',
+            'com.sg', 'com.my', 'co.za', 'com.ng', 'org.ng', 'com.gh', 'com.pk', 'com.bd',
+        ];
+        $suffix = implode('.', array_slice($labels, -2));
+        $suffixLength = in_array($suffix, $compoundSuffixes, true) ? 2 : 1;
+
+        return count($labels) > $suffixLength + 1;
     }
 
     private function logSettingsActivity(string $section, string $summary, array $payload = []): void

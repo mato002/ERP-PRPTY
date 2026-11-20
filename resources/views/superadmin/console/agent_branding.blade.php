@@ -65,9 +65,13 @@
             </div>
 
             <div>
-                <label class="block text-xs font-semibold text-slate-600">Public website domain</label>
-                <input type="text" name="public_website_domain" value="{{ old('public_website_domain', $publicWebsiteDomain ?? '') }}" class="mt-1 w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500" placeholder="e.g. gaithoproperties.co.ke" />
-                @error('public_website_domain')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+                <label class="block text-xs font-semibold text-slate-600">Custom domain add-on</label>
+                <p class="mt-1 text-sm text-slate-700">Configured domain: <span class="font-semibold">{{ $publicWebsiteDomain !== '' ? $publicWebsiteDomain : 'None' }}</span></p>
+                <label class="mt-3 flex items-center gap-2 text-sm text-slate-700">
+                    <input type="checkbox" name="custom_domain_addon_enabled" value="1" @checked(old('custom_domain_addon_enabled', $customDomainAddonEnabled ? '1' : '0') === '1') class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+                    Activate after setup payment is confirmed
+                </label>
+                @error('custom_domain_addon_enabled')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
             </div>
 
             <div>

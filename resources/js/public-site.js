@@ -385,11 +385,21 @@ if (!window.Alpine?.started) {
     Alpine.start();
 }
 
-/** Fade-in on scroll for premium feel */
+/** Brief, optional scroll reveals. Content stays visible without JavaScript or IO support. */
 const observeFadeIns = () => {
-    const nodes = document.querySelectorAll('.public-animate-in');
-    if (!nodes.length || !('IntersectionObserver' in window)) return;
+    const root = document.documentElement;
+    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false;
+    root.classList.toggle('public-reduced-motion', reducedMotion);
+    root.classList.add('public-motion-ready');
 
+    const nodes = document.querySelectorAll('.public-animate-in');
+    if (!nodes.length) return;
+    if (reducedMotion || !('IntersectionObserver' in window)) {
+        nodes.forEach((node) => node.classList.add('is-visible'));
+        return;
+    }
+
+    window.__publicRevealObserver?.disconnect();
     const observer = new IntersectionObserver(
         (entries) => {
             entries.forEach((entry) => {
@@ -399,14 +409,16 @@ const observeFadeIns = () => {
                 }
             });
         },
-        { rootMargin: '0px 0px -40px 0px', threshold: 0.08 }
+        { rootMargin: '0px 0px -24px 0px', threshold: 0.04 }
     );
 
-    nodes.forEach((el) => observer.observe(el));
+    nodes.forEach((el) => {
+        if (!el.classList.contains('is-visible')) observer.observe(el);
+    });
+    window.__publicRevealObserver = observer;
 };
 
-if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', observeFadeIns);
-} else {
-    observeFadeIns();
-}
+document.addEventListener('turbo:load', observeFadeIns);
+document.addEventListener('turbo:frame-load', observeFadeIns);
+document.addEventListener('DOMContentLoaded', observeFadeIns, { once: true });
+if (document.readyState !== 'loading') observeFadeIns();

@@ -5,13 +5,12 @@
     $brandName = $publicBrand['company_name'];
     $contactEmail = $publicBrand['contact_email_primary'];
     $contactPhone = $publicBrand['contact_phone'];
-    $publicStats = $publicStats ?? [
-        'properties' => 0,
-        'vacant_listings' => 0,
-        'landlords' => 0,
-        'tenants' => 0,
-    ];
 @endphp
+
+@push('head')
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
+@endpush
 
 <x-public-layout
     :page-title="$publicPageTitle ?? 'About Us'"
@@ -48,19 +47,18 @@
         </div>
     </section>
 
-    <x-public.why-choose-us :stats="$publicStats" />
-
     <section class="py-10 sm:py-14 bg-slate-50">
         <div class="public-container">
             <h2 class="public-section-title mb-8">Services for landlords</h2>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 @foreach ([
-                    ['title' => 'Rent collection', 'desc' => 'Automated follow-ups with clear payment records.'],
-                    ['title' => 'Tenant screening', 'desc' => 'Structured applications and onboarding workflow.'],
-                    ['title' => 'Maintenance', 'desc' => 'Track requests from report to resolution.'],
-                    ['title' => 'Monthly reports', 'desc' => 'Statements, collections, and performance at a glance.'],
+                    ['title' => 'Rent collection', 'desc' => 'Automated follow-ups with clear payment records.', 'icon' => 'fa-money-bill-transfer'],
+                    ['title' => 'Tenant screening', 'desc' => 'Structured applications and onboarding workflow.', 'icon' => 'fa-user-check'],
+                    ['title' => 'Maintenance', 'desc' => 'Track requests from report to resolution.', 'icon' => 'fa-screwdriver-wrench'],
+                    ['title' => 'Monthly reports', 'desc' => 'Statements, collections, and performance at a glance.', 'icon' => 'fa-chart-line'],
                 ] as $service)
                     <div class="rounded-xl bg-white border border-gray-100 p-5 shadow-sm public-animate-in">
+                        <span class="mb-4 inline-flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700" aria-hidden="true"><i class="fa-solid {{ $service['icon'] }} text-lg"></i></span>
                         <h3 class="font-black text-gray-900 mb-2">{{ $service['title'] }}</h3>
                         <p class="text-sm text-gray-600">{{ $service['desc'] }}</p>
                     </div>
@@ -68,8 +66,6 @@
             </div>
         </div>
     </section>
-
-    <x-public.testimonials />
 
     <section class="py-12 sm:py-16 bg-emerald-600">
         <div class="public-container text-center public-animate-in">

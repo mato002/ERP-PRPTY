@@ -280,6 +280,7 @@ class SuperAdminAgentWorkspaceController extends Controller
             'contactRegNo' => PropertyWorkspaceBranding::getForAgent('contact_reg_no', $agentId, ''),
             'contactMapEmbedUrl' => PropertyWorkspaceBranding::getForAgent('contact_map_embed_url', $agentId, ''),
             'publicWebsiteDomain' => PropertyWorkspaceBranding::getForAgent('public_website_domain', $agentId, ''),
+            'customDomainAddonEnabled' => PropertyWorkspaceBranding::getForAgent('custom_domain_addon_enabled', $agentId, '0') === '1',
             'portalColorTheme' => PropertyPortalTheme::normalize(
                 PropertyWorkspaceBranding::getForAgent('portal_color_theme', $agentId, PropertyPortalTheme::LIGHT)
             ),
@@ -306,7 +307,7 @@ class SuperAdminAgentWorkspaceController extends Controller
             'contact_address' => ['nullable', 'string', 'max:500'],
             'contact_reg_no' => ['nullable', 'string', 'max:128'],
             'contact_map_embed_url' => ['nullable', 'url', 'max:2048'],
-            'public_website_domain' => ['nullable', 'string', 'max:255'],
+            'custom_domain_addon_enabled' => ['nullable', 'in:0,1'],
             'portal_color_theme' => ['nullable', Rule::in(PropertyPortalTheme::OPTIONS)],
             'brand_palette' => ['nullable', Rule::in(PropertyBrandPalette::OPTIONS)],
             'remove_logo' => ['nullable', 'in:0,1'],
@@ -323,11 +324,7 @@ class SuperAdminAgentWorkspaceController extends Controller
         PropertyWorkspaceBranding::set('contact_address', $data['contact_address'] ?? '', $agentId);
         PropertyWorkspaceBranding::set('contact_reg_no', $data['contact_reg_no'] ?? '', $agentId);
         PropertyWorkspaceBranding::set('contact_map_embed_url', $data['contact_map_embed_url'] ?? '', $agentId);
-        PropertyWorkspaceBranding::set(
-            'public_website_domain',
-            PropertyWorkspaceBranding::normalizePublicHost((string) ($data['public_website_domain'] ?? '')),
-            $agentId
-        );
+        PropertyWorkspaceBranding::set('custom_domain_addon_enabled', ($data['custom_domain_addon_enabled'] ?? '0') === '1' ? '1' : '0', $agentId);
         PropertyWorkspaceBranding::set(
             'portal_color_theme',
             PropertyPortalTheme::normalize($data['portal_color_theme'] ?? PropertyPortalTheme::LIGHT),

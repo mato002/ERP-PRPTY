@@ -62,7 +62,7 @@ Route::get('/build/{path}', [\App\Http\Controllers\PublicViteBuildController::cl
     ->where('path', '.*')
     ->name('public.vite_build');
 
-Route::get('/', [PublicController::class, 'home'])->name('public.home');
+Route::get('/', [PublicController::class, 'home'])->middleware(\App\Http\Middleware\EnsureResolvedPublicWorkspaceHost::class)->name('public.home');
 Route::get('/pricing', [\App\Http\Controllers\PlatformSignupController::class, 'pricing'])->name('platform.pricing');
 Route::get('/agent-signup/{package?}', [\App\Http\Controllers\PlatformSignupController::class, 'create'])->name('platform.signup');
 Route::post('/agent-signup', [\App\Http\Controllers\PlatformSignupController::class, 'store'])->middleware('throttle:5,1')->name('platform.signup.store');
@@ -77,19 +77,19 @@ Route::get('/media/unit-listings/{path}', [PublicListingMediaController::class, 
 Route::get('/media/branding/{path}', [\App\Http\Controllers\PublicBrandingMediaController::class, 'show'])
     ->where('path', '.*')
     ->name('public.branding_media');
-Route::get('/properties', [PublicController::class, 'properties'])->name('public.properties');
-Route::get('/properties/{id}', [PublicController::class, 'propertyDetails'])->name('public.property_details');
-Route::get('/about', [PublicController::class, 'about'])->name('public.about');
-Route::get('/contact', [PublicController::class, 'contact'])->name('public.contact');
+Route::get('/properties', [PublicController::class, 'properties'])->middleware(\App\Http\Middleware\EnsureResolvedPublicWorkspaceHost::class)->name('public.properties');
+Route::get('/properties/{id}', [PublicController::class, 'propertyDetails'])->middleware(\App\Http\Middleware\EnsureResolvedPublicWorkspaceHost::class)->name('public.property_details');
+Route::get('/about', [PublicController::class, 'about'])->middleware(\App\Http\Middleware\EnsureResolvedPublicWorkspaceHost::class)->name('public.about');
+Route::get('/contact', [PublicController::class, 'contact'])->middleware(\App\Http\Middleware\EnsureResolvedPublicWorkspaceHost::class)->name('public.contact');
 Route::get('/demo-booking/availability', [PublicController::class, 'demoAvailability'])->middleware('throttle:30,1')->name('public.demo_booking.availability');
-Route::post('/contact', [PublicController::class, 'contactStore'])->middleware('throttle:10,1')->name('public.contact.store');
-Route::get('/apply', [PublicController::class, 'apply'])->name('public.apply');
+Route::post('/contact', [PublicController::class, 'contactStore'])->middleware(['throttle:10,1', \App\Http\Middleware\EnsureResolvedPublicWorkspaceHost::class])->name('public.contact.store');
+Route::get('/apply', [PublicController::class, 'apply'])->middleware(\App\Http\Middleware\EnsureResolvedPublicWorkspaceHost::class)->name('public.apply');
 Route::post('/apply', [PublicController::class, 'applyStore'])
-    ->middleware('throttle:5,1')
+    ->middleware(['throttle:5,1', \App\Http\Middleware\EnsureResolvedPublicWorkspaceHost::class])
     ->name('public.apply.store');
-Route::get('/thank-you', [PublicController::class, 'thankYou'])->name('public.thank_you');
-Route::view('/privacy-policy', 'public.privacy')->name('public.privacy');
-Route::view('/terms-of-service', 'public.terms')->name('public.terms');
+Route::get('/thank-you', [PublicController::class, 'thankYou'])->middleware(\App\Http\Middleware\EnsureResolvedPublicWorkspaceHost::class)->name('public.thank_you');
+Route::view('/privacy-policy', 'public.privacy')->middleware(\App\Http\Middleware\EnsureResolvedPublicWorkspaceHost::class)->name('public.privacy');
+Route::view('/terms-of-service', 'public.terms')->middleware(\App\Http\Middleware\EnsureResolvedPublicWorkspaceHost::class)->name('public.terms');
 Route::get('/seo/health', function () {
     $sitemapUrl = url('/sitemap.xml');
     $robotsUrl = url('/robots.txt');
