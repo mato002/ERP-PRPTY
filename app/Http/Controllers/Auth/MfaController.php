@@ -137,7 +137,7 @@ class MfaController extends Controller
             'ip' => (string) $request->ip(),
             'user_agent' => (string) $request->userAgent(),
         ]);
-        return redirect()->intended(route('dashboard'));
+        return redirect()->to(route('dashboard', absolute: false));
     }
 
     public function recovery(Request $request): View

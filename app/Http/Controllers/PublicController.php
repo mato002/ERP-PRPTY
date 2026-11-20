@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Log;
 use App\Services\GoogleDemoCalendar;
+use App\Services\CloudflareTurnstile;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 
@@ -362,12 +363,17 @@ class PublicController extends Controller
                 ->first();
         }
 
+        $turnstile = app(CloudflareTurnstile::class);
+
         return view('public.contact', [
             'propertyUnit' => $propertyUnit,
             'contactIntent' => $request->string('intent')->toString() ?: 'general',
             'demoBookingConnected' => app(GoogleDemoCalendar::class)->isConnected(),
             'demoBookingTimezone' => config('demo_booking.timezone'),
             'demoBookingDaysAhead' => config('demo_booking.days_ahead'),
+            'turnstileSiteKey' => $turnstile->isConfigured() ? config('services.cloudflare.turnstile.site_key') : null,
+            'turnstileRequired' => $turnstile->isRequired(),
+            'turnstileConfigured' => $turnstile->isConfigured(),
             'publicPageTitle' => 'Contact Us',
             'publicPageDescription' => 'Reach our property team for site visits, rental inquiries, and support with listings or applications.',
         ]);
@@ -392,6 +398,7 @@ class PublicController extends Controller
     public function contactStore(Request $request): RedirectResponse
     {
         $calendar = app(GoogleDemoCalendar::class);
+        $turnstile = app(CloudflareTurnstile::class);
         $data = $request->validate([
             'first_name' => ['nullable', 'string', 'max:120'],
             'last_name' => ['nullable', 'string', 'max:120'],
@@ -402,7 +409,16 @@ class PublicController extends Controller
             'intent' => ['nullable', 'string', 'max:64'],
             'property_unit_id' => ['nullable', 'integer', 'exists:property_units,id'],
             'booking_start' => ['nullable', 'date'],
+            'cf-turnstile-response' => ['nullable', 'string', 'max:2048'],
         ]);
+
+        if ($turnstile->isRequired() && ! $turnstile->isConfigured()) {
+            return back()->withErrors(['captcha' => 'Secure form verification is not configured yet. Please contact us directly.'])->withInput();
+        }
+
+        if ($turnstile->isRequired() && ! $turnstile->verify($data['cf-turnstile-response'] ?? null, $request)) {
+            return back()->withErrors(['captcha' => 'Please complete the security check and submit the form again.'])->withInput();
+        }
 
         $name = trim($data['full_name'] ?? trim(($data['first_name'] ?? '').' '.($data['last_name'] ?? '')));
         if ($name === '') {

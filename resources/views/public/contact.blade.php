@@ -122,7 +122,19 @@
                             <label class="block text-xs font-bold text-gray-700 mb-1">Message</label>
                             <textarea name="message" rows="4" class="w-full rounded-xl border-gray-200 text-sm focus:border-emerald-500 focus:ring-emerald-500" placeholder="{{ $intent === 'platform_demo' ? 'How many units do you manage, and what would you like us to demonstrate?' : 'Tell us about your preferred location, budget, or viewing times...' }}" required></textarea>
                         </div>
-                        <button type="submit" class="public-btn public-btn-primary w-full !py-3.5 !rounded-xl">
+                        @if (!empty($turnstileRequired) && !empty($turnstileConfigured))
+                            <div class="space-y-1">
+                                <div class="cf-turnstile" data-sitekey="{{ $turnstileSiteKey }}" data-action="contact_form" data-theme="light"></div>
+                                @error('captcha')<p class="text-xs font-semibold text-red-600">{{ $message }}</p>@enderror
+                            </div>
+                            <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+                        @elseif (!empty($turnstileRequired))
+                            <p class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Secure form verification is temporarily unavailable. Please contact us by phone or email.</p>
+                        @endif
+                        @error('captcha')
+                            @if (empty($turnstileConfigured))<p class="text-xs font-semibold text-red-600">{{ $message }}</p>@endif
+                        @enderror
+                        <button type="submit" @disabled(!empty($turnstileRequired) && empty($turnstileConfigured)) class="public-btn public-btn-primary w-full !py-3.5 !rounded-xl disabled:cursor-not-allowed disabled:opacity-50">
                             {{ $intent === 'platform_demo' && !empty($demoBookingConnected) ? 'Book demo' : 'Send message' }}
                         </button>
                     </form>
