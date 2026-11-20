@@ -45,7 +45,7 @@
         <link rel="icon" href="{{ $faviconVersioned }}" />
         <link rel="shortcut icon" href="{{ $faviconVersioned }}" />
         <link rel="apple-touch-icon" href="{{ asset('pwa/apple-touch-icon.png') }}" />
-        <link rel="manifest" href="{{ route('pwa.manifest.portal') }}" />
+        <link rel="manifest" href="{{ \Illuminate\Support\Facades\Route::has('pwa.manifest.portal') ? route('pwa.manifest.portal') : (\Illuminate\Support\Facades\Route::has('pwa.manifest') ? route('pwa.manifest') : url('/manifest.webmanifest')) }}" />
         <meta name="theme-color" content="{{ \App\Support\Property\PropertyBrandPalette::color(\App\Support\Property\PropertyBrandPalette::resolve('portal'), 'primary') }}" />
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
