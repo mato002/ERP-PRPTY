@@ -447,7 +447,10 @@ final class AttachedUtilityChargeService
         $lease = PmLease::query()
             ->where('status', PmLease::STATUS_ACTIVE)
             ->whereHas('units', fn ($q) => $q->where('property_units.id', $unitId))
-            ->withCount(['parties as occupant_count' => fn ($q) => $q->whereIn('role', ['tenant', 'roommate', 'corporate'])])
+            ->withCount(['parties as occupant_count' => fn ($q) => $q
+                ->whereIn('role', ['tenant', 'roommate', 'corporate'])
+                ->where(fn ($active) => $active->whereNull('effective_from')->orWhereDate('effective_from', '<=', now()->toDateString()))
+                ->where(fn ($active) => $active->whereNull('effective_to')->orWhereDate('effective_to', '>=', now()->toDateString()))])
             ->first();
 
         return max(1, (int) ($lease?->occupant_count ?? 0));
