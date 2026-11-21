@@ -2,7 +2,7 @@
     'agreedPayDay' => null,
     'agreedPayNotes' => null,
     'settlementBasis' => 'collected',
-    'commissionBasis' => 'all_collected',
+    'commissionBasis' => \App\Models\PropertyPortalSetting::getWorkspaceValue('commission_default_basis', 'rent_only'),
     'providerCostPayer' => 'agency',
     'advancesAllowed' => true,
     'compact' => false,

@@ -172,6 +172,7 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::get('/revenue/receipts', [RevenueController::class, 'receipts'])->name('revenue.receipts');
     Route::get('/revenue/etims', [PropertyEtimsSubmissionController::class, 'index'])->middleware('property.permission:invoices.manage')->name('revenue.etims');
     Route::post('/revenue/etims/invoices/{invoice}/prepare', [PropertyEtimsSubmissionController::class, 'prepare'])->middleware('property.permission:invoices.manage')->name('revenue.etims.prepare');
+    Route::post('/revenue/etims/commission-invoices/{invoice}/prepare', [PropertyEtimsSubmissionController::class, 'prepareCommission'])->middleware('property.permission:invoices.manage')->name('revenue.etims.commission.prepare');
     Route::post('/revenue/etims/submissions/{submission}/submit', [PropertyEtimsSubmissionController::class, 'submit'])->middleware('property.permission:invoices.manage')->name('revenue.etims.submit');
     Route::get('/revenue/utilities-charges', [PropertyUtilityChargeController::class, 'index'])->name('revenue.utilities');
     Route::post('/revenue/utilities-charges', [PropertyUtilityChargeController::class, 'store'])->middleware('property.permission:revenue.utilities.manage')->name('revenue.utilities.store');
@@ -246,6 +247,7 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
         ->name('tenants.directory.export');
     Route::get('/tenants/leases', [PmLeaseWebController::class, 'leases'])->name('tenants.leases');
     Route::get('/tenants/expiry', [PmLeaseWebController::class, 'expiry'])->name('tenants.expiry');
+    Route::post('/tenants/leases/renewal-email', [PmLeaseWebController::class, 'sendRenewalEmails'])->middleware('property.permission:tenants.manage')->name('tenants.leases.renewal_email');
     Route::get('/tenants/profiles', [PmTenantDirectoryController::class, 'profiles'])->name('tenants.profiles');
     Route::get('/tenants/import', [PmTenantDirectoryController::class, 'importForm'])
         ->middleware('property.permission:tenants.manage')
@@ -514,6 +516,7 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::post('/vendors/quotes/{job}/award', [PmVendorWebController::class, 'awardQuote'])->middleware('property.permission:vendors.manage')->name('vendors.quotes.award');
     Route::get('/vendors/performance', [PmVendorWebController::class, 'performance'])->name('vendors.performance');
     Route::get('/vendors/work-records', [PmVendorWebController::class, 'workRecords'])->name('vendors.work_records');
+    Route::get('/vendors/work-records/export.zip', [PmVendorWebController::class, 'exportWorkRecordsZip'])->middleware('property.permission:vendors.manage')->name('vendors.work_records.export_zip');
     Route::get('/vendors/bills', [PropertyAccountingController::class, 'accountsPayable'])->name('vendors.bills');
     Route::get('/vendors/bills/create', [PmVendorBillController::class, 'create'])->middleware('property.permission:accounting.entries.manage')->name('vendors.bills.create');
     Route::post('/vendors/bills', [PmVendorBillController::class, 'store'])->middleware('property.permission:accounting.entries.manage')->name('vendors.bills.store');
@@ -721,6 +724,8 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::get('/listings/ads', [AgentPublicListingController::class, 'ads'])->name('listings.ads');
     Route::get('/listings/leads', [PropertyListingsPipelineController::class, 'leads'])->name('listings.leads');
     Route::get('/listings/leads/export', [PropertyListingsPipelineController::class, 'leadsExport'])->name('listings.leads.export');
+    Route::post('/listings/leads/import', [PropertyListingsPipelineController::class, 'importLeads'])->middleware('property.permission:listings.manage')->name('listings.leads.import');
+    Route::get('/listings/leads/import/template', [PropertyListingsPipelineController::class, 'leadImportTemplate'])->name('listings.leads.import.template');
     Route::post('/listings/leads', [PropertyListingsPipelineController::class, 'storeLead'])->middleware('property.permission:listings.manage')->name('listings.leads.store');
     Route::patch('/listings/leads/{lead}', [PropertyListingsPipelineController::class, 'updateLeadStage'])->middleware('property.permission:listings.manage')->name('listings.leads.update');
     Route::get('/listings/applications', [PropertyListingsPipelineController::class, 'applications'])->name('listings.applications');

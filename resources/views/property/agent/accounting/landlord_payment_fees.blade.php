@@ -8,11 +8,13 @@
     :show-search="false"
     :compact-list="true"
 >
+    <x-slot name="pageModalsAttributes" x-data="{ showLandlordBatchModal: false }"></x-slot>
     <x-slot name="actions">
         @include('property.agent.partials.export_dropdown', [
             'route' => 'property.accounting.payables.landlord_payment_fees',
             'query' => request()->except(['export', 'format', 'page']),
         ])
+        <button type="button" data-property-modal-open="showLandlordBatchModal" @click="showLandlordBatchModal = true" class="inline-flex items-center justify-center rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-sm font-medium text-indigo-800 hover:bg-indigo-100">Review selected payout actions</button>
         <a
             href="{{ route('property.accounting.payables.property_commissions', request()->only(['property_id', 'landlord_id'])) }}"
             class="inline-flex items-center justify-center rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900 hover:bg-amber-100"
@@ -84,19 +86,7 @@
         <div class="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-900">{{ $errors->first() }}</div>
     @endif
 
-    <form method="post" action="{{ route('property.accounting.payables.landlord_payment_fees.batch') }}" id="landlord-payment-fees-batch-form">
-        @csrf
-        <input type="hidden" name="month" value="{{ $period_month }}" />
-
-        <div class="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 p-3">
-            <span class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Batch actions</span>
-            <button type="submit" name="action" value="create_draft" class="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-sm font-medium text-indigo-800 hover:bg-indigo-100">Create draft payouts</button>
-            <button type="submit" name="action" value="post_fees_only" class="rounded-lg border border-violet-200 bg-violet-50 px-3 py-1.5 text-sm font-medium text-violet-900 hover:bg-violet-100">Post fees only</button>
-            <button type="submit" name="action" value="approve" class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-sm font-medium text-amber-900 hover:bg-amber-100">Approve selected</button>
-            <button type="submit" name="action" value="pay_post" class="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-sm font-medium text-emerald-900 hover:bg-emerald-100">Pay &amp; post</button>
-            <span class="text-xs text-slate-500 dark:text-slate-400">Period: {{ $period_label }}</span>
-        </div>
-
+        <div class="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 p-3"><span class="text-sm text-slate-600 dark:text-slate-300">Select rows in the table, then review the batch action.</span><span id="lpf-selected-count" class="text-xs font-semibold text-indigo-700">0 selected</span></div>
         <div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-900 shadow-sm">
             <table class="min-w-[1100px] w-full text-sm">
                 <thead class="bg-slate-50 dark:bg-slate-800/80 text-left text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
@@ -143,7 +133,7 @@
                         @endphp
                         <tr class="border-t border-slate-100 dark:border-slate-800 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 {{ $toneClass }}">
                             <td class="px-3 py-3">
-                                <input type="checkbox" name="selection[]" value="{{ $rowKey }}" class="lpf-row-check rounded border-slate-300" />
+                                <input type="checkbox" form="landlord-payment-fees-batch-form" name="selection[]" value="{{ $rowKey }}" class="lpf-row-check rounded border-slate-300" />
                             </td>
                             <td class="px-3 py-3 font-medium text-slate-900 dark:text-white">
                                 <a href="{{ route('property.accounting.payables.landlord_settlements', ['property_id' => $row['property_id'], 'landlord_id' => $row['landlord_id'], 'month' => $row['period_month']]) }}" class="text-indigo-700 hover:text-indigo-800 dark:text-indigo-300">{{ $propertyLabel }}</a>
@@ -203,15 +193,34 @@
                 </tbody>
             </table>
         </div>
-    </form>
+    <x-property.modal show="showLandlordBatchModal" close="showLandlordBatchModal = false" name="landlord-batch-actions" title="Review landlord payout actions" max-width="2xl">
+        <form method="post" action="{{ route('property.accounting.payables.landlord_payment_fees.batch') }}" id="landlord-payment-fees-batch-form" class="space-y-4">
+            @csrf<input type="hidden" name="month" value="{{ $period_month }}" />
+            <p class="text-sm text-slate-600 dark:text-slate-300">Selected rows will be processed for {{ $period_label }}. Choose one action:</p>
+            <div class="grid gap-2 sm:grid-cols-2">
+                <button type="submit" name="action" value="create_draft" class="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-sm font-medium text-indigo-800 hover:bg-indigo-100">Create draft payouts</button>
+                <button type="submit" name="action" value="post_fees_only" class="rounded-lg border border-violet-200 bg-violet-50 px-3 py-2 text-sm font-medium text-violet-900 hover:bg-violet-100">Post fees only</button>
+                <button type="submit" name="action" value="approve" class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900 hover:bg-amber-100">Approve selected</button>
+                <button type="submit" name="action" value="pay_post" class="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-900 hover:bg-emerald-100" data-swal-confirm="Pay and post the selected landlord payouts?">Pay &amp; post</button>
+            </div>
+            <div class="flex justify-end"><button type="button" @click="showLandlordBatchModal = false" class="rounded-lg border border-slate-300 px-4 py-2 text-sm">Cancel</button></div>
+        </form>
+    </x-property.modal>
 
     @push('scripts')
     <script>
         document.getElementById('lpf-select-all')?.addEventListener('change', function () {
             document.querySelectorAll('.lpf-row-check').forEach((el) => { el.checked = this.checked; });
+            updateSelectedCount();
         });
+        const updateSelectedCount = () => {
+            const count = document.querySelectorAll('.lpf-row-check:checked').length;
+            const label = document.getElementById('lpf-selected-count');
+            if (label) label.textContent = `${count} selected`;
+        };
+        document.querySelectorAll('.lpf-row-check').forEach((el) => el.addEventListener('change', updateSelectedCount));
         document.getElementById('landlord-payment-fees-batch-form')?.addEventListener('submit', function (event) {
-            const checked = this.querySelectorAll('.lpf-row-check:checked').length;
+            const checked = document.querySelectorAll('.lpf-row-check:checked').length;
             if (checked === 0) {
                 event.preventDefault();
                 alert('Select at least one row.');

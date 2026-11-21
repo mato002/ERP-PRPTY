@@ -153,6 +153,12 @@
                                 <tr><th class="py-2 text-left font-medium">Collected landlord entitlement</th><td class="py-2 text-right">{{ $workspaceCurrency }} {{ number_format((float) $s['agreement']['gross_entitlement'], 2) }}</td></tr>
                             @endif
                             <tr><th class="py-2 text-left font-medium">Commission</th><td class="py-2 text-right">− {{ $workspaceCurrency }} {{ number_format((float) $s['agreement']['management_fee'], 2) }}</td></tr>
+                            @if ((float) ($s['agreement']['management_vat'] ?? 0) > 0)
+                                <tr><th class="py-2 text-left font-medium">VAT on commission ({{ number_format((float) $s['agreement']['management_vat_rate'], 2) }}%)</th><td class="py-2 text-right">− {{ $workspaceCurrency }} {{ number_format((float) $s['agreement']['management_vat'], 2) }}</td></tr>
+                            @endif
+                            @if (!empty($s['commission_invoice']))
+                                <tr><th class="py-2 text-left font-medium">Commission tax invoice</th><td class="py-2 text-right">{{ $s['commission_invoice']['invoice_no'] }} · {{ ucfirst(str_replace('_', ' ', $s['commission_invoice']['status'])) }}</td></tr>
+                            @endif
                             @if ($s['agreement']['provider_cost_payer'] === 'agency')
                                 <tr><th class="py-2 text-left font-medium">Recorded other ledger deductions</th><td class="py-2 text-right">− {{ $workspaceCurrency }} {{ number_format((float) $s['agreement']['provider_cost_deductions'], 2) }}</td></tr>
                             @endif
@@ -207,6 +213,9 @@
                     <div class="flex justify-between"><dt>Rent received</dt><dd class="font-medium">{{ \App\Services\Property\PropertyMoney::kes((float) ($s['rent_received'] ?? 0)) }}</dd></div>
                     <div class="flex justify-between"><dt>Total utility</dt><dd class="font-medium">{{ \App\Services\Property\PropertyMoney::kes((float) ($s['utility_received'] ?? 0)) }}</dd></div>
                     <div class="flex justify-between"><dt>Less management fee ({{ $s['commission_percent'] ?? 0 }}%)</dt><dd class="font-medium text-rose-700">− {{ \App\Services\Property\PropertyMoney::kes((float) ($s['agreement']['management_fee'] ?? $s['management_fee'] ?? 0)) }}</dd></div>
+                    @if ((float) ($s['management_vat'] ?? 0) > 0)
+                        <div class="flex justify-between"><dt>VAT on commission ({{ number_format((float) ($s['management_vat_rate'] ?? 0), 2) }}%)</dt><dd class="font-medium text-rose-700">− {{ \App\Services\Property\PropertyMoney::kes((float) $s['management_vat']) }}</dd></div>
+                    @endif
                     <div class="flex justify-between"><dt>Less other expenses</dt><dd class="font-medium text-rose-700">− {{ \App\Services\Property\PropertyMoney::kes((float) ($s['other_expenses'] ?? 0)) }}</dd></div>
                     <div class="flex justify-between"><dt>Add total additions</dt><dd class="font-medium text-emerald-700">+ {{ \App\Services\Property\PropertyMoney::kes((float) ($s['additions_total'] ?? 0)) }}</dd></div>
                     <div class="flex justify-between"><dt>Less total deductions</dt><dd class="font-medium text-rose-700">− {{ \App\Services\Property\PropertyMoney::kes((float) ($s['deductions_total'] ?? 0)) }}</dd></div>

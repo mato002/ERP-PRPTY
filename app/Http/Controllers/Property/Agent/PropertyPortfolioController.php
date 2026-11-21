@@ -5937,7 +5937,7 @@ class PropertyPortfolioController extends Controller
                 ? trim((string) $data['agreed_pay_notes'])
                 : null,
             'settlement_basis' => $data['settlement_basis'] ?? 'collected',
-            'commission_basis' => $data['commission_basis'] ?? 'all_collected',
+            'commission_basis' => $data['commission_basis'] ?? \App\Models\PropertyPortalSetting::getWorkspaceValue('commission_default_basis', 'rent_only'),
             'provider_cost_payer' => $data['provider_cost_payer'] ?? 'agency',
             'advances_allowed' => filter_var($data['advances_allowed'] ?? true, FILTER_VALIDATE_BOOLEAN),
         ];

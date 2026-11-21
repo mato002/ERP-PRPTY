@@ -45,7 +45,8 @@ class LandlordSubledgerService
             return ['posted' => 0, 'skipped' => 0];
         }
 
-        $byProperty = $this->allocatedAmountsByProperty($activeAllocations);
+        $commissionByProperty = app(CommissionCalculatorService::class)->forPaymentAllocations($activeAllocations);
+        $byProperty = $commissionByProperty;
         if ($byProperty === []) {
             return ['posted' => 0, 'skipped' => 0];
         }
@@ -55,9 +56,10 @@ class LandlordSubledgerService
         $paymentRef = $payment->external_ref ?: ('PAY-'.$payment->id);
         $occurredAt = $payment->paid_at ?? $payment->created_at ?? now();
 
-        foreach ($byProperty as $propertyId => $grossCollected) {
-            [$commissionPct, $netToOwners] = $this->netAfterCommission((int) $propertyId, (float) $grossCollected);
-            if ($netToOwners <= 0) {
+        foreach ($byProperty as $propertyId => $calculation) {
+            $grossCollected = (float) $calculation['gross'];
+            $commissionPct = app(AgentCommissionService::class)->commissionPercentForProperty((int) $propertyId);
+            if ((float) $calculation['net'] <= 0) {
                 continue;
             }
 
@@ -73,7 +75,8 @@ class LandlordSubledgerService
                     continue;
                 }
 
-                $share = round($netToOwners * ($ownershipPct / 100), 2);
+                $ownerCalculation = $calculation['owners'][$uid] ?? null;
+                $share = round((float) ($ownerCalculation['net'] ?? 0), 2);
                 if ($share <= 0) {
                     continue;
                 }
@@ -93,12 +96,13 @@ class LandlordSubledgerService
                     $user,
                     PmLandlordLedgerEntry::DIRECTION_CREDIT,
                     $share,
-                    'Rent collected '.$paymentRef.' (net after '.$commissionPct.'% commission)',
+                    'Collection '.$paymentRef.' (net after '.$commissionPct.'% commission and applicable VAT)',
                     $property,
                     'pm_payment',
                     (int) $payment->id,
                     $occurredAt
                 );
+                $this->applyAdvanceRecovery($uid, (int) $propertyId, $share, $occurredAt);
 
                 $posted++;
             }
@@ -117,9 +121,8 @@ class LandlordSubledgerService
             return false;
         }
 
-        foreach ($this->allocatedAmountsByProperty($activeAllocations) as $propertyId => $grossCollected) {
-            [, $netToOwners] = $this->netAfterCommission((int) $propertyId, (float) $grossCollected);
-            if ($netToOwners <= 0) {
+        foreach (app(CommissionCalculatorService::class)->forPaymentAllocations($activeAllocations) as $propertyId => $calculation) {
+            if ((float) $calculation['net'] <= 0) {
                 continue;
             }
 
@@ -462,46 +465,6 @@ class LandlordSubledgerService
             ->exists();
     }
 
-    /**
-     * @param  Collection<int, PmPaymentAllocation>  $activeAllocations
-     * @return array<int, float>
-     */
-    private function allocatedAmountsByProperty(Collection $activeAllocations): array
-    {
-        $byProperty = [];
-        foreach ($activeAllocations as $allocation) {
-            $propertyId = (int) optional(optional($allocation->invoice)->unit)->property_id;
-            if ($propertyId <= 0) {
-                continue;
-            }
-            $byProperty[$propertyId] = ($byProperty[$propertyId] ?? 0.0) + (float) $allocation->amount;
-        }
-
-        return $byProperty;
-    }
-
-    /**
-     * @return array{0: float, 1: float} commission percent, net to owners
-     */
-    private function netAfterCommission(int $propertyId, float $grossCollected): array
-    {
-        $defaultRaw = trim((string) PropertyPortalSetting::getValue('commission_default_percent', '10'));
-        $defaultPct = is_numeric($defaultRaw) ? (float) $defaultRaw : 10.0;
-        $defaultPct = max(0.0, $defaultPct);
-        $overrideRaw = (string) PropertyPortalSetting::getValue('commission_property_overrides_json', '[]');
-        $overrides = json_decode($overrideRaw, true);
-        $overrides = is_array($overrides) ? $overrides : [];
-
-        $commissionPct = is_numeric($overrides[(string) $propertyId] ?? null)
-            ? max(0.0, (float) $overrides[(string) $propertyId])
-            : $defaultPct;
-
-        $commission = $grossCollected * ($commissionPct / 100);
-        $netToOwners = max(0.0, round($grossCollected - $commission, 2));
-
-        return [$commissionPct, $netToOwners];
-    }
-
     private function hasPaymentReceivedBatch(PmPayment $payment): bool
     {
         return AccountingJournalBatch::query()
@@ -510,6 +473,31 @@ class LandlordSubledgerService
             ->where('event_type', 'payment_received')
             ->where('status', AccountingJournalBatch::STATUS_POSTED)
             ->exists();
+    }
+
+    private function applyAdvanceRecovery(int $landlordId, int $propertyId, float $available, $occurredAt): void
+    {
+        if ($available <= 0 || ! \Illuminate\Support\Facades\Schema::hasColumn('pm_landlord_payout_items', 'recovered_amount')) return;
+        $advances = DB::table('pm_landlord_payout_items as item')
+            ->join('pm_landlord_payouts as payout', 'payout.id', '=', 'item.payout_id')
+            ->where('item.landlord_id', $landlordId)->where('item.property_id', $propertyId)
+            ->where('item.line_type', 'advance')->where('payout.status', 'paid')
+            ->whereIn('item.advance_status', ['open', 'partially_recovered'])
+            ->orderBy('item.id')->lockForUpdate()->get(['item.id', 'item.amount', 'item.recovered_amount']);
+        $remaining = round($available, 2);
+        foreach ($advances as $advance) {
+            if ($remaining <= 0) break;
+            $balance = max(0, round((float) $advance->amount - (float) $advance->recovered_amount, 2));
+            if ($balance <= 0) continue;
+            $recovery = min($balance, $remaining);
+            $recovered = round((float) $advance->recovered_amount + $recovery, 2);
+            DB::table('pm_landlord_payout_items')->where('id', $advance->id)->update([
+                'recovered_amount' => $recovered,
+                'advance_status' => $recovered >= (float) $advance->amount ? 'recovered' : 'partially_recovered',
+                'updated_at' => now(),
+            ]);
+            $remaining = round($remaining - $recovery, 2);
+        }
     }
 
     private function payableAccountId(): ?int

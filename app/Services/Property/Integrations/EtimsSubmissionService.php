@@ -5,6 +5,7 @@ namespace App\Services\Property\Integrations;
 use App\Models\PmEtimsConnection;
 use App\Models\PmEtimsSubmission;
 use App\Models\PmInvoice;
+use App\Models\PmLandlordCommissionInvoice;
 use App\DataTransferObjects\Property\EtimsProviderContext;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -52,6 +53,36 @@ final class EtimsSubmissionService
                 'document_payload' => $document->toArray(),
             ],
         );
+    }
+
+    public function prepareCommissionInvoice(PmLandlordCommissionInvoice $invoice, PmEtimsConnection $connection): PmEtimsSubmission
+    {
+        if ((int) $invoice->agent_user_id !== (int) $connection->agent_user_id) {
+            throw new RuntimeException('The eTIMS connection and commission invoice must belong to the same workspace.');
+        }
+        $document = $this->documents->fromCommissionInvoice($invoice, [
+            'pin' => (string) $connection->kra_pin,
+            'branch_id' => (string) ($connection->branch_id ?? ''),
+            'device_serial' => (string) ($connection->device_serial ?? ''),
+            'environment' => (string) $connection->environment,
+        ], (array) ($connection->tax_code_map ?? []), (array) ($connection->item_code_map ?? []));
+        $issues = $this->readiness->issues($document, (array) ($connection->tax_code_map ?? []));
+        if ($issues !== []) throw new RuntimeException(implode(' ', $issues));
+
+        $submission = PmEtimsSubmission::query()->firstOrCreate(
+            ['agent_user_id' => (int) $connection->agent_user_id, 'document_key' => $document->documentKey],
+            [
+                'pm_invoice_id' => null,
+                'commission_invoice_id' => (int) $invoice->id,
+                'provider' => (string) $connection->provider,
+                'environment' => (string) $connection->environment,
+                'status' => PmEtimsSubmission::STATUS_QUEUED,
+                'idempotency_key' => (string) Str::uuid(),
+                'document_payload' => $document->toArray(),
+            ],
+        );
+        $invoice->update(['status' => 'etims_queued', 'etims_error' => null]);
+        return $submission;
     }
 
     /** Submit a prepared document. External calls occur outside the row-lock transaction. */
@@ -130,6 +161,20 @@ final class EtimsSubmissionService
             $claim->update([
                 'status' => PmEtimsSubmission::STATUS_FAILED,
                 'last_error' => mb_substr($exception->getMessage(), 0, 4000),
+            ]);
+        }
+
+        if ((int) ($claim->commission_invoice_id ?? 0) > 0) {
+            $commissionStatus = match ((string) $claim->status) {
+                PmEtimsSubmission::STATUS_SUBMITTED => 'etims_submitted',
+                PmEtimsSubmission::STATUS_SIMULATED => 'etims_simulated',
+                PmEtimsSubmission::STATUS_FAILED => 'etims_failed',
+                default => 'etims_queued',
+            };
+            PmLandlordCommissionInvoice::query()->whereKey((int) $claim->commission_invoice_id)->update([
+                'status' => $commissionStatus,
+                'etims_error' => $claim->last_error,
+                'updated_at' => now(),
             ]);
         }
 

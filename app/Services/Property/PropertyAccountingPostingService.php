@@ -25,9 +25,10 @@ class PropertyAccountingPostingService
     private const ACC_ACCOUNTS_PAYABLE = '2300';
     private const ACC_RENTAL_INCOME = '4100';
     private const ACC_MANAGEMENT_FEE_INCOME = '4200';
+    private const ACC_TAX_PAYABLE = '2400';
+    private const ACC_PENALTY_INCOME = '4400';
     private const ACC_UTILITY_RECOVERY_INCOME = '4300';
     private const ACC_WATER_REVENUE = '4310';
-    private const ACC_PENALTY_INCOME = '4400';
     private const ACC_UTILITY_PENALTY_INCOME = '4410';
     private const ACC_OPENING_BALANCE_EQUITY = '3900';
     private const ACC_MAINTENANCE_EXPENSE = '5101';
@@ -844,10 +845,8 @@ class PropertyAccountingPostingService
         $creditToLiability = round(max(0.0, $gross - $allocatedTotal), 2);
         $arSettled = round(min($allocatedTotal, $gross), 2);
 
-        $commissionPct = self::defaultCommissionPercentForProperty($propertyId);
-        $commission = round($arSettled * ($commissionPct / 100), 2);
-        $landlordNet = max(0.0, round($arSettled - $commission, 2));
-
+        $commissionByProperty = app(CommissionCalculatorService::class)->forPayment($payment);
+        $commission = round(collect($commissionByProperty)->sum('commission'), 2);
         $journal = app(PropertyJournalService::class);
         $depositAccountId = $isWithholdingCredit
             ? $journal->accountIdByCode(self::ACC_WITHHOLDING_TAX_RECEIVABLE)
@@ -913,24 +912,54 @@ class PropertyAccountingPostingService
         }
 
         if ($arSettled > 0) {
-            $lines[] = [
-                'account_id' => $journal->accountIdByCode(self::ACC_LANDLORD_CLEARING),
-                'debit' => $arSettled,
-                'credit' => 0,
-                'reference' => $reference,
-                'property_id' => $propertyId,
-                'tenant_id' => $beneficiaryTenantId,
-                'agent_user_id' => $agentUserId,
-            ];
-            $lines[] = [
-                'account_id' => $journal->accountIdByCode(self::ACC_LANDLORD_PAYABLE),
-                'debit' => 0,
-                'credit' => $landlordNet,
-                'reference' => $reference,
-                'property_id' => $propertyId,
-                'tenant_id' => $beneficiaryTenantId,
-                'agent_user_id' => $agentUserId,
-            ];
+            foreach ($commissionByProperty as $commissionPropertyId => $propertyCalculation) {
+                $propertyGross = round((float) $propertyCalculation['gross'], 2);
+                if ($propertyGross <= 0) continue;
+                $propertyCommission = min($propertyGross, round((float) $propertyCalculation['commission'], 2));
+                $propertyVat = min(max(0.0, $propertyGross - $propertyCommission), round((float) $propertyCalculation['vat'], 2));
+                $propertyNet = round($propertyGross - $propertyCommission - $propertyVat, 2);
+                $lines[] = [
+                    'account_id' => $journal->accountIdByCode(self::ACC_LANDLORD_CLEARING),
+                    'debit' => $propertyGross,
+                    'credit' => 0,
+                    'reference' => $reference,
+                    'property_id' => (int) $commissionPropertyId,
+                    'tenant_id' => $beneficiaryTenantId,
+                    'agent_user_id' => $agentUserId,
+                ];
+                $lines[] = [
+                    'account_id' => $journal->accountIdByCode(self::ACC_LANDLORD_PAYABLE),
+                    'debit' => 0,
+                    'credit' => $propertyNet,
+                    'reference' => $reference,
+                    'property_id' => (int) $commissionPropertyId,
+                    'tenant_id' => $beneficiaryTenantId,
+                    'agent_user_id' => $agentUserId,
+                ];
+                if ($propertyVat > 0) {
+                    $lines[] = [
+                        'account_id' => $journal->accountIdByCode(self::ACC_TAX_PAYABLE),
+                        'debit' => 0,
+                        'credit' => $propertyVat,
+                        'reference' => $reference,
+                        'property_id' => (int) $commissionPropertyId,
+                        'tenant_id' => $beneficiaryTenantId,
+                        'agent_user_id' => $agentUserId,
+                    ];
+                }
+                $propertyPenalties = round((float) ($propertyCalculation['penalties'] ?? 0), 2);
+                if ($propertyPenalties > 0) {
+                    $lines[] = [
+                        'account_id' => $journal->accountIdByCode(self::ACC_PENALTY_INCOME),
+                        'debit' => 0,
+                        'credit' => $propertyPenalties,
+                        'reference' => $reference,
+                        'property_id' => (int) $commissionPropertyId,
+                        'tenant_id' => $beneficiaryTenantId,
+                        'agent_user_id' => $agentUserId,
+                    ];
+                }
+            }
             $lines[] = [
                 'account_id' => $journal->accountIdByCode(self::ACC_MANAGEMENT_FEE_INCOME),
                 'debit' => 0,

@@ -12,9 +12,9 @@ use Illuminate\Support\Facades\DB;
 
 class AgentCommissionService
 {
-    public function defaultPercent(): float
+    public function defaultPercent(?int $agentUserId = null): float
     {
-        $defaultRaw = trim((string) PropertyPortalSetting::getValue('commission_default_percent', '10'));
+        $defaultRaw = trim((string) PropertyPortalSetting::getWorkspaceValue('commission_default_percent', '10', $agentUserId));
 
         return is_numeric($defaultRaw) ? max(0.0, (float) $defaultRaw) : 10.0;
     }
@@ -22,9 +22,9 @@ class AgentCommissionService
     /**
      * @return array<int, float> property_id => percent
      */
-    public function propertyOverrides(): array
+    public function propertyOverrides(?int $agentUserId = null): array
     {
-        $raw = (string) PropertyPortalSetting::getValue('commission_property_overrides_json', '[]');
+        $raw = (string) PropertyPortalSetting::getWorkspaceValue('commission_property_overrides_json', '[]', $agentUserId);
         $decoded = json_decode($raw, true);
         if (! is_array($decoded)) {
             return [];
@@ -44,7 +44,8 @@ class AgentCommissionService
 
     public function commissionPercentForProperty(int $propertyId): float
     {
-        return $this->propertyOverrides()[$propertyId] ?? $this->defaultPercent();
+        $agentUserId = (int) DB::table('properties')->where('id', $propertyId)->value('agent_user_id');
+        return $this->propertyOverrides($agentUserId ?: null)[$propertyId] ?? $this->defaultPercent($agentUserId ?: null);
     }
 
     /**
@@ -108,6 +109,24 @@ class AgentCommissionService
         }
 
         return $this->collectedByPropertyViaLeases($start, $end);
+    }
+
+    /** Actual allocated receipts by property and invoice type, keyed property_id => type => amount. */
+    public function collectedByPropertyAndType(Carbon $start, Carbon $end): array
+    {
+        $rows = DB::table('pm_payment_allocations as a')
+            ->join('pm_payments as pay', 'pay.id', '=', 'a.pm_payment_id')
+            ->join('pm_invoices as i', 'i.id', '=', 'a.pm_invoice_id')
+            ->join('property_units as pu', 'pu.id', '=', 'i.property_unit_id')
+            ->where('pay.status', PmPayment::STATUS_COMPLETED)
+            ->whereBetween('pay.paid_at', [$start, $end])
+            ->where('a.is_reversed', false)
+            ->groupBy('pu.property_id', 'i.invoice_type')
+            ->selectRaw('pu.property_id, i.invoice_type, SUM(a.amount) as total')
+            ->get();
+        $result = [];
+        foreach ($rows as $row) $result[(int) $row->property_id][(string) $row->invoice_type] = (float) $row->total;
+        return $result;
     }
 
     /**
@@ -205,10 +224,8 @@ class AgentCommissionService
         ?int $propertyId = null,
         ?string $search = null,
     ): array {
-        $defaultPct = $this->defaultPercent();
-        $overrides = $this->propertyOverrides();
         $links = $this->landlordPropertyLinks($landlordId, $propertyId, $search);
-        $collectedByProperty = $this->collectedByProperty($start, $end);
+        $collectedByType = $this->collectedByPropertyAndType($start, $end);
         $invoicedByProperty = $this->invoicedByProperty($start, $end);
 
         $totals = [
@@ -219,15 +236,17 @@ class AgentCommissionService
             'invoiced' => 0.0,
         ];
 
-        $rows = $links->map(function ($link) use ($defaultPct, $overrides, $collectedByProperty, $invoicedByProperty, &$totals) {
+        $rows = $links->map(function ($link) use ($collectedByType, $invoicedByProperty, &$totals) {
+            $amounts = $collectedByType[(int) $link->property_id] ?? [];
+            $calculation = app(CommissionCalculatorService::class)->forLandlord((int) $link->property_id, (int) $link->user_id, $amounts);
             $ownership = ((float) $link->ownership_percent) / 100;
-            $propertyCollected = (float) ($collectedByProperty[$link->property_id] ?? 0);
+            $propertyCollected = round((float) $calculation['gross'] / max($ownership, 0.000001), 2);
             $propertyInvoiced = (float) ($invoicedByProperty[$link->property_id] ?? 0);
-            $ownerShare = $propertyCollected * $ownership;
             $ownerInvoiced = $propertyInvoiced * $ownership;
-            $ratePct = $overrides[(int) $link->property_id] ?? $defaultPct;
-            $commission = $ownerShare * ($ratePct / 100);
-            $landlordNet = max(0.0, $ownerShare - $commission);
+            $ownerShare = (float) $calculation['gross'];
+            $ratePct = (float) $calculation['rate_percent'];
+            $commission = (float) $calculation['commission'];
+            $landlordNet = (float) $calculation['net'];
 
             $totals['collected'] += $propertyCollected;
             $totals['landlord_share'] += $ownerShare;
@@ -264,17 +283,13 @@ class AgentCommissionService
         ?int $propertyId = null,
         ?string $search = null,
     ): array {
-        $defaultPct = $this->defaultPercent();
-        $overrides = $this->propertyOverrides();
-        $collectedByProperty = $this->collectedByProperty($start, $end);
+        $collectedByType = $this->collectedByPropertyAndType($start, $end);
 
         $byProperty = [];
         foreach ($this->landlordPropertyLinks($landlordId, $propertyId, $search) as $link) {
             $pid = (int) $link->property_id;
-            $ownership = ((float) $link->ownership_percent) / 100;
-            $ownerShare = ((float) ($collectedByProperty[$pid] ?? 0)) * $ownership;
-            $ratePct = $overrides[$pid] ?? $defaultPct;
-            $commission = $ownerShare * ($ratePct / 100);
+            $calc = app(CommissionCalculatorService::class)->forLandlord($pid, (int) $link->user_id, $collectedByType[$pid] ?? []);
+            $commission = (float) $calc['commission'];
             $byProperty[$pid] = ($byProperty[$pid] ?? 0) + $commission;
         }
 

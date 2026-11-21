@@ -18,7 +18,7 @@ class PmEtimsSubmission extends Model
     protected $table = 'pm_etims_submissions';
 
     protected $fillable = [
-        'agent_user_id', 'pm_invoice_id', 'document_key', 'provider', 'environment', 'status',
+        'agent_user_id', 'pm_invoice_id', 'commission_invoice_id', 'document_key', 'provider', 'environment', 'status',
         'idempotency_key', 'document_payload', 'response_payload', 'control_number',
         'receipt_number', 'receipt_signature', 'qr_code', 'error_code', 'last_error',
         'attempts', 'submitted_at',
@@ -46,5 +46,10 @@ class PmEtimsSubmission extends Model
     public function invoice(): BelongsTo
     {
         return $this->belongsTo(PmInvoice::class, 'pm_invoice_id');
+    }
+
+    public function commissionInvoice(): BelongsTo
+    {
+        return $this->belongsTo(PmLandlordCommissionInvoice::class, 'commission_invoice_id');
     }
 }

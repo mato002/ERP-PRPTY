@@ -1183,7 +1183,7 @@ class PropertySettingsStoreWebController extends Controller
 
     public function commission(): View
     {
-        $rawOverrides = PropertyPortalSetting::getValue('commission_property_overrides_json', '[]');
+        $rawOverrides = PropertyPortalSetting::getWorkspaceValue('commission_property_overrides_json', '[]');
         $overrides = [];
         if (is_string($rawOverrides) && $rawOverrides !== '') {
             $decoded = json_decode($rawOverrides, true);
@@ -1195,9 +1195,12 @@ class PropertySettingsStoreWebController extends Controller
         }
 
         return property_view('property.agent.settings.commission', [
-            'defaultPercent' => PropertyPortalSetting::getValue('commission_default_percent', ''),
-            'vatPercent' => PropertyPortalSetting::getValue('commission_vat_percent', '0'),
-            'notes' => PropertyPortalSetting::getValue('commission_notes', ''),
+            'defaultPercent' => PropertyPortalSetting::getWorkspaceValue('commission_default_percent', ''),
+            'vatPercent' => PropertyPortalSetting::getWorkspaceValue('commission_vat_percent', PropertyPortalSetting::getWorkspaceValue('agency_vat_registered', '0') === '1' ? '16' : '0'),
+            'notes' => PropertyPortalSetting::getWorkspaceValue('commission_notes', ''),
+            'vatRegistered' => PropertyPortalSetting::getWorkspaceValue('agency_vat_registered', '0'),
+            'mriAgent' => PropertyPortalSetting::getWorkspaceValue('agency_mri_withholding_agent', '0'),
+            'commissionBasis' => PropertyPortalSetting::getWorkspaceValue('commission_default_basis', 'rent_only'),
             'properties' => Property::query()->orderBy('name')->get(['id', 'name']),
             'propertyCommissionOverrides' => $overrides,
         ]);
@@ -1209,11 +1212,17 @@ class PropertySettingsStoreWebController extends Controller
             'commission_default_percent' => ['nullable', 'string', 'max:32'],
             'commission_vat_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'commission_notes' => ['nullable', 'string', 'max:2000'],
+            'agency_vat_registered' => ['required', 'boolean'],
+            'agency_mri_withholding_agent' => ['required', 'boolean'],
+            'commission_default_basis' => ['required', 'in:rent_only,all_collected'],
         ]);
 
-        PropertyPortalSetting::setValue('commission_default_percent', $data['commission_default_percent'] ?? '');
-        PropertyPortalSetting::setValue('commission_vat_percent', isset($data['commission_vat_percent']) ? (string) $data['commission_vat_percent'] : '0');
-        PropertyPortalSetting::setValue('commission_notes', $data['commission_notes'] ?? '');
+        PropertyPortalSetting::setWorkspaceValue('commission_default_percent', $data['commission_default_percent'] ?? '');
+        PropertyPortalSetting::setWorkspaceValue('commission_vat_percent', (string) ($data['agency_vat_registered'] ? ($data['commission_vat_percent'] ?? 16) : 0));
+        PropertyPortalSetting::setWorkspaceValue('commission_notes', $data['commission_notes'] ?? '');
+        PropertyPortalSetting::setWorkspaceValue('agency_vat_registered', (string) (int) $data['agency_vat_registered']);
+        PropertyPortalSetting::setWorkspaceValue('agency_mri_withholding_agent', (string) (int) $data['agency_mri_withholding_agent']);
+        PropertyPortalSetting::setWorkspaceValue('commission_default_basis', $data['commission_default_basis']);
 
         $this->logSettingsActivity('commission', 'Commission settings updated', [
             'default_percent' => $data['commission_default_percent'] ?? '',
@@ -1229,7 +1238,7 @@ class PropertySettingsStoreWebController extends Controller
             'commission_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
         ]);
 
-        $raw = PropertyPortalSetting::getValue('commission_property_overrides_json', '[]');
+        $raw = PropertyPortalSetting::getWorkspaceValue('commission_property_overrides_json', '[]');
         $overrides = is_string($raw) ? json_decode($raw, true) : [];
         $overrides = is_array($overrides) ? $overrides : [];
         $key = (string) $property;
@@ -1241,7 +1250,7 @@ class PropertySettingsStoreWebController extends Controller
             $overrides[$key] = (float) $value;
         }
 
-        PropertyPortalSetting::setValue(
+        PropertyPortalSetting::setWorkspaceValue(
             'commission_property_overrides_json',
             json_encode($overrides, JSON_UNESCAPED_UNICODE)
         );

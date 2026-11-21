@@ -57,12 +57,6 @@
                         class="inline-flex items-center justify-center rounded-xl bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700"
                     >Add team member</a>
                 @endif
-                <a
-                    href="{{ route('property.workspace.form.show', 'settings-invite-user') }}"
-                    data-property-form-modal
-                    data-property-form-modal-title="Invite team user"
-                    class="inline-flex items-center justify-center rounded-xl border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700/50"
-                >Invite user</a>
             </div>
         </div>
 

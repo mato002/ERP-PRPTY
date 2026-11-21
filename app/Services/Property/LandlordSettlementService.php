@@ -96,12 +96,18 @@ final class LandlordSettlementService
         $agreementGross = $settlementBasis === 'guaranteed_rent'
             ? round($contractRent + $nonRentCollected, 2)
             : $ownerCollected['total'];
-        $commissionable = $commissionBasis === 'rent_only'
-            ? ($settlementBasis === 'guaranteed_rent' ? $contractRent : $ownerCollected['rent'])
-            : $agreementGross;
-        $agreementManagementFee = round($commissionable * ($commissionPct / 100), 2);
-        $managementFee = round($ownerCollected['total'] * ($commissionPct / 100), 2);
-        $netCollected = round($ownerCollected['total'] - $managementFee, 2);
+        $commissionAmounts = [
+            PmInvoice::TYPE_RENT => (float) $collected['rent'],
+            PmInvoice::TYPE_WATER => (float) $collected['water'],
+            PmInvoice::TYPE_GARBAGE => (float) $collected['garbage'],
+            PmInvoice::TYPE_SERVICE => (float) $collected['other'],
+        ];
+        $commissionCalculation = app(CommissionCalculatorService::class)->forLandlord($propertyId, $landlordId, $commissionAmounts);
+        $commissionable = (float) $commissionCalculation['commissionable'];
+        $agreementManagementFee = (float) $commissionCalculation['commission'];
+        $managementVat = (float) $commissionCalculation['vat'];
+        $managementFee = $agreementManagementFee;
+        $netCollected = round($ownerCollected['total'] - $managementFee - $managementVat, 2);
 
         $periodRemitted = $this->remittedTotal([$propertyId], $landlordId, $periodStart, $periodEnd);
         $balanceBf = $this->ledgerNetBalance($landlordId, $propertyId, $periodStart);
@@ -118,12 +124,15 @@ final class LandlordSettlementService
         $unitStats = PropertyUnitOccupancyStats::forProperty($propertyId);
         $unitLines = $this->unitSettlementLines($propertyId, $periodStart, $periodEnd);
         $unitTotals = $this->sumUnitLines($unitLines);
+        $commissionInvoice = PmLandlordCommissionInvoice::query()
+            ->where('property_id', $propertyId)->where('landlord_id', $landlordId)
+            ->where('period_month', $periodStart->format('Y-m'))->first();
         $additionsTotal = round(collect($additions)->sum('amount'), 2);
         $deductionsTotal = round(collect($deductions)->sum('amount'), 2);
         $providerCostDeductions = $providerCostPayer === 'agency'
             ? round(collect($deductions)->where('line_type', self::LINE_OTHER)->sum('amount'), 2)
             : 0.0;
-        $agreementNetEstimate = round(max(0.0, $agreementGross - $agreementManagementFee - $providerCostDeductions), 2);
+        $agreementNetEstimate = round(max(0.0, $agreementGross - $agreementManagementFee - $managementVat - $providerCostDeductions), 2);
         $utilityReceived = round($collected['garbage'] + $collected['water'], 2);
         $otherExpenses = round(max(0.0, $collected['other']), 2);
 
@@ -147,6 +156,14 @@ final class LandlordSettlementService
             'utility_received' => $utilityReceived,
             'other_expenses' => $otherExpenses,
             'management_fee' => $managementFee,
+            'management_vat_rate' => (float) $commissionCalculation['vat_rate'],
+            'management_vat' => $managementVat,
+            'commission_invoice' => $commissionInvoice ? [
+                'id' => (int) $commissionInvoice->id,
+                'invoice_no' => (string) $commissionInvoice->invoice_no,
+                'status' => (string) $commissionInvoice->status,
+                'total_amount' => (float) $commissionInvoice->total_amount,
+            ] : null,
             'net_collected' => $netCollected,
             'agreement' => [
                 'settlement_basis' => $settlementBasis,
@@ -157,6 +174,8 @@ final class LandlordSettlementService
                 'gross_entitlement' => $agreementGross,
                 'commissionable_amount' => round($commissionable, 2),
                 'management_fee' => $agreementManagementFee,
+                'management_vat_rate' => (float) $commissionCalculation['vat_rate'],
+                'management_vat' => $managementVat,
                 'provider_cost_deductions' => $providerCostDeductions,
                 'net_estimate' => $agreementNetEstimate,
             ],
@@ -196,6 +215,7 @@ final class LandlordSettlementService
         $periodLabel = (string) ($settlement['period_label'] ?? $periodMonth);
 
         return DB::transaction(function () use ($amount, $actor, $propertyId, $landlordId, $periodMonth, $propertyName, $periodLabel, $settlement) {
+            $this->assertSettlementPeriodAvailable((int) $actor->id, $landlordId, $propertyId, $periodMonth);
             $payout = PmLandlordPayout::query()->create([
                 'agent_user_id' => (int) $actor->id,
                 'total_amount' => $amount,
@@ -211,6 +231,7 @@ final class LandlordSettlementService
                 'line_type' => self::LINE_REMITTANCE,
                 'description' => 'Rent remittance — '.$propertyName.' ('.$periodLabel.')',
                 'period_month' => $periodMonth !== '' ? $periodMonth : null,
+                'settlement_lock_key' => $this->settlementLockKey((int) $actor->id, $landlordId, $propertyId, $periodMonth),
             ]);
 
             return $payout->fresh(['items']);
@@ -232,21 +253,12 @@ final class LandlordSettlementService
         if (count(array_unique($propertyIds)) !== count($propertyIds) || in_array(0, $propertyIds, true)) {
             throw new InvalidArgumentException('Each property can appear only once in a consolidated payout.');
         }
-        $periodMonths = array_values(array_unique(array_filter(array_map(fn (array $row): string => (string) ($row['period_month'] ?? ''), $settlements))));
-        $alreadyPaidOrQueued = DB::table('pm_landlord_payout_items as item')
-            ->join('pm_landlord_payouts as payout', 'payout.id', '=', 'item.payout_id')
-            ->where('item.landlord_id', $landlordIds[0])
-            ->whereIn('item.property_id', $propertyIds)
-            ->whereIn('item.period_month', $periodMonths)
-            ->where('item.line_type', self::LINE_REMITTANCE)
-            ->whereIn('payout.status', ['draft', 'approved', 'paid'])
-            ->exists();
-        if ($alreadyPaidOrQueued) {
-            throw new InvalidArgumentException('A payout already exists for at least one selected property and period. Review existing drafts or paid payouts before creating another.');
-        }
         $total = round(array_sum(array_map(fn (array $row): float => (float) $row['net_amount_due'], $settlements)), 2);
 
         return DB::transaction(function () use ($settlements, $actor, $total, $landlordIds): PmLandlordPayout {
+            foreach ($settlements as $row) {
+                $this->assertSettlementPeriodAvailable((int) $actor->id, $landlordIds[0], (int) $row['property_id'], (string) ($row['period_month'] ?? ''));
+            }
             $payout = PmLandlordPayout::query()->create([
                 'agent_user_id' => (int) $actor->id,
                 'total_amount' => $total,
@@ -263,10 +275,30 @@ final class LandlordSettlementService
                     'line_type' => self::LINE_REMITTANCE,
                     'description' => 'Rent remittance — '.((string) ($settlement['property_name'] ?? 'Property')).' ('.((string) ($settlement['period_label'] ?? $periodMonth)).')',
                     'period_month' => $periodMonth !== '' ? $periodMonth : null,
+                    'settlement_lock_key' => $this->settlementLockKey((int) $actor->id, $landlordIds[0], (int) $settlement['property_id'], $periodMonth),
                 ]);
             }
             return $payout->fresh(['items']);
         });
+    }
+
+    private function settlementLockKey(int $agentId, int $landlordId, int $propertyId, string $periodMonth): ?string
+    {
+        if ($agentId <= 0 || $landlordId <= 0 || $propertyId <= 0 || ! preg_match('/^\d{4}-\d{2}$/', $periodMonth)) return null;
+        return hash('sha256', implode(':', [$agentId, $landlordId, $propertyId, $periodMonth]));
+    }
+
+    private function assertSettlementPeriodAvailable(int $agentId, int $landlordId, int $propertyId, string $periodMonth): void
+    {
+        $key = $this->settlementLockKey($agentId, $landlordId, $propertyId, $periodMonth);
+        if ($key === null) return;
+        $exists = DB::table('pm_landlord_payout_items as item')
+            ->join('pm_landlord_payouts as payout', 'payout.id', '=', 'item.payout_id')
+            ->where('payout.agent_user_id', $agentId)->where('item.landlord_id', $landlordId)
+            ->where('item.property_id', $propertyId)->where('item.period_month', $periodMonth)
+            ->where('item.line_type', self::LINE_REMITTANCE)->whereIn('payout.status', ['draft', 'approved', 'paid'])
+            ->exists();
+        if ($exists) throw new InvalidArgumentException('A payout already exists for this landlord, property and period. Review its draft or paid status before creating another.');
     }
 
     /** Create a separate, correctly addressed payout for each landlord in a batch. */
@@ -302,6 +334,11 @@ final class LandlordSettlementService
             'status' => 'approved',
             'approved_by' => (int) $actor->id,
         ]);
+
+        $payout->loadMissing('items');
+        foreach ($payout->items as $item) {
+            app(LandlordCommissionInvoiceService::class)->issueForPayoutItem($item, (int) $payout->agent_user_id);
+        }
     }
 
     /**
@@ -931,12 +968,12 @@ final class LandlordSettlementService
             ->where('landlord_id', $landlordId)
             ->where('property_id', $propertyId)
             ->where('line_type', self::LINE_ADVANCE)
-            ->where('advance_status', LandlordAdvanceService::STATUS_OPEN)
+            ->whereIn('advance_status', [LandlordAdvanceService::STATUS_OPEN, LandlordAdvanceService::STATUS_PARTIALLY_RECOVERED])
             ->orderByDesc('id')
             ->get()
             ->map(fn (PmLandlordPayoutItem $item) => [
                 'id' => (int) $item->id,
-                'amount' => round((float) $item->amount, 2),
+                'amount' => max(0.0, round((float) $item->amount - (float) ($item->recovered_amount ?? 0), 2)),
                 'description' => (string) ($item->description ?? 'Advance payment'),
                 'agreed_pay_date' => $item->agreed_pay_date?->format('Y-m-d'),
                 'paid_at' => $item->payout?->paid_at?->format('Y-m-d'),

@@ -16,8 +16,10 @@
     empty-title="No payment vouchers yet"
     empty-hint="Record a voucher to get started."
 >
+    <x-slot name="pageModalsAttributes" x-data="{ showAssignVoucherExport: false }"></x-slot>
     <x-slot name="secondary">
-        <form method="post" action="{{ route($assignExportRoute, absolute: false) }}" enctype="multipart/form-data" data-turbo="false" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm max-w-3xl space-y-3">
+        <x-property.modal show="showAssignVoucherExport" close="showAssignVoucherExport = false" name="assign-voucher-export" title="Link vouchers from a property export" max-width="2xl">
+        <form method="post" action="{{ route($assignExportRoute, absolute: false) }}" enctype="multipart/form-data" data-turbo="false" class="space-y-3">
             @csrf
             <p class="text-sm font-semibold text-slate-900">Link vouchers from a property export</p>
             <div class="flex flex-wrap items-end gap-3">
@@ -36,11 +38,14 @@
                 </div>
                 <button type="submit" class="rounded-lg bg-teal-800 px-3 py-2 text-sm font-semibold text-white hover:bg-teal-900">Link vouchers</button>
             </div>
+            <div class="flex justify-end"><button type="button" @click="showAssignVoucherExport = false" class="rounded-lg border border-slate-300 px-4 py-2 text-sm">Cancel</button></div>
         </form>
+        </x-property.modal>
     </x-slot>
 
     <x-slot name="actions">
-        <a href="{{ route($createVoucherRoute, absolute: false) }}" data-turbo-frame="property-main" class="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-emerald-800">Record voucher</a>
+        <a href="{{ route($createVoucherRoute, absolute: false) }}" data-property-form-modal data-property-form-modal-title="Record payment voucher" class="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-emerald-800">Record voucher</a>
+        <button type="button" data-property-modal-open="showAssignVoucherExport" @click="showAssignVoucherExport = true" class="inline-flex items-center justify-center rounded-lg border border-teal-200 bg-teal-50 px-3 py-2 text-sm font-medium text-teal-900 hover:bg-teal-100">Link export</button>
         @include('property.agent.partials.export_dropdown', [
             'route' => $vouchersRoute,
             'query' => request()->except(['export', 'format', 'page']),

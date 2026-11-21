@@ -86,10 +86,24 @@
                 <span>Create lease</span>
             </button>
         @else
-            <a
-                href="{{ route('property.workspace.form.show', 'tenants-renewal-email') }}"
-                class="inline-flex justify-center items-center rounded-lg border border-slate-200 dark:border-slate-600 px-3 py-2 text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/50"
-            >Email renewals</a>
+            <details class="w-full max-w-2xl rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-800">
+                <summary class="cursor-pointer text-sm font-semibold text-slate-800 dark:text-slate-100">Email selected tenants about renewal</summary>
+                <form id="renewal-email-form" method="post" action="{{ route('property.tenants.leases.renewal_email') }}" class="mt-3 grid gap-3 sm:grid-cols-2">
+                    @csrf
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-300">Subject</label>
+                        <input name="subject" required maxlength="255" value="{{ old('subject', 'Lease renewal discussion — {unit_name}') }}" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-900" />
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-300">Message</label>
+                        <textarea name="body" required maxlength="5000" rows="3" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-900">{{ old('body', "Hello {tenant_name},\n\nYour lease for {unit_name} ends on {lease_end_date}. Please contact us to discuss renewal options.\n\nRegards, Property Management") }}</textarea>
+                        <p class="mt-1 text-xs text-slate-500">Available placeholders: {tenant_name}, {unit_name}, {lease_end_date}. Select leases using the checkboxes in the table.</p>
+                    </div>
+                    <div class="sm:col-span-2 flex justify-end">
+                        <button type="submit" class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">Send renewal emails</button>
+                    </div>
+                </form>
+            </details>
         @endif
     </x-slot>
 

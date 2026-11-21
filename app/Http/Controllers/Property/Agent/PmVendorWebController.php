@@ -1194,6 +1194,93 @@ class PmVendorWebController extends Controller
         ]);
     }
 
+    public function exportWorkRecordsZip()
+    {
+        if (! class_exists(\ZipArchive::class)) {
+            return back()->withErrors(['export' => 'ZIP export is unavailable because the PHP ZIP extension is not enabled.']);
+        }
+
+        $jobs = PmMaintenanceJob::query()
+            ->with(['request.unit.property', 'request.files', 'vendor'])
+            ->where('status', 'done')
+            ->orderByDesc('completed_at')
+            ->limit(200)
+            ->get();
+
+        $tempPath = tempnam(sys_get_temp_dir(), 'pm-work-records-');
+        if ($tempPath === false) {
+            return back()->withErrors(['export' => 'Could not prepare the work records bundle.']);
+        }
+        $zip = new \ZipArchive();
+        if ($zip->open($tempPath, \ZipArchive::OVERWRITE) !== true) {
+            @unlink($tempPath);
+            return back()->withErrors(['export' => 'Could not create the work records ZIP file.']);
+        }
+
+        $csvPath = tempnam(sys_get_temp_dir(), 'pm-work-records-csv-');
+        if ($csvPath === false) {
+            $zip->close();
+            @unlink($tempPath);
+            return back()->withErrors(['export' => 'Could not prepare the work records index.']);
+        }
+        $csv = fopen($csvPath, 'wb');
+        fputcsv($csv, ['Job ID', 'Completed', 'Vendor', 'Property', 'Unit', 'Actual cost', 'Completion notes', 'Job notes']);
+        foreach ($jobs as $job) {
+            fputcsv($csv, [
+                $job->id,
+                $job->completed_at?->format('Y-m-d H:i:s'),
+                $job->vendor?->name,
+                $job->request?->unit?->property?->name,
+                $job->request?->unit?->label,
+                $job->actual_amount,
+                $job->completion_notes,
+                $job->notes,
+            ]);
+        }
+        fclose($csv);
+        $zip->addFile($csvPath, 'work-records.csv');
+
+        $includedBytes = 0;
+        $skippedFiles = 0;
+        foreach ($jobs as $job) {
+            foreach ($job->request?->files ?? [] as $file) {
+                $disk = Storage::disk($file->disk ?: 'local');
+                if (! $disk->exists($file->path)) {
+                    $skippedFiles++;
+                    continue;
+                }
+                $size = (int) ($file->size_bytes ?: $disk->size($file->path));
+                if ($size > 20 * 1024 * 1024 || $includedBytes + $size > 80 * 1024 * 1024) {
+                    $skippedFiles++;
+                    continue;
+                }
+                $stream = $disk->readStream($file->path);
+                if (! is_resource($stream)) {
+                    $skippedFiles++;
+                    continue;
+                }
+                $contents = stream_get_contents($stream);
+                fclose($stream);
+                if ($contents === false) {
+                    $skippedFiles++;
+                    continue;
+                }
+                $entryName = 'attachments/job-'.$job->id.'/'.$file->id.'-'.basename($file->original_name);
+                $zip->addFromString($entryName, $contents);
+                $includedBytes += strlen($contents);
+            }
+        }
+        if ($skippedFiles > 0) {
+            $zip->addFromString('attachments/README.txt', $skippedFiles.' attachment(s) were skipped because their files were missing, exceeded 20 MB each, or the bundle exceeded 80 MB.');
+        }
+        $zip->close();
+        @unlink($csvPath);
+
+        return response()->download($tempPath, 'work-records-'.now()->format('Ymd-His').'.zip', [
+            'Content-Type' => 'application/zip',
+        ])->deleteFileAfterSend(true);
+    }
+
     /**
      * @param  array<string, mixed>  $filters
      */

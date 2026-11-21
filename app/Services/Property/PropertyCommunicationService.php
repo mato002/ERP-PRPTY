@@ -303,6 +303,11 @@ class PropertyCommunicationService
             return;
         }
 
+        if ($this->recipientPropertyExempt($recipient, 'sms')) {
+            $this->cancelRentReminderRecipient($recipient, 'Communication is exempted for this property.');
+            return;
+        }
+
         if (($message->category ?? '') === 'rent_reminder') {
             $eligibility = $this->rentReminderEligibility();
             $invoiceId = $eligibility->invoiceIdFromMessage($message);
@@ -352,6 +357,11 @@ class PropertyCommunicationService
     {
         $message = $recipient->message;
         if (! $message || $recipient->status === 'sent') {
+            return;
+        }
+
+        if ($this->recipientPropertyExempt($recipient, 'email')) {
+            $this->cancelRentReminderRecipient($recipient, 'Communication is exempted for this property.');
             return;
         }
 
@@ -653,6 +663,10 @@ class PropertyCommunicationService
 
     private function checkRecipientPolicy(string $channel, string $category, string $recipientType, int $recipientId, int $propertyId = 0): array
     {
+        if (app(PropertyCommunicationExemptionService::class)->isExempt($propertyId, $channel, $category)) {
+            return ['allowed' => false, 'reason' => 'Communication is exempted for this property.'];
+        }
+
         if ($recipientType === '' || $recipientId <= 0) {
             return ['allowed' => true];
         }
@@ -701,6 +715,38 @@ class PropertyCommunicationService
         }
 
         return ['allowed' => true];
+    }
+
+    private function recipientPropertyExempt(PmMessageRecipient $recipient, string $channel): bool
+    {
+        $message = $recipient->message;
+        $propertyIds = collect();
+        $invoiceId = $message?->category === 'rent_reminder'
+            ? $this->rentReminderEligibility()->invoiceIdFromMessage($message)
+            : null;
+
+        if ($invoiceId !== null) {
+            $invoice = PmInvoice::query()->withoutGlobalScopes()->with('unit:id,property_id')->find($invoiceId);
+            $propertyIds = $propertyIds->push((int) ($invoice?->unit?->property_id ?? 0));
+        } elseif (($recipient->recipient_type ?? '') === 'tenant' && (int) ($recipient->recipient_id ?? 0) > 0) {
+            $tenantId = (int) $recipient->recipient_id;
+            $leasedProperties = DB::table('pm_leases as l')
+                ->join('pm_lease_unit as lu', 'lu.pm_lease_id', '=', 'l.id')
+                ->join('property_units as u', 'u.id', '=', 'lu.property_unit_id')
+                ->where('l.pm_tenant_id', $tenantId)
+                ->where('l.status', 'active')
+                ->pluck('u.property_id');
+            $invoicedProperties = DB::table('pm_invoices as i')
+                ->join('property_units as u', 'u.id', '=', 'i.property_unit_id')
+                ->where('i.pm_tenant_id', $tenantId)
+                ->pluck('u.property_id');
+            $propertyIds = $propertyIds->concat($leasedProperties)->concat($invoicedProperties);
+        }
+
+        $service = app(PropertyCommunicationExemptionService::class);
+        return $propertyIds->map(fn ($id) => (int) $id)->filter()->unique()->contains(
+            fn (int $propertyId) => $service->isExempt($propertyId, $channel, (string) ($message?->category ?? 'general_notice')),
+        );
     }
 
     /**

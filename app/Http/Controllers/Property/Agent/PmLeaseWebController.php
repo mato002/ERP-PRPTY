@@ -29,6 +29,7 @@ use App\Services\Property\FinanceFirebreakService;
 use App\Services\Property\PropertyActivityLogger;
 use App\Services\Property\PropertyDashboardCache;
 use App\Services\Property\PropertyMoney;
+use App\Services\Property\PropertyCommunicationService;
 use App\Support\Property\PropertyFilterCascadeCatalog;
 use App\Support\Property\WorkspaceRowAlert;
 use App\Support\TabularExport;
@@ -699,6 +700,7 @@ SQL;
             return [
                 'filter' => implode(' ', $filterParts),
                 'cells' => [
+                    new HtmlString('<input type="checkbox" name="lease_ids[]" form="renewal-email-form" value="'.(int) $l->id.'" aria-label="Select lease for renewal email" class="rounded border-slate-300">'),
                     $tenantName,
                     $units,
                     $l->end_date->format('Y-m-d'),
@@ -720,7 +722,7 @@ SQL;
                 ['label' => 'Expiring ≤90d', 'value' => (string) $in90, 'hint' => 'This list'],
                 ['label' => 'Rent at risk (mo)', 'value' => PropertyMoney::kes($rentAtRisk), 'hint' => 'If not renewed'],
             ],
-            'columns' => ['Tenant', 'Unit', 'End date', 'Days left', 'Current rent', 'Renewal offer', 'Status', 'Owner'],
+            'columns' => ['Select', 'Tenant', 'Unit', 'End date', 'Days left', 'Current rent', 'Renewal offer', 'Status', 'Owner'],
             'tableRows' => $mapped->map(fn (array $r) => $r['cells'])->values()->all(),
             'expiryFilterTexts' => $mapped->map(fn (array $r) => $r['filter'])->values()->all(),
         ];
@@ -2803,6 +2805,65 @@ SQL;
     public function expiry(): RedirectResponse
     {
         return redirect()->route('property.tenants.leases', ['tab' => 'expiry']);
+    }
+
+    public function sendRenewalEmails(Request $request, PropertyCommunicationService $communications): RedirectResponse
+    {
+        $data = $request->validate([
+            'lease_ids' => ['required', 'array', 'min:1', 'max:100'],
+            'lease_ids.*' => ['required', 'integer', 'distinct'],
+            'subject' => ['required', 'string', 'max:255'],
+            'body' => ['required', 'string', 'max:5000'],
+        ]);
+        $leases = PmLease::query()
+            ->with(['pmTenant:id,name,email', 'units:id,label,property_id', 'units.property:id,name'])
+            ->whereIn('id', array_map('intval', $data['lease_ids']))
+            ->where('status', PmLease::STATUS_ACTIVE)
+            ->whereDate('end_date', '>=', today())
+            ->whereDate('end_date', '<=', today()->addDays(90))
+            ->get();
+        if ($leases->count() !== count($data['lease_ids'])) {
+            return back()->withErrors(['lease_ids' => 'One or more selected leases are no longer active or are outside the 90-day renewal window.']);
+        }
+
+        $sent = 0;
+        $skipped = 0;
+        foreach ($leases as $lease) {
+            $tenant = $lease->pmTenant;
+            $email = strtolower(trim((string) ($tenant?->email ?? '')));
+            if ($email === '' || ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                $skipped++;
+                continue;
+            }
+            $unitLabels = $lease->units->map(fn (PropertyUnit $unit) => trim((string) (($unit->property?->name ?? '').' / '.$unit->label), ' /'))->implode(', ');
+            $tokens = [
+                '{tenant_name}' => (string) ($tenant?->name ?? 'Tenant'),
+                '{unit_name}' => $unitLabels !== '' ? $unitLabels : 'your unit',
+                '{lease_end_date}' => optional($lease->end_date)->format('d M Y') ?? '',
+            ];
+            $body = strtr((string) $data['body'], $tokens);
+            $propertyId = (int) ($lease->units->first()?->property_id ?? 0);
+            $message = $communications->sendNow([
+                'created_by_user_id' => (int) $request->user()->id,
+                'channel' => 'email',
+                'category' => 'general_notice',
+                'purpose' => 'lease_renewal',
+                'subject' => (string) $data['subject'],
+                'body' => $body,
+                'property_id' => $propertyId,
+                'recipient_context_by_address' => [
+                    $email => ['type' => 'tenant', 'ids' => [(int) $tenant->id]],
+                ],
+            ], [$email]);
+            $recipient = $message->recipients->first();
+            if ($recipient?->status === 'sent') {
+                $sent++;
+            } else {
+                $skipped++;
+            }
+        }
+
+        return back()->with($sent > 0 ? 'success' : 'warning', "Sent {$sent} renewal email(s).".($skipped > 0 ? " {$skipped} lease(s) were skipped because the tenant had no email or delivery was blocked." : ''));
     }
 
     /**

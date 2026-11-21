@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -123,6 +124,98 @@ class PropertyListingsPipelineController extends Controller
         ]);
 
         return back()->with('success', __('Lead saved.'));
+    }
+
+    public function leadImportTemplate()
+    {
+        return response()->streamDownload(function (): void {
+            $out = fopen('php://output', 'w');
+            fputcsv($out, ['name', 'phone', 'email', 'source', 'stage', 'property_unit_id', 'notes']);
+            fputcsv($out, ['Jane Doe', '0712345678', 'jane@example.com', 'Website', 'new', '', 'Interested in a two-bedroom unit']);
+            fclose($out);
+        }, 'property-leads-template.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    public function importLeads(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'csv_file' => ['required', 'file', 'max:12288', 'mimes:csv,txt'],
+        ]);
+        $handle = fopen($data['csv_file']->getRealPath(), 'rb');
+        if ($handle === false) {
+            return back()->withErrors(['csv_file' => 'The CSV file could not be opened.']);
+        }
+
+        $headers = fgetcsv($handle);
+        if (! is_array($headers)) {
+            fclose($handle);
+            return back()->withErrors(['csv_file' => 'The CSV file is empty.']);
+        }
+        $headers = array_map(static function ($header): string {
+            $header = preg_replace('/^\xEF\xBB\xBF/', '', (string) $header) ?? (string) $header;
+            return strtolower(trim($header));
+        }, $headers);
+        if (! in_array('name', $headers, true) && ! in_array('full_name', $headers, true)) {
+            fclose($handle);
+            return back()->withErrors(['csv_file' => 'Add a name or full_name column. Download the template for the supported columns.']);
+        }
+
+        $imported = 0;
+        $skipped = 0;
+        $records = [];
+        $line = 1;
+        while (($values = fgetcsv($handle)) !== false) {
+            $line++;
+            if ($line > 2001) {
+                $skipped++;
+                break;
+            }
+            $row = [];
+            foreach ($headers as $index => $header) {
+                $row[$header] = trim((string) ($values[$index] ?? ''));
+            }
+            if (collect($row)->every(static fn (string $value): bool => $value === '')) {
+                continue;
+            }
+
+            $name = trim((string) ($row['name'] ?? $row['full_name'] ?? ''));
+            $email = trim((string) ($row['email'] ?? ''));
+            $phone = trim((string) ($row['phone'] ?? ''));
+            $stage = strtolower(trim((string) ($row['stage'] ?? 'new')));
+            $unitId = trim((string) ($row['property_unit_id'] ?? $row['unit_id'] ?? ''));
+            if ($name === '' || mb_strlen($name) > 255
+                || ($email !== '' && ! filter_var($email, FILTER_VALIDATE_EMAIL))
+                || mb_strlen($phone) > 64
+                || ! in_array($stage, ['new', 'contacted', 'viewing', 'negotiation', 'won', 'lost'], true)
+                || ($unitId !== '' && (! ctype_digit($unitId) || ! PropertyUnit::query()->whereKey((int) $unitId)->exists()))) {
+                $skipped++;
+                continue;
+            }
+
+            $records[] = [
+                'name' => $name,
+                'phone' => $phone !== '' ? $phone : null,
+                'email' => $email !== '' ? $email : null,
+                'source' => trim((string) ($row['source'] ?? 'CSV import')) ?: 'CSV import',
+                'stage' => $stage,
+                'property_unit_id' => $unitId !== '' ? (int) $unitId : null,
+                'notes' => trim((string) ($row['notes'] ?? '')) ?: null,
+            ];
+        }
+        fclose($handle);
+
+        DB::transaction(function () use ($records, &$imported): void {
+            foreach ($records as $record) {
+                PmListingLead::query()->create($record);
+                $imported++;
+            }
+        });
+
+        if ($imported === 0) {
+            return back()->withErrors(['csv_file' => 'No valid leads were imported. Check the name, email, stage, and unit ID columns.']);
+        }
+
+        return back()->with('success', "Imported {$imported} lead(s).".($skipped > 0 ? " Skipped {$skipped} invalid row(s)." : ''));
     }
 
     public function updateLeadStage(Request $request, PmListingLead $lead): RedirectResponse

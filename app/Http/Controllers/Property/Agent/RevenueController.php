@@ -20,6 +20,7 @@ use App\Services\Property\PenaltyEngineService;
 use App\Services\Property\FinancialReportingFormulaService;
 use App\Services\Property\PropertyAgentContactResolver;
 use App\Services\Property\PropertyCommunicationTemplateService;
+use App\Services\Property\PropertyCommunicationExemptionService;
 use App\Services\Property\PropertyDashboardStats;
 use App\Services\Property\PropertyMoney;
 use App\Services\Property\RentReminderEligibilityService;
@@ -1443,9 +1444,13 @@ class RevenueController extends Controller
             $smsBody = $templateService->resolveRentReminderSms($messageContext);
             $tenantEmail = strtolower(trim((string) ($tenant->email ?? '')));
             $noticeCreated = false;
+            $propertyId = (int) ($inv->unit?->property_id ?? 0);
+            $communicationExemptions = app(PropertyCommunicationExemptionService::class);
 
             if (in_array($data['channel'], ['email', 'both'], true)) {
-                if ($tenantEmail === '') {
+                if ($communicationExemptions->isExempt($propertyId, 'email', 'balance')) {
+                    $addSkippedReason('email exempted for property');
+                } elseif ($tenantEmail === '') {
                     $addSkippedReason('email missing');
                 } elseif (! filter_var($tenantEmail, FILTER_VALIDATE_EMAIL)) {
                     $addSkippedReason('invalid email format');
@@ -1515,7 +1520,9 @@ class RevenueController extends Controller
             }
 
             if (in_array($data['channel'], ['sms', 'both'], true)) {
-                if (empty($tenant->phone)) {
+                if ($communicationExemptions->isExempt($propertyId, 'sms', 'balance')) {
+                    $addSkippedReason('sms exempted for property');
+                } elseif (empty($tenant->phone)) {
                     $addSkippedReason('phone missing');
                 } else {
                     $phones = $sms->normalizeRecipientList((string) $tenant->phone);

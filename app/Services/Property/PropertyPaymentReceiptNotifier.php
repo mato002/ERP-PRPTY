@@ -43,7 +43,8 @@ class PropertyPaymentReceiptNotifier
 
         $payment->loadMissing([
             'tenant:id,name,phone,email,account_number',
-            'allocations.invoice:id,invoice_type,billing_period,issue_date,description,invoice_no',
+            'allocations.invoice:id,property_unit_id,invoice_type,billing_period,issue_date,description,invoice_no',
+            'allocations.invoice.unit:id,property_id',
         ]);
 
         if ($this->onlyOlderInvoices($payment)) {
@@ -66,7 +67,8 @@ class PropertyPaymentReceiptNotifier
         $payment = $claimed;
         $payment->loadMissing([
             'tenant:id,name,phone,email,account_number',
-            'allocations.invoice:id,invoice_type,billing_period,issue_date,description,invoice_no',
+            'allocations.invoice:id,property_unit_id,invoice_type,billing_period,issue_date,description,invoice_no',
+            'allocations.invoice.unit:id,property_id',
         ]);
 
         $tenant = $payment->tenant;
@@ -77,6 +79,20 @@ class PropertyPaymentReceiptNotifier
         }
 
         $channel = MpesaIntegrationConfig::autoReceiptChannel();
+        $propertyIds = collect($payment->allocations ?? [])
+            ->map(fn ($allocation) => (int) ($allocation->invoice?->unit?->property_id ?? 0))
+            ->filter(fn (int $id) => $id > 0)
+            ->unique();
+        $exemptions = app(PropertyCommunicationExemptionService::class);
+        $smsExempt = $propertyIds->contains(fn (int $id) => $exemptions->isExempt($id, 'sms', 'receipt'));
+        $emailExempt = $propertyIds->contains(fn (int $id) => $exemptions->isExempt($id, 'email', 'receipt'));
+        $hasAllowedChannel = (in_array($channel, ['sms', 'both'], true) && ! $smsExempt)
+            || (in_array($channel, ['email', 'both'], true) && ! $emailExempt);
+        if (! $hasAllowedChannel) {
+            $this->suppressReceipt($payment, 'property_exemption');
+
+            return ['sent_sms' => false, 'sent_email' => false, 'skipped' => true, 'message' => 'Receipt channels are exempted for this property.'];
+        }
         $body = $this->buildBody($payment, $tenant);
         $sentSms = false;
         $sentEmail = false;
@@ -89,7 +105,7 @@ class PropertyPaymentReceiptNotifier
             return ['sent_sms' => false, 'sent_email' => false, 'skipped' => true, 'message' => 'Auto-receipt disabled.'];
         }
 
-        if (in_array($channel, ['sms', 'both'], true)) {
+        if (! $smsExempt && in_array($channel, ['sms', 'both'], true)) {
             $result = $this->sendSms($tenant, $body);
             $sentSms = $result['ok'];
             if (! $result['ok'] && $result['message'] !== '') {
@@ -97,7 +113,7 @@ class PropertyPaymentReceiptNotifier
             }
         }
 
-        if (in_array($channel, ['email', 'both'], true)) {
+        if (! $emailExempt && in_array($channel, ['email', 'both'], true)) {
             $result = $this->sendEmail($tenant, $body, $payment);
             $sentEmail = $result['ok'];
             if (! $result['ok'] && $result['message'] !== '') {

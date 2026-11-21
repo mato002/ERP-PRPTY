@@ -6,8 +6,15 @@
     :columns="[]"
     :table-rows="[]"
 >
+    @php($showPayrollSettingsModal = $errors->any())
+    <x-slot name="pageModalsAttributes" x-data="{!! \Illuminate\Support\Js::from(['showPayrollSettingsModal' => $showPayrollSettingsModal]) !!}"></x-slot>
     <x-slot name="above">
-        <form method="post" action="{{ route('property.accounting.payroll.settings.save') }}" class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-5 shadow-sm space-y-3 max-w-3xl">
+        <div class="max-w-3xl rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-5 shadow-sm">
+            <p class="text-sm text-slate-600">Payroll expense, payable, deductions, and period-lock settings.</p>
+            <button type="button" data-property-modal-open="showPayrollSettingsModal" @click="showPayrollSettingsModal = true" class="mt-4 rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">Edit payroll settings</button>
+        </div>
+        <x-property.modal show="showPayrollSettingsModal" close="showPayrollSettingsModal = false" name="payroll-settings" title="Edit payroll settings" max-width="3xl">
+        <form method="post" action="{{ route('property.accounting.payroll.settings.save') }}" class="space-y-3">
             @csrf
             <div class="grid gap-3 sm:grid-cols-2">
                 <div>
@@ -37,7 +44,11 @@
                     </label>
                 </div>
             </div>
-            <button type="submit" class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">Save settings</button>
+            <div class="flex justify-end gap-2 border-t border-slate-200 pt-4">
+                <button type="button" @click="showPayrollSettingsModal = false" class="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium">Cancel</button>
+                <button type="submit" class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">Save settings</button>
+            </div>
         </form>
+        </x-property.modal>
     </x-slot>
 </x-property.workspace>

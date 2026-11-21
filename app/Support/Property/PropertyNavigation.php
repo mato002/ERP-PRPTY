@@ -213,8 +213,6 @@ final class PropertyNavigation
                 'flyout' => [
                     ['label' => 'Command center', 'route' => 'property.dashboard', 'active' => ['property.dashboard']],
                     ['label' => 'Search', 'route' => 'property.search', 'active' => ['property.search', 'property.search.*']],
-                    ['label' => 'Analytics hub', 'route' => 'property.performance.index', 'active' => ['property.performance.index']],
-                    ['label' => 'Collection rate', 'route' => 'property.performance.collection_rate', 'active' => ['property.performance.collection_rate']],
                 ],
             ],
             'portfolio' => [
@@ -302,7 +300,6 @@ final class PropertyNavigation
                     'property.revenue.penalties',
                     'property.revenue.penalties.*',
                     'property.revenue.rent_penalties.*',
-                    'property.revenue.etims.*',
                     'property.revenue.vacant_units',
                     'property.invoices.*',
                     'property.tenants.credit.*',
@@ -326,16 +323,13 @@ final class PropertyNavigation
                 'active' => [
                     'property.revenue.payments',
                     'property.revenue.payments.*',
+                    'property.revenue.etims.*',
                     'property.payments.*',
                     'property.equity.*',
                     'property.revenue.receipts',
                     'property.revenue.mpesa_inbox',
                     'property.revenue.mpesa_inbox.*',
                     'property.revenue.statements.*',
-                    'property.accounting.payables.payment_vouchers',
-                    'property.accounting.payables.landlord_payouts',
-                    'property.accounting.payables.landlord_settlements.*',
-                    'property.accounting.payables.landlord_payables',
                 ],
                 'flyout' => [
                     ['label' => 'Payment activity', 'route' => 'property.revenue.payments', 'active' => ['property.revenue.payments', 'property.revenue.payments.*', 'property.payments.*']],
@@ -345,10 +339,6 @@ final class PropertyNavigation
                     ['label' => 'Unmatched payments', 'route' => 'property.equity.unmatched', 'active' => ['property.equity.unmatched', 'property.equity.unmatched.*', 'property.equity.all']],
                     ['label' => 'M-Pesa inbox', 'route' => 'property.revenue.mpesa_inbox', 'active' => ['property.revenue.mpesa_inbox', 'property.revenue.mpesa_inbox.*']],
                     ['label' => 'Statement uploads', 'route' => 'property.revenue.statements.index', 'active' => ['property.revenue.statements.*']],
-                    ['label' => 'Payment vouchers', 'route' => 'property.accounting.payables.payment_vouchers', 'active' => ['property.accounting.payables.payment_vouchers']],
-                    ['label' => 'Landlord payouts', 'route' => 'property.accounting.payables.landlord_payouts', 'active' => ['property.accounting.payables.landlord_payouts']],
-                    ['label' => 'Landlord settlements', 'route' => 'property.accounting.payables.landlord_settlements', 'active' => ['property.accounting.payables.landlord_settlements', 'property.accounting.payables.landlord_settlements.*']],
-                    ['label' => 'Landlord payables', 'route' => 'property.accounting.payables.landlord_payables', 'active' => ['property.accounting.payables.landlord_payables']],
                 ],
             ],
             'maintenance' => [
@@ -394,7 +384,6 @@ final class PropertyNavigation
                     ['label' => 'Leave', 'route' => 'property.hr.leaves.index', 'active' => ['property.hr.leaves.*']],
                     ['label' => 'Attendance', 'route' => 'property.hr.attendance.index', 'active' => ['property.hr.attendance.*']],
                     ['label' => 'Recruitment', 'route' => 'property.hr.recruitment.index', 'active' => ['property.hr.recruitment.*']],
-                    ['label' => 'Payroll', 'route' => 'property.accounting.payroll', 'active' => ['property.accounting.payroll', 'property.accounting.payroll.*']],
                 ],
             ],
             'listings' => [
@@ -431,8 +420,6 @@ final class PropertyNavigation
                     ['label' => 'Report center', 'route' => 'property.reports.center', 'active' => ['property.reports.center']],
                     ['label' => 'Tenant reports', 'route' => 'property.reports.tenant', 'active' => ['property.reports.tenant', 'property.reports.tenant.*']],
                     ['label' => 'Landlord reports', 'route' => 'property.reports.landlord', 'active' => ['property.reports.landlord', 'property.reports.landlord.*']],
-                    ['label' => 'Financial summaries', 'route' => 'property.financials.index', 'active' => ['property.financials.index']],
-                    ['label' => 'Income & expenses', 'route' => 'property.financials.income_expenses', 'active' => ['property.financials.income_expenses']],
                     ['label' => 'Analytics hub', 'route' => 'property.performance.index', 'active' => ['property.performance.index']],
                     ['label' => 'Arrears trends', 'route' => 'property.performance.arrears_trends', 'active' => ['property.performance.arrears_trends']],
                     ['label' => 'Collection rate', 'route' => 'property.performance.collection_rate', 'active' => ['property.performance.collection_rate']],

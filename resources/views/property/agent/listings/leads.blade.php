@@ -2,6 +2,7 @@
     $leadCfg = $leadFields ?? [];
     $leadRequired = fn (string $k, bool $d = false) => (bool) (($leadCfg[$k]['required'] ?? $d) && ($leadCfg[$k]['enabled'] ?? true));
     $showLeadFormByDefault = $errors->hasAny(['name','phone','email','source','stage','property_unit_id','notes']);
+    $showLeadImportFormByDefault = $errors->has('csv_file') || request()->boolean('import');
 @endphp
 <x-property.workspace
     title="Lead tracking"
@@ -11,7 +12,7 @@
     :table-rows="$tableRows"
     empty-title="No leads"
 >
-    <x-slot name="pageModalsAttributes" x-data="{!! \Illuminate\Support\Js::from(['showLeadForm' => $showLeadFormByDefault]) !!}" ></x-slot>
+    <x-slot name="pageModalsAttributes" x-data="{!! \Illuminate\Support\Js::from(['showLeadForm' => $showLeadFormByDefault, 'showLeadImportForm' => $showLeadImportFormByDefault]) !!}" ></x-slot>
 
     <x-slot name="actions">
         <button
@@ -21,6 +22,9 @@
         >
             <i class="fa-solid fa-user-plus" aria-hidden="true"></i>
             <span>Add lead</span>
+        </button>
+        <button type="button" class="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50" data-property-modal-open="showLeadImportForm" @click="showLeadImportForm = true">
+            <i class="fa-solid fa-file-import" aria-hidden="true"></i><span>Import CSV</span>
         </button>
     </x-slot>
 
@@ -84,6 +88,20 @@
             </div>
             <button type="submit" class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">Save lead</button>
         </form>
+        </x-property.modal>
+
+        <x-property.modal show="showLeadImportForm" close="showLeadImportForm = false" name="lead-import" title="Import leads from CSV" max-width="2xl">
+            <form method="post" action="{{ route('property.listings.leads.import') }}" enctype="multipart/form-data" class="space-y-4">
+                @csrf
+                <p class="text-sm text-slate-600">Upload a CSV with a <strong>name</strong> or <strong>full_name</strong> column. Optional columns: phone, email, source, stage, property_unit_id, notes. Up to 2,000 rows per import.</p>
+                <a href="{{ route('property.listings.leads.import.template') }}" class="text-sm font-medium text-teal-700 hover:underline">Download CSV template</a>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600">CSV file</label>
+                    <input type="file" name="csv_file" accept=".csv,text/csv" required class="mt-1 block w-full text-sm" />
+                    @error('csv_file')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+                </div>
+                <button type="submit" class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">Import leads</button>
+            </form>
         </x-property.modal>
     </x-slot>
 

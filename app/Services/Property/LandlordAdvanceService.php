@@ -15,6 +15,8 @@ final class LandlordAdvanceService
 {
     public const STATUS_OPEN = 'open';
 
+    public const STATUS_PARTIALLY_RECOVERED = 'partially_recovered';
+
     public const STATUS_RECOVERED = 'recovered';
 
     public const STATUS_WRITTEN_OFF = 'written_off';
@@ -41,8 +43,9 @@ final class LandlordAdvanceService
         $schedules = $this->loadSchedules($propertyId, $landlordId, $search);
         $advances = $this->loadAdvances($propertyId, $landlordId, $statusFilter, $search);
 
-        $openTotal = collect($advances)->where('advance_status', self::STATUS_OPEN)->sum('amount');
-        $openCount = collect($advances)->where('advance_status', self::STATUS_OPEN)->count();
+        $openAdvances = collect($advances)->filter(fn ($row) => in_array($row['advance_status'], [self::STATUS_OPEN, self::STATUS_PARTIALLY_RECOVERED], true));
+        $openTotal = $openAdvances->sum(fn ($row) => max(0, (float) $row['amount'] - (float) ($row['recovered_amount'] ?? 0)));
+        $openCount = $openAdvances->count();
         $withSchedule = collect($schedules)->where('agreed_pay_day', '!=', null)->count();
 
         return [
@@ -75,11 +78,14 @@ final class LandlordAdvanceService
             ->join('properties as p', 'p.id', '=', 'property_landlord.property_id')
             ->where('property_landlord.property_id', $propertyId)
             ->where('property_landlord.user_id', $landlordId)
-            ->select(['p.name as property_name', 'property_landlord.agreed_pay_day'])
+            ->select(['p.name as property_name', 'property_landlord.agreed_pay_day', 'property_landlord.advances_allowed'])
             ->first();
 
         if (! $link) {
             throw new InvalidArgumentException('Landlord is not linked to this property.');
+        }
+        if (! (bool) ($link->advances_allowed ?? true)) {
+            throw new InvalidArgumentException('Landlord advances are disabled for this property agreement.');
         }
 
         $propertyName = (string) ($link->property_name ?? 'Property');
@@ -163,7 +169,7 @@ final class LandlordAdvanceService
             throw new RuntimeException('Only advance payout items can be marked recovered.');
         }
 
-        $item->update(['advance_status' => self::STATUS_RECOVERED]);
+        $item->update(['recovered_amount' => (float) $item->amount, 'advance_status' => self::STATUS_RECOVERED]);
     }
 
     public function markAdvanceWrittenOff(PmLandlordPayoutItem $item, User $actor): void
@@ -208,8 +214,8 @@ final class LandlordAdvanceService
         return PmLandlordPayoutItem::query()
             ->whereIn('property_id', $propertyIds)
             ->where('line_type', LandlordSettlementService::LINE_ADVANCE)
-            ->where('advance_status', self::STATUS_OPEN)
-            ->selectRaw('property_id, landlord_id, COALESCE(SUM(amount), 0) as total')
+            ->whereIn('advance_status', [self::STATUS_OPEN, self::STATUS_PARTIALLY_RECOVERED])
+            ->selectRaw('property_id, landlord_id, COALESCE(SUM(amount - recovered_amount), 0) as total')
             ->groupBy('property_id', 'landlord_id')
             ->get()
             ->mapWithKeys(fn ($row) => [((int) $row->property_id).'|'.((int) $row->landlord_id) => round((float) $row->total, 2)])
@@ -289,7 +295,7 @@ final class LandlordAdvanceService
         if ($landlordId > 0) {
             $query->where('landlord_id', $landlordId);
         }
-        if (in_array($statusFilter, [self::STATUS_OPEN, self::STATUS_RECOVERED, self::STATUS_WRITTEN_OFF], true)) {
+        if (in_array($statusFilter, [self::STATUS_OPEN, self::STATUS_PARTIALLY_RECOVERED, self::STATUS_RECOVERED, self::STATUS_WRITTEN_OFF], true)) {
             $query->where('advance_status', $statusFilter);
         }
         if ($search !== '') {
@@ -320,6 +326,8 @@ final class LandlordAdvanceService
                 'property_name' => (string) ($item->property?->name ?? '—'),
                 'landlord_name' => (string) ($item->landlord?->name ?? '—'),
                 'amount' => (float) $item->amount,
+                'recovered_amount' => (float) ($item->recovered_amount ?? 0),
+                'remaining_amount' => max(0.0, (float) $item->amount - (float) ($item->recovered_amount ?? 0)),
                 'description' => (string) ($item->description ?? ''),
                 'agreed_pay_date' => $item->agreed_pay_date?->format('Y-m-d'),
                 'agreed_pay_label' => $item->agreed_pay_date?->format('d M Y') ?? '—',

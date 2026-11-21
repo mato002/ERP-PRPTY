@@ -7,10 +7,6 @@
     >
         <div class="flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between">
             <a href="{{ route('property.tenant.payments.index') }}" class="text-sm font-medium text-teal-700 dark:text-teal-400 hover:underline">← Back to payments</a>
-            <a
-                href="{{ route('property.tenant.workspace.form.show', 'tenant-email-receipts') }}"
-                class="inline-flex justify-center items-center rounded-xl border border-slate-200 dark:border-slate-600 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/50 w-full sm:w-auto"
-            >Email all</a>
         </div>
 
         @if (! empty($stats))

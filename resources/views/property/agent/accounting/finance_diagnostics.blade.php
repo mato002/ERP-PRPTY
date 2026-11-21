@@ -4,16 +4,23 @@
     back-route="property.accounting.index"
     :stats="$stats"
 >
+    <x-slot name="pageModalsAttributes" x-data="{ showInvoiceStatusRefresh: false }"></x-slot>
     <div class="space-y-4">
-        <form method="post" action="{{ route('property.accounting.finance_diagnostics.refresh_invoice_statuses') }}" class="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-gray-800/80">
-            @csrf
+        <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-gray-800/80">
             <div>
                 <p class="text-sm font-semibold text-slate-900 dark:text-white">Refresh invoice statuses</p>
                 <p class="mt-1 text-xs text-slate-600 dark:text-slate-400">Manual admin action · recompute stale open invoice statuses (scheduler runs daily).</p>
             </div>
+            <button type="button" data-property-modal-open="showInvoiceStatusRefresh" @click="showInvoiceStatusRefresh = true" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">Review refresh</button>
+        </div>
+        <x-property.modal show="showInvoiceStatusRefresh" close="showInvoiceStatusRefresh = false" name="refresh-invoice-statuses" title="Refresh invoice statuses" max-width="lg">
+        <form method="post" action="{{ route('property.accounting.finance_diagnostics.refresh_invoice_statuses') }}" class="space-y-4">
+            @csrf
+            <p class="text-sm text-slate-600 dark:text-slate-300">Recompute up to 2,000 stale open invoice statuses. This changes derived status values and records the operation.</p>
             <input type="hidden" name="limit" value="2000" />
-            <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">Run refresh</button>
+            <div class="flex justify-end gap-2"><button type="button" @click="showInvoiceStatusRefresh = false" class="rounded-lg border border-slate-300 px-4 py-2 text-sm">Cancel</button><button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">Run refresh</button></div>
         </form>
+        </x-property.modal>
 
         <form method="get" action="{{ route('property.accounting.finance_diagnostics') }}" class="flex flex-wrap items-end gap-3">
             <div>

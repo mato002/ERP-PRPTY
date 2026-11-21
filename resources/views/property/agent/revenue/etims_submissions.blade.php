@@ -7,10 +7,25 @@
                 <a href="{{ route('property.settings.etims', absolute: false) }}" class="ml-1 font-semibold underline">Open eTIMS setup</a>.
             </div>
             @error('etims')<div class="rounded-lg bg-rose-50 p-3 text-sm text-rose-800">{{ $message }}</div>@enderror
+            @if (session('status'))<div class="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{{ session('status') }}</div>@endif
 
             <section class="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-gray-800">
                 <h2 class="font-semibold">Workspace connection</h2>
                 <p class="mt-1 text-sm text-slate-600">{{ $connection?->kra_pin ?? 'No taxpayer configured' }} · {{ $connection?->provider ?? 'disabled' }} · {{ $connection?->environment ?? 'sandbox' }} · {{ str_replace('_', ' ', $connection?->status ?? 'not configured') }}</p>
+            </section>
+
+            <section class="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-gray-800">
+                <div class="p-4"><h2 class="font-semibold">Landlord commission tax invoices</h2><p class="mt-1 text-xs text-slate-500">Issued when a remittance is approved. VAT is calculated from the agency tax profile.</p></div>
+                <table class="min-w-full text-sm">
+                    <thead class="bg-slate-50 text-left text-xs uppercase text-slate-500 dark:bg-slate-900"><tr><th class="px-3 py-2">Invoice</th><th class="px-3 py-2">Landlord / property</th><th class="px-3 py-2">Period</th><th class="px-3 py-2">Commission</th><th class="px-3 py-2">VAT</th><th class="px-3 py-2">Total</th><th class="px-3 py-2">Status</th><th class="px-3 py-2">Action</th></tr></thead>
+                    <tbody>
+                        @forelse ($commissionInvoices as $invoice)
+                            <tr class="border-t border-slate-100 dark:border-slate-700"><td class="px-3 py-2 font-medium">{{ $invoice->invoice_no }}</td><td class="px-3 py-2">{{ $invoice->landlord?->name }} · {{ $invoice->property?->name }}</td><td class="px-3 py-2">{{ $invoice->period_month }}</td><td class="px-3 py-2">KES {{ number_format((float) $invoice->commission_amount, 2) }}</td><td class="px-3 py-2">KES {{ number_format((float) $invoice->vat_amount, 2) }} ({{ number_format((float) $invoice->vat_rate, 2) }}%)</td><td class="px-3 py-2">KES {{ number_format((float) $invoice->total_amount, 2) }}</td><td class="px-3 py-2" title="{{ $invoice->etims_error }}">{{ str_replace('_', ' ', ucfirst($invoice->status)) }}</td><td class="px-3 py-2">@if (in_array($invoice->status, ['issued', 'etims_blocked'], true))<form method="post" action="{{ route('property.revenue.etims.commission.prepare', $invoice, false) }}">@csrf<button class="rounded-lg border border-teal-300 px-3 py-1.5 text-xs font-semibold text-teal-800">Prepare eTIMS</button></form>@endif</td></tr>
+                        @empty
+                            <tr><td colspan="8" class="px-3 py-8 text-center text-slate-500">No landlord commission invoices issued yet.</td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
             </section>
 
             <section class="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-gray-800">
@@ -36,7 +51,7 @@
                     <thead class="bg-slate-50 text-left text-xs uppercase text-slate-500 dark:bg-slate-900"><tr><th class="px-3 py-2">Invoice</th><th class="px-3 py-2">Environment</th><th class="px-3 py-2">Provider</th><th class="px-3 py-2">Status</th><th class="px-3 py-2">Reference / error</th><th class="px-3 py-2">Action</th></tr></thead>
                     <tbody>
                         @forelse ($recent as $submission)
-                            <tr class="border-t border-slate-100 dark:border-slate-700"><td class="px-3 py-2">{{ $submission->invoice?->invoice_no ?? $submission->document_key }}</td><td class="px-3 py-2">{{ $submission->environment }}</td><td class="px-3 py-2">{{ $submission->provider }}</td><td class="px-3 py-2">{{ ucfirst($submission->status) }}</td><td class="px-3 py-2">{{ $submission->control_number ?: $submission->last_error ?: '—' }}</td><td class="px-3 py-2">@if (! in_array($submission->status, [\App\Models\PmEtimsSubmission::STATUS_SUBMITTED, \App\Models\PmEtimsSubmission::STATUS_SIMULATED], true))<form method="post" action="{{ route('property.revenue.etims.submit', $submission, false) }}">@csrf<button class="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white">Run adapter</button></form>@endif</td></tr>
+                            <tr class="border-t border-slate-100 dark:border-slate-700"><td class="px-3 py-2">{{ $submission->invoice?->invoice_no ?? $submission->commissionInvoice?->invoice_no ?? $submission->document_key }}</td><td class="px-3 py-2">{{ $submission->environment }}</td><td class="px-3 py-2">{{ $submission->provider }}</td><td class="px-3 py-2">{{ ucfirst($submission->status) }}</td><td class="px-3 py-2">{{ $submission->control_number ?: $submission->last_error ?: '—' }}</td><td class="px-3 py-2">@if (! in_array($submission->status, [\App\Models\PmEtimsSubmission::STATUS_SUBMITTED, \App\Models\PmEtimsSubmission::STATUS_SIMULATED], true))<form method="post" action="{{ route('property.revenue.etims.submit', $submission, false) }}">@csrf<button class="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white">Run adapter</button></form>@endif</td></tr>
                         @empty
                             <tr><td colspan="6" class="px-3 py-8 text-center text-slate-500">No eTIMS documents prepared yet.</td></tr>
                         @endforelse

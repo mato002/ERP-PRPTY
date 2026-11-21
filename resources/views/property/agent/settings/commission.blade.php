@@ -29,6 +29,29 @@
                     <input type="number" step="0.01" min="0" max="100" name="commission_vat_percent" value="{{ old('commission_vat_percent', $vatPercent ?? '0') }}" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-gray-900" />
                     @error('commission_vat_percent')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
                 </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 dark:text-slate-200">Default commission basis</label>
+                    <select name="commission_default_basis" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-gray-900">
+                        <option value="rent_only" @selected(old('commission_default_basis', $commissionBasis ?? 'rent_only') === 'rent_only')>Rent only</option>
+                        <option value="all_collected" @selected(old('commission_default_basis', $commissionBasis ?? 'rent_only') === 'all_collected')>All collected funds</option>
+                    </select>
+                </div>
+                <div class="space-y-3 rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+                    <label class="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-200">
+                        <input type="hidden" name="agency_vat_registered" value="0" />
+                        <input type="checkbox" name="agency_vat_registered" value="1" @checked(old('agency_vat_registered', $vatRegistered ?? '0') === '1') />
+                        <span>Agency is VAT registered (VAT rate above applies to commission invoices)</span>
+                    </label>
+                    @error('agency_vat_registered')<p class="text-xs text-rose-600">{{ $message }}</p>@enderror
+                </div>
+                <div class="space-y-3 rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+                    <label class="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-200">
+                        <input type="hidden" name="agency_mri_withholding_agent" value="0" />
+                        <input type="checkbox" name="agency_mri_withholding_agent" value="1" @checked(old('agency_mri_withholding_agent', $mriAgent ?? '0') === '1') />
+                        <span>Agency is formally appointed by KRA as a rental income withholding agent</span>
+                    </label>
+                    @error('agency_mri_withholding_agent')<p class="text-xs text-rose-600">{{ $message }}</p>@enderror
+                </div>
             </div>
             <div>
                 <label class="block text-sm font-medium text-slate-700 dark:text-slate-200">Notes <span class="font-normal text-slate-500">(optional)</span></label>

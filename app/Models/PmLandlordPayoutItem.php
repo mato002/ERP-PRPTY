@@ -20,12 +20,15 @@ class PmLandlordPayoutItem extends Model
         'agreed_pay_date',
         'advance_status',
         'payment_reference',
+        'settlement_lock_key',
+        'recovered_amount',
     ];
 
     protected function casts(): array
     {
         return [
             'amount' => 'decimal:2',
+            'recovered_amount' => 'decimal:2',
             'agreed_pay_date' => 'date',
         ];
     }

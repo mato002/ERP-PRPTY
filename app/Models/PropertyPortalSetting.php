@@ -111,6 +111,32 @@ class PropertyPortalSetting extends Model
         PropertyDashboardCache::forgetAll();
     }
 
+    public static function getWorkspaceValue(string $key, ?string $default = null, ?int $agentUserId = null): ?string
+    {
+        $ownerIds = \App\Models\Concerns\AgentWorkspaceScope::workspaceOwnerIds();
+        $agentId = $agentUserId ?: ($ownerIds[0] ?? (Auth::id() ? (int) Auth::id() : null));
+        if ($agentId && Schema::hasColumn('property_portal_settings', 'agent_user_id')) {
+            $value = static::query()->where('agent_user_id', $agentId)->where('key', $key)->value('value');
+            return $value !== null ? (string) $value : $default;
+        }
+        return static::getGlobalValue($key, $default);
+    }
+
+    public static function setWorkspaceValue(string $key, ?string $value): void
+    {
+        $ownerIds = \App\Models\Concerns\AgentWorkspaceScope::workspaceOwnerIds();
+        $agentId = $ownerIds[0] ?? (Auth::id() ? (int) Auth::id() : null);
+        if (! $agentId || ! Schema::hasColumn('property_portal_settings', 'agent_user_id')) {
+            static::setGlobalValue($key, $value);
+            return;
+        }
+        static::query()->updateOrCreate(
+            ['agent_user_id' => (int) $agentId, 'key' => $key],
+            ['value' => $value],
+        );
+        PropertyDashboardCache::forgetAll();
+    }
+
     /**
      * Global env override for all scheduled property automation.
      * Null means "not set" — use database rules.

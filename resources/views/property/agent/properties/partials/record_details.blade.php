@@ -1,6 +1,10 @@
 @php
+    $exemptionLabels = [
+        'sms_all' => 'All SMS', 'sms_invoice' => 'Invoice SMS', 'sms_general' => 'General SMS', 'sms_receipt' => 'Receipt SMS', 'sms_balance' => 'Balance SMS',
+        'email_all' => 'All email', 'email_invoice' => 'Invoice email', 'email_general' => 'General email', 'email_receipt' => 'Receipt email', 'email_balance' => 'Balance email',
+    ];
     $communicationExemptions = is_array($property->communication_exemptions)
-        ? collect($property->communication_exemptions)->map(fn ($value) => ucfirst(str_replace('_', ' ', (string) $value)))->implode(', ')
+        ? collect($exemptionLabels)->filter(fn ($label, $key) => (bool) ($property->communication_exemptions[$key] ?? false))->values()->implode(', ')
         : '';
     $areaUnit = trim((string) ($property->area_unit ?? ''));
     $moneyRange = static function ($minimum, $maximum): ?string {

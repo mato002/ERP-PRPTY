@@ -4,10 +4,46 @@ namespace App\Services\Property\Integrations;
 
 use App\DataTransferObjects\Property\EtimsInvoiceDocument;
 use App\Models\PmInvoice;
+use App\Models\PmLandlordCommissionInvoice;
 use InvalidArgumentException;
 
 final class EtimsInvoiceDocumentFactory
 {
+    public function fromCommissionInvoice(PmLandlordCommissionInvoice $invoice, array $issuer, array $taxCodeMap = [], array $itemCodeMap = []): EtimsInvoiceDocument
+    {
+        $invoice->loadMissing('landlord');
+        $profile = \Illuminate\Support\Facades\DB::table('pm_landlord_portal_profiles')->where('user_id', $invoice->landlord_id)->first();
+        $vatRate = (float) $invoice->vat_rate;
+        $taxType = $vatRate > 0 ? 'vat_16' : 'exempt';
+        $rateKey = $taxType === 'vat_16' ? 'vat_16' : 'exempt';
+        return new EtimsInvoiceDocument(
+            documentKey: 'pm_landlord_commission_invoice:'.$invoice->id,
+            issuerPin: (string) ($issuer['pin'] ?? ''),
+            branchId: (string) ($issuer['branch_id'] ?? ''),
+            deviceSerial: (string) ($issuer['device_serial'] ?? ''),
+            invoiceNumber: (string) $invoice->invoice_no,
+            issuedAt: $invoice->issue_date?->toDateString() ?? now()->toDateString(),
+            currency: (string) $invoice->currency,
+            buyerPin: trim((string) ($profile->kra_pin ?? '')) ?: null,
+            buyerName: (string) ($invoice->landlord?->name ?? ''),
+            lines: [[
+                'description' => 'Property management commission — '.$invoice->period_month,
+                'quantity' => 1.0,
+                'unit_price' => (float) $invoice->commission_amount,
+                'net_amount' => (float) $invoice->commission_amount,
+                'tax_rate' => $vatRate > 0 ? $vatRate : null,
+                'tax_type' => $taxType,
+                'tax_amount' => (float) $invoice->vat_amount,
+                'tax_category_code' => $taxCodeMap[$rateKey] ?? $taxCodeMap[(string) $vatRate] ?? null,
+                'item_code' => $itemCodeMap['management_commission'] ?? null,
+            ]],
+            netAmount: (float) $invoice->commission_amount,
+            taxAmount: (float) $invoice->vat_amount,
+            grossAmount: (float) $invoice->total_amount,
+            environment: (string) ($issuer['environment'] ?? 'sandbox'),
+        );
+    }
+
     /**
      * Build the provider-neutral document from the accounting invoice.
      * Tax code mapping is intentionally a separate taxpayer configuration step.

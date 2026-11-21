@@ -21,8 +21,8 @@
 
     <x-slot name="actions">
         <a
-            href="{{ route('property.workspace.form.show', 'financials-remittance') }}"
+            href="{{ route('property.accounting.payables.landlord_payouts') }}"
             class="inline-flex items-center justify-center rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700"
-        >Run remittance</a>
+        >Landlord payouts</a>
     </x-slot>
 </x-property.workspace>

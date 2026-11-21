@@ -11,7 +11,7 @@
     back-route="property.accounting.index"
     :stats="$stats"
 >
-    <x-slot name="pageModalsAttributes" x-data="{!! \Illuminate\Support\Js::from(['showRunPayrollForm' => $payrollFormHasErrors]) !!}"></x-slot>
+    <x-slot name="pageModalsAttributes" x-data="{!! \Illuminate\Support\Js::from(['showRunPayrollForm' => $payrollFormHasErrors, 'showGeneratePayslipModal' => $errors->any() && ! $payrollFormHasErrors]) !!}"></x-slot>
 
     <x-slot name="actions">
         <button
@@ -23,6 +23,7 @@
             <span>Run payroll</span>
         </button>
         <a href="{{ route('property.accounting.payroll.payslips') }}" class="inline-flex justify-center items-center rounded-lg border border-slate-200 dark:border-slate-600 px-3 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/50">Payslip ledger</a>
+        <button type="button" data-property-modal-open="showGeneratePayslipModal" @click="showGeneratePayslipModal = true" class="inline-flex justify-center items-center rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-800 hover:bg-emerald-100">Generate payslip</button>
         <a href="{{ route('property.accounting.payroll.settings') }}" class="inline-flex justify-center items-center rounded-lg border border-slate-200 dark:border-slate-600 px-3 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/50">Payroll settings</a>
     </x-slot>
 
@@ -117,6 +118,20 @@
     </x-slot>
 
     <x-slot name="secondary">
+        <x-property.modal show="showGeneratePayslipModal" close="showGeneratePayslipModal = false" name="generate-payslip" title="Generate payslip" max-width="4xl">
+        <form method="post" action="{{ route('property.accounting.payroll.employee.store') }}" class="space-y-3">
+            @csrf
+            <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <div class="lg:col-span-2"><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Payroll run / Period</label><select name="accounting_payroll_period_id" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2"><option value="">Select period</option>@foreach($runOptions as $runOpt)<option value="{{ $runOpt->id }}" @selected((string) old('accounting_payroll_period_id') === (string) $runOpt->id)>{{ $runOpt->label }} ({{ $runOpt->status }})</option>@endforeach</select></div>
+                <div class="lg:col-span-2"><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Employee</label><select name="employee_id" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2"><option value="">Select employee</option>@foreach($employees as $emp)<option value="{{ $emp->id }}" @selected((string) old('employee_id') === (string) $emp->id)>{{ $emp->full_name ?: ('Employee #'.$emp->id) }}</option>@endforeach</select></div>
+                <div><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Basic pay</label><input type="number" step="0.01" min="0" name="basic_pay" value="{{ old('basic_pay', 0) }}" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" /></div>
+                <div><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Allowances</label><input type="number" step="0.01" min="0" name="allowances" value="{{ old('allowances', 0) }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" /></div>
+                <div><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Deductions</label><input type="number" step="0.01" min="0" name="deductions" value="{{ old('deductions', 0) }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" /></div>
+                <label class="inline-flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300"><input type="checkbox" name="send_email" value="1" @checked(old('send_email')) class="rounded border-slate-300 dark:border-slate-600" />Send via email</label>
+            </div>
+            <div class="flex justify-end gap-2 border-t border-slate-200 pt-4"><button type="button" @click="showGeneratePayslipModal = false" class="rounded-xl border border-slate-300 px-4 py-2 text-sm">Cancel</button><button type="submit" class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700">Generate payslip</button></div>
+        </form>
+        </x-property.modal>
         <div class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-5 shadow-sm space-y-3">
             <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Payroll runs</h3>
             @if (empty($tableRows))
@@ -154,50 +169,6 @@
             @endif
         </div>
 
-        <form method="post" action="{{ route('property.accounting.payroll.employee.store') }}" class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-5 shadow-sm space-y-3 max-w-5xl">
-            @csrf
-            <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Generate payslip</h3>
-            <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
-                <div class="lg:col-span-2">
-                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Payroll run / Period</label>
-                    <select name="accounting_payroll_period_id" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
-                        <option value="">Select period</option>
-                        @foreach($runOptions as $runOpt)
-                            <option value="{{ $runOpt->id }}">{{ $runOpt->label }} ({{ $runOpt->status }})</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div class="lg:col-span-2">
-                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Employee</label>
-                    <select name="employee_id" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
-                        <option value="">Select employee</option>
-                        @foreach($employees as $emp)
-                            <option value="{{ $emp->id }}">{{ $emp->full_name ?: ('Employee #'.$emp->id) }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Basic pay</label>
-                    <input type="number" step="0.01" min="0" name="basic_pay" value="0" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Allowances</label>
-                    <input type="number" step="0.01" min="0" name="allowances" value="0" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Deductions</label>
-                    <input type="number" step="0.01" min="0" name="deductions" value="0" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
-                </div>
-                <label class="inline-flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 mt-6">
-                    <input type="checkbox" name="send_email" value="1" class="rounded border-slate-300 dark:border-slate-600" />
-                    Send via email
-                </label>
-            </div>
-            <div class="flex flex-wrap gap-2">
-                <button type="submit" class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700">Generate Payslip</button>
-                <a href="{{ route('property.accounting.payroll.payslips') }}" class="rounded-lg border border-slate-200 dark:border-slate-600 px-4 py-2 text-sm">Preview / Download from Payslip Ledger</a>
-            </div>
-        </form>
     </x-slot>
 
     @isset($paginator)

@@ -38,10 +38,62 @@ class AgentWorkspaceFormController extends Controller
         'tenants-schedule-move',
     ];
 
-    public function show(string $form): View
+    /**
+     * Legacy request forms were only recording notes, even when the real
+     * workflow already exists elsewhere. Route those entry points directly
+     * to the operational screen so submissions update the actual records.
+     * @var array<string, string>
+     */
+    private const WORKFLOW_ROUTES = [
+        'settings-automation-rule' => 'property.settings.rules',
+        'settings-invite-user' => 'property.settings.team_users.create',
+        'settings-commission-plan' => 'property.settings.commission',
+        'listings-import-leads' => 'property.listings.leads',
+        'listings-add-lead' => 'property.listings.leads',
+        'listings-publish-vacant' => 'property.listings.vacant',
+        'communications-template' => 'property.communications.templates',
+        'communications-bulk-campaign' => 'property.communications.bulk',
+        'financials-invoice-commission' => 'property.accounting.payables.property_commissions',
+        'financials-remittance' => 'property.accounting.payables.landlord_payouts',
+        'vendors-work-records-zip' => 'property.vendors.work_records',
+        'vendors-quote-matrix' => 'property.vendors.quotes',
+        'properties-amenity-library' => 'property.properties.amenities',
+        'tenants-notice' => 'property.tenants.notices',
+        'tenants-renewal-email' => 'property.tenants.expiry',
+        'revenue-penalty-rule' => 'property.revenue.penalties',
+        'tenants-schedule-move' => 'property.tenants.movements',
+    ];
+
+    private function workflowNotice(string $form, bool $posted = false): string
+    {
+        $messages = [
+            'listings-import-leads' => 'Use the CSV import dialog on the leads page.',
+            'vendors-work-records-zip' => 'Download the completed work records bundle from this page.',
+            'vendors-quote-matrix' => 'Quote comparison is available on this page; no separate matrix request is needed.',
+            'financials-invoice-commission' => 'Manage commission entries from the property commissions page.',
+            'tenants-renewal-email' => 'Select expiring leases and send the renewal message from this page.',
+            'settings-commission-plan' => 'Set the agency default and property commission overrides in commission settings.',
+        ];
+
+        if (isset($messages[$form])) {
+            return $messages[$form].($posted ? ' No draft request was saved.' : '');
+        }
+
+        return $posted
+            ? 'This request form has been replaced by the live workflow. No draft request was saved.'
+            : 'Use the form on this page to save changes directly to the system.';
+    }
+
+    public function show(string $form): View|RedirectResponse
     {
         if (! in_array($form, self::FORMS, true)) {
             abort(404);
+        }
+
+        if (isset(self::WORKFLOW_ROUTES[$form])) {
+            $routeParameters = $form === 'listings-import-leads' ? ['import' => 1] : [];
+            return redirect()->route(self::WORKFLOW_ROUTES[$form], $routeParameters)
+                ->with('info', $this->workflowNotice($form));
         }
 
         $def = $this->definition($form);
@@ -66,6 +118,11 @@ class AgentWorkspaceFormController extends Controller
     {
         if (! in_array($form, self::FORMS, true)) {
             abort(404);
+        }
+
+        if (isset(self::WORKFLOW_ROUTES[$form])) {
+            return redirect()->route(self::WORKFLOW_ROUTES[$form])
+                ->with('info', $this->workflowNotice($form, posted: true));
         }
 
         $def = $this->definition($form);

@@ -241,7 +241,37 @@ final class PropertyWorkspaceTabs
      */
     public static function tabsFor(string $workspaceKey, ?User $user = null): array
     {
-        return self::filterTabsForUser(self::configurationTabsFor($workspaceKey), $user);
+        $tabs = self::filterTabsForUser(self::configurationTabsFor($workspaceKey), $user);
+
+        if ($workspaceKey !== 'settings') {
+            return $tabs;
+        }
+
+        // A Settings category is a navigation group, so its primary tab should
+        // open the first subsection the current user can actually access.
+        $groupsByLabel = collect(self::subTabGroupsFor('settings', $user))
+            ->keyBy(fn (array $group): string => (string) ($group['label'] ?? ''));
+
+        foreach ($tabs as &$tab) {
+            $group = $groupsByLabel->get((string) ($tab['label'] ?? ''));
+            $firstSubtab = is_array($group) ? ($group['tabs'][0] ?? null) : null;
+            if (! is_array($firstSubtab) || empty($firstSubtab['route'])) {
+                continue;
+            }
+
+            $tab['route'] = $firstSubtab['route'];
+            foreach (['route_params', 'query', 'query_exclude'] as $key) {
+                if (isset($firstSubtab[$key])) {
+                    $tab[$key] = $firstSubtab[$key];
+                } else {
+                    unset($tab[$key]);
+                }
+            }
+            unset($tab['query_route'], $tab['query_default']);
+        }
+        unset($tab);
+
+        return $tabs;
     }
 
     /**
@@ -287,8 +317,6 @@ final class PropertyWorkspaceTabs
                 ['key' => 'unmatched', 'label' => 'Unmatched', 'route' => 'property.equity.unmatched', 'active' => ['property.equity.unmatched', 'property.equity.unmatched.*', 'property.equity.all']],
                 ['key' => 'mpesa_inbox', 'label' => 'M-Pesa inbox', 'route' => 'property.revenue.mpesa_inbox', 'active' => ['property.revenue.mpesa_inbox', 'property.revenue.mpesa_inbox.*']],
                 ['key' => 'statements', 'label' => 'Statement uploads', 'route' => 'property.revenue.statements.index', 'active' => ['property.revenue.statements.*']],
-                ['key' => 'vouchers', 'label' => 'Payment vouchers', 'route' => 'property.accounting.payables.payment_vouchers', 'active' => ['property.accounting.payables.payment_vouchers']],
-                ['key' => 'landlord_payouts', 'label' => 'Landlord payouts', 'route' => 'property.accounting.payables.landlord_payouts', 'active' => ['property.accounting.payables.landlord_payouts']],
             ],
             'maintenance' => [
                 ['key' => 'requests', 'label' => 'Requests', 'route' => 'property.maintenance.requests', 'active' => ['property.maintenance.requests', 'property.maintenance.requests.*']],
@@ -304,7 +332,6 @@ final class PropertyWorkspaceTabs
                 ['key' => 'leaves', 'label' => 'Leave', 'route' => 'property.hr.leaves.index', 'active' => ['property.hr.leaves.*']],
                 ['key' => 'attendance', 'label' => 'Attendance', 'route' => 'property.hr.attendance.index', 'active' => ['property.hr.attendance.*']],
                 ['key' => 'recruitment', 'label' => 'Recruitment', 'route' => 'property.hr.recruitment.index', 'active' => ['property.hr.recruitment.*']],
-                ['key' => 'payroll', 'label' => 'Payroll', 'route' => 'property.accounting.payroll', 'active' => ['property.accounting.payroll', 'property.accounting.payroll.*']],
             ],
             'vendors' => [
                 ['key' => 'hub', 'label' => 'Hub', 'route' => 'property.vendors.index', 'active' => ['property.vendors.index']],
@@ -494,12 +521,12 @@ final class PropertyWorkspaceTabs
     private static function settingsPrimaryTabsCatalog(): array
     {
         return [
-            ['key' => 'people', 'label' => 'People & access', 'route' => 'property.settings.index', 'query' => ['section' => 'people'], 'query_route' => 'property.settings.index', 'query_default' => ['section' => 'people'], 'active' => ['property.settings.index', 'property.settings.roles', 'property.settings.roles.*', 'property.settings.team_users.*', 'property.settings.permissions', 'property.settings.api_tokens', 'property.settings.api_tokens.*'], 'requires_any_pm_permission' => ['team.users.manage', 'settings.access.manage', 'settings.manage']],
-            ['key' => 'payments', 'label' => 'Payments & imports', 'route' => 'property.settings.index', 'query' => ['section' => 'payments'], 'query_route' => 'property.settings.index', 'active' => ['property.settings.index', 'property.settings.payments', 'property.settings.payments.*', 'property.settings.register_imports', 'property.settings.register_imports.*', 'property.settings.bank', 'property.settings.bank.*', 'property.settings.bank_api', 'property.settings.bank_api.*', 'property.settings.etims', 'property.settings.etims.*', 'property.settings.forwarder', 'property.settings.forwarder.*']],
-            ['key' => 'billing', 'label' => 'Fees & rules', 'route' => 'property.settings.index', 'query' => ['section' => 'billing'], 'query_route' => 'property.settings.index', 'active' => ['property.settings.index', 'property.settings.commission', 'property.settings.commission.*', 'property.settings.deposits', 'property.settings.deposits.*', 'property.settings.expenses', 'property.settings.expenses.*', 'property.settings.rules', 'property.settings.rules.*']],
-            ['key' => 'workspace', 'label' => 'Workspace & messaging', 'route' => 'property.settings.index', 'query' => ['section' => 'workspace'], 'query_route' => 'property.settings.index', 'active' => ['property.settings.index', 'property.settings.branding', 'property.settings.branding.*', 'property.settings.region', 'property.settings.region.*', 'property.settings.sms', 'property.settings.sms.*']],
-            ['key' => 'system', 'label' => 'System setup', 'route' => 'property.settings.index', 'query' => ['section' => 'system'], 'query_route' => 'property.settings.index', 'active' => ['property.settings.index', 'property.settings.system_setup', 'property.settings.system_setup.*'], 'requires_any_pm_permission' => ['settings.manage']],
-            ['key' => 'audit', 'label' => 'Activity & audit', 'route' => 'property.settings.index', 'query' => ['section' => 'audit'], 'query_route' => 'property.settings.index', 'active' => ['property.settings.index', 'property.settings.activity_log'], 'requires_any_pm_permission' => ['settings.manage', 'settings.access.manage']],
+            ['key' => 'people', 'label' => 'People & access', 'route' => 'property.settings.index', 'active' => ['property.settings.roles', 'property.settings.roles.*', 'property.settings.team_users.*', 'property.settings.permissions', 'property.settings.api_tokens', 'property.settings.api_tokens.*'], 'requires_any_pm_permission' => ['team.users.manage', 'settings.access.manage', 'settings.manage']],
+            ['key' => 'payments', 'label' => 'Payments & imports', 'route' => 'property.settings.index', 'active' => ['property.settings.payments', 'property.settings.payments.*', 'property.settings.register_imports', 'property.settings.register_imports.*', 'property.settings.bank', 'property.settings.bank.*', 'property.settings.bank_api', 'property.settings.bank_api.*', 'property.settings.etims', 'property.settings.etims.*', 'property.settings.forwarder', 'property.settings.forwarder.*']],
+            ['key' => 'billing', 'label' => 'Fees & rules', 'route' => 'property.settings.index', 'active' => ['property.settings.commission', 'property.settings.commission.*', 'property.settings.deposits', 'property.settings.deposits.*', 'property.settings.expenses', 'property.settings.expenses.*', 'property.settings.rules', 'property.settings.rules.*']],
+            ['key' => 'workspace', 'label' => 'Workspace & messaging', 'route' => 'property.settings.index', 'active' => ['property.settings.branding', 'property.settings.branding.*', 'property.settings.region', 'property.settings.region.*', 'property.settings.sms', 'property.settings.sms.*']],
+            ['key' => 'system', 'label' => 'System setup', 'route' => 'property.settings.index', 'active' => ['property.settings.system_setup', 'property.settings.system_setup.*'], 'requires_any_pm_permission' => ['settings.manage']],
+            ['key' => 'audit', 'label' => 'Activity & audit', 'route' => 'property.settings.index', 'active' => ['property.settings.activity_log'], 'requires_any_pm_permission' => ['settings.manage', 'settings.access.manage']],
         ];
     }
 
@@ -1039,7 +1066,6 @@ final class PropertyWorkspaceTabs
                     ['key' => 'detailed_statement', 'label' => 'Detailed statement', 'route' => 'property.reports.landlord.detailed_statement', 'active' => ['property.reports.landlord.detailed_statement']],
                     ['key' => 'balance_summary', 'label' => 'Balance summary', 'route' => 'property.reports.landlord.balance_summary', 'active' => ['property.reports.landlord.balance_summary']],
                     ['key' => 'rental_income_commissions', 'label' => 'Income & commissions', 'route' => 'property.reports.landlord.rental_income_commissions', 'active' => ['property.reports.landlord.rental_income_commissions']],
-                    ['key' => 'property_commissions', 'label' => 'Property commissions', 'route' => 'property.accounting.payables.property_commissions', 'active' => ['property.accounting.payables.property_commissions']],
                     ['key' => 'rent_collection', 'label' => 'Rent collection', 'route' => 'property.reports.landlord.rent_collection', 'active' => ['property.reports.landlord.rent_collection']],
                     ['key' => 'property_statement', 'label' => 'Property statement', 'route' => 'property.reports.landlord.property_statement', 'active' => ['property.reports.landlord.property_statement']],
                 ],

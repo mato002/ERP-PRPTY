@@ -47,7 +47,7 @@ final class PropertyCommissionsService
         $on = strtolower(trim((string) ($filters['on'] ?? '')));
         $search = trim((string) ($filters['search'] ?? ''));
         $showZero = (bool) ($filters['show_zero'] ?? false);
-        $vatPercent = $this->vatPercent();
+        $vatPercent = (float) PropertyPortalSetting::getWorkspaceValue('agency_vat_registered', '0') === 1.0 ? $this->vatPercent() : 0.0;
 
         $links = $this->commission->landlordPropertyLinks(
             $landlordId > 0 ? $landlordId : null,
@@ -78,17 +78,19 @@ final class PropertyCommissionsService
         foreach ($periods as $periodStart) {
             $periodEnd = $periodStart->copy()->endOfMonth();
             $periodMonth = $periodStart->format('Y-m');
-            $collectedByProperty = $links->isEmpty()
+            $collectedByType = $links->isEmpty()
                 ? []
-                : $this->commission->collectedByProperty($periodStart, $periodEnd);
+                : $this->commission->collectedByPropertyAndType($periodStart, $periodEnd);
 
             foreach ($links as $link) {
                 $pid = (int) $link->property_id;
                 $lid = (int) $link->user_id;
                 $ownershipFactor = ((float) $link->ownership_percent) / 100;
-                $collected = round(((float) ($collectedByProperty[$pid] ?? 0)) * $ownershipFactor, 2);
-                $ratePct = $this->commission->commissionPercentForProperty($pid);
-                $commissionAmt = round($collected * ($ratePct / 100), 2);
+                $amountsByType = $collectedByType[$pid] ?? [];
+                $commissionCalc = app(CommissionCalculatorService::class)->forLandlord($pid, $lid, $amountsByType);
+                $collected = round((float) $commissionCalc['gross'], 2);
+                $ratePct = (float) $commissionCalc['rate_percent'];
+                $commissionAmt = round((float) $commissionCalc['commission'], 2);
                 $vatAmt = round($commissionAmt * ($vatPercent / 100), 2);
                 $total = round($commissionAmt + $vatAmt, 2);
 
@@ -176,7 +178,7 @@ final class PropertyCommissionsService
 
     public function vatPercent(): float
     {
-        $raw = trim((string) PropertyPortalSetting::getValue('commission_vat_percent', '0'));
+        $raw = trim((string) PropertyPortalSetting::getWorkspaceValue('commission_vat_percent', '16'));
 
         return is_numeric($raw) ? max(0.0, (float) $raw) : 0.0;
     }

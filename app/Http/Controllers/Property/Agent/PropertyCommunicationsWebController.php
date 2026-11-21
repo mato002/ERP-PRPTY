@@ -1009,6 +1009,26 @@ class PropertyCommunicationsWebController extends Controller
             ]);
         }
 
+        // Preserve tenant identity when a contact was selected from the picker
+        // so saved property exemptions/preferences are checked again at send time.
+        $recipientContextByAddress = [];
+        $tenantAddressQuery = PmTenant::query()->where(function (Builder $query) use ($data, $recipients): void {
+            if ($data['channel'] === 'email') {
+                $query->whereIn('email', $recipients);
+            } else {
+                $query->whereIn('phone', $recipients);
+            }
+        });
+        foreach ($tenantAddressQuery->get(['id', 'phone', 'email']) as $tenantContact) {
+            $address = $data['channel'] === 'email'
+                ? trim((string) $tenantContact->email)
+                : (app(BulkSmsService::class)->normalizeRecipientList((string) $tenantContact->phone)[0] ?? '');
+            if ($address !== '' && in_array($address, $recipients, true)) {
+                $recipientContextByAddress[$address] ??= ['type' => 'tenant', 'ids' => []];
+                $recipientContextByAddress[$address]['ids'][] = (int) $tenantContact->id;
+            }
+        }
+
         if ($data['channel'] === 'sms') {
             $afford = app(BulkSmsService::class)->canAffordRecipients(count($recipients));
             if (! ($afford['ok'] ?? false)) {
@@ -1029,6 +1049,7 @@ class PropertyCommunicationsWebController extends Controller
             'priority' => 'normal',
             'severity' => 'info',
             'attachments' => $request->file('attachments', []),
+            'recipient_context_by_address' => $recipientContextByAddress,
         ], $recipients);
         $message->load('recipients');
 

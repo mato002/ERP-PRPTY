@@ -43,12 +43,16 @@ class InvoiceTenantDeliveryService
         $tenant = $invoice->tenant;
 
         $channel = (string) ($options['channel'] ?? 'auto');
+        $requestedChannel = $channel;
         if ($channel === 'auto') {
             $channel = $this->resolveAutoChannel($invoice);
         }
 
         if ($channel === '') {
-            return new InvoiceDeliveryResult(errors: ['Tenant has no email or phone on file.']);
+            $propertyId = (int) ($invoice->unit?->property_id ?? 0);
+            $hasExemption = app(PropertyCommunicationExemptionService::class)->isExempt($propertyId, 'sms', 'invoice')
+                || app(PropertyCommunicationExemptionService::class)->isExempt($propertyId, 'email', 'invoice');
+            return new InvoiceDeliveryResult(errors: [$hasExemption ? 'Invoice delivery is exempted for this property.' : 'Tenant has no email or phone on file.']);
         }
 
         $skipIfDelivered = (bool) ($options['skip_if_delivered'] ?? false);
@@ -67,6 +71,17 @@ class InvoiceTenantDeliveryService
         ];
         $defaultMessage = app(ScheduledMessageTemplateService::class)->render('invoice_delivery', 'body', $templateValues);
         $body = trim((string) ($options['message'] ?? '')) !== '' ? (string) $options['message'] : $defaultMessage;
+
+        if ($requestedChannel !== 'auto') {
+            $propertyId = (int) ($invoice->unit?->property_id ?? 0);
+            $exemptions = app(PropertyCommunicationExemptionService::class);
+            if (in_array($channel, ['email', 'both'], true) && $exemptions->isExempt($propertyId, 'email', 'invoice')) {
+                return new InvoiceDeliveryResult(errors: ['Invoice email is exempted for this property.']);
+            }
+            if (in_array($channel, ['sms', 'both'], true) && $exemptions->isExempt($propertyId, 'sms', 'invoice')) {
+                return new InvoiceDeliveryResult(errors: ['Invoice SMS is exempted for this property.']);
+            }
+        }
 
         $emailedCount = 0;
         $smsedCount = 0;
@@ -105,12 +120,16 @@ class InvoiceTenantDeliveryService
 
     public function resolveAutoChannel(PmInvoice $invoice): string
     {
+        $invoice->loadMissing('unit:id,property_id');
+        $propertyId = (int) ($invoice->unit?->property_id ?? 0);
         $tenant = $invoice->tenant;
         $email = trim((string) ($tenant?->email ?? ''));
         $phone = trim((string) ($tenant?->phone ?? ''));
 
-        $canEmail = $email !== '' && $this->tenantAllowsChannel((int) ($invoice->pm_tenant_id ?? 0), 'email');
-        $canSms = $phone !== '' && $this->tenantAllowsChannel((int) ($invoice->pm_tenant_id ?? 0), 'sms');
+        $canEmail = $email !== '' && $this->tenantAllowsChannel((int) ($invoice->pm_tenant_id ?? 0), 'email')
+            && ! app(PropertyCommunicationExemptionService::class)->isExempt($propertyId, 'email', 'invoice');
+        $canSms = $phone !== '' && $this->tenantAllowsChannel((int) ($invoice->pm_tenant_id ?? 0), 'sms')
+            && ! app(PropertyCommunicationExemptionService::class)->isExempt($propertyId, 'sms', 'invoice');
 
         if ($canEmail && $canSms) {
             return 'both';
@@ -160,6 +179,10 @@ class InvoiceTenantDeliveryService
      */
     private function sendEmail(PmInvoice $invoice, ?User $actor, string $body, string $overrideEmail, bool $skipIfDelivered = false, array $templateValues = []): array
     {
+        $invoice->loadMissing('unit:id,property_id');
+        if (app(PropertyCommunicationExemptionService::class)->isExempt((int) ($invoice->unit?->property_id ?? 0), 'email', 'invoice')) {
+            return ['sent' => 0, 'errors' => ['Email delivery is exempted for this property.']];
+        }
         $tenantId = (int) ($invoice->pm_tenant_id ?? 0);
         if (! $this->tenantAllowsChannel($tenantId, 'email')) {
             return ['sent' => 0, 'errors' => ['Tenant opted out of invoice email.']];
@@ -208,6 +231,10 @@ class InvoiceTenantDeliveryService
      */
     private function sendSms(PmInvoice $invoice, ?User $actor, string $body, string $overridePhone, bool $skipIfDelivered = false): array
     {
+        $invoice->loadMissing('unit:id,property_id');
+        if (app(PropertyCommunicationExemptionService::class)->isExempt((int) ($invoice->unit?->property_id ?? 0), 'sms', 'invoice')) {
+            return ['sent' => 0, 'errors' => ['SMS delivery is exempted for this property.']];
+        }
         $tenantId = (int) ($invoice->pm_tenant_id ?? 0);
         if (! $this->tenantAllowsChannel($tenantId, 'sms')) {
             return ['sent' => 0, 'errors' => ['Tenant opted out of invoice SMS.']];
