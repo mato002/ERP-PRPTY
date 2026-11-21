@@ -82,6 +82,9 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
         ->where('form', '[a-z0-9\-]+')
         ->name('workspace.form.store');
 
+    // Revenue pages contain tenant balances, payment activity and collections.
+    // Keep the complete module behind a finance permission, including read routes.
+    Route::middleware('property.permission:payments.record')->group(function () {
     Route::get('/revenue/rent-roll', [RevenueController::class, 'rentRoll'])->name('revenue.rent_roll');
     Route::get('/revenue/uninvoiced-leases', [RevenueController::class, 'uninvoicedLeases'])->name('revenue.uninvoiced_leases');
     Route::post('/revenue/uninvoiced-leases/generate', [RevenueController::class, 'generateUninvoicedInvoices'])
@@ -122,7 +125,7 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::get('/revenue/invoices/{invoice}/pdf', [PmInvoiceController::class, 'downloadPdf'])->name('revenue.invoices.pdf');
     Route::get('/revenue/invoices/{invoice}/print', [PmInvoiceController::class, 'printable'])->name('revenue.invoices.print');
     Route::post('/revenue/invoices/{invoice}/send', [PmInvoiceController::class, 'sendToTenant'])->middleware('property.permission:communications.manage')->name('revenue.invoices.send');
-    Route::post('/revenue/invoices/{invoice}/credit-note', [PmInvoiceController::class, 'createCreditNote'])->middleware('property.permission:invoices.manage')->name('revenue.invoices.credit_note');
+    Route::post('/revenue/invoices/{invoice}/credit-note', [PmInvoiceController::class, 'createCreditNote'])->middleware('property.permission:financial.adjustments.manage')->name('revenue.invoices.credit_note');
     Route::get('/revenue/invoices/lease/{lease}/info', [PmInvoiceController::class, 'leaseInfo'])->name('invoices.lease_info');
     Route::get('/revenue/invoices/lease-options', [PmInvoiceController::class, 'leaseOptions'])->name('invoices.lease_options');
     Route::get('/revenue/invoices/unit-options', [PmInvoiceController::class, 'unitOptions'])->name('invoices.unit_options');
@@ -158,7 +161,7 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::get('/revenue/payments/advance-preview', [PmPaymentController::class, 'advancePreview'])->middleware('property.permission:payments.record')->name('revenue.payments.advance_preview');
     Route::patch('/revenue/payments/{payment}/settle', [PmPaymentController::class, 'settle'])->middleware('property.permission:payments.settle')->name('payments.settle');
     Route::post('/revenue/payments/{payment}/reversal/request', [PmPaymentController::class, 'requestReversal'])->middleware('property.permission:payments.settle')->name('payments.reversal.request');
-    Route::post('/revenue/payments/{payment}/reversal/approve', [PmPaymentController::class, 'approveReversal'])->middleware('property.permission:payments.settle')->name('payments.reversal.approve');
+    Route::post('/revenue/payments/{payment}/reversal/approve', [PmPaymentController::class, 'approveReversal'])->middleware('property.permission:payments.reversal.approve')->name('payments.reversal.approve');
     Route::post('/revenue/payments/{payment}/reverse-bank-statement-match', [PmPaymentController::class, 'reverseBankStatementMatch'])->middleware('property.permission:payments.settle')->name('payments.bank_statement.reverse_match');
     Route::post('/revenue/payments/bank-statement-matches/reverse-selected', [PmPaymentController::class, 'bulkReverseBankStatementMatches'])->middleware('property.permission:payments.settle')->name('payments.bank_statement.bulk_reverse_matches');
     Route::get('/revenue/payments/{payment}/receipt', [PmPaymentController::class, 'showReceipt'])->name('payments.receipt.show');
@@ -190,8 +193,8 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::post('/revenue/utilities-charges/water-supplements', [PropertyUtilityChargeController::class, 'generateWaterSupplements'])->middleware('property.permission:revenue.utilities.manage')->name('revenue.utilities.water_supplements.generate');
     Route::post('/revenue/utilities-charges/water-penalties/apply', [PropertyUtilityChargeController::class, 'applyWaterPenalties'])->middleware('property.permission:revenue.penalties.manage')->name('revenue.utilities.water_penalties.apply');
     Route::get('/revenue/utilities-charges/water-penalties/preview', [PropertyUtilityChargeController::class, 'previewWaterPenalties'])->middleware('property.permission:revenue.penalties.manage')->name('revenue.utilities.water_penalties.preview');
-    Route::post('/revenue/utilities-charges/water-penalties/reverse', [PropertyUtilityChargeController::class, 'reverseWaterPenalty'])->middleware('property.permission:revenue.penalties.manage')->name('revenue.utilities.water_penalties.reverse');
-    Route::post('/revenue/rent-penalties/reverse', [PropertyUtilityChargeController::class, 'reverseRentPenalty'])->middleware('property.permission:revenue.penalties.manage')->name('revenue.rent_penalties.reverse');
+    Route::post('/revenue/utilities-charges/water-penalties/reverse', [PropertyUtilityChargeController::class, 'reverseWaterPenalty'])->middleware('property.permission:financial.adjustments.manage')->name('revenue.utilities.water_penalties.reverse');
+    Route::post('/revenue/rent-penalties/reverse', [PropertyUtilityChargeController::class, 'reverseRentPenalty'])->middleware('property.permission:financial.adjustments.manage')->name('revenue.rent_penalties.reverse');
     Route::delete('/revenue/utilities-charges/{charge}', [PropertyUtilityChargeController::class, 'destroy'])->middleware('property.permission:revenue.utilities.manage')->name('revenue.utilities.destroy');
     Route::delete('/revenue/utilities-charges/bulk', [PropertyUtilityChargeController::class, 'bulkDestroy'])->middleware('property.permission:revenue.utilities.manage')->name('revenue.utilities.bulk_destroy');
     Route::get('/revenue/utilities/reconciliation', [UtilityLedgerController::class, 'reconciliation'])->name('revenue.utilities.reconciliation');
@@ -215,7 +218,7 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
         ->middleware('property.permission:payments.settle')
         ->name('equity.unmatched');
     Route::get('/revenue/equity/unmatched/export', [EquitySyncController::class, 'unmatchedPaymentsExport'])
-        ->middleware('property.permission:payments.settle')
+        ->middleware(['property.permission:payments.settle', 'property.permission:reports.export'])
         ->name('equity.unmatched.export');
     Route::get('/revenue/equity/unmatched/print', [EquitySyncController::class, 'unmatchedPaymentsPrint'])
         ->middleware('property.permission:payments.settle')
@@ -240,10 +243,11 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
         ->name('equity.all');
     Route::get('/revenue/overview', [RevenueController::class, 'collectionsOverview'])->name('revenue.overview');
     Route::get('/revenue', [RevenueController::class, 'collectionsOverview'])->name('revenue.index');
+    });
 
     Route::get('/tenants/directory', [PmTenantDirectoryController::class, 'directory'])->name('tenants.directory');
     Route::get('/tenants/directory/export.csv', [PmTenantDirectoryController::class, 'exportDirectoryCsv'])
-        ->middleware('property.permission:tenants.manage')
+        ->middleware(['property.permission:tenants.manage', 'property.permission:reports.export'])
         ->name('tenants.directory.export');
     Route::get('/tenants/leases', [PmLeaseWebController::class, 'leases'])->name('tenants.leases');
     Route::get('/tenants/expiry', [PmLeaseWebController::class, 'expiry'])->name('tenants.expiry');
@@ -304,20 +308,21 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::post('/leases/{lease}/restore', [PmLeaseWebController::class, 'restore'])->middleware('property.permission:leases.manage')->name('leases.restore');
     Route::delete('/leases/{lease}', [PmLeaseWebController::class, 'destroy'])->middleware('property.permission:leases.manage')->name('leases.destroy');
     Route::get('/tenants/movements', [PropertyTenantsOpsWebController::class, 'movements'])->name('tenants.movements');
-    Route::get('/tenants/movements/export', [PropertyTenantsOpsWebController::class, 'movementsExport'])->name('tenants.movements.export');
+    Route::get('/tenants/movements/export', [PropertyTenantsOpsWebController::class, 'movementsExport'])->middleware('property.permission:reports.export')->name('tenants.movements.export');
     Route::post('/tenants/movements', [PropertyTenantsOpsWebController::class, 'storeMovement'])->middleware('property.permission:tenants.manage')->name('tenants.movements.store');
     Route::get('/tenants/movements/{movement}/photos/{photo}', [PropertyTenantsOpsWebController::class, 'inspectionPhoto'])->whereNumber(['movement', 'photo'])->name('tenants.movements.photos.show');
     Route::post('/tenants/movements/{movement}/status', [PropertyTenantsOpsWebController::class, 'updateMovementStatus'])->middleware('property.permission:tenants.manage')->name('tenants.movements.status');
     Route::get('/tenants/notices', [PropertyTenantsOpsWebController::class, 'notices'])->name('tenants.notices');
-    Route::get('/tenants/notices/export', [PropertyTenantsOpsWebController::class, 'noticesExport'])->name('tenants.notices.export');
+    Route::get('/tenants/notices/export', [PropertyTenantsOpsWebController::class, 'noticesExport'])->middleware('property.permission:reports.export')->name('tenants.notices.export');
     Route::post('/tenants/notices', [PropertyTenantsOpsWebController::class, 'storeNotice'])->middleware('property.permission:tenants.manage')->name('tenants.notices.store');
     Route::post('/tenants/notices/bulk', [PropertyTenantsOpsWebController::class, 'noticesBulk'])->middleware('property.permission:tenants.manage')->name('tenants.notices.bulk');
     Route::post('/tenants/notices/{notice}/status', [PropertyTenantsOpsWebController::class, 'updateNoticeStatus'])->middleware('property.permission:tenants.manage')->name('tenants.notices.status');
     Route::get('/tenants', fn () => PropertyWorkspaceTabs::redirectToDefaultEntry('tenants'))->name('tenants.index');
+    Route::middleware('property.permission:reports.export')->group(function () {
     Route::get('/reports', fn () => redirect()->route('property.reports.tenant'))->name('reports.center');
-    Route::get('/exports', [ReportExportController::class, 'index'])->name('exports.index');
-    Route::post('/exports', [ReportExportController::class, 'queue'])->middleware('throttle:10,1')->name('exports.queue');
-    Route::get('/exports/{export}/download', [ReportExportController::class, 'download'])->whereNumber('export')->name('exports.download');
+    Route::get('/exports', [ReportExportController::class, 'index'])->middleware('property.permission:reports.export')->name('exports.index');
+    Route::post('/exports', [ReportExportController::class, 'queue'])->middleware(['property.permission:reports.export', 'throttle:10,1'])->name('exports.queue');
+    Route::get('/exports/{export}/download', [ReportExportController::class, 'download'])->whereNumber('export')->middleware('property.permission:reports.export')->name('exports.download');
     Route::view('/reports/tenant', 'property.agent.reports.tenant.index')->name('reports.tenant');
     Route::view('/reports/landlord', 'property.agent.reports.landlord.index')->name('reports.landlord');
     Route::view('/reports/expense', 'property.agent.reports.expense.index')->name('reports.expense');
@@ -359,10 +364,13 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
 
     Route::get('/reports/export/{reportKey}', [PropertyReportsController::class, 'exportReportCsv'])
         ->where('reportKey', '[a-z0-9\_]+')
+        ->middleware('property.permission:reports.export')
         ->name('reports.export.csv');
 
+    });
+
     Route::get('/properties/list', [PropertyPortfolioController::class, 'propertyList'])->name('properties.list');
-    Route::get('/properties/list/export', [PropertyPortfolioController::class, 'propertyListExport'])->name('properties.list.export');
+    Route::get('/properties/list/export', [PropertyPortfolioController::class, 'propertyListExport'])->middleware('property.permission:reports.export')->name('properties.list.export');
     Route::get('/properties/import/register', [PropertyPortfolioController::class, 'propertyRegisterImportForm'])
         ->middleware('property.permission:properties.manage')
         ->name('properties.register_import');
@@ -389,7 +397,7 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::post('/properties/landlords', [PropertyPortfolioController::class, 'attachLandlord'])->middleware('property.permission:properties.update')->name('properties.landlords.attach');
     Route::post('/properties/landlords/detach', [PropertyPortfolioController::class, 'detachLandlord'])->middleware('property.permission:properties.update')->name('properties.landlords.detach');
     Route::post('/properties/landlords/ownership', [PropertyPortfolioController::class, 'updateLandlordOwnership'])->middleware('property.permission:properties.update')->name('properties.landlords.ownership');
-    Route::get('/landlords', [PropertyPortfolioController::class, 'landlordsIndex'])->name('landlords.index');
+    Route::get('/landlords', [PropertyPortfolioController::class, 'landlordsIndex'])->middleware('property.permission:accounting.entries.manage')->name('landlords.index');
     Route::get('/field/readings', [PropertyFieldReadingsController::class, 'index'])->name('field.readings');
     Route::get('/field/readings/pack', [PropertyFieldReadingsController::class, 'pack'])->name('field.readings.pack');
     Route::post('/field/readings/sync', [PropertyFieldReadingsController::class, 'sync'])->name('field.readings.sync');
@@ -440,14 +448,14 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::patch('/hr/recruitment/positions/{position}/applicants/{applicant}', [PropertyHrRecruitmentController::class, 'updateApplicant'])->whereNumber(['position', 'applicant'])->middleware('property.hr.manage')->name('hr.recruitment.applicants.update');
     Route::post('/hr/recruitment/positions/{position}/applicants/{applicant}/hire', [PropertyHrRecruitmentController::class, 'hire'])->whereNumber(['position', 'applicant'])->middleware('property.hr.manage')->name('hr.recruitment.applicants.hire');
     Route::get('/hr/recruitment/positions/{position}/applicants/{applicant}/resume', [PropertyHrRecruitmentController::class, 'resume'])->whereNumber(['position', 'applicant'])->middleware('property.hr.manage')->name('hr.recruitment.applicants.resume');
-    Route::get('/landlords/{landlord}', [PropertyPortfolioController::class, 'landlordsShow'])->whereNumber('landlord')->name('landlords.show');
+    Route::get('/landlords/{landlord}', [PropertyPortfolioController::class, 'landlordsShow'])->whereNumber('landlord')->middleware('property.permission:accounting.entries.manage')->name('landlords.show');
     Route::get('/landlords/{landlord}/edit', [PropertyPortfolioController::class, 'editLandlord'])->whereNumber('landlord')->middleware('property.permission:properties.manage')->name('landlords.edit');
     Route::put('/landlords/{landlord}', [PropertyPortfolioController::class, 'updateLandlord'])->whereNumber('landlord')->middleware('property.permission:properties.manage')->name('landlords.update');
     Route::post('/landlords/{landlord}/documents', [PropertyPortfolioController::class, 'storeLandlordDocument'])->whereNumber('landlord')->middleware('property.permission:properties.manage')->name('landlords.documents.store');
-    Route::get('/landlords/{landlord}/documents/{document}/download', [PropertyPortfolioController::class, 'downloadLandlordDocument'])->whereNumber(['landlord', 'document'])->name('landlords.documents.download');
+    Route::get('/landlords/{landlord}/documents/{document}/download', [PropertyPortfolioController::class, 'downloadLandlordDocument'])->whereNumber(['landlord', 'document'])->middleware('property.permission:properties.manage')->name('landlords.documents.download');
     Route::delete('/landlords/{landlord}/documents/{document}', [PropertyPortfolioController::class, 'destroyLandlordDocument'])->whereNumber(['landlord', 'document'])->middleware('property.permission:properties.manage')->name('landlords.documents.destroy');
-    Route::get('/landlords/{landlord}/statement', [PropertyPortfolioController::class, 'landlordsStatement'])->whereNumber('landlord')->name('landlords.statement');
-    Route::get('/landlords/{landlord}/statement/print', [PropertyPortfolioController::class, 'landlordsStatementPrint'])->whereNumber('landlord')->name('landlords.statement.print');
+    Route::get('/landlords/{landlord}/statement', [PropertyPortfolioController::class, 'landlordsStatement'])->whereNumber('landlord')->middleware('property.permission:accounting.entries.manage')->name('landlords.statement');
+    Route::get('/landlords/{landlord}/statement/print', [PropertyPortfolioController::class, 'landlordsStatementPrint'])->whereNumber('landlord')->middleware('property.permission:accounting.entries.manage')->name('landlords.statement.print');
     Route::post('/landlords/{landlord}/resend-portal-login', [PropertyPortfolioController::class, 'resendLandlordPortalLogin'])
         ->whereNumber('landlord')
         ->middleware('property.permission:properties.manage')
@@ -456,7 +464,7 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
         ->whereNumber('landlord')
         ->name('landlords.impersonate');
     Route::get('/properties/units', [PropertyPortfolioController::class, 'unitList'])->name('properties.units');
-    Route::get('/properties/units/export', [PropertyPortfolioController::class, 'unitListExport'])->name('properties.units.export');
+    Route::get('/properties/units/export', [PropertyPortfolioController::class, 'unitListExport'])->middleware('property.permission:reports.export')->name('properties.units.export');
     Route::post('/units', [PropertyPortfolioController::class, 'storeUnit'])->middleware(['property.permission:properties.manage', 'property.unit_capacity'])->name('units.store');
     Route::post('/units/create-json', [PropertyPortfolioController::class, 'storeUnitJson'])->middleware(['property.permission:properties.manage', 'property.unit_capacity'])->name('units.store_json');
     Route::get('/units/{unit}/edit', [PropertyPortfolioController::class, 'editUnit'])->middleware('property.permission:properties.manage')->name('units.edit');
@@ -477,7 +485,7 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::get('/maintenance/requests/open-count', [PmMaintenanceWebController::class, 'openRequestCount'])->name('maintenance.requests.open_count');
     Route::get('/maintenance/units/options', [PmMaintenanceWebController::class, 'unitOptions'])->name('maintenance.unit_options');
     Route::get('/maintenance/requests', [PmMaintenanceWebController::class, 'requests'])->name('maintenance.requests');
-    Route::get('/maintenance/requests/export', [PmMaintenanceWebController::class, 'requestsExport'])->name('maintenance.requests.export');
+    Route::get('/maintenance/requests/export', [PmMaintenanceWebController::class, 'requestsExport'])->middleware('property.permission:reports.export')->name('maintenance.requests.export');
     Route::post('/maintenance/requests', [PmMaintenanceWebController::class, 'storeRequest'])->middleware('property.permission:maintenance.manage')->name('maintenance.requests.store');
     Route::get('/maintenance/requests/{requestItem}/files/{file}', [PmMaintenanceWebController::class, 'showRequestFile'])->whereNumber(['requestItem', 'file'])->name('maintenance.requests.files.show');
     Route::get('/maintenance/requests/{requestItem}', [PmMaintenanceWebController::class, 'showRequest'])->whereNumber('requestItem')->name('maintenance.requests.show');
@@ -489,7 +497,7 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::post('/maintenance/requests/{requestItem}/create-job', [PmMaintenanceWebController::class, 'createJobFromRequest'])->middleware('property.permission:maintenance.manage')->name('maintenance.requests.create_job');
     Route::post('/maintenance/requests/{requestItem}/urgency', [PmMaintenanceWebController::class, 'updateRequestUrgency'])->middleware('property.permission:maintenance.manage')->name('maintenance.requests.urgency');
     Route::get('/maintenance/jobs', [PmMaintenanceWebController::class, 'jobs'])->name('maintenance.jobs');
-    Route::get('/maintenance/jobs/export', [PmMaintenanceWebController::class, 'jobsExport'])->name('maintenance.jobs.export');
+    Route::get('/maintenance/jobs/export', [PmMaintenanceWebController::class, 'jobsExport'])->middleware('property.permission:reports.export')->name('maintenance.jobs.export');
     Route::post('/maintenance/jobs', [PmMaintenanceWebController::class, 'storeJob'])->middleware('property.permission:maintenance.manage')->name('maintenance.jobs.store');
     Route::get('/maintenance/jobs/{job}/edit', [PmMaintenanceWebController::class, 'editJob'])->name('maintenance.jobs.edit');
     Route::put('/maintenance/jobs/{job}', [PmMaintenanceWebController::class, 'updateJob'])->middleware('property.permission:maintenance.manage')->name('maintenance.jobs.update');
@@ -501,7 +509,7 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::get('/maintenance', fn () => PropertyWorkspaceTabs::redirectToDefaultEntry('maintenance'))->name('maintenance.index');
 
     Route::get('/vendors/directory', [PmVendorWebController::class, 'directory'])->name('vendors.directory');
-    Route::get('/vendors/directory/export', [PmVendorWebController::class, 'directoryExport'])->name('vendors.directory.export');
+    Route::get('/vendors/directory/export', [PmVendorWebController::class, 'directoryExport'])->middleware('property.permission:reports.export')->name('vendors.directory.export');
     Route::post('/vendors', [PmVendorWebController::class, 'store'])->middleware('property.permission:vendors.manage')->name('vendors.store');
     Route::post('/vendors/create-json', [PmVendorWebController::class, 'storeJson'])->middleware('property.permission:vendors.manage')->name('vendors.store_json');
     Route::get('/vendors/{vendor}/edit', [PmVendorWebController::class, 'edit'])->name('vendors.edit');
@@ -538,6 +546,7 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::get('/financials/income-expenses', [FinancialsController::class, 'incomeExpenses'])->name('financials.income_expenses');
     Route::get('/financials/cash-flow', [FinancialsController::class, 'cashFlow'])->name('financials.cash_flow');
     Route::get('/financials/owner-balances', [FinancialsController::class, 'ownerBalances'])->name('financials.owner_balances');
+    Route::middleware('property.permission:accounting.entries.manage')->group(function () {
     Route::get('/financials/commission', [FinancialsController::class, 'commission'])->name('financials.commission');
     Route::get('/financials', [FinancialsController::class, 'overview'])->name('financials.index');
 
@@ -651,6 +660,8 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::get('/accounting/settings/account-mapping', [PropertyAccountingController::class, 'accountMapping'])->name('accounting.settings.account_mapping');
     Route::get('/accounting/settings/financial', [PropertyAccountingController::class, 'financialSettings'])->name('accounting.settings.financial');
 
+    });
+
     Route::get('/performance/collection-rate', [PerformanceWorkspaceController::class, 'collectionRate'])->name('performance.collection_rate');
     Route::get('/performance/vacancy', [PerformanceWorkspaceController::class, 'vacancy'])->name('performance.vacancy');
     Route::get('/performance/arrears-trends', [PerformanceWorkspaceController::class, 'arrearsTrends'])->name('performance.arrears_trends');
@@ -659,13 +670,13 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::get('/performance', fn () => PropertyWorkspaceTabs::redirectToDefaultEntry('analytics'))->name('performance.index');
 
     Route::get('/notifications', [PropertyCommunicationsWebController::class, 'notifications'])->name('notifications');
-    Route::get('/notifications/export', [PropertyCommunicationsWebController::class, 'notificationsExport'])->name('notifications.export');
+    Route::get('/notifications/export', [PropertyCommunicationsWebController::class, 'notificationsExport'])->middleware('property.permission:communications.export')->name('notifications.export');
     Route::post('/notifications/bulk', [PropertyCommunicationsWebController::class, 'notificationsBulk'])->name('notifications.bulk');
     Route::post('/notifications/mark-all-read', [PropertyCommunicationsWebController::class, 'notificationsMarkAllRead'])->name('notifications.mark_all_read');
     Route::get('/notifications/{log}', [PropertyCommunicationsWebController::class, 'showNotification'])->name('notifications.show');
     Route::get('/communications/messages', [PropertyCommunicationsWebController::class, 'messages'])->name('communications.messages');
     Route::get('/communications/messages/compose-context', [PropertyCommunicationsWebController::class, 'messagesComposeContext'])->middleware('property.permission:communications.manage')->name('communications.messages.compose_context');
-    Route::get('/communications/messages/export', [PropertyCommunicationsWebController::class, 'messagesExport'])->name('communications.messages.export');
+    Route::get('/communications/messages/export', [PropertyCommunicationsWebController::class, 'messagesExport'])->middleware('property.permission:communications.export')->name('communications.messages.export');
     Route::post('/communications/messages/bulk', [PropertyCommunicationsWebController::class, 'messagesBulk'])->middleware('property.permission:communications.manage')->name('communications.messages.bulk');
     Route::post('/communications/sms-topup', [PropertyCommunicationsWebController::class, 'smsWalletTopup'])->middleware('property.permission:communications.manage')->name('communications.sms_topup');
     Route::get('/communications/sms/balance', [PropertyCommunicationsWebController::class, 'smsBalanceJson'])->name('communications.sms_balance');
@@ -675,7 +686,7 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::get('/communications/messages/{log}', [PropertyCommunicationsWebController::class, 'showMessage'])->name('communications.messages.show');
     Route::post('/communications/messages', [PropertyCommunicationsWebController::class, 'logMessage'])->middleware('property.permission:communications.manage')->name('communications.messages.store');
     Route::get('/communications/bulk', [PropertyCommunicationsWebController::class, 'bulk'])->name('communications.bulk');
-    Route::get('/communications/bulk/export', [PropertyCommunicationsWebController::class, 'bulkExport'])->name('communications.bulk.export');
+    Route::get('/communications/bulk/export', [PropertyCommunicationsWebController::class, 'bulkExport'])->middleware('property.permission:communications.export')->name('communications.bulk.export');
     Route::post('/communications/bulk', [PropertyCommunicationsWebController::class, 'logBulk'])->middleware('property.permission:communications.manage')->name('communications.bulk.store');
     Route::get('/communications/recipients', [PropertyCommunicationsWebController::class, 'recipients'])->middleware('property.permission:communications.manage')->name('communications.recipients');
     Route::get('/communications/templates', [PropertyCommunicationsWebController::class, 'templates'])->name('communications.templates');
@@ -723,13 +734,13 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
         ->name('listings.vacant.public.photos.destroy');
     Route::get('/listings/ads', [AgentPublicListingController::class, 'ads'])->name('listings.ads');
     Route::get('/listings/leads', [PropertyListingsPipelineController::class, 'leads'])->name('listings.leads');
-    Route::get('/listings/leads/export', [PropertyListingsPipelineController::class, 'leadsExport'])->name('listings.leads.export');
+    Route::get('/listings/leads/export', [PropertyListingsPipelineController::class, 'leadsExport'])->middleware('property.permission:reports.export')->name('listings.leads.export');
     Route::post('/listings/leads/import', [PropertyListingsPipelineController::class, 'importLeads'])->middleware('property.permission:listings.manage')->name('listings.leads.import');
     Route::get('/listings/leads/import/template', [PropertyListingsPipelineController::class, 'leadImportTemplate'])->name('listings.leads.import.template');
     Route::post('/listings/leads', [PropertyListingsPipelineController::class, 'storeLead'])->middleware('property.permission:listings.manage')->name('listings.leads.store');
     Route::patch('/listings/leads/{lead}', [PropertyListingsPipelineController::class, 'updateLeadStage'])->middleware('property.permission:listings.manage')->name('listings.leads.update');
     Route::get('/listings/applications', [PropertyListingsPipelineController::class, 'applications'])->name('listings.applications');
-    Route::get('/listings/applications/export', [PropertyListingsPipelineController::class, 'applicationsExport'])->name('listings.applications.export');
+    Route::get('/listings/applications/export', [PropertyListingsPipelineController::class, 'applicationsExport'])->middleware('property.permission:reports.export')->name('listings.applications.export');
     Route::post('/listings/applications', [PropertyListingsPipelineController::class, 'storeApplication'])->middleware('property.permission:listings.manage')->name('listings.applications.store');
     Route::get('/listings/applications/{application}', [PropertyListingsPipelineController::class, 'showApplication'])->name('listings.applications.show');
     Route::post('/listings/applications/{application}/message', [PropertyListingsPipelineController::class, 'sendApplicationMessage'])
@@ -843,7 +854,7 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
 
     Route::get('/geo/kenya-addresses', [PropertyGeoController::class, 'suggestKenyaAddresses'])
         ->name('geo.kenya_addresses');
-    Route::get('/exports/maintenance-costs', [PropertyDataExportController::class, 'maintenanceCosts'])->name('exports.maintenance_costs');
-    Route::get('/exports/performance-snapshot', [PropertyDataExportController::class, 'performanceSnapshot'])->name('exports.performance_snapshot');
-    Route::get('/exports/income-expenses-summary', [PropertyDataExportController::class, 'incomeExpensesSummary'])->name('exports.income_expenses_summary');
+    Route::get('/exports/maintenance-costs', [PropertyDataExportController::class, 'maintenanceCosts'])->middleware('property.permission:reports.export')->name('exports.maintenance_costs');
+    Route::get('/exports/performance-snapshot', [PropertyDataExportController::class, 'performanceSnapshot'])->middleware('property.permission:reports.export')->name('exports.performance_snapshot');
+    Route::get('/exports/income-expenses-summary', [PropertyDataExportController::class, 'incomeExpensesSummary'])->middleware('property.permission:reports.export')->name('exports.income_expenses_summary');
 });

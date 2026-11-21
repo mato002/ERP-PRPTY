@@ -136,7 +136,7 @@
             ],
         ],
         [
-            'heading' => 'Residents & Leasing',
+            'heading' => 'Tenants & Leases',
             'icon' => 'fa-users',
             'kicker' => 'People-focused · leases live here',
             'items' => [
@@ -178,7 +178,7 @@
             ],
         ],
         [
-            'heading' => 'Revenue',
+            'heading' => 'Billing & Invoices',
             'icon' => 'fa-sack-dollar',
             'kicker' => 'Rent · billing · utilities',
             'items' => [
@@ -873,8 +873,8 @@
     $preferredSectionOrder = [
         '',
         'Properties',
-        'Residents & Leasing',
-        'Revenue',
+        'Tenants & Leases',
+        'Billing & Invoices',
         'Payments',
         'Accounting',
         'Maintenance',

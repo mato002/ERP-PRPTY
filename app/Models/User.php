@@ -513,8 +513,15 @@ class User extends Authenticatable implements MustVerifyEmailContract
             return false;
         }
 
+        // Payout destination changes are director-only. A staff account must
+        // never gain this capability through a role or direct permission grant.
+        if (in_array($permissionKey, ['payout.details.manage', 'financial.adjustments.manage'], true)) {
+            return (string) ($this->property_portal_role ?? '') === 'agent'
+                && ! $this->isScopedStaffLogin();
+        }
+
         if (! self::pmPermissionTablesReady()) {
-            return true; // Legacy-safe until RBAC tables are migrated.
+            return false; // Fail closed until RBAC tables are migrated.
         }
 
         $effect = $this->directPmPermissionEffect($permissionKey);

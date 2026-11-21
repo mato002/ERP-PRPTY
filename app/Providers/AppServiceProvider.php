@@ -30,6 +30,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\Facades\View;
+use Illuminate\Validation\Rules\Password;
 use Illuminate\Support\ServiceProvider;
 use RuntimeException;
 use Illuminate\View\DynamicComponent;
@@ -70,6 +71,12 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Vite::useHotFile(storage_path('framework/vite.hot'));
+
+        Password::defaults(static fn () => Password::min(12)
+            ->mixedCase()
+            ->numbers()
+            ->symbols()
+            ->uncompromised());
 
         Event::listen(Login::class, static function (Login $event): void {
             if (request()->hasSession()) {

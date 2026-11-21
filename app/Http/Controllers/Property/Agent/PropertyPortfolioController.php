@@ -3345,6 +3345,27 @@ class PropertyPortfolioController extends Controller
             ...$this->landlordProfileFieldRules($landlordFields),
         ]);
 
+        $payoutProfile = PmLandlordPortalProfile::forUser($landlord);
+        $payoutFieldKeys = ['bank_name', 'bank_branch', 'bank_account_name', 'bank_account', 'mpesa_phone'];
+        $oldPayoutDetails = [];
+        $newPayoutDetails = [];
+        foreach ($payoutFieldKeys as $key) {
+            if (! array_key_exists($key, $data)) {
+                continue;
+            }
+            $oldValue = (string) ($payoutProfile->{$key} ?? '');
+            $newValue = trim((string) ($data[$key] ?? ''));
+            if ($oldValue === $newValue) {
+                continue;
+            }
+            $oldPayoutDetails[$key] = $this->maskPayoutDetail($key, $oldValue);
+            $newPayoutDetails[$key] = $this->maskPayoutDetail($key, $newValue);
+        }
+
+        if ($oldPayoutDetails !== [] && ! $request->user()->hasPmPermission('payout.details.manage')) {
+            abort(403, 'Only the agency owner can change landlord payout details.');
+        }
+
         $email = $data['email'] ?? null;
         $phone = $data['phone'] ?? null;
 
@@ -3370,8 +3391,10 @@ class PropertyPortfolioController extends Controller
         $landlord->update($updates);
 
         app(LandlordPortalOnboardingService::class)->syncLandlordProfile($landlord, $data);
-        PmFinanceAuditLog::record('landlord_profile_updated', 'landlord', (int) $landlord->id, [
+        PmFinanceAuditLog::record($oldPayoutDetails !== [] ? 'landlord_payout_details_changed' : 'landlord_profile_updated', 'landlord', (int) $landlord->id, [
             'actor_user_id' => (int) $request->user()->id,
+            'old_values' => $oldPayoutDetails !== [] ? $oldPayoutDetails : null,
+            'new_values' => $oldPayoutDetails !== [] ? $newPayoutDetails : null,
             'summary' => 'Landlord contact, registration, tax, address, payout, or portal profile details updated.',
         ]);
 
@@ -3382,6 +3405,18 @@ class PropertyPortfolioController extends Controller
                 ->with('success', 'Landlord profile updated.'),
             'Landlord profile updated.',
         );
+    }
+
+    private function maskPayoutDetail(string $key, string $value): ?string
+    {
+        if ($value === '') {
+            return null;
+        }
+        if (in_array($key, ['bank_account', 'mpesa_phone'], true)) {
+            return str_repeat('*', max(0, strlen($value) - 4)).substr($value, -4);
+        }
+
+        return $value;
     }
 
     public function storeLandlordDocument(Request $request, User $landlord): RedirectResponse
@@ -3503,11 +3538,13 @@ class PropertyPortfolioController extends Controller
             'property_id' => ['nullable', 'exists:properties,id'],
             'ownership_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
         ], $this->agreedPayScheduleRules(), $this->landlordProfileFieldRules($landlordFields), $this->landlordDocumentUploadRules(false)));
+        $this->assertPayoutDetailsDirectorOnly($request, $extra);
 
         $plainPassword = $data['password'];
         $agentUserId = LandlordWorkspaceScope::creatingAgentUserId($request->user());
         $landlord = $onboarding->createLandlordUser($data, $agentUserId);
         $onboarding->syncLandlordProfile($landlord, $extra);
+        $this->auditInitialPayoutDetails($request, $landlord, $extra);
         $this->persistLandlordDocumentFromRequest($request, $landlord);
 
         if (! empty($extra['property_id'])) {
@@ -3575,11 +3612,14 @@ class PropertyPortfolioController extends Controller
             fn (string $field) => $this->isFieldRequired($landlordFields, $field),
         );
 
+        $profile = $request->validate($this->landlordProfileFieldRules($landlordFields));
+        $this->assertPayoutDetailsDirectorOnly($request, $profile);
+
         $plainPassword = $data['password'];
         $agentUserId = LandlordWorkspaceScope::creatingAgentUserId($request->user());
         $landlord = $onboarding->createLandlordUser($data, $agentUserId);
-        $profile = $request->validate($this->landlordProfileFieldRules($landlordFields));
         $onboarding->syncLandlordProfile($landlord, $profile);
+        $this->auditInitialPayoutDetails($request, $landlord, $profile);
         $delivery = $onboarding->deliverCredentials($landlord, $plainPassword, $agentUserId);
 
         $contactLabel = $landlord->email
@@ -3595,6 +3635,34 @@ class PropertyPortfolioController extends Controller
                 'label' => $landlord->name.' ('.$contactLabel.')',
             ],
             'message' => $delivery['summary'],
+        ]);
+    }
+
+    private function assertPayoutDetailsDirectorOnly(Request $request, array $data): void
+    {
+        foreach (['bank_name', 'bank_branch', 'bank_account_name', 'bank_account', 'mpesa_phone'] as $key) {
+            if (filled($data[$key] ?? null) && ! $request->user()->hasPmPermission('payout.details.manage')) {
+                abort(403, 'Only the agency owner can set landlord payout details.');
+            }
+        }
+    }
+
+    private function auditInitialPayoutDetails(Request $request, User $landlord, array $data): void
+    {
+        $newValues = [];
+        foreach (['bank_name', 'bank_branch', 'bank_account_name', 'bank_account', 'mpesa_phone'] as $key) {
+            if (filled($data[$key] ?? null)) {
+                $newValues[$key] = $this->maskPayoutDetail($key, trim((string) $data[$key]));
+            }
+        }
+        if ($newValues === []) {
+            return;
+        }
+
+        PmFinanceAuditLog::record('landlord_payout_details_created', 'landlord', (int) $landlord->id, [
+            'actor_user_id' => (int) $request->user()->id,
+            'new_values' => $newValues,
+            'summary' => 'Initial landlord payout destination added by agency owner.',
         ]);
     }
 

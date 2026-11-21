@@ -50,6 +50,9 @@ class PmAccountingEntry extends Model
      */
     protected static function booted(): void
     {
+        static::updating(static fn () => throw new \LogicException('Posted accounting entries are immutable; post a reversing entry instead.'));
+        static::deleting(static fn () => throw new \LogicException('Posted accounting entries are immutable; post a reversing entry instead.'));
+
         static::addGlobalScope('agent_workspace', function (Builder $query) {
             if (! AgentWorkspaceScope::shouldApply()) {
                 return;

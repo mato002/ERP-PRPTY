@@ -4134,7 +4134,6 @@ class PropertyAccountingController extends Controller
             'agreed_pay_date' => ['nullable', 'date'],
             'payment_reference' => ['nullable', 'string', 'max:128'],
             'notes' => ['nullable', 'string', 'max:255'],
-            'mark_paid' => ['nullable', 'boolean'],
         ]);
 
         $advanceAllowed = DB::table('property_landlord')
@@ -4156,7 +4155,7 @@ class PropertyAccountingController extends Controller
             isset($validated['agreed_pay_date']) ? Carbon::parse($validated['agreed_pay_date']) : null,
             $validated['payment_reference'] ?? null,
             $validated['notes'] ?? null,
-            (bool) ($validated['mark_paid'] ?? true),
+            false,
         );
 
         return back()->with('status', 'Advance recorded as payout #'.$payout->id.' for '.PropertyMoney::kes((float) $payout->total_amount).'.');

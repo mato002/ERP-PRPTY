@@ -237,7 +237,7 @@ final class PropertyNavigation
             ],
             'tenants' => [
                 'key' => 'tenants',
-                'label' => 'Residents & Leasing',
+                'label' => 'Tenants & Leases',
                 'sublabel' => 'People, leases and rental applications',
                 'icon' => 'fa-address-book',
                 'route' => 'property.tenants.index',
@@ -278,7 +278,7 @@ final class PropertyNavigation
             ],
             'collections' => [
                 'key' => 'collections',
-                'label' => 'Revenue',
+                'label' => 'Billing & Invoices',
                 'sublabel' => 'Rent charges, invoices and utilities',
                 'icon' => 'fa-sack-dollar',
                 'route' => 'property.revenue.overview',
@@ -670,8 +670,8 @@ final class PropertyNavigation
         $labels = [
             'dashboard' => ['label' => 'Home', 'longLabel' => 'Dashboard'],
             'portfolio' => ['label' => 'Portfolio', 'longLabel' => 'Portfolio'],
-            'tenants' => ['label' => 'Leasing', 'longLabel' => 'Residents & Leasing'],
-            'collections' => ['label' => 'Revenue', 'longLabel' => 'Revenue'],
+            'tenants' => ['label' => 'Leasing', 'longLabel' => 'Tenants & Leases'],
+            'collections' => ['label' => 'Billing', 'longLabel' => 'Billing & Invoices'],
         ];
 
         $nav = [];

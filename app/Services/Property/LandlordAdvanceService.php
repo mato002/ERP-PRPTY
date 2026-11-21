@@ -5,6 +5,7 @@ namespace App\Services\Property;
 use App\Models\Concerns\AgentWorkspaceScope;
 use App\Models\PmLandlordPayout;
 use App\Models\PmLandlordPayoutItem;
+use App\Models\PmFinanceAuditLog;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -68,8 +69,11 @@ final class LandlordAdvanceService
         ?Carbon $agreedPayDate = null,
         ?string $paymentReference = null,
         ?string $notes = null,
-        bool $markPaidImmediately = true,
+        bool $markPaidImmediately = false,
     ): PmLandlordPayout {
+        if ($markPaidImmediately) {
+            throw new InvalidArgumentException('Advances must be approved and paid by a second authorized user.');
+        }
         if ($amount <= 0) {
             throw new InvalidArgumentException('Advance amount must be greater than zero.');
         }
@@ -110,6 +114,10 @@ final class LandlordAdvanceService
                 'status' => 'draft',
                 'created_by' => (int) $actor->id,
             ]);
+            PmFinanceAuditLog::record('landlord_advance_created', 'pm_landlord_payout', (int) $payout->id, [
+                'actor_user_id' => (int) $actor->id,
+                'new_values' => ['status' => 'draft', 'total_amount' => $amount, 'landlord_id' => $landlordId, 'property_id' => $propertyId],
+            ]);
 
             $description = 'Advance payment — '.$propertyName;
             if ($notes !== null && trim($notes) !== '') {
@@ -128,12 +136,6 @@ final class LandlordAdvanceService
                 'advance_status' => self::STATUS_OPEN,
                 'payment_reference' => $paymentReference !== null && trim($paymentReference) !== '' ? trim($paymentReference) : null,
             ]);
-
-            if ($markPaidImmediately) {
-                // Advances are same-session operational posts; skip dual-auth.
-                $this->settlements->approvePayout($payout, $actor, enforceMakerChecker: false);
-                $this->settlements->markPayoutPaid($payout->fresh(['items']), $actor, enforceMakerChecker: false);
-            }
 
             return $payout->fresh(['items']);
         });

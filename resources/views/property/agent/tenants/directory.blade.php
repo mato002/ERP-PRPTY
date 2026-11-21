@@ -12,7 +12,7 @@
 >
     <x-slot name="pageModalsAttributes"
         x-data="{!! \Illuminate\Support\Js::from([
-            'showTenantForm' => $errors->any() || ($conversionApplication ?? null) !== null,
+            'showTenantForm' => request()->boolean('new') || $errors->any() || ($conversionApplication ?? null) !== null,
             'showImportForm' => (bool) ($openImportModal ?? false) || ! empty($lastImportStats ?? null) || (is_array($lastImportErrors ?? null) && count($lastImportErrors) > 0),
         ]) !!}"
     ></x-slot>

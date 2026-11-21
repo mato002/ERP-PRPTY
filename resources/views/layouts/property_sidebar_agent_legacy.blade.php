@@ -130,7 +130,7 @@
     $preferredSectionOrder = [
         '',
         'Properties',
-        'Residents & Leasing',
+        'Tenants & Leases',
         'Revenue',
         'Payments',
         'Accounting',

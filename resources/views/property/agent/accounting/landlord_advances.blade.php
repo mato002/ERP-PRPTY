@@ -96,10 +96,7 @@
                         @error('notes')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
                     </div>
                 </div>
-                <label class="inline-flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
-                    <input type="checkbox" name="mark_paid" value="1" @checked(old('mark_paid', '1')) class="rounded border-slate-300" />
-                    Mark paid &amp; post to ledger immediately
-                </label>
+                <p class="text-xs text-slate-500 dark:text-slate-400">This creates a draft payout. A different authorized user must approve it, and a separate user must record disbursement.</p>
                 <div class="flex flex-wrap justify-end gap-2 pt-2">
                     <button type="button" class="rounded-lg border border-slate-200 dark:border-slate-600 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/50" @click="showAdvanceModal = false">Cancel</button>
                     <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">Record advance</button>

@@ -43,6 +43,12 @@ class PropertyB2cPayoutService
         ) {
             return ['ok' => false, 'message' => 'Maker-checker required: the payout creator cannot send B2C.'];
         }
+        if ((int) ($payout->approved_by ?? 0) > 0
+            && (int) $payout->approved_by === (int) $actor->id
+            && ! ($actor->is_super_admin ?? false)
+        ) {
+            return ['ok' => false, 'message' => 'Maker-checker required: the payout approver cannot disburse it.'];
+        }
 
         $msisdn = $this->daraja->normalizeMsisdn($phone);
         if ($msisdn === '') {
@@ -417,7 +423,10 @@ class PropertyB2cPayoutService
                 $actor = User::query()->orderBy('id')->first();
             }
             if ($actor) {
-                $this->landlordSettlements->markPayoutPaid($payout->fresh(), $actor);
+                // This path runs only after the authenticated M-Pesa B2C result
+                // callback confirms payment. Human initiation was already
+                // checked against both maker and approver identities.
+                $this->landlordSettlements->markPayoutPaid($payout->fresh(), $actor, enforceMakerChecker: false);
             }
         }
     }

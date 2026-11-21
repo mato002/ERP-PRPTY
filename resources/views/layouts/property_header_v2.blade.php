@@ -194,6 +194,7 @@
                         <div id="property-search-suggest" class="hidden pointer-events-none absolute z-[99999] mt-2 w-full rounded-xl border border-slate-200 bg-white text-slate-800 shadow-2xl overflow-hidden"></div>
                     </div>
                 </form>
+                @include('layouts.partials.property-quick-actions')
             @endif
 
             <div class="flex items-center gap-0.5 sm:gap-2 shrink-0 ml-auto">

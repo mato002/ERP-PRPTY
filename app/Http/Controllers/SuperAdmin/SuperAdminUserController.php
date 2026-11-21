@@ -155,7 +155,7 @@ class SuperAdminUserController extends Controller
         $rules = [
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'string', 'min:6'],
+            'password' => ['required', \Illuminate\Validation\Rules\Password::defaults()],
             'is_super_admin' => ['nullable', 'boolean'],
             'property_portal_role' => ['nullable', 'string', Rule::in(['agent', 'landlord', 'tenant'])],
         ];
@@ -233,7 +233,7 @@ class SuperAdminUserController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
-            'password' => ['nullable', 'string', 'min:6'],
+            'password' => ['nullable', \Illuminate\Validation\Rules\Password::defaults()],
             'is_super_admin' => ['nullable', 'boolean'],
             'property_portal_role' => ['nullable', 'string', Rule::in(['agent', 'landlord', 'tenant'])],
             'module_property' => ['required', Rule::in([UserModuleAccess::STATUS_APPROVED, UserModuleAccess::STATUS_PENDING, UserModuleAccess::STATUS_REVOKED])],

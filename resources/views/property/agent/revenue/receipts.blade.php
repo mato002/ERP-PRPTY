@@ -21,21 +21,22 @@
         @else
             <p class="text-lg font-semibold text-slate-900">Receipts</p>
             <p class="mt-1 text-sm text-slate-600">Receipts appear after invoices are fully paid. Prepare fiscal invoice snapshots from the eTIMS outbox when workspace setup is complete.</p>
-            <div class="mt-3 flex flex-wrap gap-2">
-                <a href="{{ route('property.revenue.etims', absolute: false) }}" data-turbo-frame="property-main" class="inline-flex items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900 hover:bg-amber-100">eTIMS outbox</a>
-                <a href="{{ route('property.tenants.leases', absolute: false) }}" data-turbo-frame="property-main" class="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
-                    Lease
-                    <i class="fa-solid fa-file-signature" aria-hidden="true"></i>
-                </a>
-                <a href="{{ route('property.revenue.invoices', absolute: false) }}" data-turbo-frame="property-main" class="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
-                    Invoice
-                    <i class="fa-solid fa-file-invoice" aria-hidden="true"></i>
-                </a>
-                <a href="{{ route('property.revenue.payments', absolute: false) }}" data-turbo-frame="property-main" class="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700">
-                    Payment
-                    <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
-                </a>
-            </div>
+            @if (count($tableRows ?? []) === 0)
+                <ol class="mt-4 grid gap-3 sm:grid-cols-3" aria-label="Steps to start issuing receipts">
+                    <li class="rounded-xl border border-slate-200 bg-white p-4">
+                        <span class="inline-flex h-7 w-7 items-center justify-center rounded-full bg-emerald-100 text-sm font-bold text-emerald-800">1</span>
+                        <a href="{{ route('property.properties.list', absolute: false) }}" data-turbo-frame="property-main" class="mt-2 block text-sm font-semibold text-slate-900 hover:text-emerald-700">Add a property and units</a>
+                    </li>
+                    <li class="rounded-xl border border-slate-200 bg-white p-4">
+                        <span class="inline-flex h-7 w-7 items-center justify-center rounded-full bg-emerald-100 text-sm font-bold text-emerald-800">2</span>
+                        <a href="{{ route('property.tenants.leases', ['open_create' => 1], false) }}" data-turbo-frame="property-main" class="mt-2 block text-sm font-semibold text-slate-900 hover:text-emerald-700">Add a tenant and lease</a>
+                    </li>
+                    <li class="rounded-xl border border-slate-200 bg-white p-4">
+                        <span class="inline-flex h-7 w-7 items-center justify-center rounded-full bg-emerald-100 text-sm font-bold text-emerald-800">3</span>
+                        <a href="{{ route('property.revenue.payments', ['form' => 'invoice'], false) }}" data-turbo-frame="property-main" class="mt-2 block text-sm font-semibold text-slate-900 hover:text-emerald-700">Record or sync a payment</a>
+                    </li>
+                </ol>
+            @endif
         @endif
     </x-slot>
 

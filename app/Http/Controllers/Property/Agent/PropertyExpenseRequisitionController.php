@@ -9,6 +9,7 @@ use App\Models\PmPropertyExpenseRequisition;
 use App\Models\PmVendor;
 use App\Models\PmMaintenanceJob;
 use App\Models\PmAccountingEntry;
+use App\Models\PmAccountingAuditLog;
 use App\Models\MpesaPlatformTransaction;
 use App\Models\Property;
 use Illuminate\Http\RedirectResponse;
@@ -79,12 +80,17 @@ class PropertyExpenseRequisitionController extends Controller
                 abort_if(MpesaPlatformTransaction::query()->where('channel', 'b2c')->where('status', 'pending')->where('meta->purpose', 'vendor_payment')->whereJsonContains('meta->job_ids', (int) $job->id)->exists(), 422, 'An M-Pesa payout for this job is still pending.');
             }
             unset($data['attachment']);
-            PmPropertyExpenseRequisition::query()->create([
+            $requisition = PmPropertyExpenseRequisition::query()->create([
                 ...$data,
                 'attachment_path' => $attachmentPath,
                 'agent_user_id' => AgentWorkspaceScope::ownerIdForNewRecord() ?: (int) $request->user()->id,
                 'requested_by' => (int) $request->user()->id,
                 'status' => 'pending',
+            ]);
+            PmAccountingAuditLog::record('expense_requisition_submitted', 'pm_property_expense_requisition', (int) $requisition->id, [
+                'actor_user_id' => (int) $request->user()->id,
+                'new_values' => ['status' => 'pending', 'amount' => (string) $requisition->amount, 'property_id' => (int) $requisition->property_id],
+                'summary' => 'Expense requisition submitted for independent review.',
             ]);
         });
 
@@ -98,6 +104,7 @@ class PropertyExpenseRequisitionController extends Controller
         $bill = DB::transaction(function () use ($request, $requisition, $data): PmEzenBill {
             $locked = PmPropertyExpenseRequisition::query()->lockForUpdate()->findOrFail($requisition->id);
             abort_unless($locked->status === 'pending' && ! $locked->pm_ezen_bill_id, 422, 'Only pending requisitions can be approved.');
+            abort_unless((int) $locked->requested_by !== (int) $request->user()->id, 403, 'A requester cannot approve their own expense requisition.');
 
             $property = Property::query()->findOrFail((int) $locked->property_id);
             $this->assertPropertyInWorkspace($property);
@@ -132,6 +139,12 @@ class PropertyExpenseRequisitionController extends Controller
                 'review_note' => $data['review_note'] ?? null,
                 'pm_ezen_bill_id' => (int) $bill->id,
             ]);
+            PmAccountingAuditLog::record('expense_requisition_approved', 'pm_property_expense_requisition', (int) $locked->id, [
+                'actor_user_id' => (int) $request->user()->id,
+                'old_values' => ['status' => 'pending'],
+                'new_values' => ['status' => 'approved', 'reviewed_by' => (int) $request->user()->id, 'bill_id' => (int) $bill->id],
+                'summary' => 'Expense requisition approved and converted to an accounts-payable bill.',
+            ]);
             if ($locked->pm_maintenance_job_id) {
                 $job = PmMaintenanceJob::query()->lockForUpdate()->findOrFail((int) $locked->pm_maintenance_job_id);
                 abort_if(PmAccountingEntry::query()->where('source_key', 'maintenance_payment')->where('reference', 'MNT-'.$job->id)->exists(), 422, 'This job was directly settled while its requisition awaited approval.');
@@ -149,11 +162,18 @@ class PropertyExpenseRequisitionController extends Controller
         DB::transaction(function () use ($request, $requisition, $data): void {
             $locked = PmPropertyExpenseRequisition::query()->lockForUpdate()->findOrFail($requisition->id);
             abort_unless($locked->status === 'pending', 422, 'Only pending requisitions can be rejected.');
+            abort_unless((int) $locked->requested_by !== (int) $request->user()->id, 403, 'A requester cannot reject their own expense requisition.');
             $locked->update([
                 'status' => 'rejected',
                 'reviewed_by' => (int) $request->user()->id,
                 'reviewed_at' => now(),
                 'review_note' => $data['review_note'],
+            ]);
+            PmAccountingAuditLog::record('expense_requisition_rejected', 'pm_property_expense_requisition', (int) $locked->id, [
+                'actor_user_id' => (int) $request->user()->id,
+                'old_values' => ['status' => 'pending'],
+                'new_values' => ['status' => 'rejected', 'reviewed_by' => (int) $request->user()->id, 'review_note' => $data['review_note']],
+                'summary' => 'Expense requisition rejected by an independent reviewer.',
             ]);
         });
 

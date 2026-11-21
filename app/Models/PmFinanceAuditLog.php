@@ -51,6 +51,10 @@ class PmFinanceAuditLog extends Model
         'pm_invoice_id',
         'actor_user_id',
         'payload',
+        'old_values',
+        'new_values',
+        'ip_address',
+        'user_agent',
         'summary',
         'occurred_at',
     ];
@@ -59,8 +63,16 @@ class PmFinanceAuditLog extends Model
     {
         return [
             'payload' => 'array',
+            'old_values' => 'array',
+            'new_values' => 'array',
             'occurred_at' => 'datetime',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::updating(static fn () => throw new \LogicException('Financial audit records are immutable.'));
+        static::deleting(static fn () => throw new \LogicException('Financial audit records are immutable.'));
     }
 
     /**
@@ -86,6 +98,10 @@ class PmFinanceAuditLog extends Model
                 'pm_invoice_id' => $context['pm_invoice_id'] ?? null,
                 'actor_user_id' => $context['actor_user_id'] ?? auth()->id(),
                 'payload' => $context['payload'] ?? null,
+                'old_values' => $context['old_values'] ?? null,
+                'new_values' => $context['new_values'] ?? null,
+                'ip_address' => $context['ip_address'] ?? (app()->bound('request') ? request()->ip() : null),
+                'user_agent' => $context['user_agent'] ?? (app()->bound('request') ? request()->userAgent() : null),
                 'summary' => $context['summary'] ?? null,
                 'occurred_at' => now(),
             ]);

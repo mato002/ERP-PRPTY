@@ -109,13 +109,9 @@ class PropertyHrEmployeeService
         }
 
         $keys = [
-            'tenants.manage',
-            'leases.manage',
             'maintenance.manage',
             'maintenance.resolve',
             'utilities.readings.capture',
-            'payments.record',
-            'communications.manage',
         ];
         $permIds = PmPermission::query()->whereIn('key', $keys)->pluck('id')->all();
         if ($permIds !== []) {

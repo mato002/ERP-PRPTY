@@ -3,6 +3,7 @@
 namespace App\Services\Property;
 
 use App\Models\PmEzenPaymentVoucher;
+use App\Models\PmFinanceAuditLog;
 use App\Models\PmInvoice;
 use App\Models\PmLandlordLedgerEntry;
 use App\Models\PmLandlordPayout;
@@ -222,6 +223,10 @@ final class LandlordSettlementService
                 'status' => 'draft',
                 'created_by' => (int) $actor->id,
             ]);
+            PmFinanceAuditLog::record('landlord_payout_created', 'pm_landlord_payout', (int) $payout->id, [
+                'actor_user_id' => (int) $actor->id,
+                'new_values' => ['status' => 'draft', 'total_amount' => $amount, 'landlord_id' => $landlordId, 'property_id' => $propertyId],
+            ]);
 
             PmLandlordPayoutItem::query()->create([
                 'payout_id' => (int) $payout->id,
@@ -264,6 +269,10 @@ final class LandlordSettlementService
                 'total_amount' => $total,
                 'status' => 'draft',
                 'created_by' => (int) $actor->id,
+            ]);
+            PmFinanceAuditLog::record('landlord_payout_created', 'pm_landlord_payout', (int) $payout->id, [
+                'actor_user_id' => (int) $actor->id,
+                'new_values' => ['status' => 'draft', 'total_amount' => $total, 'landlord_id' => $landlordIds[0], 'property_ids' => $propertyIds],
             ]);
             foreach ($settlements as $settlement) {
                 $periodMonth = (string) ($settlement['period_month'] ?? '');
@@ -334,6 +343,12 @@ final class LandlordSettlementService
             'status' => 'approved',
             'approved_by' => (int) $actor->id,
         ]);
+        PmFinanceAuditLog::record('landlord_payout_approved', 'pm_landlord_payout', (int) $payout->id, [
+            'actor_user_id' => (int) $actor->id,
+            'old_values' => ['status' => 'draft'],
+            'new_values' => ['status' => 'approved', 'approved_by' => (int) $actor->id],
+            'summary' => 'Landlord payout approved by a checker different from its maker.',
+        ]);
 
         $payout->loadMissing('items');
         foreach ($payout->items as $item) {
@@ -353,9 +368,14 @@ final class LandlordSettlementService
             throw new RuntimeException('This payout already has a payment in progress or completed.');
         }
 
-        DB::transaction(function () use ($payout): void {
-            $payout->items()->delete();
-            $payout->delete();
+        DB::transaction(function () use ($payout, $actor): void {
+            $payout->update(['status' => 'voided']);
+            PmFinanceAuditLog::record('landlord_payout_voided', 'pm_landlord_payout', (int) $payout->id, [
+                'actor_user_id' => (int) $actor->id,
+                'old_values' => ['status' => 'draft'],
+                'new_values' => ['status' => 'voided'],
+                'summary' => 'Draft payout voided; payout lines retained for audit.',
+            ]);
         });
     }
 
@@ -375,6 +395,13 @@ final class LandlordSettlementService
             && ! ($actor->is_super_admin ?? false)
         ) {
             throw new RuntimeException('Maker-checker required: the payout creator cannot mark it paid.');
+        }
+        if ($enforceMakerChecker
+            && (int) ($payout->approved_by ?? 0) > 0
+            && (int) $payout->approved_by === (int) $actor->id
+            && ! ($actor->is_super_admin ?? false)
+        ) {
+            throw new RuntimeException('Maker-checker required: the payout approver cannot disburse it.');
         }
 
         DB::transaction(function () use ($payout, $actor) {
@@ -414,6 +441,13 @@ final class LandlordSettlementService
                 'status' => 'paid',
                 'approved_by' => $payout->approved_by ?? (int) $actor->id,
                 'paid_at' => $paidAt,
+            ]);
+
+            PmFinanceAuditLog::record('landlord_payout_paid', 'pm_landlord_payout', (int) $payout->id, [
+                'actor_user_id' => (int) $actor->id,
+                'old_values' => ['status' => 'approved'],
+                'new_values' => ['status' => 'paid', 'paid_at' => $paidAt->toDateTimeString()],
+                'summary' => 'Landlord payout marked paid and posted to the trust ledger.',
             ]);
 
             app(PropertyTrustAccountingService::class)->postLandlordPayout($payout->fresh(), (int) $actor->id);

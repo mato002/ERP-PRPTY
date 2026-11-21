@@ -353,7 +353,7 @@ class PmPaymentController extends Controller
                 PmPaymentPresentation::transactionRef($p),
                 PmPaymentPresentation::paymentMethod($p),
                 number_format((float) $p->amount, 2),
-                $p->paid_at?->format('Y-m-d H:i') ?? '—',
+                $p->paid_at?->format('d/m/Y H:i') ?? '—',
                 $tenantName,
                 $allocatedTo !== '' ? $allocatedTo : '—',
                 $statusLabel,

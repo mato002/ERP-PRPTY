@@ -44,7 +44,7 @@ class PlatformSignupController extends Controller
             'name' => ['required', 'string', 'max:160'],
             'company_name' => ['required', 'string', 'max:160'],
             'email' => ['required', 'email', 'max:190', 'unique:users,email'],
-            'password' => ['required', 'string', 'min:10', 'confirmed'],
+            'password' => ['required', \Illuminate\Validation\Rules\Password::defaults(), 'confirmed'],
             'package_id' => ['required', 'integer', 'exists:subscription_packages,id'],
             'billing_term' => ['required', 'in:monthly,annual'],
             'units' => ['required', 'integer', 'min:1'],
