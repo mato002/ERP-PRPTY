@@ -72,7 +72,7 @@ class PropertyHrEmployeeService
 
     public function propertyRolesForForm(): Collection
     {
-        if (! Schema::hasTable('pm_roles')) {
+        if (! Schema::hasTable('pm_roles') || ! Schema::hasColumn('pm_roles', 'portal_scope')) {
             return collect();
         }
 
