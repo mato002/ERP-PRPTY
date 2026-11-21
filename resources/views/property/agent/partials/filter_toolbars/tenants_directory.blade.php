@@ -5,6 +5,8 @@
 @endphp
 
 <x-property.filter-toolbar
+    single-row
+    class="[&_[data-page-size-custom]]:hidden"
     :action="$directoryUrl"
     :reset-url="$directoryUrl"
     :drawer-label="$drawerLabel"
@@ -26,11 +28,12 @@
     ]"
 >
     <x-slot name="primary">
-        <x-property.filter-field type="search" name="q" placeholder="Search name, Ac/No, phone, email, ID…" :value="$filters['q'] ?? ''" wide />
+        <x-property.filter-field type="search" name="q" placeholder="Search name, Ac/No, phone, email, ID…" :value="$filters['q'] ?? ''" wide class="md:!w-60 md:!max-w-none md:!flex-none" />
         @include('property.agent.partials.filter_toolbars.partials.property_unit_fields', [
             'filters' => $filters,
             'properties' => $properties ?? [],
             'units' => $units ?? [],
+            'fieldClass' => 'md:!w-30 md:!min-w-0 md:!max-w-none md:!flex-none',
         ])
         <x-property.filter-field type="select"
             name="status"
@@ -39,6 +42,7 @@
             empty-option="All statuses"
             :options="\App\Support\Property\TenantProfileStatus::filterOptions()"
             :value="$filters['status'] ?? ''"
+            class="md:!w-28 md:!min-w-0 md:!max-w-none md:!flex-none"
         />
         <x-property.filter-field type="select"
             name="balance"
@@ -47,6 +51,7 @@
             empty-option="All balances"
             :options="\App\Support\Property\TenantDirectoryBalanceFilter::filterOptions()"
             :value="$filters['balance'] ?? ''"
+            class="md:!w-28 md:!min-w-0 md:!max-w-none md:!flex-none"
         />
         <x-property.filter-field type="select"
             name="risk"
@@ -59,6 +64,7 @@
                 ['value' => 'high', 'label' => 'High'],
             ]"
             :value="$filters['risk'] ?? ''"
+            class="md:!w-24 md:!min-w-0 md:!max-w-none md:!flex-none"
         />
         <x-property.filter-field type="select"
             name="portal"
@@ -70,12 +76,14 @@
                 ['value' => 'without', 'label' => 'Without portal login'],
             ]"
             :value="$filters['portal'] ?? ''"
+            class="md:!w-32 md:!min-w-0 md:!max-w-none md:!flex-none"
         />
         <x-property.filter-field type="select"
             name="per_page"
             label="Per page"
             :options="collect([10, 20, 50, 100])->map(fn ($n) => ['value' => (string) $n, 'label' => $n.' / page'])->all()"
             :value="(string) ($filters['per_page'] ?? 100)"
+            class="md:!w-28 md:!min-w-0 md:!max-w-none md:!flex-none"
         />
     </x-slot>
 

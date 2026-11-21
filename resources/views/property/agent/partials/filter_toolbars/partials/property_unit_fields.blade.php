@@ -13,6 +13,7 @@
         ->merge(collect($properties ?? [])->map(fn ($property) => ['value' => (string) $property->id, 'label' => (string) $property->name]))
         ->all()"
     :value="(string) ($filters['property_id'] ?? '0')"
+    :class="$fieldClass ?? ''"
 />
 <x-property.filter-field type="select"
     name="unit_id"
@@ -22,6 +23,7 @@
         ->merge(collect($units ?? [])->map(fn ($unit) => ['value' => (string) $unit->id, 'label' => $unitLabel($unit)]))
         ->all()"
     :value="(string) ($filters['unit_id'] ?? '0')"
+    :class="$fieldClass ?? ''"
 />
 @if (count($units ?? []) >= 250)
     <p class="w-full text-xs text-slate-500">Showing up to 250 units. Choose a property to narrow the list.</p>

@@ -36,7 +36,7 @@
     </x-slot>
 
     <x-slot name="table_actions">
-        <div class="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-gray-900/60" data-tenant-action-toolbar>
+        <div hidden class="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-gray-900/60" data-tenant-action-toolbar>
             <span class="mr-1 text-sm font-semibold text-slate-700 dark:text-slate-200" data-tenant-action-label>No tenant selected</span>
             <div class="flex-wrap items-center gap-2" data-tenant-action-buttons hidden>
                 <a href="#" data-tenant-action-link="view" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:bg-gray-800 dark:text-slate-100">View</a>
@@ -61,6 +61,8 @@
                     if (!toolbar) return;
                     const buttons = toolbar.querySelector('[data-tenant-action-buttons]');
                     const label = toolbar.querySelector('[data-tenant-action-label]');
+                    toolbar.hidden = !selected.checked;
+                    if (!selected.checked) return;
                     buttons.hidden = false;
                     buttons.classList.add('flex');
                     label.textContent = `Actions for ${selected.getAttribute('aria-label').replace(/^Select | for actions$/g, '')}`;

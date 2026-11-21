@@ -868,9 +868,12 @@ class PmVendorWebController extends Controller
         abort_unless(in_array((int) $property->agent_user_id, $allowedIds, true), 403);
     }
 
-    public function createBiddingRfqForm(): RedirectResponse
+    public function createBiddingRfqForm(Request $request): View
     {
-        return redirect()->route('property.vendors.bidding');
+        return property_view('property.agent.vendors.bidding_create', [
+            'units' => PropertyUnit::query()->with('property')->orderBy('property_id')->orderBy('label')->get(),
+            'vendors' => PmVendor::query()->where('status', 'active')->whereNotNull('email')->where('email', '<>', '')->orderBy('name')->get(['id', 'name', 'email']),
+        ] + $this->propertyFormModalViewData($request));
     }
 
     public function storeBiddingRfq(Request $request): RedirectResponse
