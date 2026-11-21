@@ -68,6 +68,19 @@ function handlePropertyPageModalOpen(event) {
         // The modal has a higher interaction priority than the row action menu.
         window.closeAllPropertyDropdowns?.();
     }
+
+    if (['showCreateJob', 'showRequestUrgency', 'showRequestStatus', 'showDeleteRequest'].includes(key) && window.Alpine?.$data) {
+        try {
+            const data = window.Alpine.$data(host);
+            data.maintenanceActionUrl = button.dataset.actionUrl || '';
+            data.maintenanceActionLabel = button.dataset.actionLabel || '';
+            data.maintenanceUrgency = button.dataset.currentUrgency || 'normal';
+            data.maintenanceRequestStatus = button.dataset.requestStatus || '';
+        } catch {
+            // The form remains available with default field values if row data is malformed.
+        }
+        window.closeAllPropertyDropdowns?.();
+    }
 }
 
 /** Capture-phase opener — registered before property-modal-manager backdrop guard. */

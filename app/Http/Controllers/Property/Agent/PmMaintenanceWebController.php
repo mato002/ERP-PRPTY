@@ -109,44 +109,22 @@ class PmMaintenanceWebController extends Controller
             if ($activeJob) {
                 $actionsBody .= '<a href="'.route('property.maintenance.jobs.edit', $activeJob).'" data-turbo-frame="property-main" class="block border-t border-slate-100 px-3 py-2 text-xs font-medium text-indigo-700 hover:bg-indigo-50">Open job #'.$activeJob->id.'</a>';
             } elseif ($canManageRequests && ! in_array($r->status, ['done', 'closed'], true)) {
-                $actionsBody .= '<form method="POST" action="'.route('property.maintenance.requests.create_job', $r).'" data-row-ignore-click>'.csrf_field().
-                    '<button type="submit" class="block w-full border-t border-slate-100 px-3 py-2 text-left text-xs font-medium text-indigo-700 hover:bg-indigo-50">Create job</button></form>';
+                $actionsBody .= '<button type="button" data-property-modal-open="showCreateJob" data-action-url="'.e(route('property.maintenance.requests.create_job', $r)).'" data-action-label="'.e('#'.$r->id.' · '.$r->locationLabel()).'" class="block w-full border-t border-slate-100 px-3 py-2 text-left text-xs font-medium text-indigo-700 hover:bg-indigo-50">Create job</button>';
             }
 
             if ($canManageRequests && ! in_array($r->status, ['done', 'closed'], true)) {
-                $selectedUrgency = (string) $r->urgency;
-                $urgencyOptions = '';
-                foreach (['normal' => 'Normal', 'urgent' => 'Urgent', 'emergency' => 'Emergency'] as $value => $label) {
-                    $selected = $selectedUrgency === $value ? ' selected' : '';
-                    $urgencyOptions .= '<option value="'.$value.'"'.$selected.'>'.$label.'</option>';
-                }
-                $actionsBody .= '<form method="POST" action="'.route('property.maintenance.requests.urgency', $r).'" class="border-t border-slate-100 p-2" data-row-ignore-click>'.csrf_field().
-                    '<label class="mb-1 block text-[10px] font-semibold uppercase text-slate-500">Priority</label>'.
-                    '<select name="urgency" class="mb-1 w-full rounded border border-slate-300 px-2 py-1 text-xs">'.$urgencyOptions.'</select>'.
-                    '<button type="submit" class="w-full rounded bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800 hover:bg-amber-100">Update priority</button></form>';
+                $actionsBody .= '<button type="button" data-property-modal-open="showRequestUrgency" data-action-url="'.e(route('property.maintenance.requests.urgency', $r)).'" data-action-label="'.e('#'.$r->id.' · '.$r->locationLabel()).'" data-current-urgency="'.e((string) $r->urgency).'" class="block w-full border-t border-slate-100 px-3 py-2 text-left text-xs font-medium text-amber-800 hover:bg-amber-50">Update priority</button>';
             }
             if ($canManageRequests && ! in_array($r->status, ['done', 'closed'], true)) {
-                $actionsBody .=
-                    '<form method="POST" action="'.route('property.maintenance.requests.status', ['requestItem' => $r]).'" data-turbo-frame="property-main" class="block">'.csrf_field().
-                    '<input type="hidden" name="status" value="in_progress" />'.
-                    '<button type="submit" class="block w-full px-3 py-2 text-left text-xs text-slate-700 hover:bg-slate-50">Triage</button>'.
-                    '</form>'.
-                    '<form method="POST" action="'.route('property.maintenance.requests.status', ['requestItem' => $r]).'" data-turbo-frame="property-main" class="border-t border-slate-100 p-2" data-row-ignore-click>'.csrf_field().
-                    '<input type="hidden" name="status" value="done" />'.
-                    '<label class="mb-1 block text-[10px] font-semibold uppercase text-slate-500">Resolution notes</label>'.
-                    '<textarea name="resolution_notes" rows="2" maxlength="2000" placeholder="What was done?" class="mb-1 w-full rounded border border-slate-300 px-2 py-1 text-xs"></textarea>'.
-                    '<button type="submit" class="block w-full rounded bg-emerald-50 px-2 py-1 text-left text-xs text-emerald-700 hover:bg-emerald-100">Resolve request</button>'.
-                    '</form>';
+                $statusUrl = e(route('property.maintenance.requests.status', ['requestItem' => $r]));
+                $actionLabel = e('#'.$r->id.' · '.$r->locationLabel());
+                $actionsBody .= '<button type="button" data-property-modal-open="showRequestStatus" data-action-url="'.$statusUrl.'" data-action-label="'.$actionLabel.'" data-request-status="in_progress" class="block w-full px-3 py-2 text-left text-xs text-slate-700 hover:bg-slate-50">Triage</button>';
+                $actionsBody .= '<button type="button" data-property-modal-open="showRequestStatus" data-action-url="'.$statusUrl.'" data-action-label="'.$actionLabel.'" data-request-status="done" class="block w-full border-t border-slate-100 px-3 py-2 text-left text-xs text-emerald-700 hover:bg-emerald-50">Resolve request</button>';
             } elseif ($canManageRequests) {
-                $actionsBody .= '<form method="POST" action="'.route('property.maintenance.requests.status', ['requestItem' => $r]).'" data-turbo-frame="property-main" data-row-ignore-click>'.csrf_field().
-                    '<input type="hidden" name="status" value="open" />'.
-                    '<button type="submit" class="block w-full border-t border-slate-100 px-3 py-2 text-left text-xs font-medium text-amber-700 hover:bg-amber-50">Reopen request</button></form>';
+                $actionsBody .= '<button type="button" data-property-modal-open="showRequestStatus" data-action-url="'.e(route('property.maintenance.requests.status', ['requestItem' => $r])).'" data-action-label="'.e('#'.$r->id.' · '.$r->locationLabel()).'" data-request-status="open" class="block w-full border-t border-slate-100 px-3 py-2 text-left text-xs font-medium text-amber-700 hover:bg-amber-50">Reopen request</button>';
             }
             if ($canManageRequests) {
-                $actionsBody .=
-                    '<form method="POST" action="'.route('property.maintenance.requests.destroy', $r).'" data-turbo-frame="property-main" class="block" data-swal-title="Delete this request?" data-swal-confirm="Delete maintenance request #'.$r->id.'? Linked jobs are removed with it." data-swal-confirm-text="Yes, delete">'.csrf_field().method_field('DELETE').
-                    '<button type="submit" class="block w-full px-3 py-2 text-left text-xs text-rose-700 hover:bg-rose-50">Delete</button>'.
-                    '</form>';
+                $actionsBody .= '<button type="button" data-property-modal-open="showDeleteRequest" data-action-url="'.e(route('property.maintenance.requests.destroy', $r)).'" data-action-label="'.e('#'.$r->id.' · '.$r->locationLabel()).'" class="block w-full border-t border-slate-100 px-3 py-2 text-left text-xs text-rose-700 hover:bg-rose-50">Delete</button>';
             }
 
             $actions = new HtmlString(

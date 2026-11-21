@@ -20,6 +20,14 @@
         'assignStaffLabel' => '',
         'assignableStaff' => [],
         'assignedStaffId' => '',
+        'showCreateJob' => false,
+        'showRequestUrgency' => false,
+        'showRequestStatus' => false,
+        'showDeleteRequest' => false,
+        'maintenanceActionUrl' => '',
+        'maintenanceActionLabel' => '',
+        'maintenanceUrgency' => 'normal',
+        'maintenanceRequestStatus' => '',
     ]) !!}" ></x-slot>
 
     @if ($maintenanceEnabled)
@@ -64,6 +72,41 @@
                             <button type="button" @click="showAssignStaff = false" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700">Cancel</button>
                             <button type="submit" class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">Save assignment</button>
                         </div>
+                    </form>
+                </x-property.modal>
+
+                <x-property.modal show="showCreateJob" close="showCreateJob = false" name="maintenance-request-create-job" title="Create maintenance job" max-width="md">
+                    <form method="post" :action="maintenanceActionUrl" class="space-y-4">
+                        @csrf
+                        <p class="text-sm text-slate-600 dark:text-slate-300">Create a job from <span class="font-semibold text-slate-900 dark:text-white" x-text="maintenanceActionLabel"></span>? You can add a vendor and quote on the job screen.</p>
+                        <div class="flex justify-end gap-2"><button type="button" @click="showCreateJob = false" class="rounded-lg border border-slate-300 px-4 py-2 text-sm">Cancel</button><button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white">Create job</button></div>
+                    </form>
+                </x-property.modal>
+
+                <x-property.modal show="showDeleteRequest" close="showDeleteRequest = false" name="maintenance-request-delete" title="Delete maintenance request" max-width="md">
+                    <form method="post" :action="maintenanceActionUrl" class="space-y-4">
+                        @csrf @method('DELETE')
+                        <p class="text-sm text-slate-600 dark:text-slate-300">Delete <span class="font-semibold text-slate-900 dark:text-white" x-text="maintenanceActionLabel"></span>? Any linked jobs will also be removed.</p>
+                        <div class="flex justify-end gap-2"><button type="button" @click="showDeleteRequest = false" class="rounded-lg border border-slate-300 px-4 py-2 text-sm">Cancel</button><button type="submit" class="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white">Delete request</button></div>
+                    </form>
+                </x-property.modal>
+
+                <x-property.modal show="showRequestUrgency" close="showRequestUrgency = false" name="maintenance-request-priority" title="Update request priority" max-width="md">
+                    <form method="post" :action="maintenanceActionUrl" class="space-y-4">
+                        @csrf
+                        <p class="text-sm text-slate-600 dark:text-slate-300">Set priority for <span class="font-semibold text-slate-900 dark:text-white" x-text="maintenanceActionLabel"></span>.</p>
+                        <div><label class="block text-xs font-semibold uppercase text-slate-500">Priority</label><select name="urgency" x-model="maintenanceUrgency" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-gray-900"><option value="normal">Normal</option><option value="urgent">Urgent</option><option value="emergency">Emergency</option></select></div>
+                        <div class="flex justify-end gap-2"><button type="button" @click="showRequestUrgency = false" class="rounded-lg border border-slate-300 px-4 py-2 text-sm">Cancel</button><button type="submit" class="rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white">Save priority</button></div>
+                    </form>
+                </x-property.modal>
+
+                <x-property.modal show="showRequestStatus" close="showRequestStatus = false" name="maintenance-request-status" title="Update maintenance request" max-width="md">
+                    <form method="post" :action="maintenanceActionUrl" class="space-y-4">
+                        @csrf
+                        <input type="hidden" name="status" :value="maintenanceRequestStatus" />
+                        <p class="text-sm text-slate-600 dark:text-slate-300"><span x-text="maintenanceActionLabel"></span> will be <strong x-text="maintenanceRequestStatus === 'in_progress' ? 'moved to in progress' : (maintenanceRequestStatus === 'done' ? 'marked resolved' : 'reopened')"></strong>.</p>
+                        <div x-show="maintenanceRequestStatus === 'done'"><label class="block text-xs font-semibold uppercase text-slate-500">Resolution notes <span class="font-normal normal-case">(optional)</span></label><textarea name="resolution_notes" rows="4" maxlength="2000" placeholder="What was done?" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-gray-900"></textarea></div>
+                        <div class="flex justify-end gap-2"><button type="button" @click="showRequestStatus = false" class="rounded-lg border border-slate-300 px-4 py-2 text-sm">Cancel</button><button type="submit" class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white" x-text="maintenanceRequestStatus === 'in_progress' ? 'Start triage' : (maintenanceRequestStatus === 'done' ? 'Resolve request' : 'Reopen request')"></button></div>
                     </form>
                 </x-property.modal>
             @endif
