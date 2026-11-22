@@ -363,6 +363,8 @@ class PmInvoice extends Model
         'carry_forward_origin',
         'notes',
         'share_token',
+        'source_movement_id',
+        'inspection_item',
     ];
 
     protected function casts(): array

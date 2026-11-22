@@ -284,8 +284,9 @@ class PropertyTenantsOpsWebController extends Controller
                         $noteHtml .= '<form method="post" action="'.e(route('property.tenants.movements.failed_item_charge', $m, false)).'" class="mt-2 flex flex-wrap items-center gap-2">'.csrf_field().
                             '<input type="hidden" name="inspection_item" value="'.e((string) $itemKey).'">'.
                             '<span class="text-xs font-semibold text-rose-700">Failed: '.e($label).'</span>'.
+                            '<select name="charge_method" class="rounded border border-slate-300 px-2 py-1 text-xs"><option value="deposit">Deposit draft</option><option value="invoice">Tenant invoice</option></select>'.
                             '<input type="number" name="amount" min="0.01" step="0.01" required placeholder="KES" class="w-24 rounded border border-slate-300 px-2 py-1 text-xs">'.
-                            '<button class="rounded bg-rose-700 px-2 py-1 text-xs font-semibold text-white">Draft deposit deduction</button></form>';
+                            '<button class="rounded bg-rose-700 px-2 py-1 text-xs font-semibold text-white">Create charge</button></form>';
                     }
                 }
             }
@@ -423,13 +424,53 @@ class PropertyTenantsOpsWebController extends Controller
     {
         abort_unless($movement->movement_type === 'move_out', 422, 'Only move-out inspection failures can be charged from here.');
         abort_unless($movement->status === 'done', 422, 'Complete the move-out inspection before drafting a deduction.');
-        $data = $request->validate(['inspection_item' => ['required', 'string', 'max:191'], 'amount' => ['required', 'numeric', 'min:0.01']]);
+        $data = $request->validate([
+            'inspection_item' => ['required', 'string', 'max:191'],
+            'amount' => ['required', 'numeric', 'min:0.01'],
+            'charge_method' => ['required', 'in:deposit,invoice'],
+        ]);
         $checklist = (array) ($movement->inspection_checklist ?? []);
         $description = $checklist[$data['inspection_item']] ?? null;
         abort_unless(is_string($description) && preg_match('/^\s*failed\s*:/i', $description), 422, 'Mark the checklist item as Failed: before drafting a deduction.');
 
         $lease = PmLease::query()->whereHas('units', fn ($query) => $query->where('property_units.id', $movement->property_unit_id))
             ->orderByDesc('id')->with('depositLines')->firstOrFail();
+        if ($data['charge_method'] === 'invoice') {
+            DB::transaction(function () use ($movement, $lease, $data, $description, $request): void {
+                if (\App\Models\PmInvoice::query()->where('source_movement_id', $movement->id)->where('inspection_item', $data['inspection_item'])->exists()) {
+                    abort(422, 'A tenant charge already exists for this inspection item.');
+                }
+                $unit = $movement->unit()->with('property')->firstOrFail();
+                $tenant = $lease->pmTenant;
+                abort_unless($tenant, 422, 'The lease has no tenant linked for billing.');
+                $amount = round((float) $data['amount'], 2);
+                $chargeDescription = trim(preg_replace('/^\s*failed\s*:/i', '', $description) ?? $description);
+                $invoice = \App\Models\PmInvoice::query()->create([
+                    'pm_lease_id' => $lease->id, 'property_unit_id' => $unit->id, 'pm_tenant_id' => $tenant->id,
+                    'agent_user_id' => (int) ($unit->property?->agent_user_id ?? $request->user()->id),
+                    'created_by_user_id' => $request->user()->id, 'invoice_no' => \App\Models\PmInvoice::nextInvoiceNumber(),
+                    'issue_date' => now()->toDateString(), 'due_date' => now()->addDays(14)->toDateString(),
+                    'amount' => $amount, 'subtotal_amount' => $amount, 'total_amount' => $amount, 'amount_paid' => 0,
+                    'status' => \App\Models\PmInvoice::STATUS_SENT, 'sent_at' => now(), 'sent_by_user_id' => $request->user()->id,
+                    'invoice_type' => \App\Models\PmInvoice::TYPE_SERVICE, 'description' => 'Move-out inspection damage: '.$chargeDescription,
+                    'notes' => 'Source inspection '.$movement->id.' · item '.(string) $data['inspection_item'],
+                    'source_movement_id' => $movement->id, 'inspection_item' => (string) $data['inspection_item'],
+                ]);
+                $invoice->items()->create([
+                    'line_no' => 1, 'description' => 'Move-out inspection damage: '.$chargeDescription,
+                    'quantity' => 1, 'unit_price' => $amount, 'line_subtotal' => $amount, 'discount_pct' => 0,
+                    'discount_amount' => 0, 'tax_pct' => 0, 'tax_amount' => 0, 'line_total' => $amount,
+                    'amount' => $amount, 'type' => \App\Models\PmInvoice::TYPE_SERVICE,
+                    'source_type' => 'pm_unit_movement', 'source_id' => (int) $movement->id,
+                ]);
+                \App\Services\Property\PropertyAccountingPostingService::postInvoiceIssued($invoice, $request->user());
+                \App\Models\PmInvoiceEvent::record((int) $invoice->id, \App\Models\PmInvoiceEvent::EVENT_ISSUED, $request->user()->id, 'Move-out inspection damage charge issued', [
+                    'source' => 'pm_unit_movement', 'source_id' => (int) $movement->id, 'inspection_item' => (string) $data['inspection_item'], 'amount' => $amount,
+                ]);
+            });
+
+            return back()->with('success', 'A tenant damage invoice was created and linked to the failed inspection item.');
+        }
         DB::transaction(function () use ($movement, $lease, $data, $description, $request): void {
             if (PmLeaseDepositDeduction::query()->where('source_movement_id', $movement->id)->where('inspection_item', $data['inspection_item'])->exists()) {
                 abort(422, 'A deduction draft already exists for this inspection item.');
