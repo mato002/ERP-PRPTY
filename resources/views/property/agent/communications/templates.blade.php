@@ -35,7 +35,7 @@
             title="New template"
             max-width="2xl"
         >
-        <form method="post" action="{{ route('property.communications.templates.store') }}" x-data="{ automation: @js(old('automation', 'manual')) }" class="space-y-3">
+        <form method="post" action="{{ route('property.communications.templates.store') }}" x-data="{ automation: @js(old('automation', 'manual')), channel: @js(old('channel', 'sms')) }" class="space-y-3">
             @csrf
             <div>
                 <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Name</label>
@@ -54,10 +54,17 @@
             </div>
             <div x-show="automation === 'manual'">
                 <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Channel</label>
-                <select name="channel" :required="automation === 'manual'" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
+                <select name="channel" x-model="channel" :required="automation === 'manual'" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
                     <option value="sms" @selected(old('channel') === 'sms')>SMS</option>
                     <option value="email" @selected(old('channel') === 'email')>Email</option>
+                    <option value="whatsapp" @selected(old('channel') === 'whatsapp')>WhatsApp (Meta template)</option>
                 </select>
+            </div>
+            <div x-show="automation === 'manual' && channel === 'whatsapp'" class="grid gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-3 sm:grid-cols-2">
+                <label class="block text-xs font-medium text-slate-700">Approved Meta template name<input name="whatsapp_template_name" value="{{ old('whatsapp_template_name') }}" pattern="[a-z0-9_]+" maxlength="128" :required="automation === 'manual' && channel === 'whatsapp'" class="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm" placeholder="rent_reminder_v1"></label>
+                <label class="block text-xs font-medium text-slate-700">Language code<input name="whatsapp_language_code" value="{{ old('whatsapp_language_code', 'en') }}" maxlength="16" :required="automation === 'manual' && channel === 'whatsapp'" class="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm" placeholder="en_KE"></label>
+                <label class="block text-xs font-medium text-slate-700 sm:col-span-2">Body parameters, in Meta template order<input name="whatsapp_parameters" value="{{ old('whatsapp_parameters') }}" class="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm" placeholder="tenant_name, unit_name, balance, due_date"><span class="mt-1 block font-normal text-slate-500">Supported names: tenant_name, unit_name, balance, due_date, agent_name, agent_phone, company_name.</span></label>
+                <label class="inline-flex items-start gap-2 text-xs text-slate-700 sm:col-span-2"><input type="checkbox" name="whatsapp_meta_approved" value="1" @checked(old('whatsapp_meta_approved')) :required="automation === 'manual' && channel === 'whatsapp'" class="mt-0.5 rounded border-slate-300"><span>Meta has approved this exact template name, language, and parameter order.</span></label>
             </div>
             <p x-show="automation === 'invoice_delivery'" class="text-[11px] text-slate-500">Fields: {tenant_name}, {invoice_number}, {amount_due}, {due_date}, {view_url}, {company_name}</p>
             <p x-show="automation === 'payment_receipt'" class="text-[11px] text-slate-500">Fields: {tenant_name}, {amount}, {allocation_summary}, {payment_reference}, {account_number}, {paid_at}, {company_name}</p>

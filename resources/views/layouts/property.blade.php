@@ -4,12 +4,12 @@
 
     $propertyPortalThemeClass = PropertyPortalTheme::htmlClass();
 @endphp
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="h-full overflow-hidden {{ $propertyPortalThemeClass }}" data-pwa-context="portal" data-pwa-sw="{{ asset('sw.js') }}" {!! \App\Support\Property\PropertyBrandPalette::htmlRootAttributes('portal') !!}>
+<html lang="en-GB" class="h-full overflow-hidden {{ $propertyPortalThemeClass }}" data-pwa-context="portal" data-pwa-sw="{{ asset('sw.js') }}" {!! \App\Support\Property\PropertyBrandPalette::htmlRootAttributes('portal') !!}>
     <head>
         @include('layouts.partials.property-portal-theme')
         @php
             $siteFaviconUrl = \App\Models\PropertyPortalSetting::getValue('site_favicon_url', '');
-            $faviconHref = $siteFaviconUrl !== '' ? $siteFaviconUrl : asset('favicon.ico');
+            $faviconHref = $siteFaviconUrl !== '' ? $siteFaviconUrl : asset('favicon.svg');
             $faviconVersioned = $faviconHref.'?v='.rawurlencode(substr(md5($faviconHref), 0, 12));
         @endphp
         <meta charset="utf-8">

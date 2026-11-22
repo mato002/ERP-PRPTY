@@ -78,6 +78,15 @@
                 @error('control_amount')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
             </div>
             <div>
+                <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Withholding tax</label>
+                <select name="wht_rate" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-200 dark:border-gray-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
+                    <option value="0" @selected(old('wht_rate', '0') == '0')>No WHT</option>
+                    <option value="5" @selected(old('wht_rate') == '5')>5% WHT</option>
+                </select>
+                <p class="mt-1 text-xs text-slate-500">Applied to the entered service line amounts; the withheld amount posts to WHT Payable.</p>
+                @error('wht_rate')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+            </div>
+            <div>
                 <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Cheque no.</label>
                 <input type="text" name="cheque_no" value="{{ old('cheque_no') }}" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
             </div>

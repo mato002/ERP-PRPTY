@@ -5,7 +5,7 @@
         title="Edit maintenance job"
         subtitle="Update vendor, quote, status, and notes for this job."
     >
-        <form method="post" action="{{ route('property.maintenance.jobs.update', $job) }}" class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-5 shadow-sm space-y-3 max-w-3xl">
+        <form method="post" enctype="multipart/form-data" action="{{ route('property.maintenance.jobs.update', $job) }}" class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-5 shadow-sm space-y-3 max-w-3xl">
             @csrf
             @method('PUT')
 
@@ -47,6 +47,22 @@
                 </div>
             </div>
 
+            <div class="grid gap-3 sm:grid-cols-2">
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Final actual cost ({{ $workspaceCurrency }})</label>
+                    <input type="number" name="actual_amount" value="{{ old('actual_amount', $job->actual_amount) }}" step="0.01" min="0" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
+                    @error('actual_amount')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Cost borne by</label>
+                    <select name="expense_borne_by" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
+                        @foreach (['landlord' => 'Landlord', 'tenant' => 'Tenant', 'agency' => 'Agency'] as $value => $label)
+                            <option value="{{ $value }}" @selected(old('expense_borne_by', $job->expense_borne_by ?: 'landlord') === $value)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </div>
+            </div>
+
             <div>
                 <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Status</label>
                 <select name="status" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
@@ -62,6 +78,21 @@
                     Bill this maintenance cost to the tenant when the job is completed
                 </label>
                 @error('recoverable')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+            </div>
+
+            <div class="space-y-2">
+                <label class="inline-flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
+                    <input type="checkbox" name="deduct_from_landlord" value="1" @checked(old('deduct_from_landlord', $job->deduct_from_landlord || ($job->expense_borne_by === 'landlord'))) class="rounded border-slate-300" />
+                    Deduct landlord-funded repair from landlord remittance when vendor is paid
+                </label>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Vendor receipt (PDF or image)</label>
+                    <input type="file" name="vendor_receipt" accept=".pdf,.jpg,.jpeg,.png" class="mt-1 block w-full text-sm" />
+                    @error('vendor_receipt')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                    @foreach ($job->files()->where('role', 'vendor_receipt')->latest()->get() as $receipt)
+                        <a class="text-sm text-indigo-700 underline" href="{{ route('property.maintenance.jobs.files.show', [$job, $receipt]) }}">{{ $receipt->original_name }}</a>
+                    @endforeach
+                </div>
             </div>
 
             <section class="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm dark:border-slate-700 dark:bg-slate-900/40">

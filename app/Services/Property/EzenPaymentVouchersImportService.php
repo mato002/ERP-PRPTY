@@ -6,6 +6,7 @@ use App\Models\PmAccountingEntry;
 use App\Models\PmEzenPaymentVoucher;
 use App\Models\PmEzenPaymentVoucherLine;
 use App\Models\PmEzenBill;
+use App\Models\PmMaintenanceJob;
 use App\Models\PmLandlordLedgerEntry;
 use App\Models\PmLandlordPayout;
 use App\Models\PmLandlordPayoutItem;
@@ -818,6 +819,8 @@ final class EzenPaymentVouchersImportService
                 'narration' => $narration !== '' ? $narration : null,
                 'notes' => trim((string) ($header['notes'] ?? '')) ?: null,
                 'tax_amount' => $taxTotal,
+                'wht_rate' => round((float) ($header['wht_rate'] ?? 0), 2),
+                'wht_amount' => round(array_sum(array_column($prepared, 'amount')) * (float) ($header['wht_rate'] ?? 0) / 100, 2),
                 'source' => PmEzenPaymentVoucher::SOURCE_RECORDED,
                 'pm_ezen_bill_id' => $linkedBill?->id,
             ]);
@@ -853,6 +856,12 @@ final class EzenPaymentVouchersImportService
                     'payment_status' => $due <= 0.009 ? PmEzenBill::STATUS_PAID : PmEzenBill::STATUS_PARTIAL,
                     'listing_status' => $due <= 0.009 ? 'closed' : 'open',
                 ]);
+                if ($linkedBill->pm_maintenance_job_id) {
+                    app(MaintenanceSettlementPostingService::class)->postVoucher(
+                        $voucher, PmMaintenanceJob::query()->findOrFail((int) $linkedBill->pm_maintenance_job_id),
+                        $control, $actor,
+                    );
+                }
             }
 
             return $voucher->fresh(['lines.property', 'property', 'landlord']);
@@ -966,6 +975,10 @@ final class EzenPaymentVouchersImportService
      */
     private function postRecordedExpenses(PmEzenPaymentVoucher $voucher, User $actor, array $row): ?PmAccountingEntry
     {
+        if ($voucher->pm_ezen_bill_id && PmEzenBill::query()->whereKey($voucher->pm_ezen_bill_id)->whereNotNull('pm_maintenance_job_id')->exists()) {
+            // The completed job already booked its cost and AP. The settlement service posts AP/cash/WHT.
+            return null;
+        }
         $first = null;
         foreach ($voucher->lines as $index => $line) {
             $sourceKey = $this->expenseSourceKey((string) $voucher->ezen_voucher_no.($index === 0 ? '' : ':'.($index + 1)));
@@ -987,7 +1000,10 @@ final class EzenPaymentVouchersImportService
                 'source_key' => $sourceKey,
             ]);
             $property = $line->property_id ? Property::query()->find((int) $line->property_id) : null;
-            if ($property) {
+            $linkedMaintenanceBill = $voucher->pm_ezen_bill_id
+                ? PmEzenBill::query()->whereKey($voucher->pm_ezen_bill_id)->whereNotNull('pm_maintenance_job_id')->exists()
+                : false;
+            if ($property && ! $linkedMaintenanceBill) {
                 LandlordLedger::postPropertyExpenseShares(
                     $property,
                     (float) $line->line_total,

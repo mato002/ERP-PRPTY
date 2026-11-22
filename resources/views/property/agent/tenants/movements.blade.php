@@ -109,7 +109,7 @@
                         <div class="mt-2 grid gap-2 sm:grid-cols-2">
                             @foreach (['walls' => 'Walls and paint', 'floors' => 'Floors and fittings', 'doors_windows' => 'Doors and windows', 'plumbing' => 'Plumbing', 'electrical' => 'Electrical', 'keys_meters' => 'Keys and meter readings'] as $key => $label)
                                 <label class="text-xs text-slate-600">{{ $label }}
-                                    <input name="inspection_checklist[{{ $key }}]" value="{{ old('inspection_checklist.'.$key) }}" placeholder="Condition / reading" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm" />
+                                    <input name="inspection_checklist[{{ $key }}]" value="{{ old('inspection_checklist.'.$key) }}" placeholder="Condition / reading (prefix Failed: for damage)" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm" />
                                 </label>
                             @endforeach
                         </div>

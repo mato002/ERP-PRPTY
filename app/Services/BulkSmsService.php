@@ -197,7 +197,11 @@ class BulkSmsService
             return 0.0;
         }
 
-        return (float) SmsWallet::singleton()->balance;
+        if ($this->smsWorkspaceUserId === null) {
+            $this->smsWorkspaceUserId = $this->workspaceOwnerId(Auth::id());
+        }
+
+        return (float) SmsWallet::forWorkspace($this->smsWorkspaceUserId)->balance;
     }
 
     public function providerLabel(): string
@@ -213,16 +217,14 @@ class BulkSmsService
 
     private function billingMode(): string
     {
-        // Africa's Talking bills its own account. The local sms_wallets row is the Pradytec ledger.
-        if ($this->isAfricasTalkingDriver()) {
-            return 'provider';
-        }
-
-        if (in_array($this->smsDriver(), ['twilio', 'infobip', 'vonage'], true)) {
-            return 'provider';
-        }
-
         $mode = strtolower((string) config('bulksms.billing_mode', 'local_wallet'));
+
+        // Every agency send consumes its workspace credit, including when the
+        // upstream gateway is billed directly. This prevents a shared platform
+        // gateway account from becoming an unmetered agency balance.
+        if (in_array($this->smsDriver(), ['africastalking', 'twilio', 'infobip', 'vonage'], true)) {
+            return 'both';
+        }
 
         return in_array($mode, ['local_wallet', 'provider', 'both'], true) ? $mode : 'local_wallet';
     }
@@ -878,25 +880,14 @@ class BulkSmsService
      */
     public function topupUiConfig(): array
     {
-        if ($this->isAfricasTalkingDriver()) {
+        if (! $this->walletTopupConfigured()) {
             return [
                 'enabled' => false,
                 'min_amount' => $this->minTopupAmount(),
                 'max_amount' => $this->maxTopupAmount(),
                 'currency' => $this->currency(),
                 'payment_method' => 'mpesa',
-                'error' => 'In-app M-Pesa top-up is unavailable with this gateway. Top up your Africa\'s Talking wallet from their dashboard.',
-            ];
-        }
-
-        if (! $this->providerConfigured()) {
-            return [
-                'enabled' => false,
-                'min_amount' => $this->minTopupAmount(),
-                'max_amount' => $this->maxTopupAmount(),
-                'currency' => $this->currency(),
-                'payment_method' => 'mpesa',
-                'error' => 'Bulk SMS provider is not configured.',
+                'error' => 'Agency wallet M-Pesa top-up is not configured by the platform.',
             ];
         }
 
@@ -926,15 +917,8 @@ class BulkSmsService
      */
     public function initiateProviderTopup(float $amount, string $phoneNumber): array
     {
-        if ($this->isAfricasTalkingDriver()) {
-            return [
-                'ok' => false,
-                'error' => 'In-app M-Pesa top-up is unavailable with this gateway.',
-            ];
-        }
-
-        if (! $this->providerConfigured()) {
-            return ['ok' => false, 'error' => 'Bulk SMS provider is not configured.'];
+        if (! $this->walletTopupConfigured()) {
+            return ['ok' => false, 'error' => 'Agency wallet M-Pesa top-up is not configured by the platform.'];
         }
 
         $min = $this->minTopupAmount();
@@ -999,6 +983,17 @@ class BulkSmsService
         ];
     }
 
+    private function walletTopupConfigured(): bool
+    {
+        // Agency wallet funding uses the platform's collection gateway, which
+        // is independent of the agency's selected SMS delivery provider.
+        $cfg = (array) config('bulksms.provider', []);
+        return filled($cfg['api_url'] ?? null)
+            && filled($cfg['client_id'] ?? null)
+            && filled($cfg['api_key'] ?? null)
+            && filled($cfg['topup_path'] ?? 'wallet/topup');
+    }
+
     /**
      * @return array{ok:bool,error?:string,transaction?:array<string,mixed>}
      */
@@ -1009,8 +1004,8 @@ class BulkSmsService
             return ['ok' => false, 'error' => 'Missing transaction id.'];
         }
 
-        if (! $this->providerConfigured()) {
-            return ['ok' => false, 'error' => 'Bulk SMS provider is not configured.'];
+        if (! $this->walletTopupConfigured()) {
+            return ['ok' => false, 'error' => 'Agency wallet M-Pesa top-up is not configured by the platform.'];
         }
 
         $url = $this->providerUrl('wallet/topup/'.rawurlencode($transactionId));
@@ -1029,7 +1024,7 @@ class BulkSmsService
      */
     public function recentProviderTopups(int $limit = 5): array
     {
-        if (! $this->providerConfigured()) {
+        if (! $this->walletTopupConfigured()) {
             return [];
         }
 
@@ -1139,7 +1134,7 @@ class BulkSmsService
     public function costPerSms(): float
     {
         if (in_array($this->smsDriver(), ['twilio', 'infobip', 'vonage'], true)) {
-            return 0.0;
+            return $this->configuredCostFallback();
         }
         if ($this->isAfricasTalkingDriver()) {
             return $this->africasTalkingUnitCost();
@@ -1197,7 +1192,7 @@ class BulkSmsService
     {
         $cost = (float) config('bulksms.africastalking.cost_per_sms', 0);
 
-        return $cost > 0 ? round($cost, 4) : 0.0;
+        return $cost > 0 ? round($cost, 4) : $this->configuredCostFallback();
     }
 
     public function currency(): string
@@ -1313,16 +1308,25 @@ class BulkSmsService
     {
         $currency = $this->currency();
         $mode = $this->billingMode();
+        if ($this->isAfricasTalkingDriver()) {
+            // Show the agency's spendable credits even when the provider API
+            // can also report the shared upstream account balance.
+            $balance = $this->localWalletBalanceValue();
+        }
         if (in_array($this->smsDriver(), ['twilio', 'infobip', 'vonage'], true)) {
             $configured = $this->providerConfigured();
             $label = $this->providerLabel();
+            $localBalance = $this->localWalletBalanceValue();
+            $cost = $this->costPerSms();
+            $maxRecipients = $cost > 0 ? (int) floor($localBalance / $cost) : 0;
+            $canSend = $configured && $maxRecipients >= 1;
             return [
-                'balance' => 0.0, 'provider_label' => $label, 'cost_per_sms' => 0.0,
-                'cost_source' => 'Billed directly by your provider account', 'provider_units' => null,
-                'currency' => $currency, 'billing_mode' => 'provider', 'balance_source' => $label.' account',
-                'max_recipients' => null, 'can_send_one' => $configured, 'status' => $configured ? 'provider_account' : 'not_configured',
-                'headline' => $configured ? $label.' account billing' : $label.' account not configured',
-                'detail' => $configured ? 'Messages are billed directly to your company’s '.$label.' account. Check its dashboard for balance and delivery details.' : 'Complete the provider credentials in SMS Settings before sending.',
+                'balance' => $localBalance, 'provider_label' => $label, 'cost_per_sms' => $cost,
+                'cost_source' => 'Agency wallet tariff; upstream gateway billed separately', 'provider_units' => null,
+                'currency' => $currency, 'billing_mode' => $mode, 'balance_source' => 'Agency SMS wallet',
+                'max_recipients' => $maxRecipients, 'can_send_one' => $canSend, 'status' => ! $configured ? 'not_configured' : ($canSend ? 'ok' : 'empty'),
+                'headline' => ! $configured ? $label.' account not configured' : ($canSend ? 'Agency SMS wallet available' : 'Insufficient agency SMS credits'),
+                'detail' => ! $configured ? 'Complete the provider credentials in SMS Settings before sending.' : sprintf('Messages are billed to the configured %s gateway and charged against this agency wallet at %s %s each.', $label, number_format($cost, 2), $currency),
                 'provider_ok' => $configured, 'provider_error' => $configured ? null : $label.' credentials are incomplete.',
                 'balance_updated_at' => null, 'balance_pending_debit' => null,
             ];
@@ -1412,14 +1416,14 @@ class BulkSmsService
         }
 
         $balanceSourceLabel = match (true) {
-            $this->isAfricasTalkingDriver() && $providerOk => "Africa's Talking account",
+            $this->isAfricasTalkingDriver() => 'Agency SMS wallet',
             $source === 'provider' || ($source === 'auto' && $providerOk) => 'SMS provider account',
             default => 'Local SMS wallet',
         };
 
         $costSource = match (true) {
-            $this->isAfricasTalkingDriver() && $cost > 0 => "Africa's Talking tariff",
-            $this->isAfricasTalkingDriver() => "Billed on the Africa's Talking account",
+            $this->isAfricasTalkingDriver() && $cost > 0 => 'Agency wallet tariff (upstream provider billed separately)',
+            $this->isAfricasTalkingDriver() => 'Agency wallet tariff not configured',
             $providerOk && ($provider['price_per_unit'] ?? 0) > 0 => 'Provider tariff',
             $providerOk && ($provider['units'] ?? 0) > 0 && ($provider['balance'] ?? 0) > 0 => 'Derived from provider balance ÷ units',
             default => 'Configured fallback (set BULKSMS_COST_PER_SMS to match CRM Price/Unit)',
@@ -1582,7 +1586,8 @@ class BulkSmsService
             /** @var SmsWallet|null $wallet */
             $wallet = null;
             if (in_array($mode, ['local_wallet', 'both'], true)) {
-                $wallet = SmsWallet::query()->lockForUpdate()->firstOrFail();
+                $resolvedWallet = SmsWallet::forWorkspace($this->smsWorkspaceUserId);
+                $wallet = SmsWallet::query()->whereKey($resolvedWallet->id)->lockForUpdate()->firstOrFail();
             }
 
             $send = $this->sendViaProvider($message, $phones);
@@ -2257,16 +2262,19 @@ class BulkSmsService
         return null;
     }
 
-    public function topup(float $amount, ?string $reference, ?string $notes): void
+    public function topup(float $amount, ?string $reference, ?string $notes, ?int $workspaceUserId = null): void
     {
+        $this->smsWorkspaceUserId = $this->workspaceOwnerId($workspaceUserId ?? Auth::id());
+        $this->applyPortalProviderSettings($this->smsWorkspaceUserId);
         DB::transaction(function () use ($amount, $reference, $notes) {
             /** @var SmsWallet $wallet */
-            $wallet = SmsWallet::query()->lockForUpdate()->firstOrFail();
+            $resolved = SmsWallet::forWorkspace($this->smsWorkspaceUserId);
+            $wallet = SmsWallet::query()->whereKey($resolved->id)->lockForUpdate()->firstOrFail();
             $wallet->balance = round((float) $wallet->balance + $amount, 2);
             $wallet->save();
 
             $topup = SmsWalletTopup::create([
-                'user_id' => Auth::id(),
+                'user_id' => Auth::id() ?? $this->smsWorkspaceUserId,
                 'amount' => $amount,
                 'reference' => $reference,
                 'notes' => $notes,
@@ -2283,7 +2291,7 @@ class BulkSmsService
                 'meta' => [
                     'currency' => $this->currency(),
                 ],
-                'created_by' => Auth::id(),
+                'created_by' => Auth::id() ?? $this->smsWorkspaceUserId,
             ]);
         });
     }
@@ -2307,7 +2315,8 @@ class BulkSmsService
             ];
         }
 
-        $wallet = SmsWallet::query()->first();
+        $this->smsWorkspaceUserId = $this->workspaceOwnerId(Auth::id());
+        $wallet = SmsWallet::forWorkspace($this->smsWorkspaceUserId);
         if (! $wallet) {
             return [
                 'status' => 'unavailable',

@@ -73,7 +73,7 @@
                 @endif
             </span>
             <span class="property-collapse-text relative z-10 flex min-w-0 flex-col gap-2 leading-tight text-left text-white">
-                <span class="property-brand-name truncate text-base font-bold tracking-tight text-white">{{ $companyName !== '' ? $companyName : 'Wispay Properties ERP' }}</span>
+                <span class="property-brand-name truncate text-base font-bold tracking-tight text-white">{{ $companyName !== '' ? $companyName : 'MatechGrid' }}</span>
                 @include('layouts.partials.property_workspace_status')
             </span>
         </a>

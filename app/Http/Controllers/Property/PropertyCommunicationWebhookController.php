@@ -252,13 +252,13 @@ class PropertyCommunicationWebhookController extends Controller
             return response(['ok' => false, 'error' => 'Invalid WhatsApp webhook payload.'], 422);
         }
 
-        $expectedPhoneNumberId = trim((string) config('services.whatsapp.phone_number_id'));
         $processed = 0;
         foreach ((array) ($payload['entry'] ?? []) as $entry) {
             foreach ((array) data_get($entry, 'changes', []) as $change) {
                 $value = (array) ($change['value'] ?? []);
-                $incomingPhoneNumberId = trim((string) data_get($value, 'metadata.phone_number_id', ''));
-                if ($expectedPhoneNumberId !== '' && $incomingPhoneNumberId !== '' && ! hash_equals($expectedPhoneNumberId, $incomingPhoneNumberId)) continue;
+                // A single Meta app webhook can report statuses from several
+                // agency phone numbers. The signed payload is authenticated by
+                // the app secret; delivery IDs route each status to its tenant.
 
                 foreach ((array) ($value['statuses'] ?? []) as $status) {
                     $providerId = trim((string) ($status['id'] ?? ''));

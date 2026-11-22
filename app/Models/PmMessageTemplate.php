@@ -19,6 +19,9 @@ class PmMessageTemplate extends Model
         'approved_at',
         'is_active',
         'supported_variables',
+        'whatsapp_template_name',
+        'whatsapp_language_code',
+        'whatsapp_meta_approved',
     ];
 
     protected function casts(): array
@@ -27,6 +30,7 @@ class PmMessageTemplate extends Model
             'approved_at' => 'datetime',
             'is_active' => 'boolean',
             'supported_variables' => 'array',
+            'whatsapp_meta_approved' => 'boolean',
         ];
     }
 }

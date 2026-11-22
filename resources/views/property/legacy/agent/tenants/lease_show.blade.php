@@ -11,6 +11,7 @@
     :columns="[]"
 >
     <x-slot name="actions">
+        <a href="{{ route('property.leases.agreement.pdf', $lease, false) }}" target="_blank" class="inline-flex items-center gap-2 rounded-xl border border-indigo-300 bg-white px-3 py-2 text-sm font-medium text-indigo-700 hover:bg-indigo-50">Print tenancy agreement</a>
         <a href="{{ route('property.leases.edit', $lease, false) }}" data-turbo-frame="property-main" class="inline-flex items-center gap-2 rounded-xl border border-indigo-300 bg-white px-3 py-2 text-sm font-medium text-indigo-700 hover:bg-indigo-50">Edit lease</a>
         <a href="{{ route('property.revenue.invoices', ['q' => $lease->pmTenant->name ?? ''], false) }}" data-turbo-frame="property-main" class="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Tenant invoices</a>
         <a href="{{ route('property.revenue.payments', ['q' => $lease->pmTenant->name ?? ''], false) }}" data-turbo-frame="property-main" class="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Tenant payments</a>

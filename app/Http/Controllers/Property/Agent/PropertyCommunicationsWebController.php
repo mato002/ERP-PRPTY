@@ -361,10 +361,10 @@ class PropertyCommunicationsWebController extends Controller
                 'amount' => (float) ($result['amount'] ?? $data['amount']),
                 'channel' => 'stk_push',
                 'status' => 'pending',
-                'notes' => 'Pradytec SMS wallet top-up initiated from property communications.',
+                'notes' => 'Agency SMS wallet top-up initiated from property communications.',
                 'transaction_id' => (string) ($result['transaction_id'] ?? ''),
                 'meta' => [
-                    'purpose' => 'provider_sms_topup',
+                    'purpose' => 'sms_wallet_topup',
                     'module' => 'property',
                     'requested_by_user_id' => (int) $request->user()->id,
                     'requested_phone' => (string) ($result['phone_number'] ?? ''),
@@ -381,7 +381,7 @@ class PropertyCommunicationsWebController extends Controller
         return back()
             ->with(
                 'success',
-                (string) ($result['message'] ?? 'M-Pesa prompt sent. Complete payment on your phone; SMS balance updates at Pradytec after confirmation.')
+                (string) ($result['message'] ?? 'M-Pesa prompt sent. Complete payment on your phone; agency SMS credits update after confirmation.')
             )
             ->with('sms_topup_pending_id', (string) ($result['transaction_id'] ?? ''));
     }
@@ -1155,22 +1155,30 @@ class PropertyCommunicationsWebController extends Controller
         return (string) $items->first().' (+'.max(0, $items->count() - 1).' more)';
     }
 
-    /**
-     * @return list<array{id: int, name: string, channel: string, subject: string, body: string}>
-     */
+    /** @return list<array<string,mixed>> */
     private function composeTemplates(): array
     {
         return PmMessageTemplate::query()
             ->where('is_active', true)
             ->whereIn('channel', ['sms', 'email', 'whatsapp'])
+            ->where(static function (Builder $query): void {
+                $query->where('channel', '<>', 'whatsapp')
+                    ->orWhere(function (Builder $whatsapp): void {
+                        $whatsapp->where('whatsapp_meta_approved', true)->whereNotNull('whatsapp_template_name');
+                    });
+            })
             ->orderBy('name')
-            ->get(['id', 'name', 'channel', 'subject', 'body'])
+            ->get(['id', 'name', 'channel', 'subject', 'body', 'whatsapp_template_name', 'whatsapp_language_code', 'whatsapp_meta_approved', 'supported_variables'])
             ->map(static fn (PmMessageTemplate $template) => [
                 'id' => (int) $template->id,
                 'name' => (string) $template->name,
                 'channel' => (string) $template->channel,
                 'subject' => (string) ($template->subject ?? ''),
                 'body' => (string) $template->body,
+                'whatsapp_template_name' => (string) ($template->whatsapp_template_name ?? ''),
+                'whatsapp_language_code' => (string) ($template->whatsapp_language_code ?? 'en'),
+                'whatsapp_meta_approved' => (bool) $template->whatsapp_meta_approved,
+                'supported_variables' => (array) ($template->supported_variables ?? []),
             ])
             ->values()
             ->all();
@@ -1237,9 +1245,13 @@ class PropertyCommunicationsWebController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:128'],
             'automation' => ['required', 'in:manual,invoice_delivery,payment_receipt,landlord_alert,rent_reminder'],
-            'channel' => ['required_if:automation,manual', 'nullable', 'in:sms,email'],
+            'channel' => ['required_if:automation,manual', 'nullable', 'in:sms,email,whatsapp'],
             'subject' => ['nullable', 'string', 'max:255'],
             'body' => ['required', 'string', $request->input('automation') === 'manual' ? 'max:20000' : 'max:5000'],
+            'whatsapp_template_name' => ['required_if:channel,whatsapp', 'nullable', 'string', 'max:128', 'regex:/^[a-z0-9_]+$/'],
+            'whatsapp_language_code' => ['required_if:channel,whatsapp', 'nullable', 'string', 'max:16'],
+            'whatsapp_parameters' => ['nullable', 'string', 'max:500'],
+            'whatsapp_meta_approved' => ['required_if:channel,whatsapp', 'accepted'],
         ]);
 
         $automation = (string) $data['automation'];
@@ -1265,6 +1277,10 @@ class PropertyCommunicationsWebController extends Controller
             'category' => $category,
             'subject' => $data['subject'] ?? null,
             'body' => trim((string) $data['body']),
+            'whatsapp_template_name' => $channel === 'whatsapp' ? $data['whatsapp_template_name'] : null,
+            'whatsapp_language_code' => $channel === 'whatsapp' ? $data['whatsapp_language_code'] : 'en',
+            'whatsapp_meta_approved' => $channel === 'whatsapp' && $request->boolean('whatsapp_meta_approved'),
+            'supported_variables' => $channel === 'whatsapp' ? $this->parseWhatsAppParameters((string) ($data['whatsapp_parameters'] ?? '')) : null,
             'template_version' => 1,
             'is_active' => true,
         ]);
@@ -1294,11 +1310,32 @@ class PropertyCommunicationsWebController extends Controller
             'channel' => ['required', 'in:sms,email,whatsapp,system'],
             'subject' => ['nullable', 'string', 'max:255'],
             'body' => ['required', 'string', 'max:20000'],
+            'whatsapp_template_name' => ['required_if:channel,whatsapp', 'nullable', 'string', 'max:128', 'regex:/^[a-z0-9_]+$/'],
+            'whatsapp_language_code' => ['required_if:channel,whatsapp', 'nullable', 'string', 'max:16'],
+            'whatsapp_parameters' => ['nullable', 'string', 'max:500'],
+            'whatsapp_meta_approved' => ['required_if:channel,whatsapp', 'accepted'],
         ]);
 
-        $template->update($data);
+        $template->update([
+            'name' => $data['name'], 'channel' => $data['channel'], 'subject' => $data['subject'] ?? null,
+            'body' => $data['body'],
+            'whatsapp_template_name' => $data['channel'] === 'whatsapp' ? $data['whatsapp_template_name'] : null,
+            'whatsapp_language_code' => $data['channel'] === 'whatsapp' ? $data['whatsapp_language_code'] : 'en',
+            'whatsapp_meta_approved' => $data['channel'] === 'whatsapp' && $request->boolean('whatsapp_meta_approved'),
+            'supported_variables' => $data['channel'] === 'whatsapp' ? $this->parseWhatsAppParameters((string) ($data['whatsapp_parameters'] ?? '')) : null,
+        ]);
 
         return back()->with('success', __('Template updated.'));
+    }
+
+    /** @return list<string> */
+    private function parseWhatsAppParameters(string $raw): array
+    {
+        return collect(preg_split('/[,\n]+/', $raw) ?: [])
+            ->map(static fn ($value) => trim((string) $value))
+            ->filter()
+            ->values()
+            ->all();
     }
 
     public function destroyTemplate(PmMessageTemplate $template): RedirectResponse
@@ -1565,6 +1602,7 @@ class PropertyCommunicationsWebController extends Controller
             'attachments.*' => ['file', 'max:10240'],
             'tenant_recipients' => ['nullable', 'json'],
             'recipient_context' => ['nullable', 'json'],
+            'message_template_id' => ['nullable', 'integer', 'exists:pm_message_templates,id'],
         ]);
 
         $recipients = in_array($data['channel'], ['sms', 'whatsapp'], true)
@@ -1589,8 +1627,16 @@ class PropertyCommunicationsWebController extends Controller
         if ($data['channel'] === 'whatsapp' && $request->hasFile('attachments')) {
             return back()->withInput()->withErrors(['attachments' => 'Bulk WhatsApp text messages do not support attachments yet.']);
         }
-        if ($data['channel'] === 'whatsapp' && ! empty($data['schedule_at'])) {
-            return back()->withInput()->withErrors(['schedule_at' => 'WhatsApp messages can only be sent immediately while the 24-hour reply window is open.']);
+        $whatsappTemplate = null;
+        if ($data['channel'] === 'whatsapp' && ! empty($data['message_template_id'])) {
+            $whatsappTemplate = PmMessageTemplate::query()->whereKey((int) $data['message_template_id'])
+                ->where('channel', 'whatsapp')->where('is_active', true)->first();
+            if (! $whatsappTemplate || ! $whatsappTemplate->whatsapp_meta_approved || ! $whatsappTemplate->whatsapp_template_name) {
+                return back()->withInput()->withErrors(['message_template_id' => 'Choose an active WhatsApp template marked as approved by Meta.']);
+            }
+        }
+        if ($data['channel'] === 'whatsapp' && ! $whatsappTemplate && ! empty($data['schedule_at'])) {
+            return back()->withInput()->withErrors(['schedule_at' => 'WhatsApp free-form replies cannot be scheduled. Choose an approved Meta template to schedule a send.']);
         }
 
         $tenantRecipientContext = [];
@@ -1694,9 +1740,7 @@ class PropertyCommunicationsWebController extends Controller
         }
 
         if ($data['channel'] === 'whatsapp') {
-            if (trim((string) config('services.whatsapp.cloud_api_token')) === ''
-                || trim((string) config('services.whatsapp.phone_number_id')) === ''
-                || trim((string) config('services.whatsapp.graph_api_version')) === '') {
+            if (! $this->whatsappConfiguredForWorkspace()) {
                 return back()->withInput()->withErrors(['channel' => 'WhatsApp Cloud API is not configured yet.']);
             }
             $unlinked = array_diff($recipients, array_keys($tenantRecipientContext));
@@ -1704,6 +1748,7 @@ class PropertyCommunicationsWebController extends Controller
                 return back()->withInput()->withErrors(['recipients' => 'WhatsApp campaigns require contacts selected from the workspace list so identity and the open reply window can be checked.']);
             }
             foreach ($tenantRecipientContext as $address => $context) {
+                if ($whatsappTemplate) continue;
                 $contactIds = collect((array) ($context['ids'] ?? []))->map(fn ($id) => (int) $id)->filter()->unique()->all();
                 $hasOpenWindow = PmConversation::query()
                     ->where('contact_type', $context['type'])
@@ -1742,6 +1787,7 @@ class PropertyCommunicationsWebController extends Controller
             'channel' => $data['channel'],
             'category' => $data['category'],
             'purpose' => 'bulk_message',
+            'template_id' => $whatsappTemplate?->id ?? null,
             'subject' => $data['channel'] === 'email'
                 ? (trim((string) ($data['subject'] ?? '')) ?: '[Bulk] '.$data['segment_label'])
                 : '[BULK]['.strtoupper($data['channel']).'] '.$data['segment_label'],
@@ -1775,6 +1821,24 @@ class PropertyCommunicationsWebController extends Controller
         }
 
         return back()->with('success', __($feedback));
+    }
+
+    private function whatsappConfiguredForWorkspace(): bool
+    {
+        $stored = PropertyPortalSetting::getWorkspaceValue('whatsapp_provider_credentials');
+        if ($stored) {
+            try {
+                $credentials = (array) json_decode(decrypt($stored), true, flags: JSON_THROW_ON_ERROR);
+                if (filled($credentials['cloud_api_token'] ?? null)
+                    && filled($credentials['phone_number_id'] ?? null)
+                    && filled($credentials['graph_api_version'] ?? null)) return true;
+            } catch (\Throwable) {
+                // Fall back to the shared platform credentials below.
+            }
+        }
+        return filled(config('services.whatsapp.cloud_api_token'))
+            && filled(config('services.whatsapp.phone_number_id'))
+            && filled(config('services.whatsapp.graph_api_version'));
     }
 
     public function conversationsPage(Request $request): View

@@ -6,6 +6,7 @@ use App\Models\PmLease;
 use App\Models\PmTenant;
 use App\Models\Property;
 use App\Models\PropertyUnit;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use RuntimeException;
 
@@ -64,6 +65,8 @@ final class EzenStatementBalancesImportService
             'errors' => [],
         ];
 
+        DB::beginTransaction();
+        try {
         $rowNum = 1;
         while (($cols = fgetcsv($handle)) !== false) {
             $rowNum++;
@@ -86,6 +89,13 @@ final class EzenStatementBalancesImportService
         }
 
         fclose($handle);
+        if ($dryRun || $summary['errors'] !== []) DB::rollBack();
+        else DB::commit();
+        } catch (\Throwable $e) {
+            if (is_resource($handle)) fclose($handle);
+            DB::rollBack();
+            throw $e;
+        }
 
         return $summary;
     }

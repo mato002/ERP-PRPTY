@@ -69,6 +69,8 @@
     $todayLabel = now()->format('D, j M');
 
     $notificationItems = collect();
+    $criticalNotificationItems = collect();
+    $routineNotificationItems = collect();
     $notificationUnread = 0;
     if ($portalRole === 'agent' && Auth::check() && \Illuminate\Support\Facades\Schema::hasTable('pm_message_logs')) {
         $uid = (int) Auth::id();
@@ -79,9 +81,26 @@
             $baseNotifQuery->where('user_id', $uid);
         }
 
-        $notificationItems = (clone $baseNotifQuery)
+        $criticalNotificationItems = (clone $baseNotifQuery)
+            ->where(function ($query): void {
+                $query->where('subject', 'like', '%fail%')->orWhere('subject', 'like', '%error%')->orWhere('subject', 'like', '%reject%')->orWhere('subject', 'like', '%unmatched%')
+                    ->orWhere('body', 'like', '%fail%')->orWhere('body', 'like', '%error%')->orWhere('body', 'like', '%reject%')->orWhere('body', 'like', '%unmatched%');
+            })
+            ->where(function ($query): void {
+                $query->where('subject', 'like', '%M-Pesa%')->orWhere('subject', 'like', '%MPesa%')->orWhere('subject', 'like', '%eTIMS%')
+                    ->orWhere('body', 'like', '%M-Pesa%')->orWhere('body', 'like', '%MPesa%')->orWhere('body', 'like', '%eTIMS%');
+            })
+            ->limit(5)
+            ->get(['id', 'channel', 'subject', 'body', 'delivery_status', 'created_at']);
+        $criticalNotificationItems = $criticalNotificationItems->filter(function ($item): bool {
+            $text = strtolower((string) ($item->subject ?? '').' '.strip_tags((string) ($item->body ?? '')));
+            return preg_match('/(m-?pesa|e-?tims).*(fail|error|reject|unmatched)|(fail|error|reject|unmatched).*(m-?pesa|e-?tims)/i', $text) === 1;
+        })->values();
+        $routineNotificationItems = (clone $baseNotifQuery)
+            ->whereNotIn('id', $criticalNotificationItems->pluck('id'))
             ->limit(8)
             ->get(['id', 'channel', 'subject', 'body', 'delivery_status', 'created_at']);
+        $notificationItems = $criticalNotificationItems->concat($routineNotificationItems);
 
         if (\Illuminate\Support\Facades\Schema::hasTable('pm_message_reads')) {
             $unreadQuery = \App\Models\PmMessageLog::query()
@@ -258,16 +277,31 @@
                             <a href="{{ $notifyRoute }}" data-turbo-frame="property-main" data-property-nav="{{ $notifyNavPattern }}" class="text-xs font-semibold text-emerald-700 hover:text-emerald-800">View all</a>
                         </div>
                         <div class="max-h-80 overflow-auto">
-                            @forelse ($notificationItems as $item)
+                            @if ($criticalNotificationItems->isNotEmpty())
+                                <p class="px-4 py-2 bg-rose-50 text-[11px] font-bold uppercase tracking-wide text-rose-700">Action needed · {{ $criticalNotificationItems->count() }}</p>
+                                @foreach ($criticalNotificationItems as $item)
+                                    <a href="{{ $notifyRoute }}" data-turbo-frame="property-main" data-property-nav="{{ $notifyNavPattern }}" class="block px-4 py-3 border-b border-rose-100 bg-rose-50/50 hover:bg-rose-100">
+                                        <p class="text-xs font-semibold uppercase tracking-wide text-rose-700">{{ strtoupper((string) ($item->channel ?? 'notice')) }} · Review</p>
+                                        <p class="text-sm font-semibold text-slate-900 mt-0.5">{{ \Illuminate\Support\Str::limit((string) ($item->subject ?: 'Action required'), 80) }}</p>
+                                        <p class="text-xs text-slate-600 mt-0.5">{{ \Illuminate\Support\Str::limit(strip_tags((string) ($item->body ?? '')), 110) }}</p>
+                                        <p class="text-[11px] text-slate-400 mt-1">{{ optional($item->created_at)->diffForHumans() }}</p>
+                                    </a>
+                                @endforeach
+                            @endif
+                            @if ($routineNotificationItems->isNotEmpty())
+                                <p class="px-4 py-2 bg-slate-50 text-[11px] font-bold uppercase tracking-wide text-slate-500">Updates</p>
+                                @foreach ($routineNotificationItems as $item)
                                 <a href="{{ $notifyRoute }}" data-turbo-frame="property-main" data-property-nav="{{ $notifyNavPattern }}" class="block px-4 py-3 border-b border-slate-100 last:border-b-0 hover:bg-slate-50">
                                     <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ strtoupper((string) ($item->channel ?? 'notice')) }}</p>
                                     <p class="text-sm font-medium text-slate-900 mt-0.5">{{ \Illuminate\Support\Str::limit((string) ($item->subject ?: 'Notification'), 80) }}</p>
                                     <p class="text-xs text-slate-600 mt-0.5">{{ \Illuminate\Support\Str::limit(strip_tags((string) ($item->body ?? '')), 110) }}</p>
                                     <p class="text-[11px] text-slate-400 mt-1">{{ optional($item->created_at)->diffForHumans() }}</p>
                                 </a>
-                            @empty
+                                @endforeach
+                            @endif
+                            @if ($notificationItems->isEmpty())
                                 <div class="px-4 py-6 text-sm text-slate-500">No alerts yet.</div>
-                            @endforelse
+                            @endif
                         </div>
                     </div>
                 </div>

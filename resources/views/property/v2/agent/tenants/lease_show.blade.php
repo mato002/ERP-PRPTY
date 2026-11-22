@@ -31,6 +31,7 @@
     :columns="[]"
 >
     <x-slot name="actions">
+        <a href="{{ route('property.leases.agreement.pdf', $lease, false) }}" target="_blank" class="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-50">Print tenancy agreement</a>
         @include('property.agent.partials.hub_quick_actions', ['actions' => $quickActions ?? []])
         @if ($isTerminated)
             <form method="post" action="{{ route('property.leases.restore', $lease, false) }}" class="inline" data-swal-confirm="Restore this lease to active?">

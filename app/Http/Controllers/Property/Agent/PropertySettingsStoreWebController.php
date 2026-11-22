@@ -309,7 +309,7 @@ class PropertySettingsStoreWebController extends Controller
             'attachedUtilityChargesAuto' => PropertyPortalSetting::isAttachedUtilityChargeAutomationEnabled(),
             'invoiceDeliveryAuto' => PropertyPortalSetting::isInvoiceDeliveryAutomationEnabled(),
             'reminderLeadDays' => PropertyPortalSetting::getValue('workflow_reminder_lead_days', '3'),
-            'maintenanceApprovalThreshold' => PropertyPortalSetting::getValue('workflow_maintenance_approval_threshold', '100'),
+            'maintenanceApprovalThreshold' => PropertyPortalSetting::getValue('workflow_maintenance_approval_threshold', '5000'),
             'rentDueDayDefault' => app(\App\Services\Property\RentDueDayResolver::class)->systemDefaultDueDay(),
             'rentDueDayEnvDefault' => (int) config('property.rent_due_day_default', 5),
             'notes' => PropertyPortalSetting::getValue('workflow_notes', ''),
@@ -357,7 +357,7 @@ class PropertySettingsStoreWebController extends Controller
         if ($request->exists('workflow_maintenance_approval_threshold')) {
             PropertyPortalSetting::setValue(
                 'workflow_maintenance_approval_threshold',
-                (string) ($data['workflow_maintenance_approval_threshold'] ?? '100')
+                (string) ($data['workflow_maintenance_approval_threshold'] ?? '5000')
             );
         }
         PropertyPortalSetting::setValue('system_setup_workflows_count', '9');
@@ -924,6 +924,11 @@ class PropertySettingsStoreWebController extends Controller
                 $credentials = [];
             }
         }
+        $whatsappCredentials = [];
+        $storedWhatsappCredentials = PropertyPortalSetting::getWorkspaceValue('whatsapp_provider_credentials');
+        if ($storedWhatsappCredentials) {
+            try { $whatsappCredentials = (array) json_decode(decrypt($storedWhatsappCredentials), true, flags: JSON_THROW_ON_ERROR); } catch (\Throwable) { $whatsappCredentials = []; }
+        }
 
         return property_view('property.agent.settings.sms', [
             'currentDriver' => $currentDriver,
@@ -934,6 +939,7 @@ class PropertySettingsStoreWebController extends Controller
             'senderId' => $credentials['sender_id'] ?? PropertyPortalSetting::getGlobalValue('bulksms_sender_id', (string) config('bulksms.provider.sender_id', '')),
             'africaTalkingUsername' => $credentials['africastalking_username'] ?? PropertyPortalSetting::getGlobalValue('bulksms_africastalking_username', (string) config('bulksms.africastalking.username', '')),
             'providerCredentials' => $credentials,
+            'whatsappCredentials' => $whatsappCredentials,
             'hasAfricaTalkKey' => filled($credentials['africastalking_api_key'] ?? null) || PropertyPortalSetting::getGlobalValue('bulksms_africastalking_api_key') !== null || filled(config('bulksms.africastalking.api_key')),
             'hasWebhookSecret' => PropertyPortalSetting::getGlobalValue('bulksms_webhook_secret') !== null || filled(config('bulksms.webhook_secret')),
             'lowBalanceAmount' => PropertyPortalSetting::getWorkspaceValue('sms_low_balance_threshold_amount', '500'),
@@ -967,6 +973,9 @@ class PropertySettingsStoreWebController extends Controller
             'sms_low_balance_threshold_amount' => ['required', 'numeric', 'min:0', 'max:10000000'],
             'sms_log_delivery_reports' => ['nullable', 'boolean'],
             'sms_fallback_email_on_failure' => ['nullable', 'boolean'],
+            'whatsapp_cloud_api_token' => ['nullable', 'string', 'max:1000'],
+            'whatsapp_phone_number_id' => ['nullable', 'string', 'max:100'],
+            'whatsapp_graph_api_version' => ['nullable', 'string', 'max:100'],
         ]);
 
         $storedCredentials = [];
@@ -1043,6 +1052,21 @@ class PropertySettingsStoreWebController extends Controller
         PropertyPortalSetting::setWorkspaceValue('sms_low_balance_threshold_amount', (string) $data['sms_low_balance_threshold_amount']);
         PropertyPortalSetting::setWorkspaceValue('sms_log_delivery_reports', $request->boolean('sms_log_delivery_reports') ? '1' : '0');
         PropertyPortalSetting::setWorkspaceValue('sms_fallback_email_on_failure', $request->boolean('sms_fallback_email_on_failure') ? '1' : '0');
+        $whatsappStored = [];
+        try {
+            $storedWhatsapp = PropertyPortalSetting::getWorkspaceValue('whatsapp_provider_credentials');
+            $whatsappStored = $storedWhatsapp ? (array) json_decode(decrypt($storedWhatsapp), true, flags: JSON_THROW_ON_ERROR) : [];
+        } catch (\Throwable) { $whatsappStored = []; }
+        $whatsappCredentials = array_merge($whatsappStored, array_filter([
+            'cloud_api_token' => trim((string) ($data['whatsapp_cloud_api_token'] ?? '')),
+            'phone_number_id' => trim((string) ($data['whatsapp_phone_number_id'] ?? '')),
+            'graph_api_version' => trim((string) ($data['whatsapp_graph_api_version'] ?? '')),
+        ], static fn ($value) => $value !== ''));
+        if (filled($whatsappCredentials['cloud_api_token'] ?? null)
+            && filled($whatsappCredentials['phone_number_id'] ?? null)
+            && filled($whatsappCredentials['graph_api_version'] ?? null)) {
+            PropertyPortalSetting::setWorkspaceValue('whatsapp_provider_credentials', encrypt(json_encode($whatsappCredentials, JSON_THROW_ON_ERROR)));
+        }
         if (filled($data['bulksms_webhook_secret'] ?? null)) {
             PropertyPortalSetting::setGlobalValue('bulksms_webhook_secret', encrypt((string) $data['bulksms_webhook_secret']));
         }

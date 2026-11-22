@@ -1147,13 +1147,26 @@ class PropertyAccountingPostingService
         $agentUserId = $unit?->property?->agent_user_id;
         $reference = 'MNT-'.$job->id;
         $journal = app(PropertyJournalService::class);
-        $expenseAccountId = $journal->accountIdByCode(self::ACC_MAINTENANCE_EXPENSE);
+        $borneBy = (string) ($job->expense_borne_by ?? 'landlord');
+        $debitCode = match ($borneBy) {
+            'landlord' => '1310',
+            'tenant' => '1210',
+            'agency' => '5102',
+            default => self::ACC_MAINTENANCE_EXPENSE,
+        };
+        $debitAccountId = $journal->accountIdByCode($debitCode);
+        $debitAccountName = match ($borneBy) {
+            'landlord' => self::accountName('landlord_trust_receivable', 'Landlord Trust Receivable'),
+            'tenant' => self::accountName('tenant_recoverable_receivable', 'Tenant Recoverable Receivable'),
+            'agency' => self::accountName('agency_repairs_expense', 'Agency Operating Repairs Expense'),
+            default => self::accountName('maintenance_expense', 'Maintenance Expense'),
+        };
         $postedAmount = (float) \App\Models\AccountingJournalLine::query()
             ->join('accounting_journal_batches as batches', 'batches.id', '=', 'accounting_journal_lines.batch_id')
             ->where('batches.source_type', 'pm_maintenance_job')
             ->where('batches.source_id', (int) $job->id)
             ->where('batches.event_type', 'like', 'maintenance_expense%')
-            ->where('accounting_journal_lines.account_id', $expenseAccountId)
+            ->where('accounting_journal_lines.account_id', $debitAccountId)
             ->selectRaw('COALESCE(SUM(accounting_journal_lines.debit - accounting_journal_lines.credit), 0) as total')
             ->value('total');
         $delta = round($amount - $postedAmount, 2);
@@ -1183,22 +1196,22 @@ class PropertyAccountingPostingService
             'created_by' => $actor?->id,
             'posted_by' => $actor?->id,
         ], $delta > 0 ? [
-            ['account_id' => $expenseAccountId, 'debit' => $magnitude, 'credit' => 0, 'reference' => $adjustmentReference, 'property_id' => $propertyId, 'unit_id' => $unit?->id, 'agent_user_id' => $agentUserId],
+            ['account_id' => $debitAccountId, 'debit' => $magnitude, 'credit' => 0, 'reference' => $adjustmentReference, 'property_id' => $propertyId, 'unit_id' => $unit?->id, 'agent_user_id' => $agentUserId],
             ['account_id' => $journal->accountIdByCode(self::ACC_ACCOUNTS_PAYABLE), 'debit' => 0, 'credit' => $magnitude, 'reference' => $adjustmentReference, 'property_id' => $propertyId, 'unit_id' => $unit?->id, 'agent_user_id' => $agentUserId],
         ] : [
             ['account_id' => $journal->accountIdByCode(self::ACC_ACCOUNTS_PAYABLE), 'debit' => $magnitude, 'credit' => 0, 'reference' => $adjustmentReference, 'property_id' => $propertyId, 'unit_id' => $unit?->id, 'agent_user_id' => $agentUserId],
-            ['account_id' => $expenseAccountId, 'debit' => 0, 'credit' => $magnitude, 'reference' => $adjustmentReference, 'property_id' => $propertyId, 'unit_id' => $unit?->id, 'agent_user_id' => $agentUserId],
+            ['account_id' => $debitAccountId, 'debit' => 0, 'credit' => $magnitude, 'reference' => $adjustmentReference, 'property_id' => $propertyId, 'unit_id' => $unit?->id, 'agent_user_id' => $agentUserId],
         ]);
 
         if ($isAdjustment) {
             $debitType = $delta > 0 ? PmAccountingEntry::TYPE_DEBIT : PmAccountingEntry::TYPE_CREDIT;
             $creditType = $delta > 0 ? PmAccountingEntry::TYPE_CREDIT : PmAccountingEntry::TYPE_DEBIT;
-            self::firstOrCreateEntry(['entry_date' => $entryDate, 'property_id' => $propertyId, 'recorded_by_user_id' => $actor?->id, 'account_name' => self::accountName('maintenance_expense', 'Maintenance Expense'), 'category' => PmAccountingEntry::CATEGORY_EXPENSE, 'entry_type' => $debitType, 'amount' => $magnitude, 'reference' => $adjustmentReference, 'description' => 'Maintenance actual cost adjustment', 'source_key' => 'maintenance_expense_adjustment']);
+            self::firstOrCreateEntry(['entry_date' => $entryDate, 'property_id' => $propertyId, 'recorded_by_user_id' => $actor?->id, 'account_name' => $debitAccountName, 'category' => in_array($borneBy, ['landlord', 'tenant'], true) ? PmAccountingEntry::CATEGORY_ASSET : PmAccountingEntry::CATEGORY_EXPENSE, 'entry_type' => $debitType, 'amount' => $magnitude, 'reference' => $adjustmentReference, 'description' => 'Maintenance actual cost adjustment', 'source_key' => 'maintenance_expense_adjustment']);
             self::firstOrCreateEntry(['entry_date' => $entryDate, 'property_id' => $propertyId, 'recorded_by_user_id' => $actor?->id, 'account_name' => self::accountName('accounts_payable', 'Accounts Payable'), 'category' => PmAccountingEntry::CATEGORY_LIABILITY, 'entry_type' => $creditType, 'amount' => $magnitude, 'reference' => $adjustmentReference, 'description' => 'Maintenance liability adjustment', 'source_key' => 'maintenance_expense_adjustment']);
             return;
         }
 
-        self::firstOrCreateEntry(['entry_date' => $entryDate, 'property_id' => $propertyId, 'recorded_by_user_id' => $actor?->id, 'account_name' => self::accountName('maintenance_expense', 'Maintenance Expense'), 'category' => PmAccountingEntry::CATEGORY_EXPENSE, 'entry_type' => PmAccountingEntry::TYPE_DEBIT, 'amount' => $amount, 'reference' => $reference, 'description' => 'Maintenance job completed', 'source_key' => 'maintenance_expense']);
+        self::firstOrCreateEntry(['entry_date' => $entryDate, 'property_id' => $propertyId, 'recorded_by_user_id' => $actor?->id, 'account_name' => $debitAccountName, 'category' => in_array($borneBy, ['landlord', 'tenant'], true) ? PmAccountingEntry::CATEGORY_ASSET : PmAccountingEntry::CATEGORY_EXPENSE, 'entry_type' => PmAccountingEntry::TYPE_DEBIT, 'amount' => $amount, 'reference' => $reference, 'description' => 'Maintenance job completed', 'source_key' => 'maintenance_expense']);
         self::firstOrCreateEntry(['entry_date' => $entryDate, 'property_id' => $propertyId, 'recorded_by_user_id' => $actor?->id, 'account_name' => self::accountName('accounts_payable', 'Accounts Payable'), 'category' => PmAccountingEntry::CATEGORY_LIABILITY, 'entry_type' => PmAccountingEntry::TYPE_CREDIT, 'amount' => $amount, 'reference' => $reference, 'description' => 'Maintenance liability', 'source_key' => 'maintenance_expense']);
     }
 

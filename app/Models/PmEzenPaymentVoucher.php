@@ -85,6 +85,8 @@ class PmEzenPaymentVoucher extends Model
         'tax_amount',
         'source',
         'pm_ezen_bill_id',
+        'wht_rate',
+        'wht_amount',
     ];
 
     protected function casts(): array
@@ -92,6 +94,8 @@ class PmEzenPaymentVoucher extends Model
         return [
             'amount' => 'decimal:2',
             'tax_amount' => 'decimal:2',
+            'wht_rate' => 'decimal:2',
+            'wht_amount' => 'decimal:2',
             'txn_date' => 'date',
             'cheque_date' => 'date',
         ];

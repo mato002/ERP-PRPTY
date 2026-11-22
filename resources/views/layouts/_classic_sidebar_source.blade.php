@@ -207,7 +207,7 @@
             ],
         ],
         [
-            'heading' => 'Revenue',
+            'heading' => 'Billing & Invoices',
             'icon' => 'fa-sack-dollar',
             'kicker' => 'Most used  -  keep high',
             'items' => [
@@ -643,7 +643,7 @@
         'Properties',
         'Listings',
         'Tenants',
-        'Revenue',
+        'Billing & Invoices',
         'Accounting',
         'Maintenance',
         'Vendors',

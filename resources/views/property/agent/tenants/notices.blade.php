@@ -209,6 +209,7 @@
                             <div class="mt-3 grid gap-3 lg:grid-cols-2">
                                 <div class="rounded-lg bg-slate-50 p-3 text-xs text-slate-700 space-y-1">
                                     <p><span class="font-semibold">Type:</span> {{ str_replace('_',' ', (string) $notice->notice_type) }}</p>
+                                    <p><a href="{{ route('property.tenants.notices.pdf', ['notice' => $notice->id], absolute: false) }}" target="_blank" class="font-semibold text-indigo-700 hover:underline">Print / download notice PDF</a></p>
                                     <p><span class="font-semibold">Created by:</span> {{ $notice->createdBy?->name ?? 'System' }}</p>
                                     <p><span class="font-semibold">Served by:</span> {{ $notice->servedBy?->name ?? '—' }}</p>
                                     <p><span class="font-semibold">Served at:</span> {{ optional($notice->served_at)->format('Y-m-d H:i') ?? '—' }}</p>

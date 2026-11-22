@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use App\Models\Concerns\AgentWorkspaceScope;
 use Illuminate\Support\Facades\Schema;
 
@@ -26,6 +27,10 @@ class PmMaintenanceJob extends Model
         'expense_borne_by',
         'recoverable',
         'deduct_from_landlord',
+        'landlord_deducted_amount',
+        'landlord_deducted_at',
+        'vendor_wht_rate',
+        'vendor_wht_amount',
         'tenant_charge_invoice_id',
         'status',
         'notes',
@@ -41,12 +46,22 @@ class PmMaintenanceJob extends Model
             'completion_checklist' => 'array',
             'recoverable' => 'boolean',
             'deduct_from_landlord' => 'boolean',
+            'landlord_deducted_amount' => 'decimal:2',
+            'landlord_deducted_at' => 'datetime',
+            'vendor_wht_rate' => 'decimal:2',
+            'vendor_wht_amount' => 'decimal:2',
             'completed_at' => 'datetime',
         ];
     }
 
     protected static function booted(): void
     {
+        static::creating(function (self $job): void {
+            if (! $job->getAttribute('expense_borne_by')) $job->setAttribute('expense_borne_by', 'landlord');
+            if (! $job->isDirty('deduct_from_landlord')) {
+                $job->setAttribute('deduct_from_landlord', $job->getAttribute('expense_borne_by') === 'landlord');
+            }
+        });
         static::addGlobalScope('agent_workspace', function (Builder $query) {
             $agentId = AgentWorkspaceScope::currentAgentUserId();
             if ($agentId === null) {
@@ -92,5 +107,10 @@ class PmMaintenanceJob extends Model
     public function tenantChargeInvoice(): BelongsTo
     {
         return $this->belongsTo(PmInvoice::class, 'tenant_charge_invoice_id');
+    }
+
+    public function files(): HasMany
+    {
+        return $this->hasMany(PmMaintenanceJobFile::class, 'pm_maintenance_job_id');
     }
 }

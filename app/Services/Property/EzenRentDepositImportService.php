@@ -80,17 +80,25 @@ final class EzenRentDepositImportService
         }
         fclose($handle);
 
-        foreach ($groups as $account => $rows) {
-            try {
-                $result = $this->applyTenantGroup($account, $rows, $agentUserId, $dryRun, $updateExisting);
-                $summary['tenants_updated'] += $result['updated'] ? 1 : 0;
-                $summary['skipped_former'] += $result['former'] ? 1 : 0;
-                $summary['skipped'] += ($result['updated'] || $result['former']) ? 0 : 1;
-                $summary['held_applied'] += $result['held'];
-                $summary['warnings'] = array_merge($summary['warnings'], $result['warnings']);
-            } catch (RuntimeException $e) {
-                $summary['errors'][] = $account.': '.$e->getMessage();
+        DB::beginTransaction();
+        try {
+            foreach ($groups as $account => $rows) {
+                try {
+                    $result = $this->applyTenantGroup($account, $rows, $agentUserId, $dryRun, $updateExisting);
+                    $summary['tenants_updated'] += $result['updated'] ? 1 : 0;
+                    $summary['skipped_former'] += $result['former'] ? 1 : 0;
+                    $summary['skipped'] += ($result['updated'] || $result['former']) ? 0 : 1;
+                    $summary['held_applied'] += $result['held'];
+                    $summary['warnings'] = array_merge($summary['warnings'], $result['warnings']);
+                } catch (RuntimeException $e) {
+                    $summary['errors'][] = $account.': '.$e->getMessage();
+                }
             }
+            if ($dryRun || $summary['errors'] !== []) DB::rollBack();
+            else DB::commit();
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            throw $e;
         }
 
         $summary['held_applied'] = round($summary['held_applied'], 2);

@@ -170,7 +170,8 @@ class MpesaDarajaWebhookController extends Controller
                 app(BulkSmsService::class)->topup(
                     (float) $amountToApply,
                     $receipt ?: $checkoutRequestId,
-                    'Auto topup from Daraja STK callback (CheckoutRequestID: '.$checkoutRequestId.')'
+                    'Auto topup from Daraja STK callback (CheckoutRequestID: '.$checkoutRequestId.')',
+                    (int) ($meta['requested_by_user_id'] ?? 0) ?: null,
                 );
                 $meta['sms_wallet_topup_applied_at'] = now()->toIso8601String();
                 $meta['sms_wallet_topup_applied_amount'] = $amountToApply;

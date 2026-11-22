@@ -131,7 +131,7 @@
         '',
         'Properties',
         'Tenants & Leases',
-        'Revenue',
+        'Billing & Invoices',
         'Payments',
         'Accounting',
         'Maintenance',

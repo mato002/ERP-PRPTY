@@ -17,7 +17,7 @@ class PropertyHrWorkflowService
 {
     public function approvalThreshold(): float
     {
-        return max(0, (float) PropertyPortalSetting::getValue('workflow_maintenance_approval_threshold', '100'));
+        return max(0, (float) PropertyPortalSetting::getValue('workflow_maintenance_approval_threshold', '5000'));
     }
 
     /**

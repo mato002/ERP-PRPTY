@@ -7,6 +7,7 @@ use App\Models\PmMaintenanceJob;
 use App\Models\PmLease;
 use App\Models\PmMaintenanceRequest;
 use App\Models\PmMaintenanceRequestFile;
+use App\Models\PmMaintenanceJobFile;
 use App\Models\PmMessageLog;
 use App\Models\PmVendor;
 use App\Models\Property;
@@ -672,10 +673,18 @@ class PmMaintenanceWebController extends Controller
             'status' => ['required', 'in:quoted,approved,in_progress,done,cancelled'],
             'notes' => ['nullable', 'string', 'max:2000'],
             'recoverable' => ['nullable', 'boolean'],
+            'expense_borne_by' => ['nullable', 'in:landlord,tenant,agency'],
+            'deduct_from_landlord' => ['nullable', 'boolean'],
+            'vendor_receipt' => ['nullable', 'file', 'max:10240', 'mimes:pdf,jpg,jpeg,png'],
         ]);
-        $data['recoverable'] = $request->boolean('recoverable');
+        $data['expense_borne_by'] = $data['expense_borne_by'] ?? 'landlord';
+        $data['recoverable'] = $request->boolean('recoverable') || $data['expense_borne_by'] === 'tenant';
+        $data['deduct_from_landlord'] = $data['expense_borne_by'] === 'landlord';
         if (PmMaintenanceJob::query()->where('pm_maintenance_request_id', $data['pm_maintenance_request_id'])->whereIn('status', ['quoted', 'approved', 'in_progress'])->exists()) throw ValidationException::withMessages(['pm_maintenance_request_id' => 'An active job already exists for this request. Open that job instead.']);
         $this->assertRecoverableRequestHasTenant((int) $data['pm_maintenance_request_id'], $data['recoverable']);
+        if ($data['status'] === 'done' && in_array($data['expense_borne_by'], ['landlord', 'tenant'], true) && ! $request->hasFile('vendor_receipt')) {
+            throw ValidationException::withMessages(['vendor_receipt' => 'Attach the vendor receipt before completing this repair.']);
+        }
 
         $decision = app(PropertyHrWorkflowService::class)->decideMaintenanceApproval(
             null,
@@ -689,9 +698,10 @@ class PmMaintenanceWebController extends Controller
         $completedAt = $data['status'] === 'done' ? now() : null;
 
         $job = PmMaintenanceJob::query()->create([
-            ...$data,
+            ...collect($data)->except('vendor_receipt')->all(),
             'completed_at' => $completedAt,
         ]);
+        if ($request->hasFile('vendor_receipt')) $this->storeMaintenanceJobReceipt($request, $job);
         PropertyAccountingPostingService::postMaintenanceExpense($job, $request->user());
         if ($data['status'] === 'done') {
             app(PropertyHrWorkflowService::class)->logMaintenanceClosed($job, $request->user());
@@ -728,8 +738,13 @@ class PmMaintenanceWebController extends Controller
             'status' => ['required', 'in:quoted,approved,in_progress,done,cancelled'],
             'notes' => ['nullable', 'string', 'max:2000'],
             'recoverable' => ['nullable', 'boolean'],
+            'expense_borne_by' => ['nullable', 'in:landlord,tenant,agency'],
+            'deduct_from_landlord' => ['nullable', 'boolean'],
+            'vendor_receipt' => ['nullable', 'file', 'max:10240', 'mimes:pdf,jpg,jpeg,png'],
         ]);
-        $data['recoverable'] = $request->boolean('recoverable');
+        $data['expense_borne_by'] = $data['expense_borne_by'] ?? ($job->expense_borne_by ?: 'landlord');
+        $data['recoverable'] = $request->boolean('recoverable') || $data['expense_borne_by'] === 'tenant';
+        $data['deduct_from_landlord'] = $data['expense_borne_by'] === 'landlord';
         if (PmMaintenanceJob::query()->where('pm_maintenance_request_id', $data['pm_maintenance_request_id'])->where('id', '!=', $job->id)->whereIn('status', ['quoted', 'approved', 'in_progress'])->exists()) throw ValidationException::withMessages(['pm_maintenance_request_id' => 'An active job already exists for this request. Open that job instead.']);
         $this->assertRecoverableRequestHasTenant((int) $data['pm_maintenance_request_id'], $data['recoverable']);
         if ($job->tenant_charge_invoice_id && $data['status'] !== 'done') {
@@ -737,6 +752,10 @@ class PmMaintenanceWebController extends Controller
         }
         if ($job->status === 'done' && $data['status'] !== 'done') {
             throw ValidationException::withMessages(['status' => 'A completed job cannot be reopened or cancelled after its cost has been recorded.']);
+        }
+        if ($data['status'] === 'done' && in_array($data['expense_borne_by'], ['landlord', 'tenant'], true)
+            && ! $request->hasFile('vendor_receipt') && ! $job->files()->where('role', 'vendor_receipt')->exists()) {
+            throw ValidationException::withMessages(['vendor_receipt' => 'Attach the vendor receipt before completing this repair.']);
         }
 
         $decision = app(PropertyHrWorkflowService::class)->decideMaintenanceApproval(
@@ -752,9 +771,10 @@ class PmMaintenanceWebController extends Controller
         $status = $data['status'];
         $oldStatus = (string) $job->status;
         $job->update([
-            ...$data,
+            ...collect($data)->except('vendor_receipt')->all(),
             'completed_at' => $status === 'done' ? now() : null,
         ]);
+        if ($request->hasFile('vendor_receipt')) $this->storeMaintenanceJobReceipt($request, $job);
         $job->loadMissing(['request.unit.property', 'vendor']);
 
         if ($status === 'done') {
@@ -811,6 +831,10 @@ class PmMaintenanceWebController extends Controller
         ]);
         if ($data['status'] === 'done' && $job->actual_amount === null) {
             throw ValidationException::withMessages(['actual_amount' => 'Enter the final actual cost in Edit job before marking this job complete.']);
+        }
+        if ($data['status'] === 'done' && in_array((string) $job->expense_borne_by, ['landlord', 'tenant'], true)
+            && ! $job->files()->where('role', 'vendor_receipt')->exists()) {
+            throw ValidationException::withMessages(['status' => 'Attach the vendor receipt in Edit job before completing this repair.']);
         }
         if ($job->tenant_charge_invoice_id && $data['status'] !== 'done') {
             throw \Illuminate\Validation\ValidationException::withMessages(['status' => 'This job has an issued tenant recovery invoice. Issue a credit note before changing its completion status.']);
@@ -1129,6 +1153,33 @@ class PmMaintenanceWebController extends Controller
             'Cache-Control' => 'private, no-store',
             'X-Content-Type-Options' => 'nosniff',
             'Content-Security-Policy' => "default-src 'none'; sandbox",
+        ]);
+    }
+
+    public function showJobFile(PmMaintenanceJob $job, PmMaintenanceJobFile $file): BinaryFileResponse
+    {
+        abort_unless((int) $file->pm_maintenance_job_id === (int) $job->id, 404);
+        abort_unless(Storage::disk($file->disk)->exists($file->path), 404);
+        $path = Storage::disk($file->disk)->path($file->path);
+        $inline = str_starts_with((string) $file->mime_type, 'image/') || $file->mime_type === 'application/pdf';
+
+        return response()->file($path, [
+            'Content-Type' => $file->mime_type ?: 'application/octet-stream',
+            'Content-Disposition' => ($inline ? 'inline' : 'attachment').'; filename="'.str_replace(['"', "\r", "\n"], '', (string) $file->original_name).'"',
+        ]);
+    }
+
+    private function storeMaintenanceJobReceipt(Request $request, PmMaintenanceJob $job): void
+    {
+        $file = $request->file('vendor_receipt');
+        if (! $file instanceof UploadedFile || ! Schema::hasTable('pm_maintenance_job_files')) return;
+        $path = $file->store('property/maintenance/jobs/'.$job->id, 'local');
+        if (! $path) throw ValidationException::withMessages(['vendor_receipt' => 'The vendor receipt could not be stored.']);
+        $job->files()->create([
+            'role' => 'vendor_receipt', 'disk' => 'local', 'path' => $path,
+            'original_name' => mb_substr($file->getClientOriginalName() ?: 'vendor-receipt', 0, 180),
+            'mime_type' => $file->getMimeType(), 'size_bytes' => (int) $file->getSize(),
+            'uploaded_by' => $request->user()?->id,
         ]);
     }
 

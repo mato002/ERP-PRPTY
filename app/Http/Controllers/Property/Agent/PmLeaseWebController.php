@@ -2134,6 +2134,14 @@ SQL;
         ]);
     }
 
+    public function downloadAgreementPdf(PmLease $lease, \App\Services\Property\PropertyLegalDocumentPdfService $documents): Response
+    {
+        return response($documents->leaseAgreement($lease), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="tenancy-agreement-'.$lease->id.'.pdf"',
+        ]);
+    }
+
     public function storeDocument(Request $request, PmLease $lease): RedirectResponse
     {
         $data = $request->validate([

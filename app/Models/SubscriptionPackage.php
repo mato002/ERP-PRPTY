@@ -13,6 +13,7 @@ class SubscriptionPackage extends Model
         'min_units',
         'max_units',
         'included_units',
+        'included_staff_users',
         'monthly_price_ksh',
         'annual_price_ksh',
         'extra_unit_price_ksh',

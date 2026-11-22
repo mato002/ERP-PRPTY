@@ -62,7 +62,7 @@
                     <h2 class="text-sm font-semibold text-slate-900">Last import result</h2>
                     <p class="mt-1 text-xs text-slate-500">
                         {{ $lastImportResult['label'] ?? 'Import' }}
-                        · {{ ! empty($lastImportResult['dry_run']) ? 'Dry run' : 'Written' }}
+                        · {{ ! empty($lastImportResult['dry_run']) ? 'Dry run' : (! empty($lastImportResult['committed']) ? 'Written' : 'Not applied') }}
                         @if (! empty($lastImportResult['ran_at']))
                             · {{ $lastImportResult['ran_at'] }}
                         @endif
@@ -118,6 +118,22 @@
             @endif
         </div>
     @endif
+
+    <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <h3 class="text-sm font-semibold text-slate-900">Agency onboarding CSV templates</h3>
+        <p class="mt-1 text-xs text-slate-600">Create properties and units first. Use a dry run before committing each import.</p>
+        <div class="mt-3 flex flex-wrap gap-2">
+            @foreach ([
+                'properties_units' => 'Properties & units', 'landlords_csv' => 'Landlords', 'tenants_csv' => 'Tenants',
+                'active_leases_csv' => 'Active leases & opening arrears', 'opening_arrears' => 'Opening arrears only',
+                'opening_deposits' => 'Held deposits', 'landlord_takeon' => 'Landlord take-on balances',
+                'water_baselines_csv' => 'Water meter baselines',
+            ] as $templateType => $templateLabel)
+                <a href="{{ route('property.settings.register_imports.template', ['type' => $templateType], absolute: false) }}" class="rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50">{{ $templateLabel }} CSV</a>
+            @endforeach
+        </div>
+        <p class="mt-2 text-xs text-slate-500">For template-only registers, choose the matching import type: opening arrears → Tenant statement balances (B/F); held deposits → Rent & utility deposits; landlord take-on → Landlord / property ledger.</p>
+    </div>
 
     <div
         class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex sm:items-center sm:justify-between sm:gap-6"

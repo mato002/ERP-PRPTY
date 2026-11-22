@@ -130,4 +130,39 @@ final class LandlordLedger
 
         return $posted;
     }
+
+    /** Post one idempotent share set for a direct payment or AP voucher. */
+    public static function postMaintenanceSettlementShares(
+        Property $property,
+        float $amount,
+        string $referenceType,
+        int $referenceId,
+        string $description,
+        ?\DateTimeInterface $occurredAt = null,
+        ?int $agentUserId = null,
+    ): int {
+        if ($amount <= 0) return 0;
+        $landlords = $property->landlords()->get()->filter(fn (User $landlord) => (float) ($landlord->pivot->ownership_percent ?? 0) > 0)->values();
+        $weightTotal = (float) $landlords->sum(fn (User $landlord) => (float) $landlord->pivot->ownership_percent);
+        if ($landlords->isEmpty() || $weightTotal <= 0) return 0;
+
+        $amount = round($amount, 2);
+        $remaining = $amount;
+        $posted = 0;
+        foreach ($landlords as $index => $landlord) {
+            $share = $index === $landlords->count() - 1
+                ? $remaining
+                : round($amount * ((float) $landlord->pivot->ownership_percent / $weightTotal), 2);
+            $remaining = round($remaining - $share, 2);
+            $exists = PmLandlordLedgerEntry::query()->where('reference_type', $referenceType)
+                ->where('reference_id', $referenceId)->where('user_id', $landlord->id)
+                ->where('property_id', $property->id)->where('direction', PmLandlordLedgerEntry::DIRECTION_DEBIT)
+                ->whereNull('reversal_of_id')->exists();
+            if ($share <= 0 || $exists) continue;
+            self::post($landlord, PmLandlordLedgerEntry::DIRECTION_DEBIT, $share, $description, $property,
+                $referenceType, $referenceId, $occurredAt, $agentUserId);
+            $posted++;
+        }
+        return $posted;
+    }
 }

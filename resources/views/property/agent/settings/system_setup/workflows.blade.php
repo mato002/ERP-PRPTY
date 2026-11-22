@@ -39,7 +39,7 @@
             </label>
             <div>
                 <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">High-value repair approval threshold</label>
-                <input type="number" name="workflow_maintenance_approval_threshold" min="0" step="0.01" value="{{ old('workflow_maintenance_approval_threshold', $maintenanceApprovalThreshold ?? '100') }}" class="mt-1 w-full sm:max-w-xs rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
+                    <input type="number" name="workflow_maintenance_approval_threshold" min="0" step="0.01" value="{{ old('workflow_maintenance_approval_threshold', $maintenanceApprovalThreshold ?? '5000') }}" class="mt-1 w-full sm:max-w-xs rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
                 <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Estimates above this amount need someone with high-value maintenance approval. Default is 100.</p>
             </div>
 

@@ -191,6 +191,7 @@ final class PropertyTakeonBalanceService
             'warnings' => [],
         ];
 
+        DB::beginTransaction();
         try {
             $header = fgetcsv($handle);
             if ($header === false) {
@@ -269,8 +270,14 @@ final class PropertyTakeonBalanceService
                     $summary['errors'][] = "Row {$rowNum}: ".$e->getMessage();
                 }
             }
+            if ($dryRun || $summary['errors'] !== []) DB::rollBack();
+            else DB::commit();
+        } catch (\Throwable $e) {
+            if (is_resource($handle)) fclose($handle);
+            DB::rollBack();
+            throw $e;
         } finally {
-            fclose($handle);
+            if (is_resource($handle)) fclose($handle);
         }
 
         return $summary;

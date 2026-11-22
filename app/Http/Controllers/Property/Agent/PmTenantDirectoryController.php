@@ -263,6 +263,9 @@ class PmTenantDirectoryController extends Controller
             return in_array($v, ['1', 'true', 'yes', 'y', 'on'], true);
         };
 
+        $dryRun = $request->boolean('dry_run');
+        DB::beginTransaction();
+
         while (($row = fgetcsv($fh)) !== false) {
             $rowNum++;
 
@@ -388,17 +391,32 @@ class PmTenantDirectoryController extends Controller
 
         fclose($fh);
 
+        // A preview must exercise the real matching and validation paths, but
+        // never leave portal users or tenants behind. A committed import is
+        // atomic: any invalid row rejects the file as a whole.
+        if ($dryRun || $errors !== []) {
+            DB::rollBack();
+        } else {
+            DB::commit();
+        }
+
         $stats = [
             'created' => $created,
             'updated' => $updated,
             'skipped' => $skipped,
             'errors' => count($errors),
             'portal_logins_created' => $portalLoginsCreated,
+            'dry_run' => $dryRun,
+            'committed' => ! $dryRun && $errors === [],
         ];
 
         return redirect()
             ->route('property.tenants.directory', ['tenant_import' => '1'])
-            ->with('success', "Import finished. Created {$created}, updated {$updated}.")
+            ->with($dryRun ? 'status' : ($errors === [] ? 'success' : 'warning'), $dryRun
+                ? "Preview complete. {$created} tenant(s) would be created and {$updated} updated; no rows were saved."
+                : ($errors === []
+                    ? "Import finished. Created {$created}, updated {$updated}."
+                    : "Import not applied. Fix the row errors and upload the file again; no rows were saved."))
             ->with('tenant_import_stats', $stats)
             ->with('tenant_import_errors', array_slice($errors, 0, 200));
     }

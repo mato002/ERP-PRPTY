@@ -11,6 +11,23 @@ use Illuminate\View\View;
 
 class PropertyBulkRegisterImportController extends Controller
 {
+    public function template(string $type, \App\Services\Property\PropertyRegisterImportService $registers, \App\Services\Property\AgencyCutoverCsvImportService $cutover)
+    {
+        $csv = match ($type) {
+            'properties_units' => $registers->templateCsv(),
+            AgencyCutoverCsvImportService::TYPE_TENANTS => $cutover->template($type),
+            'opening_arrears' => "property_code,unit_label,rent_bf,garbage_bf,water_bf,as_of,tenant_name,notes\nRIFT-001,A1,12000,0,0,".now()->toDateString().",John Kamau,Opening balance at agency cutover\n",
+            'opening_deposits' => "tnt_account,type,tenant_name,unit_label,amount,held,held_by,date\nTNT-0001,Rent deposit,John Kamau,A1,50000,50000,landlord,".now()->toDateString()."\n",
+            'landlord_takeon' => "property_code,landlord_id,balance,balance_date,notes\nRIFT-001,42,125000,".now()->toDateString().",Opening landlord balance at agency cutover\n",
+            AgencyCutoverCsvImportService::TYPE_LANDLORDS, AgencyCutoverCsvImportService::TYPE_ACTIVE_LEASES, AgencyCutoverCsvImportService::TYPE_WATER_BASELINES => $cutover->template($type),
+            default => abort(404),
+        };
+        return response($csv, 200, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="'.$type.'_template.csv"',
+        ]);
+    }
+
     public function index(): View
     {
         $appName = \App\Support\Property\PlatformWebsiteContent::brandNameForCurrentSite();
@@ -135,16 +152,15 @@ class PropertyBulkRegisterImportController extends Controller
         $summary = $result['summary'];
         $errors = is_array($summary['errors'] ?? null) ? $summary['errors'] : [];
         $warnings = is_array($summary['warnings'] ?? null) ? $summary['warnings'] : [];
-        $message = PropertyBulkRegisterImportService::formatSummaryMessage(
-            $type,
-            $summary,
-            (bool) $options['dry_run'],
-        );
+        $message = $errors !== [] && ! $options['dry_run']
+            ? 'Import not applied because row errors were found. Fix the errors and retry; no rows were saved.'
+            : PropertyBulkRegisterImportService::formatSummaryMessage($type, $summary, (bool) $options['dry_run']);
 
         $lastResult = [
             'type' => $type,
             'label' => PropertyBulkRegisterImportService::catalog()[$type]['label'] ?? $type,
             'dry_run' => (bool) $options['dry_run'],
+            'committed' => (bool) ($summary['committed'] ?? (! $options['dry_run'] && $errors === [])),
             'message' => $message,
             'summary' => $summary,
             'warnings' => $warnings,

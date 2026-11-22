@@ -14,6 +14,7 @@
             @csrf
             <input type="date" name="paid_date" value="{{ now()->toDateString() }}" class="rounded border border-slate-300 px-2 py-1 text-xs text-slate-700" />
             <input type="text" name="payment_note" placeholder="Bulk note/ref (optional)" class="rounded border border-slate-300 px-2 py-1 text-xs text-slate-700" />
+            <select name="wht_rate" class="rounded border border-slate-300 px-2 py-1 text-xs text-slate-700"><option value="0">0% WHT</option><option value="5">5% WHT</option></select>
             <input type="text" name="confirm_phrase" placeholder='Type PAY' class="rounded border border-slate-300 px-2 py-1 text-xs text-slate-700" />
             <button type="submit" class="rounded-xl border border-blue-300 bg-blue-50 px-3 py-2 text-sm font-medium text-blue-700 hover:bg-blue-100">Pay outstanding</button>
         </form>

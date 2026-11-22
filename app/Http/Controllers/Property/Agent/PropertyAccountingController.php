@@ -158,7 +158,7 @@ class PropertyAccountingController extends Controller
     public function entries(Request $request): View
     {
         $user = $request->user();
-        $agentUserId = (int) $user->id;
+        $agentUserId = AgentWorkspaceScope::ownerIdForNewRecord();
         $workspaceOwnerIds = AgentWorkspaceScope::workspaceOwnerIds() ?: [$agentUserId];
         $filters = [
             'q' => trim((string) $request->query('q', '')),
@@ -1015,9 +1015,7 @@ class PropertyAccountingController extends Controller
         $agentUserId = (int) $request->user()->id;
         $accounts = AccountingChartAccount::query()
             ->whereIn('id', array_values($data))
-            ->where(function ($q) use ($agentUserId) {
-                $q->whereNull('agent_user_id')->orWhere('agent_user_id', $agentUserId);
-            })
+            ->whereIn('agent_user_id', AgentWorkspaceScope::workspaceOwnerIds() ?: [$agentUserId])
             ->get()
             ->keyBy('id');
         if ($accounts->count() !== count(array_unique(array_values($data)))) {
@@ -1508,6 +1506,8 @@ class PropertyAccountingController extends Controller
             'lines.*.allowances' => ['nullable', 'numeric', 'min:0'],
             'lines.*.deductions' => ['nullable', 'numeric', 'min:0'],
         ]);
+
+        $this->assertPayrollEmployeesInWorkspace($request, array_column($data['lines'], 'employee_id'));
 
         $periodMonth = (int) $data['period_month'];
         $periodYear = (int) $data['period_year'];
@@ -2180,6 +2180,7 @@ class PropertyAccountingController extends Controller
 
         $period = AccountingPayrollPeriod::query()->findOrFail((int) $data['accounting_payroll_period_id']);
         $this->ensurePayrollScope($request, $period);
+        $this->assertPayrollEmployeesInWorkspace($request, [(int) $data['employee_id']]);
         if (! in_array((string) $period->status, [AccountingPayrollPeriod::STATUS_DRAFT, AccountingPayrollPeriod::STATUS_APPROVED], true)) {
             return back()->withErrors(['period' => 'Posted/reversed runs are not editable.'])->withInput();
         }
@@ -3469,6 +3470,7 @@ class PropertyAccountingController extends Controller
             'narration' => ['nullable', 'string', 'max:500'],
             'notes' => ['nullable', 'string', 'max:2000'],
             'control_amount' => ['required', 'numeric', 'gt:0'],
+            'wht_rate' => ['nullable', 'numeric', 'in:0,5'],
             'pm_ezen_bill_id' => ['nullable', 'integer'],
             'return_to' => ['nullable', 'in:vendors'],
             'lines' => ['required', 'array', 'min:1'],
@@ -4870,11 +4872,18 @@ class PropertyAccountingController extends Controller
         }
     }
 
+    private function assertPayrollEmployeesInWorkspace(Request $request, array $employeeIds): void
+    {
+        $ownerIds = AgentWorkspaceScope::workspaceOwnerIds() ?: [(int) $request->user()->id];
+        $ids = array_values(array_unique(array_map('intval', $employeeIds)));
+        $matched = Employee::query()->whereIn('id', $ids)->whereIn('agent_user_id', $ownerIds)->count();
+        abort_unless($matched === count($ids), 404);
+    }
+
     private function ensurePayrollScope(Request $request, AccountingPayrollPeriod $period): void
     {
-        $agentUserId = (int) ($request->user()->id ?? 0);
-        $ok = is_null($period->agent_user_id) || (int) $period->agent_user_id === $agentUserId;
-        abort_unless($ok, 403);
+        $ownerIds = AgentWorkspaceScope::workspaceOwnerIds() ?: [(int) $request->user()->id];
+        abort_unless((int) ($period->agent_user_id ?? 0) > 0 && in_array((int) $period->agent_user_id, $ownerIds, true), 404);
     }
 
     /**

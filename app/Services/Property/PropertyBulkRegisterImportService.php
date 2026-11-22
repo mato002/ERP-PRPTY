@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 /**
@@ -37,6 +38,14 @@ final class PropertyBulkRegisterImportService
     public const TYPE_LANDLORD_INVOICES = 'landlord_invoices';
 
     public const TYPE_STATEMENT_BALANCES = 'statement_balances';
+
+    public const TYPE_LANDLORDS_CSV = 'landlords_csv';
+
+    public const TYPE_TENANTS_CSV = 'tenants_csv';
+
+    public const TYPE_ACTIVE_LEASES_CSV = 'active_leases_csv';
+
+    public const TYPE_WATER_BASELINES_CSV = 'water_baselines_csv';
 
     /**
      * @return array<string, array{label:string, description:string, accept:string, secondary?:bool}>
@@ -107,6 +116,26 @@ final class PropertyBulkRegisterImportService
                 'accept' => '.csv,.txt',
                 'secondary' => true,
             ],
+            self::TYPE_LANDLORDS_CSV => [
+                'label' => 'Agency onboarding: landlords CSV',
+                'description' => 'Create or match landlord portal users and link ownership shares to existing property codes.',
+                'accept' => '.csv,.txt',
+            ],
+            self::TYPE_TENANTS_CSV => [
+                'label' => 'Agency onboarding: tenants CSV',
+                'description' => 'Create or update tenant directory records in this agency workspace. Use Active leases CSV when each tenant also needs an active tenancy.',
+                'accept' => '.csv,.txt',
+            ],
+            self::TYPE_ACTIVE_LEASES_CSV => [
+                'label' => 'Agency onboarding: tenants, active leases & opening arrears',
+                'description' => 'Create tenants and active leases against existing property/unit codes. Opening arrears are carried forward without historical rent invoices.',
+                'accept' => '.csv,.txt',
+            ],
+            self::TYPE_WATER_BASELINES_CSV => [
+                'label' => 'Agency onboarding: water meter baselines',
+                'description' => 'Record the first meter value at cutover so the next billing month starts from the imported baseline.',
+                'accept' => '.csv,.txt',
+            ],
         ];
     }
 
@@ -149,15 +178,33 @@ final class PropertyBulkRegisterImportService
 
         $agentUserId = $type === self::TYPE_LATE_PENALTY_INVOICES && ! empty($options['agent_user_id'])
             ? (int) $options['agent_user_id']
-            : (int) $actor->id;
+            : ((string) ($actor->property_portal_role ?? '') === 'agent' ? (int) $actor->subscriptionOwnerId() : (int) $actor->id);
         $dryRun = (bool) ($options['dry_run'] ?? false);
-        $summary = $this->dispatch($type, $path, $agentUserId, $actor, $dryRun, $options, $secondaryPath);
+        DB::beginTransaction();
+        try {
+            $summary = $this->dispatch($type, $path, $agentUserId, $actor, $dryRun, $options, $secondaryPath);
+            if ($dryRun || $this->containsImportErrors($summary)) DB::rollBack();
+            else DB::commit();
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            throw $e;
+        }
+        $summary['committed'] = ! $dryRun && ! $this->containsImportErrors($summary);
 
         return [
             'type' => $type,
             'path' => $stored,
             'summary' => $summary,
         ];
+    }
+
+    private function containsImportErrors(array $summary): bool
+    {
+        foreach ($summary as $key => $value) {
+            if ($key === 'errors' && is_array($value) && $value !== []) return true;
+            if (is_array($value) && $this->containsImportErrors($value)) return true;
+        }
+        return false;
     }
 
     /**
@@ -284,6 +331,12 @@ final class PropertyBulkRegisterImportService
                 $dryRun,
                 (bool) ($options['sync_invoices'] ?? false),
             ),
+            self::TYPE_LANDLORDS_CSV, self::TYPE_TENANTS_CSV, self::TYPE_ACTIVE_LEASES_CSV, self::TYPE_WATER_BASELINES_CSV => app(AgencyCutoverCsvImportService::class)->import(
+                $path,
+                $type,
+                $agentUserId,
+                $dryRun,
+            ),
             default => throw new RuntimeException('Unsupported import type.'),
         };
     }
@@ -329,6 +382,8 @@ final class PropertyBulkRegisterImportService
 
         foreach ([
             'parsed',
+            'created',
+            'updated',
             'imported',
             'register_upserted',
             'matched',

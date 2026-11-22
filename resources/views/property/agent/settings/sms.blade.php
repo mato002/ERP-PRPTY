@@ -13,12 +13,12 @@
                     <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Current provider balance</h3>
                     <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ $smsWallet['headline'] ?? 'Balance unavailable' }}</p>
                 </div>
-                @if ($effectiveDriver === 'pradytec' && $canTopupSms)
+                @if ($canTopupSms)
                     <a href="#sms-topup-card" class="rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-800">Top up SMS wallet (STK Push)</a>
                 @endif
             </div>
             @include('property.agent.communications.partials.sms_wallet_banner', ['compact' => false])
-            @if ($effectiveDriver === 'pradytec' && $canTopupSms)
+            @if ($canTopupSms)
                 <div class="mt-4">@include('property.agent.communications.partials.sms_topup_card')</div>
             @endif
         </div>
@@ -86,6 +86,14 @@
                 <h3 class="sm:col-span-2 text-sm font-semibold text-slate-900 dark:text-white">Vonage account</h3>
                 <div><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">API key</label><input name="sms_vonage_api_key" value="{{ old('sms_vonage_api_key', $providerCredentials['vonage_api_key'] ?? '') }}" autocomplete="off" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />@error('sms_vonage_api_key')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror</div>
                 <div><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">API secret</label><input type="password" name="sms_vonage_api_secret" autocomplete="new-password" placeholder="{{ filled($providerCredentials['vonage_api_secret'] ?? null) ? 'Saved - leave blank to keep' : 'Enter API secret' }}" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />@error('sms_vonage_api_secret')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror</div>
+            </section>
+
+            <section class="grid gap-4 rounded-xl border border-slate-200 p-4 dark:border-slate-700 sm:grid-cols-2">
+                <h3 class="sm:col-span-2 text-sm font-semibold text-slate-900 dark:text-white">WhatsApp Cloud API (this agency)</h3>
+                <div><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Permanent access token</label><input type="password" name="whatsapp_cloud_api_token" autocomplete="new-password" placeholder="{{ filled($whatsappCredentials['cloud_api_token'] ?? null) ? 'Saved — leave blank to keep' : 'Optional Meta token' }}" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" /></div>
+                <div><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Phone number ID</label><input name="whatsapp_phone_number_id" value="{{ old('whatsapp_phone_number_id', $whatsappCredentials['phone_number_id'] ?? '') }}" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" /></div>
+                <div><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Graph API version</label><input name="whatsapp_graph_api_version" value="{{ old('whatsapp_graph_api_version', $whatsappCredentials['graph_api_version'] ?? config('services.whatsapp.graph_api_version')) }}" placeholder="v21.0" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" /></div>
+                <p class="sm:col-span-2 text-xs text-slate-500">Workspace credentials are encrypted. The shared Meta webhook still uses the platform app secret and verify token. WhatsApp free-form replies require an open 24-hour customer service window.</p>
             </section>
 
             <section class="grid gap-4 rounded-xl border border-slate-200 p-4 dark:border-slate-700 sm:grid-cols-2">

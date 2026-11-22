@@ -219,6 +219,7 @@ class PmVendorWebController extends Controller
                     '<form method="POST" action="'.route('property.vendors.jobs.mark_paid', ['vendor' => $vendor, 'job' => $j], false).'" class="inline-flex flex-wrap items-center gap-1" data-swal-title="Mark job as paid?" data-swal-confirm="This will post settlement entries for job #'.$j->id.'. Continue?" data-swal-confirm-text="Yes, mark paid">'
                     .csrf_field()
                     .'<input type="date" name="paid_date" value="'.now()->toDateString().'" class="rounded border border-slate-300 px-2 py-1 text-xs text-slate-700" />'
+                    .'<select name="wht_rate" class="rounded border border-slate-300 px-2 py-1 text-xs text-slate-700"><option value="0">0% WHT</option><option value="5">5% WHT</option></select>'
                     .'<input type="text" name="payment_note" placeholder="Ref / note (optional)" class="rounded border border-slate-300 px-2 py-1 text-xs text-slate-700" />'
                     .'<button type="submit" class="rounded border border-blue-300 px-2 py-1 text-xs text-blue-700 hover:bg-blue-50">Mark paid</button>'
                     .'</form>'
@@ -330,6 +331,7 @@ class PmVendorWebController extends Controller
         $data = $request->validate([
             'paid_date' => ['nullable', 'date'],
             'payment_note' => ['nullable', 'string', 'max:255'],
+            'wht_rate' => ['nullable', 'numeric', 'in:0,5'],
         ]);
 
         if ((int) $job->pm_vendor_id !== (int) $vendor->id) {
@@ -337,6 +339,8 @@ class PmVendorWebController extends Controller
         }
 
         $amount = (float) ($job->actual_amount ?? 0);
+        $whtRate = (float) ($data['wht_rate'] ?? 0);
+        $whtAmount = round($amount * $whtRate / 100, 2);
         if ($amount <= 0 || $job->status !== 'done') {
             return back()->withErrors(['job' => 'Only completed jobs with a recorded actual cost can be marked paid.']);
         }
@@ -357,7 +361,7 @@ class PmVendorWebController extends Controller
         $description = 'Vendor payment settled'.($note !== '' ? ' - '.$note : '');
         $propertyId = optional(optional($job->request)->unit)->property_id;
 
-        $settlementError = DB::transaction(function () use ($job, $request, $entryDate, $description, $amount, $reference, $propertyId): ?string {
+        $settlementError = DB::transaction(function () use ($job, $request, $entryDate, $description, $amount, $whtAmount, $whtRate, $reference, $propertyId): ?string {
             $lockedJob = PmMaintenanceJob::query()->lockForUpdate()->findOrFail($job->id);
             if (PmEzenBill::query()->where('pm_maintenance_job_id', $lockedJob->id)->exists()
                 || \App\Models\PmPropertyExpenseRequisition::query()->where('pm_maintenance_job_id', $lockedJob->id)->whereIn('status', ['pending', 'approved'])->exists()) {
@@ -386,15 +390,23 @@ class PmVendorWebController extends Controller
                 'account_name' => 'Cash / Bank',
                 'category' => PmAccountingEntry::CATEGORY_ASSET,
                 'entry_type' => PmAccountingEntry::TYPE_CREDIT,
-                'amount' => $amount,
+                'amount' => round($amount - $whtAmount, 2),
                 'reference' => $reference,
                 'description' => $description,
                 'source_key' => 'maintenance_payment',
             ]);
+            if ($whtAmount > 0) PmAccountingEntry::query()->create([
+                'entry_date' => $entryDate, 'property_id' => $propertyId, 'recorded_by_user_id' => $request->user()->id,
+                'account_name' => 'Withholding Tax Payable', 'category' => PmAccountingEntry::CATEGORY_LIABILITY,
+                'entry_type' => PmAccountingEntry::TYPE_CREDIT, 'amount' => $whtAmount, 'reference' => $reference,
+                'description' => $description.' (5% WHT)', 'source_key' => 'maintenance_payment_wht',
+            ]);
+            $lockedJob->forceFill(['vendor_wht_rate' => $whtRate, 'vendor_wht_amount' => $whtAmount])->save();
             $property = $propertyId ? Property::query()->find((int) $propertyId) : null;
-            if ($property) {
-                LandlordLedger::postPropertyExpenseShares($property, $amount, $description, 'maintenance_vendor_payment', (int) $job->id, \Illuminate\Support\Carbon::parse($entryDate), (int) $request->user()->id);
-            }
+            app(\App\Services\Property\MaintenanceSettlementPostingService::class)->postDirectSettlement(
+                $lockedJob, $amount, 'maintenance_vendor_payment', (int) $lockedJob->id,
+                \Illuminate\Support\Carbon::parse($entryDate), (int) $request->user()->id, $whtAmount,
+            );
             return null;
         });
         if ($settlementError !== null) {
@@ -410,6 +422,7 @@ class PmVendorWebController extends Controller
             'paid_date' => ['nullable', 'date'],
             'payment_note' => ['nullable', 'string', 'max:255'],
             'confirm_phrase' => ['required', 'string'],
+            'wht_rate' => ['nullable', 'numeric', 'in:0,5'],
         ]);
         if (strtoupper(trim((string) $data['confirm_phrase'])) !== 'PAY') {
             return back()->withErrors(['confirm_phrase' => 'Type PAY to confirm bulk settlement.'])->withInput();
@@ -418,6 +431,7 @@ class PmVendorWebController extends Controller
         $entryDate = ! empty($data['paid_date']) ? (string) $data['paid_date'] : now()->toDateString();
         $note = trim((string) ($data['payment_note'] ?? ''));
         $description = 'Vendor payment settled (bulk)'.($note !== '' ? ' - '.$note : '');
+        $whtRate = (float) ($data['wht_rate'] ?? 0);
 
         $jobs = PmMaintenanceJob::query()
             ->with('request.unit')
@@ -459,7 +473,7 @@ class PmVendorWebController extends Controller
         }
 
         foreach ($eligible as $job) {
-            DB::transaction(function () use ($job, $entryDate, $description, $request): void {
+            DB::transaction(function () use ($job, $entryDate, $description, $request, $whtRate): void {
                 $lockedJob = PmMaintenanceJob::query()->lockForUpdate()->findOrFail($job->id);
                 $hasApPayable = PmEzenBill::query()->where('pm_maintenance_job_id', $lockedJob->id)->exists()
                     || \App\Models\PmPropertyExpenseRequisition::query()->where('pm_maintenance_job_id', $lockedJob->id)->whereIn('status', ['pending', 'approved'])->exists();
@@ -469,6 +483,7 @@ class PmVendorWebController extends Controller
                     return;
                 }
                 $amount = (float) ($lockedJob->actual_amount ?? 0);
+                $whtAmount = round($amount * $whtRate / 100, 2);
                 $propertyId = optional(optional($lockedJob->request)->unit)->property_id;
                 PmAccountingEntry::query()->create([
                     'entry_date' => $entryDate, 'property_id' => $propertyId, 'recorded_by_user_id' => $request->user()->id,
@@ -479,13 +494,21 @@ class PmVendorWebController extends Controller
                 PmAccountingEntry::query()->create([
                     'entry_date' => $entryDate, 'property_id' => $propertyId, 'recorded_by_user_id' => $request->user()->id,
                     'account_name' => 'Cash / Bank', 'category' => PmAccountingEntry::CATEGORY_ASSET,
-                    'entry_type' => PmAccountingEntry::TYPE_CREDIT, 'amount' => $amount, 'reference' => $reference,
+                    'entry_type' => PmAccountingEntry::TYPE_CREDIT, 'amount' => round($amount - $whtAmount, 2), 'reference' => $reference,
                     'description' => $description, 'source_key' => 'maintenance_payment',
                 ]);
+                if ($whtAmount > 0) PmAccountingEntry::query()->create([
+                    'entry_date' => $entryDate, 'property_id' => $propertyId, 'recorded_by_user_id' => $request->user()->id,
+                    'account_name' => 'Withholding Tax Payable', 'category' => PmAccountingEntry::CATEGORY_LIABILITY,
+                    'entry_type' => PmAccountingEntry::TYPE_CREDIT, 'amount' => $whtAmount, 'reference' => $reference,
+                    'description' => $description.' (5% WHT)', 'source_key' => 'maintenance_payment_wht',
+                ]);
+                $lockedJob->forceFill(['vendor_wht_rate' => $whtRate, 'vendor_wht_amount' => $whtAmount])->save();
                 $property = $propertyId ? Property::query()->find((int) $propertyId) : null;
-                if ($property) {
-                    LandlordLedger::postPropertyExpenseShares($property, $amount, $description, 'maintenance_vendor_payment', (int) $lockedJob->id, \Illuminate\Support\Carbon::parse($entryDate), (int) $request->user()->id);
-                }
+                app(\App\Services\Property\MaintenanceSettlementPostingService::class)->postDirectSettlement(
+                    $lockedJob, $amount, 'maintenance_vendor_payment', (int) $lockedJob->id,
+                    \Illuminate\Support\Carbon::parse($entryDate), (int) $request->user()->id, $whtAmount,
+                );
             });
         }
 
@@ -498,6 +521,7 @@ class PmVendorWebController extends Controller
             'mpesa_phone' => ['required', 'string', 'max:32'],
             'payment_note' => ['nullable', 'string', 'max:255'],
             'confirm_phrase' => ['required', 'string'],
+            'wht_rate' => ['nullable', 'numeric', 'in:0,5'],
         ]);
         if (strtoupper(trim((string) $data['confirm_phrase'])) !== 'PAY') {
             return back()->withErrors(['confirm_phrase' => 'Type PAY to confirm M-Pesa B2C settlement.'])->withInput();
@@ -512,7 +536,8 @@ class PmVendorWebController extends Controller
             $vendor,
             $phone,
             $request->user(),
-            $data['payment_note'] ?? null
+            $data['payment_note'] ?? null,
+            (float) ($data['wht_rate'] ?? 0),
         );
 
         if (! ($result['ok'] ?? false)) {

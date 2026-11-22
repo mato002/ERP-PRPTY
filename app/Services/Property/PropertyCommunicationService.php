@@ -16,6 +16,8 @@ use App\Models\PmMessageDelivery;
 use App\Models\PmMessageLog;
 use App\Models\PmMessagePreference;
 use App\Models\PmMessageRecipient;
+use App\Models\PmMessageTemplate;
+use App\Models\PmLease;
 use App\Models\PmTenantNotice;
 use App\Models\PropertyPortalSetting;
 use App\Services\BulkSmsService;
@@ -227,9 +229,10 @@ class PropertyCommunicationService
         $message = $recipient->message;
         if (! $message || $recipient->status === 'sent') return;
 
-        $token = trim((string) config('services.whatsapp.cloud_api_token'));
-        $phoneNumberId = trim((string) config('services.whatsapp.phone_number_id'));
-        $version = trim((string) config('services.whatsapp.graph_api_version'));
+        $whatsappConfig = $this->whatsappConfigForRecipient($recipient);
+        $token = trim((string) ($whatsappConfig['cloud_api_token'] ?? ''));
+        $phoneNumberId = trim((string) ($whatsappConfig['phone_number_id'] ?? ''));
+        $version = trim((string) ($whatsappConfig['graph_api_version'] ?? ''));
         if ($token === '' || $phoneNumberId === '' || $version === '') {
             $recipient->update(['status' => 'sending', 'sending_at' => now()]);
             $delivery = $this->startDelivery($recipient);
@@ -253,8 +256,14 @@ class PropertyCommunicationService
             return;
         }
 
+        $template = $message->template_id ? PmMessageTemplate::query()->find($message->template_id) : null;
+        $usesApprovedTemplate = $template
+            && $template->channel === 'whatsapp'
+            && $template->is_active
+            && $template->whatsapp_meta_approved
+            && filled($template->whatsapp_template_name);
         $body = trim((string) $message->body);
-        if ($body === '' || mb_strlen($body) > 4096) {
+        if (! $usesApprovedTemplate && ($body === '' || mb_strlen($body) > 4096)) {
             $recipient->update(['status' => 'sending', 'sending_at' => now()]);
             $delivery = $this->startDelivery($recipient);
             $this->markDeliveryFailure($recipient, $delivery, 'WhatsApp text replies must contain 1–4096 characters.');
@@ -271,14 +280,24 @@ class PropertyCommunicationService
                 return;
             }
 
+            $outbound = [
+                'messaging_product' => 'whatsapp',
+                'recipient_type' => 'individual',
+                'to' => $to,
+                'type' => $usesApprovedTemplate ? 'template' : 'text',
+            ];
+            if ($usesApprovedTemplate) {
+                $outbound['template'] = [
+                    'name' => (string) $template->whatsapp_template_name,
+                    'language' => ['code' => (string) ($template->whatsapp_language_code ?: 'en')],
+                ];
+                $parameters = $this->whatsappTemplateParameters($recipient, $template);
+                if ($parameters !== []) $outbound['template']['components'] = [['type' => 'body', 'parameters' => $parameters]];
+            } else {
+                $outbound['text'] = ['preview_url' => false, 'body' => $body];
+            }
             $response = Http::withToken($token)->acceptJson()->timeout(20)
-                ->post("https://graph.facebook.com/{$version}/{$phoneNumberId}/messages", [
-                    'messaging_product' => 'whatsapp',
-                    'recipient_type' => 'individual',
-                    'to' => $to,
-                    'type' => 'text',
-                    'text' => ['preview_url' => false, 'body' => $body],
-                ]);
+                ->post("https://graph.facebook.com/{$version}/{$phoneNumberId}/messages", $outbound);
             $payload = $response->json() ?? ['response' => mb_substr($response->body(), 0, 2000)];
             if (! $response->successful() || empty(data_get($payload, 'messages.0.id'))) {
                 $reason = (string) (data_get($payload, 'error.message') ?: 'WhatsApp provider rejected the message.');
@@ -294,6 +313,74 @@ class PropertyCommunicationService
         } catch (\Throwable $exception) {
             $this->markDeliveryFailure($recipient, $delivery, 'WhatsApp provider request failed: '.$exception->getMessage());
         }
+    }
+
+    /** @return list<array{type:string,text:string}> */
+    private function whatsappTemplateParameters(PmMessageRecipient $recipient, PmMessageTemplate $template): array
+    {
+        $tenant = ($recipient->recipient_type ?? '') === 'tenant'
+            ? PmTenant::query()->withoutGlobalScopes()->find((int) $recipient->recipient_id)
+            : null;
+        $owner = $tenant?->agent_user_id
+            ? \App\Models\User::query()->find((int) $tenant->agent_user_id)
+            : $recipient->message?->createdBy;
+        $lease = $tenant ? PmLease::query()->with('units.property')->where('pm_tenant_id', $tenant->id)
+            ->where('status', PmLease::STATUS_ACTIVE)->latest('id')->first() : null;
+        $invoices = $tenant ? PmInvoice::query()->withOutstandingBalance()->where('pm_tenant_id', $tenant->id)->get() : collect();
+        $openInvoices = $invoices->filter(fn (PmInvoice $invoice) => (float) $invoice->balanceDue() > 0.009);
+        $balance = round((float) $openInvoices->sum(fn (PmInvoice $invoice) => (float) $invoice->balanceDue()), 2);
+        if ($balance <= 0.009 && in_array((string) ($tenant?->opening_arrears_status ?? ''), ['pending', 'active'], true)) {
+            $balance = (float) ($tenant?->opening_arrears_amount ?? 0);
+        }
+        $unitName = $lease?->units->map(fn ($unit) => trim(($unit->property?->name ?? '').' / '.$unit->label, ' /'))->implode(', ') ?? '';
+        $values = [
+            'tenant_name' => (string) ($tenant?->name ?? ''),
+            'unit_name' => (string) $unitName,
+            'balance' => number_format($balance, 2, '.', ''),
+            'due_date' => (string) (optional($openInvoices->sortBy('due_date')->first()?->due_date)->format('Y-m-d') ?? ''),
+            'agent_name' => (string) ($owner?->name ?? ''),
+            'agent_phone' => (string) ($owner?->phone ?? ''),
+            'company_name' => (string) config('app.name', 'Property Agency'),
+        ];
+        $unknown = array_diff((array) ($template->supported_variables ?? []), array_keys($values));
+        if ($unknown !== []) throw new \RuntimeException('Unsupported Meta template parameter(s): '.implode(', ', $unknown));
+        return collect((array) ($template->supported_variables ?? []))->map(fn ($key) => [
+            'type' => 'text', 'text' => (string) ($values[$key] ?? ''),
+        ])->all();
+    }
+
+    /** Resolve encrypted WhatsApp credentials for the agency that owns this contact. */
+    private function whatsappConfigForRecipient(PmMessageRecipient $recipient): array
+    {
+        $ownerId = null;
+        if (($recipient->recipient_type ?? '') === 'tenant' && (int) ($recipient->recipient_id ?? 0) > 0) {
+            $ownerId = (int) (\App\Models\PmTenant::query()->withoutGlobalScopes()
+                ->whereKey((int) $recipient->recipient_id)->value('agent_user_id') ?? 0);
+        }
+        if (! $ownerId) {
+            $actor = \App\Models\User::query()->find((int) ($recipient->message?->created_by_user_id ?? 0));
+            if ($actor) $ownerId = (int) ($actor->subscriptionOwnerId() ?: $actor->id);
+        }
+
+        if ($ownerId > 0) {
+            $encrypted = PropertyPortalSetting::getWorkspaceValue('whatsapp_provider_credentials', null, $ownerId);
+            if ($encrypted) {
+                try {
+                    $credentials = (array) json_decode(decrypt($encrypted), true, flags: JSON_THROW_ON_ERROR);
+                    if (filled($credentials['cloud_api_token'] ?? null)
+                        && filled($credentials['phone_number_id'] ?? null)
+                        && filled($credentials['graph_api_version'] ?? null)) return $credentials;
+                } catch (\Throwable) {
+                    // Use the platform fallback if workspace credentials cannot be decrypted.
+                }
+            }
+        }
+
+        return [
+            'cloud_api_token' => config('services.whatsapp.cloud_api_token'),
+            'phone_number_id' => config('services.whatsapp.phone_number_id'),
+            'graph_api_version' => config('services.whatsapp.graph_api_version'),
+        ];
     }
 
     public function dispatchSmsRecipient(PmMessageRecipient $recipient): void

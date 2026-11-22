@@ -279,18 +279,18 @@ final class PropertyRegisterImportService
             }
         };
 
-        if ($dryRun) {
-            DB::beginTransaction();
-            try {
-                $run();
-            } finally {
-                DB::rollBack();
-                fclose($fh);
-            }
-        } else {
-            DB::transaction($run);
-            fclose($fh);
+        DB::beginTransaction();
+        try {
+            $run();
+            if ($dryRun || $summary['errors'] !== []) DB::rollBack();
+            else DB::commit();
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            throw $e;
+        } finally {
+            if (is_resource($fh)) fclose($fh);
         }
+        $summary['committed'] = ! $dryRun && $summary['errors'] === [];
 
         return $summary;
     }

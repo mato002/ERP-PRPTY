@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Property\Agent;
 
 use App\Http\Controllers\Controller;
 use App\Models\PmLease;
+use App\Models\LeaseDepositLine;
+use App\Models\PmLeaseDepositDeduction;
 use App\Models\PmInvoice;
 use App\Models\PmTenant;
 use App\Models\PmTenantNotice;
@@ -29,6 +31,14 @@ use Illuminate\View\View;
 
 class PropertyTenantsOpsWebController extends Controller
 {
+    public function downloadNoticePdf(PmTenantNotice $notice, \App\Services\Property\PropertyLegalDocumentPdfService $documents)
+    {
+        return response($documents->tenantNotice($notice), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="tenant-notice-'.$notice->id.'.pdf"',
+        ]);
+    }
+
     private function isLegalNoticeType(string $noticeType): bool
     {
         $normalized = strtolower(trim($noticeType));
@@ -267,6 +277,17 @@ class PropertyTenantsOpsWebController extends Controller
             $checklist = (array) ($m->inspection_checklist ?? []);
             if ($checklist !== []) {
                 $noteHtml .= '<div class="mt-1 text-[11px] text-slate-500">Inspection: '.e(implode(' · ', array_map(fn ($key, $value) => str_replace('_', ' ', $key).': '.$value, array_keys($checklist), array_values($checklist)))).'</div>';
+                if ($m->movement_type === 'move_out') {
+                    foreach ($checklist as $itemKey => $itemValue) {
+                        if (! is_string($itemValue) || ! preg_match('/^\s*failed\s*:/i', $itemValue)) continue;
+                        $label = trim((string) preg_replace('/^\s*failed\s*:/i', '', $itemValue));
+                        $noteHtml .= '<form method="post" action="'.e(route('property.tenants.movements.failed_item_charge', $m, false)).'" class="mt-2 flex flex-wrap items-center gap-2">'.csrf_field().
+                            '<input type="hidden" name="inspection_item" value="'.e((string) $itemKey).'">'.
+                            '<span class="text-xs font-semibold text-rose-700">Failed: '.e($label).'</span>'.
+                            '<input type="number" name="amount" min="0.01" step="0.01" required placeholder="KES" class="w-24 rounded border border-slate-300 px-2 py-1 text-xs">'.
+                            '<button class="rounded bg-rose-700 px-2 py-1 text-xs font-semibold text-white">Draft deposit deduction</button></form>';
+                    }
+                }
             }
             foreach ((array) ($m->inspection_photos ?? []) as $photoIndex => $_photoPath) {
                 $photoUrl = route('property.tenants.movements.photos.show', ['movement' => $m->id, 'photo' => $photoIndex], false);
@@ -396,6 +417,44 @@ class PropertyTenantsOpsWebController extends Controller
         abort_unless(Storage::disk('local')->exists($path), 404);
 
         return Storage::disk('local')->response($path);
+    }
+
+    public function storeFailedInspectionCharge(Request $request, PmUnitMovement $movement): RedirectResponse
+    {
+        abort_unless($movement->movement_type === 'move_out', 422, 'Only move-out inspection failures can be charged from here.');
+        abort_unless($movement->status === 'done', 422, 'Complete the move-out inspection before drafting a deduction.');
+        $data = $request->validate(['inspection_item' => ['required', 'string', 'max:191'], 'amount' => ['required', 'numeric', 'min:0.01']]);
+        $checklist = (array) ($movement->inspection_checklist ?? []);
+        $description = $checklist[$data['inspection_item']] ?? null;
+        abort_unless(is_string($description) && preg_match('/^\s*failed\s*:/i', $description), 422, 'Mark the checklist item as Failed: before drafting a deduction.');
+
+        $lease = PmLease::query()->whereHas('units', fn ($query) => $query->where('property_units.id', $movement->property_unit_id))
+            ->orderByDesc('id')->with('depositLines')->firstOrFail();
+        DB::transaction(function () use ($movement, $lease, $data, $description, $request): void {
+            if (PmLeaseDepositDeduction::query()->where('source_movement_id', $movement->id)->where('inspection_item', $data['inspection_item'])->exists()) {
+                abort(422, 'A deduction draft already exists for this inspection item.');
+            }
+            $line = LeaseDepositLine::query()->where('pm_lease_id', $lease->id)->where('is_refundable', true)
+                ->where('paid_amount', '>', 0)->orderByDesc('id')->lockForUpdate()->get()
+                ->first(function (LeaseDepositLine $candidate): bool {
+                    $reserved = (float) PmLeaseDepositDeduction::query()->where('lease_deposit_line_id', $candidate->id)->whereIn('status', ['draft', 'approved'])->sum('amount');
+                    return (float) $candidate->paid_amount - $reserved >= 0.01;
+                });
+            abort_unless($line, 422, 'No refundable paid deposit balance is available for this lease.');
+            $reserved = (float) PmLeaseDepositDeduction::query()->where('lease_deposit_line_id', $line->id)->whereIn('status', ['draft', 'approved'])->sum('amount');
+            abort_if((float) $data['amount'] > (float) $line->paid_amount - $reserved + 0.009, 422, 'The deduction exceeds the available deposit balance.');
+            $photos = (array) ($movement->inspection_photos ?? []);
+            PmLeaseDepositDeduction::query()->create([
+                'lease_deposit_line_id' => $line->id, 'pm_lease_id' => $lease->id,
+                'source_movement_id' => $movement->id, 'inspection_item' => (string) $data['inspection_item'],
+                'evidence_path' => $photos[0] ?? null, 'amount' => round((float) $data['amount'], 2),
+                'category' => 'damage', 'description' => trim(preg_replace('/^\s*failed\s*:/i', '', $description) ?? $description),
+                'incurred_on' => $movement->completed_on ?? now()->toDateString(), 'status' => 'draft',
+                'created_by' => $request->user()?->id,
+            ]);
+        });
+
+        return back()->with('success', 'A deposit deduction draft was created and linked to the failed inspection item.');
     }
 
     public function notices(Request $request): View

@@ -89,14 +89,17 @@ class PropertyB2cPayoutService
     /**
      * @return array{ok:bool, message:string, amount?:float}
      */
-    public function initiateVendorOutstanding(PmVendor $vendor, string $phone, User $actor, ?string $note = null): array
+    public function initiateVendorOutstanding(PmVendor $vendor, string $phone, User $actor, ?string $note = null, float $whtRate = 0): array
     {
         $eligible = $this->eligibleVendorJobs($vendor);
         if ($eligible->isEmpty()) {
             return ['ok' => false, 'message' => 'No outstanding allocated vendor jobs to pay.'];
         }
 
-        $amount = round((float) $eligible->sum(fn (PmMaintenanceJob $j) => (float) ($j->actual_amount ?? 0)), 2);
+        $grossAmount = round((float) $eligible->sum(fn (PmMaintenanceJob $j) => (float) ($j->actual_amount ?? 0)), 2);
+        $whtRate = in_array($whtRate, [0.0, 5.0], true) ? $whtRate : 0.0;
+        $whtTotal = round((float) $eligible->sum(fn (PmMaintenanceJob $j) => round((float) $j->actual_amount * $whtRate / 100, 2)), 2);
+        $amount = round($grossAmount - $whtTotal, 2);
         if ($amount < 1) {
             return ['ok' => false, 'message' => 'Outstanding amount is too small for B2C.'];
         }
@@ -120,11 +123,14 @@ class PropertyB2cPayoutService
                 'purpose' => 'vendor_payment',
                 'pm_vendor_id' => $vendor->id,
                 'job_ids' => $jobIds,
+                'gross_amount' => $grossAmount,
+                'wht_rate' => $whtRate,
+                'wht_amount' => $whtTotal,
                 'payment_note' => $note,
                 'requested_by' => $actor->id,
             ],
             onInitiated: null
-        ) + ['amount' => $amount];
+        ) + ['amount' => $amount, 'gross_amount' => $grossAmount, 'wht_amount' => $whtTotal];
     }
 
     /**
@@ -458,9 +464,11 @@ class PropertyB2cPayoutService
             ->whereIn('id', $jobIds)
             ->get();
 
-        DB::transaction(function () use ($jobs, $entryDate, $actorId, $description, $transactionId) {
+        $whtRate = in_array((float) ($txMeta['wht_rate'] ?? 0), [0.0, 5.0], true) ? (float) $txMeta['wht_rate'] : 0.0;
+        DB::transaction(function () use ($jobs, $entryDate, $actorId, $description, $transactionId, $whtRate) {
             foreach ($jobs as $job) {
                 $amount = (float) ($job->actual_amount ?? 0);
+                $whtAmount = round($amount * $whtRate / 100, 2);
                 if ($amount <= 0) {
                     continue;
                 }
@@ -485,6 +493,13 @@ class PropertyB2cPayoutService
                     'description' => $description,
                     'source_key' => 'maintenance_payment',
                 ]);
+                if ($whtAmount > 0) PmAccountingEntry::query()->create([
+                    'entry_date' => $entryDate, 'property_id' => $propertyId, 'recorded_by_user_id' => $actorId ?: null,
+                    'account_name' => 'Withholding Tax Payable', 'category' => PmAccountingEntry::CATEGORY_LIABILITY,
+                    'entry_type' => PmAccountingEntry::TYPE_CREDIT, 'amount' => $whtAmount, 'reference' => $reference,
+                    'description' => $description.' (5% WHT)', 'source_key' => 'maintenance_payment_wht',
+                ]);
+                $job->forceFill(['vendor_wht_rate' => $whtRate, 'vendor_wht_amount' => $whtAmount])->save();
                 PmAccountingEntry::query()->create([
                     'entry_date' => $entryDate,
                     'property_id' => $propertyId,
@@ -492,23 +507,16 @@ class PropertyB2cPayoutService
                     'account_name' => 'Cash / Bank',
                     'category' => PmAccountingEntry::CATEGORY_ASSET,
                     'entry_type' => PmAccountingEntry::TYPE_CREDIT,
-                    'amount' => $amount,
+                    'amount' => round($amount - $whtAmount, 2),
                     'reference' => $reference,
                     'description' => $description,
                     'source_key' => 'maintenance_payment',
                 ]);
                 $property = $propertyId ? Property::query()->find((int) $propertyId) : null;
-                if ($property) {
-                    LandlordLedger::postPropertyExpenseShares(
-                        $property,
-                        $amount,
-                        $description,
-                        'maintenance_vendor_payment',
-                        (int) $job->id,
-                        \Illuminate\Support\Carbon::parse($entryDate),
-                        $actorId ?: null,
-                    );
-                }
+                app(MaintenanceSettlementPostingService::class)->postDirectSettlement(
+                    $job, $amount, 'maintenance_vendor_payment', (int) $job->id,
+                    \Illuminate\Support\Carbon::parse($entryDate), $actorId ?: null, $whtAmount,
+                );
             }
         });
     }

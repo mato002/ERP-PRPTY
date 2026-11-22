@@ -30,7 +30,7 @@
                 <select id="pm-bulk-channel" name="channel" x-model="channel" @change="templateId = ''" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
                     <option value="sms" @selected(old('channel', 'sms') === 'sms')>SMS</option>
                     <option value="email" @selected(old('channel') === 'email')>Email</option>
-                    <option value="whatsapp" @selected(old('channel') === 'whatsapp')>WhatsApp (active replies only)</option>
+                    <option value="whatsapp" @selected(old('channel') === 'whatsapp')>WhatsApp</option>
                 </select>
             </div>
             <x-communications.send-template-picker />
@@ -114,7 +114,7 @@
                 <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Message body</label>
                 <textarea name="message" x-model="bodyText" rows="4" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">{{ old('message') }}</textarea>
                 @error('message')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
-                <p x-show="channel === 'whatsapp'" class="mt-1 text-xs text-amber-700">WhatsApp campaigns are immediate and limited to selected contacts who messaged within the last 24 hours. Promotional sends also require tenant opt-in. Approved template sends outside this window are not enabled.</p>
+                <p x-show="channel === 'whatsapp'" class="mt-1 text-xs text-amber-700">Use a Meta-approved saved template to reach contacts outside the 24-hour window. Without one, messages are immediate replies only. Promotional sends also require tenant opt-in.</p>
             </div>
             <div>
                 <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Schedule at (optional)</label>

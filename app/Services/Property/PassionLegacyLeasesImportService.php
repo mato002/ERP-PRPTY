@@ -53,16 +53,16 @@ final class PassionLegacyLeasesImportService
             }
         };
 
-        if ($dryRun) {
-            \Illuminate\Support\Facades\DB::beginTransaction();
-            try {
-                $run();
-            } finally {
-                \Illuminate\Support\Facades\DB::rollBack();
-            }
-        } else {
-            \Illuminate\Support\Facades\DB::transaction($run);
+        \Illuminate\Support\Facades\DB::beginTransaction();
+        try {
+            $run();
+            if ($dryRun || $summary['errors'] !== []) \Illuminate\Support\Facades\DB::rollBack();
+            else \Illuminate\Support\Facades\DB::commit();
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\DB::rollBack();
+            throw $e;
         }
+        $summary['committed'] = ! $dryRun && $summary['errors'] === [];
 
         return $summary;
     }

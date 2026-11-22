@@ -16,7 +16,7 @@
     <div class="p-5 sm:p-6">
         @if (! empty($lastImportStats))
             <div class="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-emerald-900">
-                <div class="font-semibold">Last import</div>
+                <div class="font-semibold">{{ ! empty($lastImportStats['dry_run']) ? 'Preview result' : 'Last import' }}</div>
                 <div class="text-sm mt-1">
                     Created: <span class="font-semibold tabular-nums">{{ $lastImportStats['created'] ?? 0 }}</span>,
                     Updated: <span class="font-semibold tabular-nums">{{ $lastImportStats['updated'] ?? 0 }}</span>,
@@ -24,6 +24,12 @@
                     Errors: <span class="font-semibold tabular-nums">{{ $lastImportStats['errors'] ?? 0 }}</span>
                 </div>
             </div>
+
+            @if (! empty($lastImportStats['dry_run']))
+                <div class="mb-4 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">Preview only: no tenant or portal account rows were saved.</div>
+            @elseif (empty($lastImportStats['committed']) && ($lastImportStats['errors'] ?? 0) > 0)
+                <div class="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900">The file was rejected as a whole. No rows were saved.</div>
+            @endif
         @endif
 
         @if (is_array($lastImportErrors ?? null) && count($lastImportErrors) > 0)
@@ -63,8 +69,13 @@
                 @error('file')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
             </div>
 
+            <label class="inline-flex items-center gap-2 text-sm text-slate-700">
+                <input type="checkbox" name="dry_run" value="1" @checked(old('dry_run')) class="rounded border-slate-300">
+                Preview only (validate all rows; save nothing)
+            </label>
+
             <button type="submit" class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">
-                Import tenants
+                Validate / import tenants
             </button>
         </form>
     </div>

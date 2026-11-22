@@ -55,6 +55,19 @@ class PropertyTeamUserController extends Controller
                 ->withErrors(['role_ids' => __('Run migrations and define at least one agent role under System setup → Access control.')]);
         }
 
+        // A property team login must be linked to an employee row in the same
+        // transaction. AgentWorkspaceScope and User::hasPmPermission() use that
+        // link to distinguish agency staff from an agency owner. Without it a
+        // newly-created login could resolve as its own workspace and inherit
+        // owner-level access.
+        if (! Schema::hasTable('employees')
+            || ! Schema::hasColumn('employees', 'user_id')
+            || ! Schema::hasColumn('employees', 'agent_user_id')) {
+            return redirect()
+                ->route('property.settings.team_users.create')
+                ->withErrors(['role_ids' => __('Run the employee workspace-link migrations before creating internal team logins.')]);
+        }
+
         $rules = [
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
@@ -95,6 +108,25 @@ class PropertyTeamUserController extends Controller
             }
 
             $user = User::query()->create($payload);
+
+            $ownerId = (int) $request->user()->subscriptionOwnerId();
+            $parts = preg_split('/\\s+/', trim((string) $validated['name']), 2) ?: [];
+            $employee = [
+                'user_id' => $user->id,
+                'agent_user_id' => $ownerId,
+                'employee_number' => 'STAFF-'.$ownerId.'-'.strtoupper(Str::random(10)),
+                'first_name' => $parts[0] ?? (string) $validated['name'],
+                'last_name' => $parts[1] ?? '',
+                'email' => Str::lower($validated['email']),
+                'employment_status' => 'active',
+                'hire_date' => now()->toDateString(),
+                'job_title' => 'Agency staff',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ];
+            DB::table('employees')->insert(collect($employee)
+                ->filter(fn ($value, $column) => Schema::hasColumn('employees', (string) $column))
+                ->all());
 
             if (Schema::hasTable('user_module_accesses')) {
                 $actorId = (int) $request->user()->id;

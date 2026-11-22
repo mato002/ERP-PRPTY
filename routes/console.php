@@ -61,6 +61,7 @@ scheduleAutomation('finance:reconcile --scope=penalties_gl --audit --alert', one
 scheduleAutomation('finance:reconcile --scope=all --audit', oneServer: true, overlapMinutes: 90)->dailyAt('02:00');
 scheduleAutomation('rent:generate-invoices', oneServer: true, overlapMinutes: 90)->dailyAt('00:15');
 scheduleAutomation('leases:apply-rent-escalations', oneServer: true, overlapMinutes: 30)->dailyAt('00:12');
+scheduleAutomation('leases:send-expiry-alerts', oneServer: true, overlapMinutes: 30)->dailyAt('08:15');
 scheduleAutomation('utility:materialize-attached-charges', oneServer: true, overlapMinutes: 90)->dailyAt('00:22');
 scheduleAutomation('accounting:post-recurring-property-expenses', oneServer: true, overlapMinutes: 60)->dailyAt('00:35');
 // Rent reminders: daily stage evaluation (D-3, D-1, due today, overdue buckets) per invoice due_date.
@@ -72,6 +73,8 @@ scheduleAutomation('water:generate-invoices', oneServer: true, overlapMinutes: 9
 scheduleAutomation('water:apply-penalties', oneServer: true, overlapMinutes: 90)->dailyAt('00:40');
 scheduleAutomation('rent:apply-penalties', oneServer: true, overlapMinutes: 90)->dailyAt('00:42');
 scheduleAutomation('landlord:send-portal-alerts', oneServer: true, overlapMinutes: 30)->dailyAt('07:00');
+scheduleAutomation('subscriptions:send-renewal-reminders', oneServer: true, overlapMinutes: 30)->dailyAt('07:30');
+scheduleAutomation('ops:alert-health', oneServer: true, overlapMinutes: 5)->everyFiveMinutes();
 
 // Prune failed queue jobs older than 7 days (requires schedule:run cron).
 // Recent failures remain visible via `php artisan queue:failed`.
