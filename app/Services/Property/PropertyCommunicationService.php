@@ -24,7 +24,6 @@ use App\Services\BulkSmsService;
 use Illuminate\Support\Arr;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Http;
 
 class PropertyCommunicationService
@@ -249,19 +248,19 @@ class PropertyCommunicationService
             ->whereNotNull('last_inbound_at')
             ->where('last_inbound_at', '>=', now()->subHours(24))
             ->exists();
-        if (! $inSession) {
-            $recipient->update(['status' => 'sending', 'sending_at' => now()]);
-            $delivery = $this->startDelivery($recipient);
-            $this->markDeliveryFailure($recipient, $delivery, 'WhatsApp free-form replies are available only within 24 hours of the contact’s last inbound message.');
-            return;
-        }
-
         $template = $message->template_id ? PmMessageTemplate::query()->find($message->template_id) : null;
         $usesApprovedTemplate = $template
             && $template->channel === 'whatsapp'
             && $template->is_active
             && $template->whatsapp_meta_approved
             && filled($template->whatsapp_template_name);
+        if (! $inSession && ! $usesApprovedTemplate) {
+            $recipient->update(['status' => 'sending', 'sending_at' => now()]);
+            $delivery = $this->startDelivery($recipient);
+            $this->markDeliveryFailure($recipient, $delivery, 'WhatsApp free-form replies are available only within 24 hours of the contact’s last inbound message.');
+            return;
+        }
+
         $body = trim((string) $message->body);
         if (! $usesApprovedTemplate && ($body === '' || mb_strlen($body) > 4096)) {
             $recipient->update(['status' => 'sending', 'sending_at' => now()]);
@@ -424,10 +423,12 @@ class PropertyCommunicationService
         $recipient->update(['status' => 'sending', 'sending_at' => now()]);
         $delivery = $this->startDelivery($recipient);
         $result = $this->sms->sendNow($message->body, [$recipient->to_address], $message->created_by_user_id, null, 'property');
+        $providerPhone = (array) data_get($result, 'per_phone.'.$recipient->to_address, []);
 
-        if (($result['ok'] ?? false) === true) {
+        if (($result['ok'] ?? false) === true && ($providerPhone['status'] ?? 'sent') !== 'failed') {
             $this->markDeliverySuccess($recipient, $delivery, [
                 'provider' => $this->sms->smsDriver() === 'pradytec' ? 'bulksms' : $this->sms->smsDriver(),
+                'provider_message_id' => (string) ($providerPhone['provider_message_id'] ?? ''),
                 'provider_response' => $result,
                 'cost' => $this->sms->costPerSms(),
             ]);
@@ -435,7 +436,7 @@ class PropertyCommunicationService
             return;
         }
 
-        $error = (string) ($result['error'] ?? 'SMS dispatch failed.');
+        $error = (string) ($providerPhone['error'] ?? $result['error'] ?? 'SMS dispatch failed.');
         $this->smsWalletMonitor->notifySendFailureDueToBalance($error, $message->created_by_user_id);
         $this->markDeliveryFailure($recipient, $delivery, $error);
     }
@@ -456,20 +457,8 @@ class PropertyCommunicationService
         $delivery = $this->startDelivery($recipient);
 
         try {
-            $attachments = $message->attachments()->get();
-            Mail::raw($message->body, function ($m) use ($recipient, $message, $attachments) {
-                $m->to($recipient->to_address)->subject((string) ($message->subject ?: '(No subject)'));
-                foreach ($attachments as $attachment) {
-                    $path = storage_path('app/'.$attachment->disk.'/'.$attachment->path);
-                    if (is_file($path)) {
-                        $m->attach($path, [
-                            'as' => $attachment->file_name,
-                            'mime' => $attachment->mime_type ?: null,
-                        ]);
-                    }
-                }
-            });
-            $this->markDeliverySuccess($recipient, $delivery, ['provider' => 'laravel_mail']);
+            app(PropertyEmailGateway::class)->send($recipient, (string) ($message->subject ?: '(No subject)'), (string) $message->body, $message->attachments()->get());
+            $this->markDeliverySuccess($recipient, $delivery, ['provider' => 'agency_smtp']);
         } catch (\Throwable $e) {
             $this->markDeliveryFailure($recipient, $delivery, 'Email failed: '.$e->getMessage());
         }
@@ -477,6 +466,22 @@ class PropertyCommunicationService
 
     public function markProviderCallback(string $provider, string $providerMessageId, array $payload): void
     {
+        $status = strtolower((string) Arr::get($payload, 'status', Arr::get($payload, 'delivery_status', '')));
+        $smsLogs = \App\Models\SmsLog::query()
+            ->where('provider', $provider)
+            ->where('provider_message_id', $providerMessageId);
+        if (in_array($status, ['delivered', 'success', 'read', 'seen'], true)) {
+            $smsLogs->update(['delivery_status' => 'delivered', 'delivered_at' => now()]);
+        } elseif (in_array($status, ['failed', 'undelivered', 'rejected', 'expired'], true)) {
+            $smsLogs->update([
+                'status' => 'failed',
+                'delivery_status' => 'failed',
+                'error' => (string) Arr::get($payload, 'failure_reason', Arr::get($payload, 'error', 'Provider marked message failed')),
+            ]);
+        } elseif (in_array($status, ['sent', 'accepted'], true)) {
+            $smsLogs->update(['delivery_status' => 'sent']);
+        }
+
         $delivery = PmMessageDelivery::query()
             ->withoutGlobalScopes()
             ->where('provider', $provider)
@@ -488,7 +493,6 @@ class PropertyCommunicationService
             return;
         }
 
-        $status = strtolower((string) Arr::get($payload, 'status', Arr::get($payload, 'delivery_status', '')));
         $recipient = $delivery->recipient;
         if (! $recipient) {
             return;

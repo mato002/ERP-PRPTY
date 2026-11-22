@@ -32,6 +32,9 @@ class AlertOperationsHealth extends Command
 
         $conditions = [
             'failed_jobs' => $failed > 0 ? ['failed_jobs' => $failed] : null,
+            'etims_failed_submissions' => Schema::hasTable('pm_etims_submissions')
+                ? (($etimsFailed = (int) DB::table('pm_etims_submissions')->whereIn('status', ['failed', 'retryable'])->count()) > 0 ? ['failed_submissions' => $etimsFailed] : null)
+                : null,
             'queue_backlog' => $backlog !== null && $backlog >= max(1, (int) $this->option('backlog'))
                 ? ['pending_jobs' => $backlog, 'threshold' => max(1, (int) $this->option('backlog'))]
                 : null,

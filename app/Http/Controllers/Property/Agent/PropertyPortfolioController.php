@@ -3739,7 +3739,7 @@ class PropertyPortfolioController extends Controller
             $data['field_officer_id'] = null;
         } elseif (isset($data['field_officer_id'])) {
             $officer = PmFieldOfficer::query()->findOrFail((int) $data['field_officer_id']);
-            if ((int) $officer->agent_user_id !== (int) $request->user()->id) {
+            if ((int) $officer->agent_user_id !== AgentWorkspaceScope::ownerIdForNewRecord()) {
                 return back()->withErrors(['field_officer_id' => 'The selected employee must belong to your agent workspace.'])->withInput();
             }
         }
@@ -3747,7 +3747,7 @@ class PropertyPortfolioController extends Controller
         if (!isset($data['code']) || trim((string) $data['code']) === '') {
             $data['code'] = $this->generateUniquePropertyCode($data['name']);
         }
-        $data['agent_user_id'] = (int) $request->user()->id;
+        $data['agent_user_id'] = AgentWorkspaceScope::ownerIdForNewRecord();
 
         $property = Property::query()->create($data);
         if ($landlordId > 0) {
@@ -3833,7 +3833,7 @@ class PropertyPortfolioController extends Controller
             $data['field_officer_id'] = null;
         } elseif (isset($data['field_officer_id'])) {
             $officer = PmFieldOfficer::query()->findOrFail((int) $data['field_officer_id']);
-            if ((int) $officer->agent_user_id !== (int) $request->user()->id) {
+            if ((int) $officer->agent_user_id !== AgentWorkspaceScope::ownerIdForNewRecord()) {
                 return response()->json([
                     'ok' => false,
                     'message' => 'The selected employee must belong to your agent workspace.',
@@ -3844,7 +3844,7 @@ class PropertyPortfolioController extends Controller
         if (!isset($data['code']) || trim((string) $data['code']) === '') {
             $data['code'] = $this->generateUniquePropertyCode($data['name']);
         }
-        $data['agent_user_id'] = (int) $request->user()->id;
+        $data['agent_user_id'] = AgentWorkspaceScope::ownerIdForNewRecord();
 
         $property = Property::query()->create($data);
         $this->setPropertyCommissionOverride((int) $property->id, $commissionPercent);
@@ -5351,6 +5351,7 @@ class PropertyPortfolioController extends Controller
             'country' => ['sometimes', 'nullable', 'string', 'max:64'],
             'estate' => ['sometimes', 'nullable', 'string', 'max:128'],
             'zone' => ['sometimes', 'nullable', 'string', 'max:128'],
+            'branch' => ['sometimes', 'nullable', 'string', 'max:128'],
             'notes' => ['sometimes', 'nullable', 'string', 'max:5000'],
             'contact_info' => ['sometimes', 'nullable', 'string', 'max:5000'],
             'latitude' => ['sometimes', 'nullable', 'numeric', 'between:-90,90'],
@@ -5388,7 +5389,7 @@ class PropertyPortfolioController extends Controller
 
         $stringKeys = [
             'management_mode', 'lr_number', 'category', 'property_type', 'specification',
-            'storey_type', 'country', 'estate', 'zone', 'notes', 'contact_info', 'area_unit',
+            'storey_type', 'country', 'estate', 'zone', 'branch', 'notes', 'contact_info', 'area_unit',
             'listing_notes', 'listing_agent_name', 'listing_contact_email', 'listing_contact_phone',
         ];
         foreach ($stringKeys as $key) {
@@ -5909,7 +5910,7 @@ class PropertyPortfolioController extends Controller
      */
     private function propertyUnitTypeOptions(?string $forceInclude = null): array
     {
-        $options = [];
+        $options = app(\App\Services\Property\PropertyWorkspaceCatalogService::class)->unitTypes();
 
         $customTypes = PropertyUnit::query()
             ->select('unit_type')
@@ -5921,7 +5922,7 @@ class PropertyPortfolioController extends Controller
             ->values();
 
         foreach ($customTypes as $type) {
-            $options[$type] = (string) Str::of($type)->replace(['_', '-'], ' ')->title();
+            $options[$type] ??= (string) Str::of($type)->replace(['_', '-'], ' ')->title();
         }
 
         $forced = $this->normalizeUnitTypeValue((string) $forceInclude);

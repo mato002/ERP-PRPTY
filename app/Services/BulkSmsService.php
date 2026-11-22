@@ -1395,9 +1395,10 @@ class BulkSmsService
             $cost = $this->configuredCostFallback();
         }
 
-        $needsProviderBalance = in_array($mode, ['provider', 'both'], true)
+        $agencyMeteredGateway = in_array($this->smsDriver(), ['africastalking', 'twilio', 'infobip', 'vonage', 'advanta', 'celcom'], true);
+        $needsProviderBalance = ! $agencyMeteredGateway && (in_array($mode, ['provider', 'both'], true)
             || $source === 'provider'
-            || ($source === 'auto' && $this->providerConfigured());
+            || ($source === 'auto' && $this->providerConfigured()));
 
         $balanceKnown = ! ($needsProviderBalance && ! $providerOk);
         $providerUnits = ($provider['units'] ?? null);
@@ -1411,7 +1412,7 @@ class BulkSmsService
         }
         $canSendOne = $maxRecipients === null ? ($providerOk && $balance > 0) : $maxRecipients >= 1;
         $lowThreshold = max(5, (int) config('bulksms.low_balance_recipient_threshold', 10));
-        $lowAmountThreshold = max(0, (float) PropertyPortalSetting::getGlobalValue('sms_low_balance_threshold_amount', '500'));
+        $lowAmountThreshold = max(0, (float) PropertyPortalSetting::getWorkspaceValue('sms_low_balance_threshold_amount', '500', $this->smsWorkspaceUserId));
 
         if (! $balanceKnown) {
             $status = 'unknown';
@@ -1532,10 +1533,16 @@ class BulkSmsService
             $available = $localBal;
         }
 
+        if (in_array($this->smsDriver(), ['africastalking', 'twilio', 'infobip', 'vonage', 'advanta', 'celcom'], true)) {
+            return $this->providerConfigured()
+                ? ['ok' => true, 'required' => $total, 'available' => $available, 'currency' => $this->currency()]
+                : ['ok' => false, 'error' => $this->providerLabel().' credentials are incomplete.'];
+        }
+
         if (in_array($mode, ['provider', 'both'], true)) {
             if (in_array($this->smsDriver(), ['twilio', 'infobip', 'vonage', 'advanta', 'celcom'], true)) {
                 return $this->providerConfigured()
-                    ? ['ok' => true, 'required' => 0.0, 'available' => null, 'currency' => $this->currency()]
+                    ? ['ok' => true, 'required' => $total, 'available' => $available, 'currency' => $this->currency()]
                     : ['ok' => false, 'error' => $this->providerLabel().' credentials are incomplete.'];
             }
             $bal = $this->providerBalance();
@@ -1671,6 +1678,9 @@ class BulkSmsService
                     'phone' => $phone,
                     'message' => $message,
                     'status' => $status === 'failed' ? 'failed' : 'sent',
+                    'provider' => $this->smsDriver() === 'pradytec' ? 'bulksms' : $this->smsDriver(),
+                    'provider_message_id' => $providerId ?: null,
+                    'delivery_status' => $status === 'failed' ? 'failed' : ($providerId !== '' ? 'pending' : null),
                     'error' => $status === 'failed' ? (string) ($phoneStatus['error'] ?? 'Provider send failed') : null,
                     'charged_amount' => $charged,
                     'sent_at' => $status === 'failed' ? null : $now,
@@ -1678,21 +1688,9 @@ class BulkSmsService
                     'updated_at' => $now,
                 ]);
 
-                if ($providerId !== '') {
-                    $recent = SmsLog::query()
-                        ->where('phone', $phone)
-                        ->where('created_at', $now)
-                        ->latest('id')
-                        ->first();
-                    if ($recent) {
-                        $recent->update([
-                            'error' => $recent->error ? $recent->error.' | provider_id: '.$providerId : 'provider_id: '.$providerId,
-                        ]);
-                    }
-                }
             }
 
-            if (in_array($mode, ['provider', 'both'], true)) {
+            if (in_array($mode, ['provider', 'both'], true) && ! in_array($this->smsDriver(), ['africastalking', 'twilio', 'infobip', 'vonage', 'advanta', 'celcom'], true)) {
                 $this->debitCachedProviderBalance($chargedTotal > 0 ? $chargedTotal : $total);
             }
 
@@ -2152,7 +2150,7 @@ class BulkSmsService
                     $returned = $this->digitsOnly((string) ($row['mobile'] ?? ''));
                     $phone = collect($chunk)->first(fn (string $candidate) => $this->digitsOnly($candidate) === $returned);
                     if (! $phone) continue;
-                    $accepted = (int) ($row['response-code'] ?? $row['statusCode'] ?? 0) === 200;
+                    $accepted = (int) ($row['response-code'] ?? $row['respose-code'] ?? $row['statusCode'] ?? 0) === 200;
                     $perPhone[$phone] = [
                         'status' => $accepted ? 'sent' : 'failed',
                         'provider_message_id' => (string) ($row['messageid'] ?? ''),

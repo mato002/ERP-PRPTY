@@ -461,16 +461,16 @@ final class PropertyWorkspaceTabs
             'people' => ['People & access', 'Staff accounts, roles, access rules, and API credentials.'],
             'payments' => ['Payments & imports', 'M-Pesa and bank connections, tax setup, data imports, and SMS payment forwarding.'],
             'billing' => ['Fees & billing rules', 'Commission, deposits, expenses, and automated billing rules.'],
-            'workspace' => ['Workspace & communications', 'Regional defaults, company identity, and SMS provider settings.'],
+            'workspace' => ['Workspace & communications', 'Regional defaults, company identity, and SMS/email provider settings.'],
             'system' => ['System setup', 'Customize navigation, forms, workflows, templates, and fields.'],
             'audit' => ['Activity & audit', 'Review changes made across the workspace.'],
         ];
         $keys = [
             'people' => ['roles', 'permissions', 'api_tokens'],
             'payments' => ['payments', 'bank', 'bank_api', 'etims', 'register_imports', 'forwarder'],
-            'billing' => ['commission', 'deposits', 'expenses', 'rules'],
-            'workspace' => ['branding', 'region', 'sms'],
-            'system' => ['system_setup'],
+            'billing' => ['commission', 'deposits', 'expenses', 'rules', 'invoice_types'],
+            'workspace' => ['branding', 'region', 'sms', 'email'],
+            'system' => ['system_setup', 'catalogs'],
             'audit' => ['activity'],
         ];
         $tabs = self::filterTabsForUser(self::settingsDetailCatalog(), $user);
@@ -524,8 +524,8 @@ final class PropertyWorkspaceTabs
             ['key' => 'people', 'label' => 'People & access', 'route' => 'property.settings.index', 'active' => ['property.settings.roles', 'property.settings.roles.*', 'property.settings.team_users.*', 'property.settings.permissions', 'property.settings.api_tokens', 'property.settings.api_tokens.*'], 'requires_any_pm_permission' => ['team.users.manage', 'settings.access.manage', 'settings.manage']],
             ['key' => 'payments', 'label' => 'Payments & imports', 'route' => 'property.settings.index', 'active' => ['property.settings.payments', 'property.settings.payments.*', 'property.settings.register_imports', 'property.settings.register_imports.*', 'property.settings.bank', 'property.settings.bank.*', 'property.settings.bank_api', 'property.settings.bank_api.*', 'property.settings.etims', 'property.settings.etims.*', 'property.settings.forwarder', 'property.settings.forwarder.*']],
             ['key' => 'billing', 'label' => 'Fees & rules', 'route' => 'property.settings.index', 'active' => ['property.settings.commission', 'property.settings.commission.*', 'property.settings.deposits', 'property.settings.deposits.*', 'property.settings.expenses', 'property.settings.expenses.*', 'property.settings.rules', 'property.settings.rules.*']],
-            ['key' => 'workspace', 'label' => 'Workspace & messaging', 'route' => 'property.settings.index', 'active' => ['property.settings.branding', 'property.settings.branding.*', 'property.settings.region', 'property.settings.region.*', 'property.settings.sms', 'property.settings.sms.*']],
-            ['key' => 'system', 'label' => 'System setup', 'route' => 'property.settings.index', 'active' => ['property.settings.system_setup', 'property.settings.system_setup.*'], 'requires_any_pm_permission' => ['settings.manage']],
+            ['key' => 'workspace', 'label' => 'Workspace & messaging', 'route' => 'property.settings.index', 'active' => ['property.settings.branding', 'property.settings.branding.*', 'property.settings.region', 'property.settings.region.*', 'property.settings.sms', 'property.settings.sms.*', 'property.settings.email', 'property.settings.email.*']],
+            ['key' => 'system', 'label' => 'System setup', 'route' => 'property.settings.index', 'active' => ['property.settings.system_setup', 'property.settings.system_setup.*', 'property.settings.catalogs', 'property.settings.catalogs.*'], 'requires_any_pm_permission' => ['settings.manage']],
             ['key' => 'audit', 'label' => 'Activity & audit', 'route' => 'property.settings.index', 'active' => ['property.settings.activity_log'], 'requires_any_pm_permission' => ['settings.manage', 'settings.access.manage']],
         ];
     }
@@ -561,12 +561,29 @@ final class PropertyWorkspaceTabs
                 'hub_description' => 'Create and revoke workspace API credentials.',
             ],
             [
+                'key' => 'catalogs',
+                'label' => 'Agency catalogs & SLAs',
+                'route' => 'property.settings.catalogs',
+                'active' => ['property.settings.catalogs', 'property.settings.catalogs.*'],
+                'requires_any_pm_permission' => ['settings.manage'],
+                'hub_title' => 'Agency catalogs & SLAs',
+                'hub_description' => 'Configure branches, zones, property/unit types, layouts, and maintenance service levels.',
+            ],
+            [
                 'key' => 'commission',
                 'label' => 'Commission',
                 'route' => 'property.settings.commission',
                 'active' => ['property.settings.commission', 'property.settings.commission.*'],
                 'hub_title' => 'Commission settings',
                 'hub_description' => 'Plans and overrides.',
+            ],
+            [
+                'key' => 'invoice_types', 'label' => 'Invoice charge types',
+                'route' => 'property.settings.invoice_types',
+                'active' => ['property.settings.invoice_types', 'property.settings.invoice_types.*'],
+                'requires_any_pm_permission' => ['settings.manage'],
+                'hub_title' => 'Invoice charge types',
+                'hub_description' => 'Rename and archive agency-specific custom charge labels.',
             ],
             [
                 'key' => 'payments',
@@ -636,6 +653,15 @@ final class PropertyWorkspaceTabs
                 'requires_any_pm_permission' => ['settings.manage'],
                 'hub_title' => 'SMS provider',
                 'hub_description' => 'Choose the SMS gateway for this workspace.',
+            ],
+            [
+                'key' => 'email',
+                'label' => 'Email gateway',
+                'route' => 'property.settings.email',
+                'active' => ['property.settings.email', 'property.settings.email.*'],
+                'requires_any_pm_permission' => ['settings.manage'],
+                'hub_title' => 'Email gateway',
+                'hub_description' => 'Configure agency SMTP credentials and sender identity.',
             ],
             [
                 'key' => 'rules',
@@ -849,6 +875,7 @@ final class PropertyWorkspaceTabs
                     ['key' => 'branding', 'label' => 'Branding', 'route' => 'property.settings.branding', 'active' => ['property.settings.branding', 'property.settings.branding.*']],
                     ['key' => 'region', 'label' => 'Region & currency', 'route' => 'property.settings.region', 'active' => ['property.settings.region', 'property.settings.region.*'], 'requires_any_pm_permission' => ['settings.manage']],
                     ['key' => 'sms', 'label' => 'SMS provider', 'route' => 'property.settings.sms', 'active' => ['property.settings.sms', 'property.settings.sms.*'], 'requires_any_pm_permission' => ['settings.manage']],
+                    ['key' => 'email', 'label' => 'Email gateway', 'route' => 'property.settings.email', 'active' => ['property.settings.email', 'property.settings.email.*'], 'requires_any_pm_permission' => ['settings.manage']],
                 ],
             ],
             [
@@ -865,6 +892,7 @@ final class PropertyWorkspaceTabs
                     ['key' => 'forms', 'label' => 'Form switches', 'route' => 'property.settings.system_setup.forms', 'active' => ['property.settings.system_setup.forms', 'property.settings.system_setup.forms.*']],
                     ['key' => 'workflows', 'label' => 'Workflows', 'route' => 'property.settings.system_setup.workflows', 'active' => ['property.settings.system_setup.workflows', 'property.settings.system_setup.workflows.*']],
                     ['key' => 'templates', 'label' => 'Templates', 'route' => 'property.settings.system_setup.templates', 'active' => ['property.settings.system_setup.templates', 'property.settings.system_setup.templates.*']],
+                    ['key' => 'catalogs', 'label' => 'Catalogs & SLAs', 'route' => 'property.settings.catalogs', 'active' => ['property.settings.catalogs', 'property.settings.catalogs.*'], 'requires_any_pm_permission' => ['settings.manage']],
                     [
                         'key' => 'access',
                         'label' => 'Access control',

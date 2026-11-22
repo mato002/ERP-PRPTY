@@ -37,14 +37,14 @@ return new class extends Migration
                 if (! Schema::hasColumn('pm_lease_deposit_deductions', 'source_movement_id')) $table->foreignId('source_movement_id')->nullable()->constrained('pm_unit_movements')->nullOnDelete();
                 if (! Schema::hasColumn('pm_lease_deposit_deductions', 'inspection_item')) $table->string('inspection_item', 191)->nullable();
                 if (! Schema::hasColumn('pm_lease_deposit_deductions', 'evidence_path')) $table->string('evidence_path', 512)->nullable();
-                $table->unique(['source_movement_id', 'inspection_item'], 'pm_deposit_deduction_inspection_unique');
+                if (! Schema::hasIndex('pm_lease_deposit_deductions', 'pm_deposit_deduction_inspection_unique')) $table->unique(['source_movement_id', 'inspection_item'], 'pm_deposit_deduction_inspection_unique');
             });
         }
         if (Schema::hasTable('pm_invoices')) {
             Schema::table('pm_invoices', function (Blueprint $table): void {
                 if (! Schema::hasColumn('pm_invoices', 'source_movement_id')) $table->foreignId('source_movement_id')->nullable()->constrained('pm_unit_movements')->nullOnDelete();
                 if (! Schema::hasColumn('pm_invoices', 'inspection_item')) $table->string('inspection_item', 191)->nullable();
-                $table->unique(['source_movement_id', 'inspection_item'], 'pm_invoice_inspection_charge_unique');
+                if (! Schema::hasIndex('pm_invoices', 'pm_invoice_inspection_charge_unique')) $table->unique(['source_movement_id', 'inspection_item'], 'pm_invoice_inspection_charge_unique');
             });
         }
 
@@ -76,6 +76,9 @@ return new class extends Migration
 
         // Reconcile legacy direct/AP-paid landlord jobs against the ledger so the new guard starts from the real posted balance.
         if (Schema::hasTable('pm_maintenance_jobs') && Schema::hasTable('pm_landlord_ledger_entries')) {
+            $hasActual = Schema::hasColumn('pm_maintenance_jobs', 'actual_amount');
+            $actualSelect = $hasActual ? 'MAX(j.actual_amount) as actual_amount' : 'NULL as actual_amount';
+            $groupBy = $hasActual ? ['j.id', 'j.actual_amount'] : ['j.id'];
             $jobs = DB::table('pm_maintenance_jobs as j')
                 ->join('pm_maintenance_requests as r', 'r.id', '=', 'j.pm_maintenance_request_id')
                 ->join('property_units as u', 'u.id', '=', 'r.property_unit_id')
@@ -86,8 +89,8 @@ return new class extends Migration
                         ->whereNull('l.reversal_of_id');
                 })
                 ->where('j.expense_borne_by', 'landlord')->where('j.deduct_from_landlord', true)
-                ->groupBy('j.id', 'j.actual_amount')
-                ->selectRaw('j.id, SUM(l.amount) as deducted, MAX(j.actual_amount) as actual_amount')
+                ->groupBy($groupBy)
+                ->selectRaw('j.id, SUM(l.amount) as deducted, '.$actualSelect)
                 ->get();
             foreach ($jobs as $job) {
                 $deducted = round((float) $job->deducted, 2);
@@ -95,6 +98,30 @@ return new class extends Migration
                     'landlord_deducted_amount' => $deducted,
                     'landlord_deducted_at' => $job->actual_amount !== null && $deducted + 0.009 >= (float) $job->actual_amount ? now() : null,
                 ]);
+            }
+
+            if (Schema::hasTable('pm_ezen_bills') && Schema::hasTable('pm_ezen_payment_vouchers')
+                && Schema::hasColumn('pm_ezen_bills', 'pm_maintenance_job_id')
+                && Schema::hasColumn('pm_ezen_payment_vouchers', 'pm_ezen_bill_id')) {
+                $voucherJobs = DB::table('pm_ezen_bills as b')
+                    ->join('pm_ezen_payment_vouchers as v', 'v.pm_ezen_bill_id', '=', 'b.id')
+                    ->join('pm_landlord_ledger_entries as l', function ($join) {
+                        $join->on('l.reference_id', '=', 'v.id')->where('l.reference_type', '=', 'ezen_payment_voucher_expense')
+                            ->where('l.direction', '=', 'debit')->whereNull('l.reversal_of_id');
+                    })
+                    ->whereNotNull('b.pm_maintenance_job_id')
+                    ->groupBy('b.pm_maintenance_job_id')
+                    ->selectRaw('b.pm_maintenance_job_id as id, SUM(l.amount) as deducted')
+                    ->get();
+                foreach ($voucherJobs as $job) {
+                    $already = (float) DB::table('pm_maintenance_jobs')->where('id', $job->id)->value('landlord_deducted_amount');
+                    $deducted = round(max($already, (float) $job->deducted), 2);
+                    $actual = DB::table('pm_maintenance_jobs')->where('id', $job->id)->value('actual_amount');
+                    DB::table('pm_maintenance_jobs')->where('id', $job->id)->update([
+                        'landlord_deducted_amount' => $deducted,
+                        'landlord_deducted_at' => $actual !== null && $deducted + 0.009 >= (float) $actual ? now() : null,
+                    ]);
+                }
             }
         }
     }

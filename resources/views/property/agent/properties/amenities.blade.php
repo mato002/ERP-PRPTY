@@ -155,6 +155,22 @@
 
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <h3 class="text-sm font-semibold text-slate-900">Edit library labels</h3>
+            <div class="mt-3 space-y-2">
+                @foreach ($amenities as $a)
+                    <details class="rounded-lg border border-slate-200 p-2">
+                        <summary class="cursor-pointer text-sm font-medium">{{ $a->name }} <span class="text-xs text-slate-500">{{ $a->category ?: 'Uncategorized' }}</span></summary>
+                        <form method="post" action="{{ route('property.properties.amenities.update', $a) }}" class="mt-2 grid gap-2 sm:grid-cols-2">
+                            @csrf @method('PATCH')
+                            <input name="name" value="{{ $a->name }}" required maxlength="128" class="rounded-lg border border-slate-200 px-2 py-1.5 text-sm" aria-label="Amenity name">
+                            <input name="category" value="{{ $a->category }}" maxlength="64" class="rounded-lg border border-slate-200 px-2 py-1.5 text-sm" aria-label="Amenity category">
+                            <button class="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white sm:col-span-2">Save amenity</button>
+                        </form>
+                    </details>
+                @endforeach
+            </div>
+        </div>
+        <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
             <h3 class="text-sm font-semibold text-slate-900">Category summary</h3>
             <table class="mt-3 min-w-full border-collapse text-sm [&_th]:border [&_th]:border-slate-200 [&_td]:border [&_td]:border-slate-200">
                 <thead class="text-left text-xs font-semibold uppercase tracking-wide text-slate-500 border-b border-slate-200">

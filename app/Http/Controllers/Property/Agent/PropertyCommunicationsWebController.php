@@ -1255,6 +1255,10 @@ class PropertyCommunicationsWebController extends Controller
         ]);
 
         $automation = (string) $data['automation'];
+        $unsupportedWhatsAppParameters = array_diff($this->parseWhatsAppParameters((string) ($data['whatsapp_parameters'] ?? '')), ['tenant_name', 'unit_name', 'balance', 'due_date', 'agent_name', 'agent_phone', 'company_name']);
+        if (($data['channel'] ?? '') === 'whatsapp' && $unsupportedWhatsAppParameters !== []) {
+            return back()->withInput()->withErrors(['whatsapp_parameters' => 'Unsupported WhatsApp template parameter(s): '.implode(', ', $unsupportedWhatsAppParameters)]);
+        }
         $channel = $automation === 'manual'
             ? (string) $data['channel']
             : ($automation === 'rent_reminder' ? 'sms' : 'system');
@@ -1315,6 +1319,11 @@ class PropertyCommunicationsWebController extends Controller
             'whatsapp_parameters' => ['nullable', 'string', 'max:500'],
             'whatsapp_meta_approved' => ['required_if:channel,whatsapp', 'accepted'],
         ]);
+
+        $unsupportedWhatsAppParameters = array_diff($this->parseWhatsAppParameters((string) ($data['whatsapp_parameters'] ?? '')), ['tenant_name', 'unit_name', 'balance', 'due_date', 'agent_name', 'agent_phone', 'company_name']);
+        if ($data['channel'] === 'whatsapp' && $unsupportedWhatsAppParameters !== []) {
+            return back()->withInput()->withErrors(['whatsapp_parameters' => 'Unsupported WhatsApp template parameter(s): '.implode(', ', $unsupportedWhatsAppParameters)]);
+        }
 
         $template->update([
             'name' => $data['name'], 'channel' => $data['channel'], 'subject' => $data['subject'] ?? null,

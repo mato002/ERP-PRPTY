@@ -406,6 +406,12 @@ class PropertyB2cPayoutService
             return;
         }
 
+        // Safaricom can redeliver callbacks out of order. A late failure must
+        // never reverse a payment already confirmed as completed/paid.
+        if ($status === 'failed' && ($payout->payout_status === 'completed' || $payout->status === 'paid')) {
+            return;
+        }
+
         $meta = is_array($payout->payout_meta) ? $payout->payout_meta : [];
         $meta['callback'] = [
             'received_at' => now()->toIso8601String(),
@@ -535,6 +541,12 @@ class PropertyB2cPayoutService
         $lineId = (int) ($txMeta['accounting_payroll_line_id'] ?? 0);
         $line = $lineId > 0 ? AccountingPayrollLine::query()->find($lineId) : null;
         if (! $line) {
+            return;
+        }
+
+        // Preserve a terminal successful payroll transfer if a duplicate or
+        // delayed failure callback arrives after the success callback.
+        if ($status === 'failed' && ($line->payout_status === 'completed' || $line->payment_status === 'paid')) {
             return;
         }
 

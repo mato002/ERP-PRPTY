@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use Closure;
+use App\Models\Concerns\AgentWorkspaceScope;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -33,6 +34,7 @@ class EnsurePropertyPortalRole
 
     public function handle(Request $request, Closure $next, string $role): Response
     {
+        AgentWorkspaceScope::reset();
         $userRole = $this->inferRole($request);
 
         if ($userRole === $role) {

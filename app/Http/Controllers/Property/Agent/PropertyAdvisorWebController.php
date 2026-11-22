@@ -10,6 +10,7 @@ use App\Services\Property\SmsHealthService;
 use App\Models\PropertyUnit;
 use App\Services\Property\PropertyDashboardStats;
 use App\Services\Property\PropertyMoney;
+use App\Services\Property\PropertyAdvisorKnowledgeBase;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -62,6 +63,13 @@ class PropertyAdvisorWebController extends Controller
 
     private function matchAnswer(string $q): string
     {
+        if (preg_match('/\b(where|how|set up|setup|configure|record|create|add|change|edit|manage|find|open|access|update|invite|onboard|submit|apply|export|download)\b/u', $q)) {
+            $knowledgeAnswer = app(PropertyAdvisorKnowledgeBase::class)->answer($q);
+            if ($knowledgeAnswer !== null) {
+                return $knowledgeAnswer;
+            }
+        }
+
         if (str_contains($q, 'arrear') || str_contains($q, 'owe') || str_contains($q, 'balance')) {
             $out = PropertyDashboardStats::outstandingBalance();
 
@@ -108,6 +116,11 @@ class PropertyAdvisorWebController extends Controller
             return 'For rent collection analytics, open Reports → Landlord → Rent collection. You can filter dates, paginate, and export CSV/XLS/PDF from that page.';
         }
 
-        return 'Try asking about arrears, vacancy, listings, or invoices. Full LLM integration can be added when you configure an API key in `.env`; this screen uses rule-based answers from your live aggregates.';
+        $knowledgeAnswer = app(PropertyAdvisorKnowledgeBase::class)->answer($q);
+        if ($knowledgeAnswer !== null) {
+            return $knowledgeAnswer;
+        }
+
+        return 'I can help you find workflows for properties, tenants and leases, billing, payments and credits, maintenance, listings, accounting, reports, communications, and settings. Try asking “Where do I set property charges?” or “How do I change the sidebar?”';
     }
 }

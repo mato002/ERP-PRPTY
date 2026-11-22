@@ -182,6 +182,26 @@ class PmInvoice extends Model
         return ['value' => $value, 'label' => $label];
     }
 
+    public static function updateCustomType(string $value, string $label): array
+    {
+        $label = trim(preg_replace('/\s+/', ' ', $label) ?? '');
+        if ($label === '' || mb_strlen($label) > 64) throw new \InvalidArgumentException('Type name must contain 1 to 64 characters.');
+        $custom = self::customTypeOptions();
+        if (! array_key_exists($value, $custom)) throw new \InvalidArgumentException('Custom invoice type was not found.');
+        $custom[$value] = $label;
+        self::writeCustomTypesJson($custom);
+        return ['value' => $value, 'label' => $label];
+    }
+
+    public static function archiveCustomType(string $value): bool
+    {
+        $custom = self::customTypeOptions();
+        if (! array_key_exists($value, $custom)) return false;
+        unset($custom[$value]);
+        self::writeCustomTypesJson($custom);
+        return true;
+    }
+
     /**
      * Resolve a free-text charge name into a stored invoice_type (registers custom types).
      */
@@ -365,6 +385,7 @@ class PmInvoice extends Model
         'share_token',
         'source_movement_id',
         'inspection_item',
+        'evidence_path',
     ];
 
     protected function casts(): array

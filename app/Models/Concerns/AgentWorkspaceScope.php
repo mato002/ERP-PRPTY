@@ -31,6 +31,13 @@ final class AgentWorkspaceScope
     /** @var array<int, list<int>> */
     private static array $workspaceOwnerIds = [];
 
+    /** Ensure resolved identity caches never bleed across long-lived requests/jobs. */
+    public static function reset(): void
+    {
+        self::$resolvedAgentIds = [];
+        self::$workspaceOwnerIds = [];
+    }
+
     /**
      * Restrict a query to rows whose `property_unit_id` belongs to a property
      * owned by the current agent. Used by water readings, utility charges,

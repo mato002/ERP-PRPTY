@@ -1434,15 +1434,12 @@ class PropertyAccountingController extends Controller
             ->paginate(\App\Support\ListPageSize::resolve(request()->input('per_page'), 100))
             ->withQueryString();
 
-        $baseScope = AccountingPayrollPeriod::query()->where(function ($q) use ($agentUserId) {
-            $q->whereNull('agent_user_id')->orWhere('agent_user_id', $agentUserId);
-        });
+        $baseScope = AccountingPayrollPeriod::query()->whereIn('agent_user_id', $workspaceOwnerIds);
         $thisMonthScope = (clone $baseScope)->whereBetween('period_start', [$monthStart, $monthEnd]);
         $employeesPaidThisMonth = AccountingPayrollLine::query()
-            ->whereHas('period', function ($q) use ($agentUserId, $monthStart, $monthEnd) {
-                $q->where(function ($sq) use ($agentUserId) {
-                    $sq->whereNull('agent_user_id')->orWhere('agent_user_id', $agentUserId);
-                })->whereBetween('period_start', [$monthStart, $monthEnd]);
+            ->whereHas('period', function ($q) use ($workspaceOwnerIds, $monthStart, $monthEnd) {
+                $q->whereIn('agent_user_id', $workspaceOwnerIds)
+                    ->whereBetween('period_start', [$monthStart, $monthEnd]);
             })
             ->distinct('employee_id')
             ->count('employee_id');
@@ -1484,7 +1481,7 @@ class PropertyAccountingController extends Controller
             'columns' => ['Run ID', 'Period', 'Total Gross', 'Total Deductions', 'Net Pay', 'Status', 'Created By', 'Posted At', 'Actions'],
             'tableRows' => $rows,
             'paginator' => $paginator,
-            'employees' => Employee::query()->orderBy('first_name')->orderBy('last_name')->get(['id', 'first_name', 'last_name', 'email']),
+            'employees' => Employee::query()->whereIn('agent_user_id', $workspaceOwnerIds)->orderBy('first_name')->orderBy('last_name')->get(['id', 'first_name', 'last_name', 'email']),
             'runOptions' => (clone $baseScope)->orderByDesc('period_year')->orderByDesc('period_month')->limit(24)->get(['id', 'label', 'status']),
             'filters' => $filters,
         ]);
@@ -1829,11 +1826,9 @@ class PropertyAccountingController extends Controller
             ];
         })->all();
 
-        $employees = Employee::query()->orderBy('first_name')->orderBy('last_name')->get(['id', 'first_name', 'last_name']);
+        $employees = Employee::query()->whereIn('agent_user_id', $workspaceOwnerIds)->orderBy('first_name')->orderBy('last_name')->get(['id', 'first_name', 'last_name']);
         $runOptions = AccountingPayrollPeriod::query()
-            ->where(function ($q) use ($agentUserId) {
-                $q->whereNull('agent_user_id')->orWhere('agent_user_id', $agentUserId);
-            })
+            ->whereIn('agent_user_id', $workspaceOwnerIds)
             ->orderByDesc('period_year')
             ->orderByDesc('period_month')
             ->limit(60)
@@ -1859,14 +1854,10 @@ class PropertyAccountingController extends Controller
 
     public function exportPayrollPayslipsCsv(Request $request): StreamedResponse
     {
-        $agentUserId = (int) ($request->user()->id ?? 0);
+        $ownerIds = AgentWorkspaceScope::workspaceOwnerIds() ?: [(int) ($request->user()->id ?? 0)];
         $items = AccountingPayrollLine::query()
             ->with(['employee', 'period'])
-            ->whereHas('period', function ($q) use ($agentUserId) {
-                $q->where(function ($sq) use ($agentUserId) {
-                    $sq->whereNull('agent_user_id')->orWhere('agent_user_id', $agentUserId);
-                });
-            })
+            ->whereHas('period', fn ($q) => $q->whereIn('agent_user_id', $ownerIds))
             ->orderByDesc('id')
             ->limit(5000)
             ->get();
@@ -1978,7 +1969,7 @@ class PropertyAccountingController extends Controller
                 'event_type' => 'payroll_reversal',
                 'source_key' => 'payroll_run_reversal',
                 'status' => AccountingJournalBatch::STATUS_POSTED,
-                'agent_user_id' => $request->user()->id,
+                'agent_user_id' => AgentWorkspaceScope::ownerIdForNewRecord(),
                 'created_by' => $request->user()->id,
                 'posted_by' => $request->user()->id,
                 'posted_at' => now(),
@@ -2053,7 +2044,7 @@ class PropertyAccountingController extends Controller
             $headers[] = $label.' gross pay';
             $headers[] = $label.' taxable pay';
             $headers[] = $label.' tax charged';
-            $headers[] = $label.' personal/insurance relief';
+            $headers[] = $label.' total reliefs (personal/insurance/AHL)';
             $headers[] = $label.' PAYE';
         }
         $headers = [...$headers, 'Annual gross pay', 'Annual taxable pay', 'Annual PAYE', 'Completeness'];
@@ -2078,7 +2069,9 @@ class PropertyAccountingController extends Controller
                     $taxable = (float) data_get($line->statutory_breakdown, 'taxable_pay', 0);
                     $paye = (float) data_get($line->statutory_breakdown, 'paye', 0);
                     $taxCharged = (float) data_get($line->statutory_breakdown, 'paye_before_relief', 0);
-                    $reliefs = (float) data_get($line->statutory_breakdown, 'personal_relief', 0) + (float) data_get($line->statutory_breakdown, 'insurance_relief', 0);
+                    $reliefs = (float) data_get($line->statutory_breakdown, 'personal_relief', 0)
+                        + (float) data_get($line->statutory_breakdown, 'insurance_relief', 0)
+                        + (float) data_get($line->statutory_breakdown, 'affordable_housing_relief', 0);
                     array_push($row, number_format($gross, 2, '.', ''), number_format($taxable, 2, '.', ''), number_format($taxCharged, 2, '.', ''), number_format($reliefs, 2, '.', ''), number_format($paye, 2, '.', ''));
                     $annualGross += $gross;
                     $annualTaxable += $taxable;
@@ -2565,7 +2558,7 @@ class PropertyAccountingController extends Controller
         $exists = AccountingChartAccount::query()
             ->where('code', $data['code'])
             ->where(function ($q) use ($request) {
-                $q->whereNull('agent_user_id')->orWhere('agent_user_id', $request->user()->id);
+                $q->whereNull('agent_user_id')->orWhereIn('agent_user_id', AgentWorkspaceScope::workspaceOwnerIds() ?: [AgentWorkspaceScope::ownerIdForNewRecord()]);
             })
             ->exists();
         if ($exists) {
@@ -2580,21 +2573,18 @@ class PropertyAccountingController extends Controller
             'parent_id' => $data['parent_id'] ?? null,
             'normal_balance' => $data['normal_balance'],
             'is_control_account' => $request->boolean('is_control_account'),
-            'agent_user_id' => $request->user()->id,
+            'agent_user_id' => AgentWorkspaceScope::ownerIdForNewRecord(),
             'is_active' => $data['status'] === 'active',
             'module' => 'property',
         ]);
 
         $usage = strtolower(trim((string) ($data['default_usage'] ?? '')));
         if ($usage !== '') {
-            $raw = (string) PropertyPortalSetting::getValue('property_coa_usage_map_json', '{}');
+            $raw = (string) PropertyPortalSetting::getWorkspaceValue('property_coa_usage_map_json', '{}');
             $map = json_decode($raw, true);
             $map = is_array($map) ? $map : [];
             $map[(string) $account->id] = $usage;
-            PropertyPortalSetting::query()->updateOrCreate(
-                ['key' => 'property_coa_usage_map_json'],
-                ['value' => json_encode($map, JSON_UNESCAPED_UNICODE)]
-            );
+            PropertyPortalSetting::setWorkspaceValue('property_coa_usage_map_json', json_encode($map, JSON_UNESCAPED_UNICODE));
         }
 
         return back()->with('success', 'Account created successfully.');
@@ -2623,6 +2613,44 @@ class PropertyAccountingController extends Controller
         return back()->with('success', 'Account disabled.');
     }
 
+    public function updateChartAccount(Request $request, AccountingChartAccount $account): RedirectResponse
+    {
+        $this->ensureChartAccountScope($request, $account);
+        if ($this->isProtectedChartAccount($account)) return back()->withErrors(['account' => 'Protected system/control accounts cannot be edited.']);
+        if ($this->chartAccountTransactionCount($account) > 0) return back()->withErrors(['account' => 'Accounts with posted transactions cannot be edited; create a replacement and transfer the mapping instead.']);
+
+        $data = $request->validate([
+            'code' => ['required', 'string', 'max:32'],
+            'name' => ['required', 'string', 'max:255'],
+            'type' => ['required', 'in:asset,liability,equity,income,expense'],
+            'parent_id' => ['nullable', 'integer', 'exists:accounting_chart_accounts,id', 'not_in:'.$account->id],
+            'normal_balance' => ['required', 'in:debit,credit'],
+            'is_control_account' => ['nullable', 'boolean'],
+            'default_usage' => ['nullable', 'in:invoice,payment,maintenance,payroll,landlord,deposit,manual'],
+            'status' => ['required', 'in:active,disabled'],
+        ]);
+        $duplicateCode = AccountingChartAccount::query()->where('code', $data['code'])->whereKeyNot($account->id)
+            ->where(function ($q) { $q->whereNull('agent_user_id')->orWhereIn('agent_user_id', AgentWorkspaceScope::workspaceOwnerIds() ?: [AgentWorkspaceScope::ownerIdForNewRecord()]); })->exists();
+        if ($duplicateCode) return back()->withErrors(['code' => 'Account code already exists in this workspace.'])->withInput();
+        if (! empty($data['parent_id'])) {
+            $parent = AccountingChartAccount::query()->findOrFail((int) $data['parent_id']);
+            $this->ensureChartAccountScope($request, $parent);
+            if ($parent->isDescendantOf((int) $account->id)) return back()->withErrors(['parent_id' => 'An account cannot be moved under one of its descendants.'])->withInput();
+        }
+        $account->fill([
+            'code' => $data['code'], 'name' => $data['name'], 'type' => $data['type'], 'account_type' => $data['type'],
+            'parent_id' => $data['parent_id'] ?? null, 'normal_balance' => $data['normal_balance'],
+            'is_control_account' => $request->boolean('is_control_account'), 'is_active' => $data['status'] === 'active',
+        ])->save();
+        $raw = (string) PropertyPortalSetting::getWorkspaceValue('property_coa_usage_map_json', '{}');
+        $map = json_decode($raw, true); $map = is_array($map) ? $map : [];
+        $usage = trim((string) ($data['default_usage'] ?? ''));
+        if ($usage === '') unset($map[(string) $account->id]); else $map[(string) $account->id] = $usage;
+        PropertyPortalSetting::setWorkspaceValue('property_coa_usage_map_json', json_encode($map, JSON_UNESCAPED_UNICODE));
+
+        return back()->with('success', 'Account updated.');
+    }
+
     public function cloneChartAccount(Request $request, AccountingChartAccount $account): RedirectResponse
     {
         $this->ensureChartAccountScope($request, $account);
@@ -2640,7 +2668,7 @@ class PropertyAccountingController extends Controller
             'parent_id' => $account->parent_id,
             'normal_balance' => $account->normal_balance,
             'is_control_account' => false,
-            'agent_user_id' => $request->user()->id,
+            'agent_user_id' => AgentWorkspaceScope::ownerIdForNewRecord(),
             'is_active' => true,
             'module' => 'property',
         ]);
@@ -2652,14 +2680,11 @@ class PropertyAccountingController extends Controller
     {
         $this->ensureChartAccountScope($request, $account);
         $data = $request->validate(['usage' => ['required', 'in:invoice,payment,maintenance,payroll,landlord,deposit,manual']]);
-        $raw = (string) PropertyPortalSetting::getValue('property_coa_usage_map_json', '{}');
+        $raw = (string) PropertyPortalSetting::getWorkspaceValue('property_coa_usage_map_json', '{}');
         $map = json_decode($raw, true);
         $map = is_array($map) ? $map : [];
         $map[(string) $account->id] = $data['usage'];
-        PropertyPortalSetting::query()->updateOrCreate(
-            ['key' => 'property_coa_usage_map_json'],
-            ['value' => json_encode($map, JSON_UNESCAPED_UNICODE)]
-        );
+        PropertyPortalSetting::setWorkspaceValue('property_coa_usage_map_json', json_encode($map, JSON_UNESCAPED_UNICODE));
 
         return back()->with('success', 'Default usage mapping updated.');
     }
@@ -4715,9 +4740,10 @@ class PropertyAccountingController extends Controller
 
     public function periods(Request $request): View
     {
-        app(AccountingPeriodService::class)->openTrailingMonths(1);
+        $ownerId = AgentWorkspaceScope::ownerIdForNewRecord();
+        app(AccountingPeriodService::class)->openTrailingMonths(1, $ownerId);
 
-        $rows = AccountingPeriod::query()->orderByDesc('start_date')->paginate(\App\Support\ListPageSize::resolve(request()->input('per_page'), 100))->withQueryString();
+        $rows = AccountingPeriod::query()->whereIn('agent_user_id', AgentWorkspaceScope::workspaceOwnerIds() ?: [$ownerId])->orderByDesc('start_date')->paginate(\App\Support\ListPageSize::resolve(request()->input('per_page'), 100))->withQueryString();
 
         return property_view('property.agent.accounting.controls.periods', [
             'rows' => $rows,
@@ -4732,7 +4758,7 @@ class PropertyAccountingController extends Controller
         ]);
 
         $months = (int) ($data['months'] ?? 1);
-        $created = app(AccountingPeriodService::class)->openTrailingMonths($months);
+        $created = app(AccountingPeriodService::class)->openTrailingMonths($months, AgentWorkspaceScope::ownerIdForNewRecord());
 
         if ($created === 0) {
             return back()->with('info', 'Accounting periods already exist for the selected range.');
@@ -4745,6 +4771,7 @@ class PropertyAccountingController extends Controller
 
     public function updatePeriodStatus(Request $request, AccountingPeriod $period): RedirectResponse
     {
+        abort_unless((int) ($period->agent_user_id ?? 0) > 0 && in_array((int) $period->agent_user_id, AgentWorkspaceScope::workspaceOwnerIds(), true), 404);
         $data = $request->validate(['status' => ['required', 'in:open,closed,locked']]);
         $period->status = $data['status'];
         if ($data['status'] === AccountingPeriod::STATUS_OPEN) {
@@ -4817,6 +4844,7 @@ class PropertyAccountingController extends Controller
         }
 
         $postingPeriod = AccountingPeriod::query()
+            ->whereIn('agent_user_id', AgentWorkspaceScope::workspaceOwnerIds() ?: [AgentWorkspaceScope::ownerIdForNewRecord()])
             ->whereDate('start_date', '<=', $period->period_end?->toDateString() ?? now()->toDateString())
             ->whereDate('end_date', '>=', $period->period_end?->toDateString() ?? now()->toDateString())
             ->first();

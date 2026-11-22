@@ -2176,6 +2176,7 @@ SQL;
 
     public function downloadDocument(PmLease $lease, PmLeaseDocument $document): \Symfony\Component\HttpFoundation\StreamedResponse
     {
+        abort_unless(auth()->user()?->hasPmPermission('leases.manage'), 403);
         abort_unless((int) $document->pm_lease_id === (int) $lease->id, 404);
         abort_unless(Storage::disk($document->disk)->exists($document->path), 404);
 

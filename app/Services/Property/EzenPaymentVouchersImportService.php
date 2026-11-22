@@ -840,14 +840,19 @@ final class EzenPaymentVouchersImportService
                     'link_status' => PmEzenPaymentVoucher::LINK_REMITTANCE,
                 ]);
             } else {
-                $entry = $this->postRecordedExpenses($voucher->fresh('lines'), $actor, $row);
-                $voucher->update([
-                    'pm_accounting_entry_id' => $entry?->id,
-                    'link_status' => $entry ? PmEzenPaymentVoucher::LINK_EXPENSE : PmEzenPaymentVoucher::LINK_SKIPPED,
-                ]);
                 $freshVoucher = $voucher->fresh(['lines', 'bill']);
-                $linkedMaintenance = $freshVoucher?->bill?->pm_maintenance_job_id;
-                if (! $linkedMaintenance && $category === PmEzenPaymentVoucher::CATEGORY_EXPENSE) {
+                $maintenanceBill = (bool) ($freshVoucher?->bill?->pm_maintenance_job_id);
+                if ($maintenanceBill) {
+                    // Completed maintenance jobs already booked their expense/AP at completion.
+                    $voucher->update(['pm_accounting_entry_id' => null, 'link_status' => PmEzenPaymentVoucher::LINK_EXPENSE]);
+                } else {
+                    $entry = $this->postRecordedExpenses($freshVoucher ?? $voucher->fresh('lines'), $actor, $row);
+                    $voucher->update([
+                        'pm_accounting_entry_id' => $entry?->id,
+                        'link_status' => $entry ? PmEzenPaymentVoucher::LINK_EXPENSE : PmEzenPaymentVoucher::LINK_SKIPPED,
+                    ]);
+                }
+                if ($category === PmEzenPaymentVoucher::CATEGORY_EXPENSE && ! $freshVoucher?->bill) {
                     $this->postStandaloneVendorExpenseSettlement($freshVoucher, $actor);
                 }
             }
@@ -866,6 +871,8 @@ final class EzenPaymentVouchersImportService
                         $voucher, PmMaintenanceJob::query()->findOrFail((int) $linkedBill->pm_maintenance_job_id),
                         $control, $actor,
                     );
+                } else {
+                    $this->postLinkedBillSettlement($voucher->fresh(['lines', 'property']), $control, $actor);
                 }
             }
 
@@ -1073,6 +1080,43 @@ final class EzenPaymentVouchersImportService
             'source_key' => 'pm_ezen_payment_voucher:'.$voucher->id.':vendor_expense_payment',
             'agent_user_id' => $property?->agent_user_id, 'created_by' => $actor->id, 'posted_by' => $actor->id,
         ], $lines);
+    }
+
+    private function postLinkedBillSettlement(PmEzenPaymentVoucher $voucher, float $gross, User $actor): void
+    {
+        $wht = min(round($gross, 2), round((float) $voucher->wht_amount, 2));
+        $cash = round($gross - $wht, 2);
+        $property = $voucher->property;
+        $lines = [
+            ['account_id' => app(PropertyJournalService::class)->accountIdByCode('2300'), 'debit' => $gross, 'credit' => 0, 'reference' => $voucher->ezen_voucher_no, 'property_id' => $property?->id, 'agent_user_id' => $property?->agent_user_id],
+            ['account_id' => app(PropertyJournalService::class)->accountIdByCode('1100'), 'debit' => 0, 'credit' => $cash, 'reference' => $voucher->ezen_voucher_no, 'property_id' => $property?->id, 'agent_user_id' => $property?->agent_user_id],
+        ];
+        if ($wht > 0) $lines[] = ['account_id' => app(PropertyJournalService::class)->accountIdByCode('2410'), 'debit' => 0, 'credit' => $wht, 'reference' => $voucher->ezen_voucher_no, 'property_id' => $property?->id, 'agent_user_id' => $property?->agent_user_id];
+        app(PropertyJournalService::class)->postBatch([
+            'date' => $voucher->txn_date?->toDateString() ?? now()->toDateString(),
+            'description' => 'Vendor AP voucher settlement', 'source_type' => 'pm_ezen_payment_voucher',
+            'source_id' => (int) $voucher->id, 'event_type' => 'vendor_ap_payment',
+            'source_key' => 'pm_ezen_payment_voucher:'.$voucher->id.':vendor_ap_payment',
+            'agent_user_id' => $property?->agent_user_id, 'created_by' => $actor->id, 'posted_by' => $actor->id,
+        ], $lines);
+        PmAccountingEntry::query()->firstOrCreate(['source_key' => 'vendor_ap_payment_ap:'.$voucher->id], [
+            'entry_date' => $voucher->txn_date?->toDateString() ?? now()->toDateString(), 'property_id' => $property?->id,
+            'recorded_by_user_id' => $actor->id, 'account_name' => 'Accounts Payable', 'category' => PmAccountingEntry::CATEGORY_LIABILITY,
+            'entry_type' => PmAccountingEntry::TYPE_DEBIT, 'amount' => $gross, 'reference' => $voucher->ezen_voucher_no,
+            'description' => 'Vendor bill payment', 'source_key' => 'vendor_ap_payment_ap:'.$voucher->id,
+        ]);
+        PmAccountingEntry::query()->firstOrCreate(['source_key' => 'vendor_ap_payment_cash:'.$voucher->id], [
+            'entry_date' => $voucher->txn_date?->toDateString() ?? now()->toDateString(), 'property_id' => $property?->id,
+            'recorded_by_user_id' => $actor->id, 'account_name' => 'Cash / Bank', 'category' => PmAccountingEntry::CATEGORY_ASSET,
+            'entry_type' => PmAccountingEntry::TYPE_CREDIT, 'amount' => $cash, 'reference' => $voucher->ezen_voucher_no,
+            'description' => 'Vendor bill payment', 'source_key' => 'vendor_ap_payment_cash:'.$voucher->id,
+        ]);
+        if ($wht > 0) PmAccountingEntry::query()->firstOrCreate(['source_key' => 'vendor_ap_payment_wht:'.$voucher->id], [
+            'entry_date' => $voucher->txn_date?->toDateString() ?? now()->toDateString(), 'property_id' => $property?->id,
+            'recorded_by_user_id' => $actor->id, 'account_name' => 'Withholding Tax Payable', 'category' => PmAccountingEntry::CATEGORY_LIABILITY,
+            'entry_type' => PmAccountingEntry::TYPE_CREDIT, 'amount' => $wht, 'reference' => $voucher->ezen_voucher_no,
+            'description' => 'Vendor withholding tax', 'source_key' => 'vendor_ap_payment_wht:'.$voucher->id,
+        ]);
     }
 
     /**

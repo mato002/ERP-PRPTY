@@ -145,6 +145,18 @@ class PropertyAmenityController extends Controller
         return back()->with('success', __('Amenity added to library.'));
     }
 
+    public function update(Request $request, PmAmenity $amenity): RedirectResponse
+    {
+        $fieldCfg = $this->amenityFieldConfig();
+        $data = $request->validate([
+            'name' => [Rule::requiredIf($this->isFieldRequired($fieldCfg, 'name')), 'nullable', 'string', 'max:128'],
+            'category' => [Rule::requiredIf($this->isFieldRequired($fieldCfg, 'category')), 'nullable', 'string', 'max:64'],
+        ]);
+        $amenity->update($data);
+
+        return back()->with('success', __('Amenity updated.'));
+    }
+
     public function attach(Request $request): RedirectResponse
     {
         $data = $request->validate([

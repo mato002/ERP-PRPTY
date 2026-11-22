@@ -32,7 +32,8 @@ final class KenyaPayrollCalculator
         $taxBeforeRelief = $this->taxByBands($taxable);
         $personalRelief = $resident ? 2400.0 : 0.0;
         $insuranceRelief = min(5000.0, round(max(0, (float) ($declared['insurance_premiums'] ?? 0)) * 0.15, 2));
-        $paye = max(0, round($taxBeforeRelief - $personalRelief - $insuranceRelief, 2));
+        $affordableHousingRelief = $resident ? min(9000.0, round($ahlEmployee * 0.15, 2)) : 0.0;
+        $paye = max(0, round($taxBeforeRelief - $personalRelief - $insuranceRelief - $affordableHousingRelief, 2));
 
         return [
             'ruleset' => $yearFourNssf ? 'KE-2026-02' : 'KE-2024-12',
@@ -52,6 +53,7 @@ final class KenyaPayrollCalculator
             'paye_before_relief' => $taxBeforeRelief,
             'personal_relief' => $personalRelief,
             'insurance_relief' => $insuranceRelief,
+            'affordable_housing_relief' => $affordableHousingRelief,
             'paye' => $paye,
             'employee_statutory_total' => round($nssfEmployee + $shif + $ahlEmployee + $paye, 2),
             'employer_statutory_total' => round($nssfEmployer + $ahlEmployer, 2),

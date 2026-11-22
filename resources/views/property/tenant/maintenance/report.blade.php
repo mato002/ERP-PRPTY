@@ -66,7 +66,7 @@
                     required
                     class="mt-1 w-full min-w-0 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900/40 text-sm px-4 py-3"
                 >
-                    @foreach (config('property_maintenance.categories', []) as $key => $label)
+                    @foreach (($maintenanceCategories ?? config('property_maintenance.categories', [])) as $key => $label)
                         <option value="{{ $key }}" @selected(old('category', 'other') === $key)>{{ $label }}</option>
                     @endforeach
                 </select>

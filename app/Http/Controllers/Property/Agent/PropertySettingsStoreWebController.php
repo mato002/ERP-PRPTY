@@ -471,6 +471,19 @@ class PropertySettingsStoreWebController extends Controller
         return back()->with('success', __('Role created.'));
     }
 
+    public function updateSystemSetupRole(Request $request, PmRole $pmRole): RedirectResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:100'],
+            'slug' => ['required', 'string', 'max:100', 'alpha_dash', 'unique:pm_roles,slug,'.$pmRole->id],
+            'portal_scope' => ['required', 'in:agent,landlord,tenant,any'],
+            'description' => ['nullable', 'string', 'max:500'],
+        ]);
+        $pmRole->update($data);
+
+        return back()->with('success', __('Role updated.'));
+    }
+
     public function storeSystemSetupRoleClone(Request $request): RedirectResponse
     {
         $data = $request->validate([
@@ -1078,9 +1091,7 @@ class PropertySettingsStoreWebController extends Controller
             'phone_number_id' => trim((string) ($data['whatsapp_phone_number_id'] ?? '')),
             'graph_api_version' => trim((string) ($data['whatsapp_graph_api_version'] ?? '')),
         ], static fn ($value) => $value !== ''));
-        if (filled($whatsappCredentials['cloud_api_token'] ?? null)
-            && filled($whatsappCredentials['phone_number_id'] ?? null)
-            && filled($whatsappCredentials['graph_api_version'] ?? null)) {
+        if (array_filter($whatsappCredentials, static fn ($value) => filled($value)) !== []) {
             PropertyPortalSetting::setWorkspaceValue('whatsapp_provider_credentials', encrypt(json_encode($whatsappCredentials, JSON_THROW_ON_ERROR)));
         }
         if (filled($data['bulksms_webhook_secret'] ?? null)) {
@@ -1385,7 +1396,7 @@ class PropertySettingsStoreWebController extends Controller
 
     public function payments(): View
     {
-        $rawCustomMethods = PropertyPortalSetting::getValue('custom_payment_methods_json', '[]');
+        $rawCustomMethods = PropertyPortalSetting::getWorkspaceValue('custom_payment_methods_json', '[]');
         $customPaymentMethods = [];
         if (is_string($rawCustomMethods) && $rawCustomMethods !== '') {
             $decoded = json_decode($rawCustomMethods, true);
@@ -1395,21 +1406,21 @@ class PropertySettingsStoreWebController extends Controller
         }
 
         return property_view('property.agent.settings.payments', [
-            'shortcode' => PropertyPortalSetting::getValue('mpesa_shortcode', ''),
-            'consumerKey' => PropertyPortalSetting::getValue('mpesa_consumer_key', ''),
-            'callbackUrl' => PropertyPortalSetting::getValue('mpesa_callback_url', '') ?: url('/webhooks/mpesa/stk-callback'),
-            'notes' => PropertyPortalSetting::getValue('payments_notes', ''),
-            'trustAccountLabel' => PropertyPortalSetting::getValue('trust_account_label', ''),
-            'trustAccountNumber' => PropertyPortalSetting::getValue('trust_account_number', ''),
-            'trustBankName' => PropertyPortalSetting::getValue('trust_bank_name', ''),
-            'hasConsumerSecret' => (bool) strlen((string) PropertyPortalSetting::getValue('mpesa_consumer_secret', '')),
-            'hasPasskey' => (bool) strlen((string) PropertyPortalSetting::getValue('mpesa_passkey', '')),
+            'shortcode' => PropertyPortalSetting::getWorkspaceValue('mpesa_shortcode', ''),
+            'consumerKey' => PropertyPortalSetting::getWorkspaceValue('mpesa_consumer_key', ''),
+            'callbackUrl' => PropertyPortalSetting::getWorkspaceValue('mpesa_callback_url', '') ?: url('/webhooks/mpesa/stk-callback'),
+            'notes' => PropertyPortalSetting::getWorkspaceValue('payments_notes', ''),
+            'trustAccountLabel' => PropertyPortalSetting::getWorkspaceValue('trust_account_label', ''),
+            'trustAccountNumber' => PropertyPortalSetting::getWorkspaceValue('trust_account_number', ''),
+            'trustBankName' => PropertyPortalSetting::getWorkspaceValue('trust_bank_name', ''),
+            'hasConsumerSecret' => (bool) strlen((string) PropertyPortalSetting::getWorkspaceValue('mpesa_consumer_secret', '')),
+            'hasPasskey' => (bool) strlen((string) PropertyPortalSetting::getWorkspaceValue('mpesa_passkey', '')),
             'customPaymentMethods' => $customPaymentMethods,
-            'b2cShortcode' => PropertyPortalSetting::getValue('mpesa_b2c_shortcode', ''),
-            'b2cInitiatorName' => PropertyPortalSetting::getValue('mpesa_b2c_initiator_name', ''),
-            'b2cResultUrl' => PropertyPortalSetting::getValue('mpesa_b2c_result_url', '') ?: url('/webhooks/mpesa/b2c-result'),
-            'b2cTimeoutUrl' => PropertyPortalSetting::getValue('mpesa_b2c_timeout_url', '') ?: url('/webhooks/mpesa/b2c-result'),
-            'hasB2cSecurityCredential' => (bool) strlen((string) PropertyPortalSetting::getValue('mpesa_b2c_security_credential', '')),
+            'b2cShortcode' => PropertyPortalSetting::getWorkspaceValue('mpesa_b2c_shortcode', ''),
+            'b2cInitiatorName' => PropertyPortalSetting::getWorkspaceValue('mpesa_b2c_initiator_name', ''),
+            'b2cResultUrl' => PropertyPortalSetting::getWorkspaceValue('mpesa_b2c_result_url', '') ?: url('/webhooks/mpesa/b2c-result'),
+            'b2cTimeoutUrl' => PropertyPortalSetting::getWorkspaceValue('mpesa_b2c_timeout_url', '') ?: url('/webhooks/mpesa/b2c-result'),
+            'hasB2cSecurityCredential' => (bool) strlen((string) PropertyPortalSetting::getWorkspaceValue('mpesa_b2c_security_credential', '')),
             'b2cConfigured' => app(\App\Services\Integrations\MpesaDarajaService::class)->isB2cConfigured(),
             'stkConfigured' => app(\App\Services\Integrations\MpesaDarajaService::class)->isConfigured(),
             'bankProviders' => array_map(static function (array $bank): array {
@@ -1417,8 +1428,8 @@ class PropertySettingsStoreWebController extends Controller
                 $bank['selected'] = BankIntegrationConfig::selectedProvider() === $bank['id'];
                 return $bank;
             }, BankIntegrationRegistry::optionsForUi()),
-            'autoReceiptEnabled' => PropertyPortalSetting::getValue('payment_auto_receipt_enabled', '1') === '1',
-            'autoReceiptChannel' => PropertyPortalSetting::getValue('payment_auto_receipt_channel', 'sms') ?: 'sms',
+            'autoReceiptEnabled' => PropertyPortalSetting::getWorkspaceValue('payment_auto_receipt_enabled', '1') === '1',
+            'autoReceiptChannel' => PropertyPortalSetting::getWorkspaceValue('payment_auto_receipt_channel', 'sms') ?: 'sms',
         ]);
     }
 
@@ -1431,9 +1442,9 @@ class PropertySettingsStoreWebController extends Controller
                 'trust_bank_name' => ['nullable', 'string', 'max:128'],
             ]);
 
-            PropertyPortalSetting::setValue('trust_account_label', $data['trust_account_label'] ?? '');
-            PropertyPortalSetting::setValue('trust_account_number', $data['trust_account_number'] ?? '');
-            PropertyPortalSetting::setValue('trust_bank_name', $data['trust_bank_name'] ?? '');
+            PropertyPortalSetting::setWorkspaceValue('trust_account_label', $data['trust_account_label'] ?? '');
+            PropertyPortalSetting::setWorkspaceValue('trust_account_number', $data['trust_account_number'] ?? '');
+            PropertyPortalSetting::setWorkspaceValue('trust_bank_name', $data['trust_bank_name'] ?? '');
 
             return back()->with('success', __('Trust account details saved.'));
         }
@@ -1475,7 +1486,7 @@ class PropertySettingsStoreWebController extends Controller
                 ->values()
                 ->all();
 
-            PropertyPortalSetting::setValue('custom_payment_methods_json', json_encode($methods, JSON_UNESCAPED_UNICODE));
+            PropertyPortalSetting::setWorkspaceValue('custom_payment_methods_json', json_encode($methods, JSON_UNESCAPED_UNICODE));
 
             return back()->with('success', __('Custom payment methods saved.'));
         }
@@ -1490,10 +1501,10 @@ class PropertySettingsStoreWebController extends Controller
             ]);
 
             foreach (['mpesa_b2c_shortcode', 'mpesa_b2c_initiator_name', 'mpesa_b2c_result_url', 'mpesa_b2c_timeout_url'] as $key) {
-                PropertyPortalSetting::setValue($key, $data[$key] ?? '');
+                PropertyPortalSetting::setWorkspaceValue($key, $data[$key] ?? '');
             }
             if ($request->filled('mpesa_b2c_security_credential')) {
-                PropertyPortalSetting::setValue('mpesa_b2c_security_credential', (string) $data['mpesa_b2c_security_credential']);
+                PropertyPortalSetting::setWorkspaceValue('mpesa_b2c_security_credential', encrypt((string) $data['mpesa_b2c_security_credential']));
             }
 
             \App\Support\Property\MpesaIntegrationConfig::forget();
@@ -1503,7 +1514,7 @@ class PropertySettingsStoreWebController extends Controller
         }
 
         if ($request->boolean('save_auto_receipt')) {
-            PropertyPortalSetting::setValue(
+            PropertyPortalSetting::setWorkspaceValue(
                 'payment_auto_receipt_enabled',
                 $request->boolean('payment_auto_receipt_enabled') ? '1' : '0'
             );
@@ -1511,7 +1522,7 @@ class PropertySettingsStoreWebController extends Controller
             if (! in_array($channel, ['sms', 'email', 'both'], true)) {
                 $channel = 'sms';
             }
-            PropertyPortalSetting::setValue('payment_auto_receipt_channel', $channel);
+            PropertyPortalSetting::setWorkspaceValue('payment_auto_receipt_channel', $channel);
             \App\Support\Property\MpesaIntegrationConfig::forget();
 
             return back()->with('success', __('Automatic payment receipt settings saved.'));
@@ -1531,19 +1542,19 @@ class PropertySettingsStoreWebController extends Controller
         foreach ($data as $key => $value) {
             if (in_array($key, $secretKeys, true)) {
                 if ($request->filled($key)) {
-                    PropertyPortalSetting::setValue($key, (string) $value);
+                    PropertyPortalSetting::setWorkspaceValue($key, encrypt((string) $value));
                 }
 
                 continue;
             }
 
-            PropertyPortalSetting::setValue($key, $value ?? '');
+            PropertyPortalSetting::setWorkspaceValue($key, $value ?? '');
         }
 
         \App\Support\Property\MpesaIntegrationConfig::forget();
         $this->logSettingsActivity('payments', 'Payment settings updated');
 
-        return back()->with('success', __('Payment settings saved (store secrets carefully — encryption not enabled in this build).'));
+        return back()->with('success', __('Workspace payment settings saved. M-Pesa secrets are encrypted at rest.'));
     }
 
     public function bank(Request $request): View

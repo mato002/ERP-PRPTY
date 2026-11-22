@@ -71,9 +71,12 @@ Verified via `php artisan schedule:list`.
 | Command | Schedule | Overlap lock | Single server | Workflow gate | Idempotency |
 |---------|----------|--------------|---------------|---------------|-------------|
 | `bulksms:dispatch-schedules` | Every 5 min | 15 min | No | None | Pending schedules only; status → `processing` before send |
+| `sms:reconcile-kenyan-delivery-reports` | Every 5 min | 4 min | Yes | Advanta/Celcom credentials | Polls provider IDs for tenant communications and bulk SMS logs |
 | `fetch:equity-transactions` | Every 5 min *(if Equity configured)* | 10 min | Yes | Equity creds in `.env` | Cache lock + duplicate transaction IDs |
 | `invoices:refresh-statuses` | Daily 00:10 | 30 min | No | None | Recomputes status only; safe to repeat |
 | `rent:generate-invoices` | Daily 00:15 | 90 min | Yes | Rent invoice toggle | Duplicate guard per lease+unit+month |
+| `leases:apply-rent-escalations` | Daily 00:12 | 30 min | Yes | Lease escalation settings | Applies due lease escalation rules |
+| `leases:send-expiry-alerts` | Daily 08:15 | 30 min | Yes | None | 90/60/30 day lease expiry buckets |
 | `rent:send-reminders` | 1st of month 08:00 | 120 min | Yes | Reminder toggle | Day-of-month guard; comms idempotency keys |
 | `water:generate-invoices` | Daily 00:25 | 90 min | Yes | Water invoice toggle | Duplicate invoice + reading locks |
 | `loan:accrue-penalties` | Daily 00:35 | 90 min | Yes | None | Accrual row per loan/scope/installment |

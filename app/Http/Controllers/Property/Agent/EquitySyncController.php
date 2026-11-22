@@ -209,7 +209,7 @@ class EquitySyncController extends Controller
             && (string) ($user->property_portal_role ?? '') === 'agent'
             && Schema::hasColumn('pm_tenants', 'agent_user_id')
         ) {
-            $tenantQuery->where('agent_user_id', $user->id);
+            $tenantQuery->whereIn('agent_user_id', \App\Models\Concerns\AgentWorkspaceScope::workspaceOwnerIds() ?: [(int) $user->id]);
         }
 
         return property_view('property.agent.equity.unmatched_payments', [
@@ -358,7 +358,7 @@ class EquitySyncController extends Controller
             && (string) ($user->property_portal_role ?? '') === 'agent'
             && Schema::hasColumn('pm_tenants', 'agent_user_id')
         ) {
-            $tenantQuery->where('agent_user_id', $user->id);
+            $tenantQuery->whereIn('agent_user_id', \App\Models\Concerns\AgentWorkspaceScope::workspaceOwnerIds() ?: [(int) $user->id]);
         }
 
         return property_view('property.agent.equity.unmatched_assign', [
@@ -421,7 +421,7 @@ class EquitySyncController extends Controller
                 : ($isC2b ? 'daraja_c2b' : ($isStatement ? 'statement_import' : 'equity_api')),
             'provider' => ($isSms || $isC2b || $isStatement) ? 'mpesa' : 'equity',
             'message' => 'Manually assigned by agent from unposted payments queue.',
-            'agent_user_id' => (int) $request->user()->id,
+            'agent_user_id' => \App\Models\Concerns\AgentWorkspaceScope::ownerIdForNewRecord(),
         ];
 
         // A matching unmatched ledger row may already exist with the same transaction_id.
@@ -877,7 +877,7 @@ class EquitySyncController extends Controller
 
                         $tenantWorkspaceFilter = static function ($q) {
                             if (\App\Models\Concerns\AgentWorkspaceScope::shouldApply()) {
-                                $q->where('agent_user_id', (int) auth()->id());
+                                $q->whereIn('agent_user_id', \App\Models\Concerns\AgentWorkspaceScope::workspaceOwnerIds() ?: [(int) auth()->id()]);
                             }
                         };
 
@@ -1442,7 +1442,7 @@ class EquitySyncController extends Controller
         }
 
         $owns = PmTenant::query()
-            ->where('agent_user_id', $user->id)
+            ->whereIn('agent_user_id', \App\Models\Concerns\AgentWorkspaceScope::workspaceOwnerIds() ?: [(int) $user->id])
             ->where(function ($q) use ($phone, $account) {
                 if ($phone !== '') {
                     $q->where('phone', $phone);
@@ -1475,7 +1475,10 @@ class EquitySyncController extends Controller
             abort(422, 'Invalid tenant.');
         }
 
-        $exists = PmTenant::query()->where('id', $tenantId)->where('agent_user_id', $user->id)->exists();
+        $exists = PmTenant::query()
+            ->whereKey($tenantId)
+            ->whereIn('agent_user_id', \App\Models\Concerns\AgentWorkspaceScope::workspaceOwnerIds() ?: [(int) $user->id])
+            ->exists();
         if (! $exists) {
             abort(403, 'Tenant does not belong to your workspace.');
         }

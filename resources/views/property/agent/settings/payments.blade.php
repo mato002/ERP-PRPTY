@@ -4,7 +4,7 @@
 
     <x-property.page
         title="Payment configs"
-        subtitle="STK collection, B2C payouts, trust account, and automatic tenant receipts. Secrets are stored in portal settings (plain text in this build)."
+        subtitle="Workspace-scoped STK collection, B2C payouts, trust account, and automatic tenant receipts. Daraja secrets are encrypted at rest."
     >
         @include('property.agent.settings.partials.subnav', ['active' => 'property.settings.payments'])
 

@@ -1124,6 +1124,7 @@ class TenantPortalController extends Controller
             'leaseUnits' => $leaseUnits,
             'propertyOptions' => $propertyOptions,
             'unitsByProperty' => $unitsByProperty,
+            'maintenanceCategories' => app(\App\Services\Property\PropertyWorkspaceCatalogService::class)->activeMaintenanceCategories((int) ($tenant?->agent_user_id ?? 0)),
         ]);
     }
 
@@ -1186,7 +1187,7 @@ class TenantPortalController extends Controller
         $data = $request->validate([
             'property_id' => ['required', 'integer', Rule::in($allowedPropertyIds)],
             'property_unit_id' => ['required', 'integer', Rule::in($allowedIds)],
-            'category' => ['required', 'string', Rule::in(array_keys(config('property_maintenance.categories', [])))],
+            'category' => ['required', 'string', Rule::in(array_keys(app(\App\Services\Property\PropertyWorkspaceCatalogService::class)->activeMaintenanceCategories((int) ($tenant->agent_user_id ?? 0))))],
             'description' => ['required', 'string', 'max:5000'],
             'urgency' => ['required', 'string', 'in:normal,urgent,emergency'],
             'access_notes' => ['nullable', 'string', 'max:500'],
@@ -1214,6 +1215,7 @@ class TenantPortalController extends Controller
             'description' => $description,
             'urgency' => $data['urgency'],
             'status' => 'open',
+            ...app(\App\Services\Property\PropertyWorkspaceCatalogService::class)->maintenanceDeadlines((string) $data['category'], (int) ($tenant->agent_user_id ?? 0)),
         ]);
         $uploads = collect($request->file('attachments', []))->filter(fn ($file) => $file instanceof \Illuminate\Http\UploadedFile && $file->isValid());
         if ($uploads->isNotEmpty() && ! Schema::hasTable('pm_maintenance_request_files')) {

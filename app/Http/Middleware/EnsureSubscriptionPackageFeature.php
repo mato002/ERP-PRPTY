@@ -61,6 +61,35 @@ final class EnsureSubscriptionPackageFeature
             break;
         }
 
+        // WhatsApp uses the Business tier described in the public package
+        // catalogue as including bulk communication tools. The same gate is
+        // applied to credential setup and one-to-one conversation replies so
+        // a lower-tier account cannot bypass the bulk-send route gate.
+        $whatsappSettingsSubmitted = $routeName === 'property.settings.sms.store'
+            && collect(['whatsapp_cloud_api_token', 'whatsapp_phone_number_id', 'whatsapp_graph_api_version'])
+                ->contains(fn (string $field): bool => filled($request->input($field)));
+        $whatsappAction = ($routeName === 'property.communications.conversations.reply'
+                && strtolower((string) $request->input('channel')) === 'whatsapp')
+            || $whatsappSettingsSubmitted;
+        if ($whatsappAction) {
+            $subscription = AgentSubscription::getActiveSubscriptionForUser($user->subscriptionOwnerId());
+            $package = $subscription?->subscriptionPackage;
+            if (! $package || (int) ($package->min_units ?? 0) < 51) {
+                $message = 'WhatsApp messaging is included from the Business package (51+ managed units).';
+                if ($request->expectsJson()) {
+                    return response()->json(['ok' => false, 'error' => $message], 403);
+                }
+
+                return redirect()->route('subscription.required')->with(
+                    'error',
+                    $message,
+                );
+            }
+        }
+
+        // eTIMS setup remains available on all active plans: it supports an
+        // agency\'s own tax-invoice compliance and is not used as a paid tier lock.
+
         if (in_array($routeName, ['property.properties.store', 'property.properties.store_json', 'property.properties.register_import.store'], true)) {
             $subscription = AgentSubscription::getActiveSubscriptionForUser($user->subscriptionOwnerId());
             $package = $subscription?->subscriptionPackage;

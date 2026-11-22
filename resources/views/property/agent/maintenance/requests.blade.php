@@ -195,7 +195,7 @@
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Category</label>
-                    <select name="category" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">@foreach (config('property_maintenance.categories', []) as $key => $label)<option value="{{ $key }}" @selected(old('category', 'other') === $key)>{{ $label }}</option>@endforeach</select>
+                    <select name="category" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">@foreach (($maintenanceCategories ?? config('property_maintenance.categories', [])) as $key => $label)<option value="{{ $key }}" @selected(old('category', 'other') === $key)>{{ $label }}</option>@endforeach</select>
                     @error('category')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                 </div>
                 <div>

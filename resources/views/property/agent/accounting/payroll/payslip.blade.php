@@ -102,6 +102,7 @@
                     <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Kenyan statutory payroll breakdown</h2>
                     <div class="mt-3 grid gap-2 text-sm sm:grid-cols-2">
                         <div>PAYE <span class="float-right font-medium">{{ \App\Services\Property\PropertyMoney::kes((float) ($statutoryBreakdown['paye'] ?? 0)) }}</span></div>
+                        <div>Affordable Housing Relief <span class="float-right font-medium">{{ \App\Services\Property\PropertyMoney::kes((float) ($statutoryBreakdown['affordable_housing_relief'] ?? 0)) }}</span></div>
                         <div>NSSF employee <span class="float-right font-medium">{{ \App\Services\Property\PropertyMoney::kes((float) ($statutoryBreakdown['nssf_employee'] ?? 0)) }}</span></div>
                         <div>SHIF <span class="float-right font-medium">{{ \App\Services\Property\PropertyMoney::kes((float) ($statutoryBreakdown['shif_employee'] ?? 0)) }}</span></div>
                         <div>Affordable Housing Levy employee <span class="float-right font-medium">{{ \App\Services\Property\PropertyMoney::kes((float) ($statutoryBreakdown['ahl_employee'] ?? 0)) }}</span></div>

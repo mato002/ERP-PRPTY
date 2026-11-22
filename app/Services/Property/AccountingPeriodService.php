@@ -3,6 +3,7 @@
 namespace App\Services\Property;
 
 use App\Models\AccountingPeriod;
+use App\Models\Concerns\AgentWorkspaceScope;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
@@ -14,6 +15,7 @@ class AccountingPeriodService
      */
     public function openTrailingMonths(int $months = 1, ?int $agentUserId = null): int
     {
+        $agentUserId ??= AgentWorkspaceScope::currentAgentUserId();
         $months = max(1, min(24, $months));
         $created = 0;
         $cursor = now()->startOfMonth();
@@ -32,6 +34,7 @@ class AccountingPeriodService
 
     public function openMonthIfMissing(CarbonInterface $month, ?int $agentUserId = null): bool
     {
+        $agentUserId ??= AgentWorkspaceScope::currentAgentUserId();
         $start = Carbon::parse($month)->startOfMonth();
         $end = $start->copy()->endOfMonth();
         $name = $start->format('F Y');
@@ -60,6 +63,7 @@ class AccountingPeriodService
      */
     public function ensureOpenPeriodCovering(CarbonInterface $date, ?int $agentUserId = null): AccountingPeriod
     {
+        $agentUserId ??= AgentWorkspaceScope::currentAgentUserId();
         $agentUserId = ($agentUserId !== null && $agentUserId > 0) ? $agentUserId : null;
         $target = Carbon::parse($date)->startOfMonth();
         $today = now()->startOfMonth();
@@ -91,6 +95,7 @@ class AccountingPeriodService
 
     public function findOpenPeriodCovering(CarbonInterface $date, ?int $agentUserId = null): ?AccountingPeriod
     {
+        $agentUserId ??= AgentWorkspaceScope::currentAgentUserId();
         $dateString = Carbon::parse($date)->toDateString();
 
         return $this->coveringPeriodQuery($dateString, $agentUserId)
@@ -102,6 +107,7 @@ class AccountingPeriodService
 
     public function findPeriodCovering(CarbonInterface $date, ?int $agentUserId = null): ?AccountingPeriod
     {
+        $agentUserId ??= AgentWorkspaceScope::currentAgentUserId();
         $dateString = Carbon::parse($date)->toDateString();
 
         return $this->coveringPeriodQuery($dateString, $agentUserId)
@@ -116,10 +122,14 @@ class AccountingPeriodService
             ->whereDate('start_date', '<=', $dateString)
             ->whereDate('end_date', '>=', $dateString)
             ->where(function ($query) use ($agentUserId) {
-                $query->whereNull('agent_user_id');
                 if ($agentUserId !== null && $agentUserId > 0) {
-                    $query->orWhere('agent_user_id', $agentUserId);
+                    $owners = AgentWorkspaceScope::shouldApply()
+                        ? (AgentWorkspaceScope::workspaceOwnerIds() ?: [$agentUserId])
+                        : [$agentUserId];
+                    $query->whereIn('agent_user_id', $owners);
+                    return;
                 }
+                $query->whereNull('agent_user_id');
             });
     }
 

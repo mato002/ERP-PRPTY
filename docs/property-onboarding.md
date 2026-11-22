@@ -22,6 +22,14 @@ Check property and unit totals, tenant-to-unit assignments, lease dates and rent
 
 Create staff roles and permissions, invite landlord and tenant portal users, and confirm notification templates. Field officers can install the meter-capture PWA, download their route while online, capture readings offline, and sync the queued readings after reconnecting.
 
+## 6. Configure Kenya communications and launch controls
+
+Before sending real tenant messages, select the agency's SMS provider under **Settings → Communications**, enter provider credentials and an approved Sender ID/shortcode, and fund that agency workspace's SMS wallet. A provider account's own balance and the in-app agency wallet are separate controls; configure the agency wallet price in line with the negotiated provider tariff. Advanta and Celcom delivery-report polling requires the provider callback/DLR service and a working scheduler. The in-app proof stores the provider message ID, send result, DLR status, and delivery time; a provider's “sent to network” acknowledgement is not the same as delivery to a handset.
+
+For WhatsApp, add the agency's Meta Cloud API credentials and approved template name/language in communications settings. Template sends are required outside Meta's customer-service window. Meta platform webhook app credentials and verification secret remain platform-managed; configure the webhook URL and subscribe to message status events in Meta. Confirm an agency-specific wallet, Sender ID approval, WhatsApp business number/template approval, and email sender/domain setup with live credentials before rollout.
+
+Set `APP_TIMEZONE=Africa/Nairobi`, configure the scheduler cron and queue worker, and confirm `php artisan schedule:list` includes lease expiry alerts, rent escalations, and SMS delivery reconciliation. See [SCHEDULER-SETUP.md](SCHEDULER-SETUP.md) and [QUEUE-WORKER-SETUP.md](QUEUE-WORKER-SETUP.md).
+
 ## Limits to plan for
 
 - The general property-register CSV creates properties and units; it does not create full tenant profiles or leases. Load those through the dedicated supported import workflows.

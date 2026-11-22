@@ -13,12 +13,26 @@ final class EnsureSubscriptionStaffCapacity
 {
     public function handle(Request $request, Closure $next): Response
     {
+        $routeName = (string) $request->route()?->getName();
+        $needsSeat = $routeName === 'property.settings.team_users.store'
+            || $routeName === 'property.hr.employees.send_login'
+            || ($request->boolean('provision_login') && in_array($routeName, ['property.hr.employees.store', 'property.hr.employees.update'], true));
+        if (! $needsSeat) {
+            return $next($request);
+        }
+
         $user = $request->user();
         if (! $user || $user->is_super_admin || $user->property_portal_role !== 'agent') {
             return $next($request);
         }
 
         $ownerId = (int) $user->subscriptionOwnerId();
+        if ($routeName === 'property.hr.employees.update' || $routeName === 'property.hr.employees.send_login') {
+            $employeeId = (int) $request->route('employee');
+            if ($employeeId > 0 && DB::table('employees')->where('id', $employeeId)->where('agent_user_id', $ownerId)->whereNotNull('user_id')->exists()) {
+                return $next($request);
+            }
+        }
         $subscription = AgentSubscription::getActiveSubscriptionForUser($ownerId);
         if (! $subscription) {
             return $next($request); // CheckAgentSubscription owns the renewal gate.

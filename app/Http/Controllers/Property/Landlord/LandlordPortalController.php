@@ -736,6 +736,9 @@ class LandlordPortalController extends Controller
             'approvalThreshold' => $threshold,
             'pendingOnly' => $pendingOnly,
             'selectedPropertyId' => $selectedPropertyId > 0 ? $selectedPropertyId : null,
+            'maintenanceCategories' => app(\App\Services\Property\PropertyWorkspaceCatalogService::class)->activeMaintenanceCategories(
+                (int) (Property::query()->whereIn('id', $propIds)->value('agent_user_id') ?? 0)
+            ),
             'units' => $unitIds->isNotEmpty()
                 ? PropertyUnit::query()->with('property')->whereIn('id', $unitIds)->orderBy('property_id')->orderBy('label')->get()
                 : collect(),

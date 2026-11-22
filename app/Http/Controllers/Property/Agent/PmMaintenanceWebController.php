@@ -166,6 +166,7 @@ class PmMaintenanceWebController extends Controller
             'canManageRequests' => $canManageRequests,
             'filters' => [...$filters, 'per_page' => $perPage],
             'requestPager' => $requests,
+            'maintenanceCategories' => app(\App\Services\Property\PropertyWorkspaceCatalogService::class)->activeMaintenanceCategories(),
         ]);
     }
 
@@ -248,7 +249,7 @@ class PmMaintenanceWebController extends Controller
                 'nullable',
                 Rule::exists('property_units', 'id')->where(fn ($q) => $q->where('property_id', (int) $request->input('property_id'))),
             ],
-            'category' => ['required', 'string', Rule::in(array_keys(config('property_maintenance.categories', [])))],
+            'category' => ['required', 'string', Rule::in(array_keys(app(\App\Services\Property\PropertyWorkspaceCatalogService::class)->activeMaintenanceCategories()))],
             'description' => ['required', 'string', 'max:5000'],
             'urgency' => ['required', 'in:normal,urgent,emergency'],
         ]);
@@ -271,6 +272,7 @@ class PmMaintenanceWebController extends Controller
             'category' => (string) $data['category'],
             'description' => (string) $data['description'],
             'urgency' => (string) $data['urgency'],
+            ...app(\App\Services\Property\PropertyWorkspaceCatalogService::class)->maintenanceDeadlines((string) $data['category'], (int) $property->agent_user_id),
         ];
         if (\Illuminate\Support\Facades\Schema::hasColumn('pm_maintenance_requests', 'property_id')) {
             $attributes['property_id'] = (int) $data['property_id'];
@@ -449,6 +451,7 @@ class PmMaintenanceWebController extends Controller
         return property_view('property.agent.maintenance.request_edit', array_merge([
             'requestItem' => $requestItem,
             'units' => PropertyUnit::query()->with('property')->orderBy('property_id')->orderBy('label')->get(),
+            'maintenanceCategories' => app(\App\Services\Property\PropertyWorkspaceCatalogService::class)->activeMaintenanceCategories(),
         ], $this->propertyFormModalViewData($request)));
     }
 
@@ -470,6 +473,7 @@ class PmMaintenanceWebController extends Controller
             return response(property_view('property.agent.maintenance.request_edit', array_merge([
                 'requestItem' => $requestItem,
                 'units' => PropertyUnit::query()->with('property')->orderBy('property_id')->orderBy('label')->get(),
+                'maintenanceCategories' => app(\App\Services\Property\PropertyWorkspaceCatalogService::class)->activeMaintenanceCategories(),
                 'errors' => $errors,
             ], $this->propertyFormModalViewData($request))), 422);
         }
@@ -479,7 +483,7 @@ class PmMaintenanceWebController extends Controller
     {
         $data = $request->validate([
             'property_unit_id' => ['nullable', 'exists:property_units,id'],
-            'category' => ['required', 'string', Rule::in(array_keys(config('property_maintenance.categories', [])))],
+            'category' => ['required', 'string', Rule::in(array_keys(app(\App\Services\Property\PropertyWorkspaceCatalogService::class)->activeMaintenanceCategories()))],
             'description' => ['required', 'string', 'max:5000'],
             'urgency' => ['required', 'in:normal,urgent,emergency'],
             'status' => ['required', 'in:open,in_progress,done,closed'],

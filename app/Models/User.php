@@ -513,6 +513,20 @@ class User extends Authenticatable implements MustVerifyEmailContract
             return false;
         }
 
+        // Field officers/caretakers may capture readings and resolve assigned
+        // tickets, but must never see finance, payroll, or bulk export data,
+        // even if an administrator accidentally grants a broad role.
+        if ($this->isScopedStaffLogin() && $this->isFieldOfficerStaffLogin()
+            && in_array($permissionKey, [
+                'payout.details.manage', 'financial.adjustments.manage',
+                'accounting.entries.manage', 'accounting.payroll.manage',
+                'reports.export', 'communications.export',
+                'tenants.manage', 'leases.manage', 'invoices.manage',
+                'payments.record', 'payments.settle',
+            ], true)) {
+            return false;
+        }
+
         // Payout destination changes are director-only. A staff account must
         // never gain this capability through a role or direct permission grant.
         if (in_array($permissionKey, ['payout.details.manage', 'financial.adjustments.manage'], true)) {
@@ -550,6 +564,40 @@ class User extends Authenticatable implements MustVerifyEmailContract
         }
 
         return $this->permissionGrantedByManage($permissionKey);
+    }
+
+    private function isFieldOfficerStaffLogin(): bool
+    {
+        if (! Schema::hasTable('employees')) {
+            return false;
+        }
+        $columns = ['id'];
+        if (Schema::hasColumn('employees', 'job_title')) {
+            $columns[] = 'job_title';
+        }
+        $employee = Employee::query()->where('user_id', $this->id)->first($columns);
+        if (! $employee) {
+            return false;
+        }
+        $jobTitle = Str::lower(trim((string) $employee->job_title));
+        if (str_contains($jobTitle, 'caretaker') || str_contains($jobTitle, 'field officer') || str_contains($jobTitle, 'field-officer')) {
+            return true;
+        }
+
+        if (! self::pmPermissionTablesReady()) {
+            return false;
+        }
+
+        return $this->pmRoles()->where(function ($query): void {
+            $query->whereIn('slug', ['caretaker', 'field_officer', 'field-officer', 'caretaker_field_officer'])
+                ->orWhere('name', 'like', '%Caretaker%')
+                ->orWhere('name', 'like', '%Field Officer%');
+        })->exists();
+    }
+
+    public function isFieldOfficerOrCaretakerStaff(): bool
+    {
+        return $this->isScopedStaffLogin() && $this->isFieldOfficerStaffLogin();
     }
 
     /**

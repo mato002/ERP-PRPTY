@@ -26,11 +26,13 @@ class PmMaintenanceRequest extends Model
         'status',
         'resolution_notes',
         'resolved_at',
+        'sla_response_due_at',
+        'sla_resolution_due_at',
     ];
 
     protected function casts(): array
     {
-        return ['resolved_at' => 'datetime'];
+        return ['resolved_at' => 'datetime', 'sla_response_due_at' => 'datetime', 'sla_resolution_due_at' => 'datetime'];
     }
 
     protected static function booted(): void

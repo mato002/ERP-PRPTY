@@ -45,6 +45,16 @@
         <input type="number" name="rent_due_day" value="{{ old('rent_due_day', $property->rent_due_day) }}" min="1" max="31" class="mt-1 w-full sm:max-w-xs rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="Blank = system default" />
         @error('rent_due_day')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
     </div>
+    <div class="grid gap-3 sm:grid-cols-2">
+        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Branch / office
+            <input type="text" name="branch" list="agency-branches-property-edit" value="{{ old('branch', $property->branch ?? '') }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
+            <datalist id="agency-branches-property-edit">@foreach (app(\App\Services\Property\PropertyWorkspaceCatalogService::class)->branches() as $branch)<option value="{{ $branch }}">@endforeach</datalist>
+        </label>
+        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Operating zone
+            <input type="text" name="zone" list="agency-zones-property-edit" value="{{ old('zone', $property->zone ?? '') }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
+            <datalist id="agency-zones-property-edit">@foreach (app(\App\Services\Property\PropertyWorkspaceCatalogService::class)->zones() as $zone)<option value="{{ $zone }}">@endforeach</datalist>
+        </label>
+    </div>
     <div>
         <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Payment allocation priority</label>
         <select name="payment_allocation_mode" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">

@@ -76,6 +76,7 @@ scheduleAutomation('rent:apply-penalties', oneServer: true, overlapMinutes: 90)-
 scheduleAutomation('landlord:send-portal-alerts', oneServer: true, overlapMinutes: 30)->dailyAt('07:00');
 scheduleAutomation('subscriptions:send-renewal-reminders', oneServer: true, overlapMinutes: 30)->dailyAt('07:30');
 scheduleAutomation('ops:alert-health', oneServer: true, overlapMinutes: 5)->everyFiveMinutes();
+scheduleAutomation('etims:retry-failed --limit=50', oneServer: true, overlapMinutes: 15)->everyFifteenMinutes();
 
 // Prune failed queue jobs older than 7 days (requires schedule:run cron).
 // Recent failures remain visible via `php artisan queue:failed`.

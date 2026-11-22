@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Property\Agent;
 
 use App\Http\Controllers\Controller;
 use App\Models\PmInvoice;
+use App\Models\Concerns\AgentWorkspaceScope;
 use App\Models\PmEtimsSubmission;
 use App\Models\PmInvoiceGroup;
 use App\Models\PmTenantCreditBalance;
@@ -551,6 +552,25 @@ class PmInvoiceController extends Controller
             'type' => $created,
             'options' => $optionRows->all(),
         ]);
+    }
+
+    public function customTypes(): \Illuminate\View\View
+    {
+        return property_view('property.agent.settings.invoice_types', ['customTypes' => PmInvoice::customTypeOptions()]);
+    }
+
+    public function updateCustomType(Request $request, string $type): RedirectResponse
+    {
+        $data = $request->validate(['label' => ['required', 'string', 'max:64']]);
+        try { PmInvoice::updateCustomType($type, (string) $data['label']); }
+        catch (\InvalidArgumentException $e) { return back()->withErrors(['label' => $e->getMessage()])->withInput(); }
+        return back()->with('success', 'Invoice charge type updated. Existing invoices retain the same type key.');
+    }
+
+    public function archiveCustomType(string $type): RedirectResponse
+    {
+        if (! PmInvoice::archiveCustomType($type)) return back()->withErrors(['type' => 'Custom invoice type was not found.']);
+        return back()->with('success', 'Invoice charge type archived from new invoice forms. Existing invoices are unchanged.');
     }
 
     public function store(Request $request): RedirectResponse
@@ -1302,6 +1322,8 @@ class PmInvoiceController extends Controller
      */
     public function downloadPdf(PmInvoice $invoice): StreamedResponse|Response
     {
+        abort_unless(auth()->user()?->hasPmPermission('invoices.manage'), 403);
+        abort_unless(AgentWorkspaceScope::shouldApply() && $invoice->exists, 404);
         return $this->renderInvoicePdf($invoice, 'attachment');
     }
 

@@ -59,6 +59,7 @@ class Property extends Model
         'country',
         'estate',
         'zone',
+        'branch',
         'notes',
         'contact_info',
         'latitude',

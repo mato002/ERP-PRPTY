@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Property\Agent;
 use App\Http\Controllers\Property\Agent\PropertySettingsStoreWebController;
 use App\Http\Controllers\Controller;
 use App\Models\PmRole;
+use App\Models\Employee;
 use App\Models\User;
+use App\Models\Concerns\AgentWorkspaceScope;
 use App\Models\UserModuleAccess;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -166,5 +168,51 @@ class PropertyTeamUserController extends Controller
                 ]),
             $successMessage,
         );
+    }
+
+    public function edit(Request $request, User $user): View
+    {
+        $ownerId = AgentWorkspaceScope::currentAgentUserId() ?? (int) $request->user()->id;
+        abort_unless($user->property_portal_role === 'agent' && Employee::query()
+            ->where('user_id', $user->id)->where('agent_user_id', $ownerId)->exists(), 404);
+        app(PropertySettingsStoreWebController::class)->ensureAccessControlDefaults();
+        $roles = PmRole::query()->whereIn('portal_scope', ['agent', 'any'])->orderBy('name')->get(['id', 'name', 'slug', 'portal_scope']);
+
+        return property_view('property.agent.settings.team_users.create', array_merge([
+            'roles' => $roles,
+            'rolesReady' => $roles->isNotEmpty(),
+            'teamUser' => $user->load('pmRoles:id'),
+        ], $this->propertyFormModalViewData($request)));
+    }
+
+    public function update(Request $request, User $user): RedirectResponse|Response
+    {
+        $ownerId = AgentWorkspaceScope::currentAgentUserId() ?? (int) $request->user()->id;
+        $employee = Employee::query()->where('user_id', $user->id)->where('agent_user_id', $ownerId)->firstOrFail();
+        abort_unless($user->property_portal_role === 'agent', 404);
+
+        $rules = [
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email,'.$user->id],
+            'role_ids' => ['required', 'array', 'min:1'],
+            'role_ids.*' => ['integer', 'exists:pm_roles,id'],
+        ];
+        if (Schema::hasColumn('users', 'phone')) $rules['phone'] = ['nullable', 'string', 'max:32'];
+        $validated = $request->validate($rules);
+        $roleIds = array_values(array_unique(array_map('intval', $validated['role_ids'])));
+        $matched = PmRole::query()->whereIn('portal_scope', ['agent', 'any'])->whereIn('id', $roleIds)->count();
+        if ($matched !== count($roleIds)) throw ValidationException::withMessages(['role_ids' => __('One or more selected roles are not valid for internal staff.')]);
+
+        DB::transaction(function () use ($request, $user, $employee, $validated, $roleIds): void {
+            $email = Str::lower($validated['email']);
+            $user->fill(['name' => $validated['name'], 'email' => $email]);
+            if (Schema::hasColumn('users', 'phone')) $user->phone = trim((string) ($validated['phone'] ?? '')) ?: null;
+            $user->save();
+            $parts = preg_split('/\\s+/', trim((string) $validated['name']), 2) ?: [];
+            $employee->fill(['first_name' => $parts[0] ?? $validated['name'], 'last_name' => $parts[1] ?? '', 'email' => $email])->save();
+            $user->pmRoles()->sync($roleIds);
+        });
+
+        return redirect()->route('property.settings.roles')->with('success', __('Team member updated.'));
     }
 }

@@ -27,7 +27,7 @@ class FieldMeterCaptureService
         if (! $actor) {
             return false;
         }
-        if (($actor->is_super_admin ?? false) === true) {
+        if (($actor->is_super_admin ?? false) === true || (string) ($actor->property_portal_role ?? '') !== 'agent') {
             return true;
         }
         if ($actor->hasPmPermission('revenue.utilities.manage') || $actor->hasPmPermission('utilities.readings.capture')) {
@@ -264,11 +264,13 @@ class FieldMeterCaptureService
         if ($employee && ! $employee->isOffboarded()) {
             $assigned = $this->hr->propertyIdsForEmployee($employee);
             if ($assigned !== []) {
-                return $assigned;
+                return Property::query()->whereIn('id', $assigned)->where('agent_user_id', $employee->agent_user_id)->pluck('id')->map(fn ($id) => (int) $id)->all();
             }
-            if ($this->hr->isFieldOfficerEmployee($employee)) {
-                return [];
-            }
+            return [];
+        }
+
+        if ($actor->isScopedStaffLogin()) {
+            return [];
         }
 
         return Property::query()->operational()->orderBy('name')->pluck('id')->map(fn ($id) => (int) $id)->all();

@@ -374,9 +374,11 @@ class LandlordPortalWorkspaceController extends Controller
 
     public function maintenanceStore(Request $request): RedirectResponse
     {
+        $unit = PropertyUnit::query()->with('property')->find($request->integer('property_unit_id'));
+        $workspaceId = (int) ($unit?->property?->agent_user_id ?? 0);
         $data = $request->validate([
             'property_unit_id' => ['required', 'integer'],
-            'category' => ['required', 'string', \Illuminate\Validation\Rule::in(array_keys(config('property_maintenance.categories', [])))],
+            'category' => ['required', 'string', \Illuminate\Validation\Rule::in(array_keys(app(\App\Services\Property\PropertyWorkspaceCatalogService::class)->activeMaintenanceCategories($workspaceId)))],
             'description' => ['required', 'string', 'max:2000'],
             'urgency' => ['nullable', 'in:low,normal,high,urgent'],
         ]);
@@ -392,6 +394,7 @@ class LandlordPortalWorkspaceController extends Controller
             'description' => $data['description'],
             'urgency' => $data['urgency'] ?? 'normal',
             'status' => 'open',
+            ...app(\App\Services\Property\PropertyWorkspaceCatalogService::class)->maintenanceDeadlines((string) $data['category'], $workspaceId),
         ]);
         app(\App\Services\Property\PropertyHrWorkflowService::class)->routeMaintenanceRequest($maint);
 

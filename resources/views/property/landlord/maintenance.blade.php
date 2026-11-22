@@ -36,7 +36,7 @@
                     </div>
                     <div>
                         <label class="block text-xs text-slate-500 mb-1">Category</label>
-                        <select name="category" required class="w-full rounded-lg border px-3 py-2 text-sm">@foreach (config('property_maintenance.categories', []) as $key => $label)<option value="{{ $key }}">{{ $label }}</option>@endforeach</select>
+                        <select name="category" required class="w-full rounded-lg border px-3 py-2 text-sm">@foreach (($maintenanceCategories ?? config('property_maintenance.categories', [])) as $key => $label)<option value="{{ $key }}">{{ $label }}</option>@endforeach</select>
                     </div>
                     <div class="col-span-2">
                         <label class="block text-xs text-slate-500 mb-1">Description</label>

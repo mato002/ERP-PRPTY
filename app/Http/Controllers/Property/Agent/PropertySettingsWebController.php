@@ -6,6 +6,8 @@ use App\Http\Controllers\Property\Agent\PropertySettingsStoreWebController;
 use App\Http\Controllers\Controller;
 use App\Models\PmPermission;
 use App\Models\PmRole;
+use App\Models\Employee;
+use App\Models\Concerns\AgentWorkspaceScope;
 use App\Models\User;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Facades\Schema;
@@ -30,7 +32,8 @@ class PropertySettingsWebController extends Controller
             'tenant' => 'Tenant',
         ];
 
-        $rows = $portalUsers->map(function (User $u) use ($roleLabels) {
+        $ownerId = AgentWorkspaceScope::currentAgentUserId() ?? (int) auth()->id();
+        $rows = $portalUsers->map(function (User $u) use ($roleLabels, $ownerId) {
             $role = $roleLabels[$u->property_portal_role] ?? ucfirst((string) $u->property_portal_role);
             $portfolios = '—';
             if ($u->property_portal_role === 'landlord') {
@@ -43,6 +46,8 @@ class PropertySettingsWebController extends Controller
                 $actions = new HtmlString('<a href="'.route('property.landlords.index').'" class="text-indigo-600 hover:text-indigo-700 font-medium">Open landlords</a>');
             } elseif ($u->property_portal_role === 'tenant') {
                 $actions = new HtmlString('<a href="'.route('property.tenants.directory').'" class="text-indigo-600 hover:text-indigo-700 font-medium">Open tenants</a>');
+            } elseif ($u->property_portal_role === 'agent' && Employee::query()->where('user_id', $u->id)->where('agent_user_id', $ownerId)->exists()) {
+                $actions = new HtmlString('<a href="'.route('property.settings.team_users.edit', $u).'" class="text-indigo-600 hover:text-indigo-700 font-medium">Edit team member</a>');
             }
 
             return [

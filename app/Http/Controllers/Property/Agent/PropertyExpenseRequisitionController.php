@@ -182,6 +182,13 @@ class PropertyExpenseRequisitionController extends Controller
 
     public function downloadAttachment(PmPropertyExpenseRequisition $requisition)
     {
+        abort_unless(auth()->user()?->hasPmPermission('accounting.entries.manage'), 403);
+        if (AgentWorkspaceScope::shouldApply()) {
+            $ownerIds = AgentWorkspaceScope::workspaceOwnerIds();
+            abort_unless(in_array((int) $requisition->agent_user_id, $ownerIds, true), 404);
+            $property = $requisition->property;
+            abort_unless($property && in_array((int) $property->agent_user_id, $ownerIds, true), 404);
+        }
         abort_unless($requisition->attachment_path && Storage::disk('local')->exists($requisition->attachment_path), 404);
 
         return Storage::disk('local')->download($requisition->attachment_path);

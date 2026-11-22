@@ -119,6 +119,7 @@ class LandlordRemittanceAgentController extends Controller
 
     public function downloadProof(Request $request, PmLandlordRemittanceRequest $remittance): \Symfony\Component\HttpFoundation\StreamedResponse
     {
+        abort_unless($request->user()?->hasPmPermission('accounting.entries.manage'), 403);
         abort_unless($remittance->receipt_path && Storage::disk('local')->exists($remittance->receipt_path), 404);
 
         return Storage::disk('local')->download($remittance->receipt_path, $remittance->receipt_original_name ?: basename($remittance->receipt_path));

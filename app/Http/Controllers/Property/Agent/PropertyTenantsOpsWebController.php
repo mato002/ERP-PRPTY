@@ -442,6 +442,7 @@ class PropertyTenantsOpsWebController extends Controller
                 }
                 $unit = $movement->unit()->with('property')->firstOrFail();
                 $tenant = $lease->pmTenant;
+                $photos = (array) ($movement->inspection_photos ?? []);
                 abort_unless($tenant, 422, 'The lease has no tenant linked for billing.');
                 $amount = round((float) $data['amount'], 2);
                 $chargeDescription = trim(preg_replace('/^\s*failed\s*:/i', '', $description) ?? $description);
@@ -455,6 +456,7 @@ class PropertyTenantsOpsWebController extends Controller
                     'invoice_type' => \App\Models\PmInvoice::TYPE_SERVICE, 'description' => 'Move-out inspection damage: '.$chargeDescription,
                     'notes' => 'Source inspection '.$movement->id.' · item '.(string) $data['inspection_item'],
                     'source_movement_id' => $movement->id, 'inspection_item' => (string) $data['inspection_item'],
+                    'evidence_path' => $photos[0] ?? null,
                 ]);
                 $invoice->items()->create([
                     'line_no' => 1, 'description' => 'Move-out inspection damage: '.$chargeDescription,

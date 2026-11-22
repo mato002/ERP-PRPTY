@@ -14,6 +14,10 @@ class SmsLog extends Model
         'phone',
         'message',
         'status',
+        'provider',
+        'provider_message_id',
+        'delivery_status',
+        'delivered_at',
         'error',
         'charged_amount',
         'sent_at',
@@ -24,6 +28,7 @@ class SmsLog extends Model
         return [
             'charged_amount' => 'decimal:4',
             'sent_at' => 'datetime',
+            'delivered_at' => 'datetime',
         ];
     }
 

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Property\Agent;
 
 use App\Http\Controllers\Controller;
 use App\Models\PmMaintenanceJob;
+use App\Models\Concerns\AgentWorkspaceScope;
 use App\Models\PmAccountingEntry;
 use App\Models\PmPortalAction;
 use App\Models\PmVendor;
@@ -616,7 +617,7 @@ class PmVendorWebController extends Controller
             ])->all();
             $vendor = PmVendor::query()->create([
                 ...$vendorData,
-                'agent_user_id' => (int) $request->user()->id,
+                'agent_user_id' => \App\Models\Concerns\AgentWorkspaceScope::ownerIdForNewRecord(),
             ]);
 
             foreach ($data['service_property_ids'] ?? [] as $propertyId) {
@@ -691,7 +692,7 @@ class PmVendorWebController extends Controller
             ...$data,
             'status' => 'active',
             'rating' => null,
-            'agent_user_id' => (int) $request->user()->id,
+            'agent_user_id' => \App\Models\Concerns\AgentWorkspaceScope::ownerIdForNewRecord(),
         ]);
 
         return response()->json([
@@ -878,6 +879,7 @@ class PmVendorWebController extends Controller
 
     public function downloadInsuranceDocument(PmVendor $vendor)
     {
+        abort_unless(auth()->user()?->hasPmPermission('vendors.manage'), 403);
         abort_unless($vendor->insurance_document_path && Storage::disk('local')->exists($vendor->insurance_document_path), 404);
 
         return Storage::disk('local')->download($vendor->insurance_document_path);

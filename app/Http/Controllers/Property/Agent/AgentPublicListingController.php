@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Property\Agent;
 
 use App\Http\Controllers\Controller;
 use App\Models\PropertyUnit;
+use App\Models\Concerns\AgentWorkspaceScope;
 use App\Models\PropertyUnitPublicImage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -130,6 +131,7 @@ class AgentPublicListingController extends Controller
         ]);
 
         $unit = PropertyUnit::query()->findOrFail($data['property_unit_id']);
+        abort_unless(in_array((int) $unit->property?->agent_user_id, AgentWorkspaceScope::workspaceOwnerIds(), true), 404);
         abort_unless($unit->status === PropertyUnit::STATUS_VACANT, 404);
 
         return redirect()
@@ -144,6 +146,7 @@ class AgentPublicListingController extends Controller
 
     public function edit(PropertyUnit $property_unit): RedirectResponse
     {
+        abort_unless(in_array((int) $property_unit->property?->agent_user_id, AgentWorkspaceScope::workspaceOwnerIds(), true), 404);
         abort_unless($property_unit->status === PropertyUnit::STATUS_VACANT, 404);
 
         return redirect()
@@ -153,6 +156,7 @@ class AgentPublicListingController extends Controller
 
     public function update(Request $request, PropertyUnit $property_unit): RedirectResponse
     {
+        abort_unless(in_array((int) $property_unit->property?->agent_user_id, AgentWorkspaceScope::workspaceOwnerIds(), true), 404);
         abort_unless($property_unit->status === PropertyUnit::STATUS_VACANT, 404);
 
         $data = $request->validate([

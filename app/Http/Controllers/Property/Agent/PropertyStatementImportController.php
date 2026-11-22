@@ -521,7 +521,7 @@ class PropertyStatementImportController extends Controller
             'source' => 'statement_import',
             'provider' => 'mpesa',
             'message' => 'Assigned to a tenant from the bank statement.',
-            'agent_user_id' => (int) $request->user()->id,
+            'agent_user_id' => \App\Models\Concerns\AgentWorkspaceScope::ownerIdForNewRecord(),
         ]);
 
         $auditLogs->decision('success', [
@@ -631,7 +631,7 @@ class PropertyStatementImportController extends Controller
             'source' => 'statement_import',
             'provider' => 'mpesa',
             'message' => 'Split bank-statement receipt assigned to tenants.',
-            'agent_user_id' => (int) $request->user()->id,
+            'agent_user_id' => \App\Models\Concerns\AgentWorkspaceScope::ownerIdForNewRecord(),
         ];
 
         $created = [];

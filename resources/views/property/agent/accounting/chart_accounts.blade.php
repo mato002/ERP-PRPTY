@@ -122,7 +122,9 @@
                                     <td class="py-2">
                                         <div class="flex items-center gap-2">
                                             <a href="{{ route('property.accounting.entries', ['q' => $row['name']]) }}" class="text-indigo-600 hover:text-indigo-700">View ledger</a>
-                                            <a href="{{ route('property.accounting.entries', ['q' => $row['code']]) }}" class="text-slate-700 hover:text-slate-900">Edit</a>
+                                            @if (! $row['is_protected'] && (int) $row['tx_count'] === 0)
+                                                <button type="button" class="text-slate-700 hover:text-slate-900" onclick="openCoaEditModal(@js(['id' => $account->id, 'code' => $account->code, 'name' => $account->name, 'type' => $account->type ?: $account->account_type, 'parent_id' => $account->parent_id, 'normal_balance' => $account->normal_balance ?: 'debit', 'usage' => $usage->first(), 'status' => $account->is_active ? 'active' : 'disabled']))">Edit</button>
+                                            @endif
                                             <details class="relative">
                                                 <summary class="list-none cursor-pointer text-slate-700 hover:text-slate-900">More</summary>
                                                 <div class="absolute right-0 mt-1 z-20 w-44 rounded-lg border bg-white shadow p-2 space-y-1">

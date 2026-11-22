@@ -70,6 +70,19 @@
                             <td class="px-3 py-2 text-slate-600 dark:text-slate-300">{{ (int) $role->permissions_count }}</td>
                             <td class="px-3 py-2 text-slate-600 dark:text-slate-300">{{ (int) $role->users_count }}</td>
                             <td class="px-3 py-2 text-right">
+                                <details class="mb-2 text-left">
+                                    <summary class="cursor-pointer font-medium text-blue-700">Edit role</summary>
+                                    <form method="post" action="{{ route('property.settings.system_setup.access.roles.update', $role) }}" class="mt-2 grid gap-2 rounded-lg border border-slate-200 p-3 text-left dark:border-slate-700" data-turbo="false">
+                                        @csrf @method('PUT')
+                                        <input name="name" value="{{ $role->name }}" required maxlength="100" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm dark:bg-gray-900" aria-label="Role name">
+                                        <input name="slug" value="{{ $role->slug }}" required maxlength="100" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm dark:bg-gray-900" aria-label="Role slug">
+                                        <select name="portal_scope" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm dark:bg-gray-900">
+                                            @foreach ($scopeLabels as $scopeKey => $scopeLabel)<option value="{{ $scopeKey }}" @selected($role->portal_scope === $scopeKey)>{{ $scopeLabel }}</option>@endforeach
+                                        </select>
+                                        <input name="description" value="{{ $role->description }}" maxlength="500" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm dark:bg-gray-900" aria-label="Role description">
+                                        <button class="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white">Save role</button>
+                                    </form>
+                                </details>
                                 <a href="{{ route('property.settings.roles.permissions', $role) }}" data-turbo-frame="property-main" class="font-medium text-indigo-600 hover:text-indigo-700">Set permissions</a>
                             </td>
                         </tr>

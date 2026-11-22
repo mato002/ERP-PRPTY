@@ -1166,9 +1166,46 @@ class PropertyAccountingPostingService
             ->where('batches.source_type', 'pm_maintenance_job')
             ->where('batches.source_id', (int) $job->id)
             ->where('batches.event_type', 'like', 'maintenance_expense%')
-            ->where('accounting_journal_lines.account_id', $debitAccountId)
+            ->where('accounting_journal_lines.account_id', '!=', $journal->accountIdByCode(self::ACC_ACCOUNTS_PAYABLE))
             ->selectRaw('COALESCE(SUM(accounting_journal_lines.debit - accounting_journal_lines.credit), 0) as total')
             ->value('total');
+
+        // Move historical postings onto the correct bearer account without changing their AP balance.
+        $apAccountId = $journal->accountIdByCode(self::ACC_ACCOUNTS_PAYABLE);
+        $accountBalances = \App\Models\AccountingJournalLine::query()
+            ->join('accounting_journal_batches as batches', 'batches.id', '=', 'accounting_journal_lines.batch_id')
+            ->where('batches.source_type', 'pm_maintenance_job')
+            ->where('batches.source_id', (int) $job->id)
+            ->where('batches.event_type', 'like', 'maintenance_expense%')
+            ->where('accounting_journal_lines.account_id', '!=', $apAccountId)
+            ->groupBy('accounting_journal_lines.account_id')
+            ->selectRaw('accounting_journal_lines.account_id, SUM(accounting_journal_lines.debit - accounting_journal_lines.credit) as balance')
+            ->get();
+        $reclassLines = [];
+        foreach ($accountBalances as $accountBalance) {
+            $balance = round((float) $accountBalance->balance, 2);
+            if ((int) $accountBalance->account_id === $debitAccountId || abs($balance) < 0.01) continue;
+            if ($balance > 0) {
+                $reclassLines[] = ['account_id' => (int) $accountBalance->account_id, 'debit' => 0, 'credit' => $balance, 'reference' => $reference.'-RECLASS', 'property_id' => $propertyId, 'unit_id' => $unit?->id, 'agent_user_id' => $agentUserId];
+                $reclassLines[] = ['account_id' => $debitAccountId, 'debit' => $balance, 'credit' => 0, 'reference' => $reference.'-RECLASS', 'property_id' => $propertyId, 'unit_id' => $unit?->id, 'agent_user_id' => $agentUserId];
+            } else {
+                $reclassLines[] = ['account_id' => (int) $accountBalance->account_id, 'debit' => abs($balance), 'credit' => 0, 'reference' => $reference.'-RECLASS', 'property_id' => $propertyId, 'unit_id' => $unit?->id, 'agent_user_id' => $agentUserId];
+                $reclassLines[] = ['account_id' => $debitAccountId, 'debit' => 0, 'credit' => abs($balance), 'reference' => $reference.'-RECLASS', 'property_id' => $propertyId, 'unit_id' => $unit?->id, 'agent_user_id' => $agentUserId];
+            }
+        }
+        if ($reclassLines !== []) {
+            $reclassNo = \App\Models\AccountingJournalBatch::query()
+                ->where('source_type', 'pm_maintenance_job')->where('source_id', (int) $job->id)
+                ->where('event_type', 'like', 'maintenance_expense_reclass_%')->count() + 1;
+            $reclassEvent = 'maintenance_expense_reclass_'.$reclassNo;
+            $journal->postBatch([
+                'date' => $job->completed_at?->toDateString() ?? now()->toDateString(),
+                'description' => 'Maintenance expense bearer account reclassification',
+                'source_type' => 'pm_maintenance_job', 'source_id' => (int) $job->id,
+                'event_type' => $reclassEvent, 'source_key' => 'pm_maintenance_job:'.$job->id.':'.$reclassEvent,
+                'agent_user_id' => $agentUserId, 'created_by' => $actor?->id, 'posted_by' => $actor?->id,
+            ], $reclassLines);
+        }
         $delta = round($amount - $postedAmount, 2);
         if (abs($delta) < 0.01) return;
 

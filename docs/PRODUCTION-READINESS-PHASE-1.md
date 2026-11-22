@@ -12,7 +12,7 @@
 
 The application is structurally ready for a **database-backed queue + cron scheduler** deployment: migrations for queue tables exist and have run, all seven requested Artisan commands are implemented with automation gates and idempotency guards, and workflow automation can be controlled via `.env` or portal toggles.
 
-**Before go-live**, production `.env` must differ from the current local setup on several drivers, OS cron must run `schedule:run` every minute, and a persistent **`queue:work`** process must run (queued email/SMS/communication jobs will not send otherwise). The largest operational risks are **UTC-only scheduling** (`APP_TIMEZONE` is documented but not wired in `config/app.php`), **file cache/session drivers** (breaks `onOneServer()` locks and multi-server sessions), and **no documented queue worker** alongside the scheduler cron example.
+**Before go-live**, production `.env` must be reviewed for production drivers, OS cron must run `schedule:run` every minute, and a persistent **`queue:work`** process must run (queued email/SMS/communication jobs will not send otherwise). `config/app.php` reads `APP_TIMEZONE`; set it explicitly (for example `Africa/Nairobi`) and verify the scheduler host timezone. Shared cache/session stores are required for multi-server locks and sessions. See the current [agency SaaS go-live checklist](AGENCY-SAAS-GO-LIVE.md).
 
 ---
 

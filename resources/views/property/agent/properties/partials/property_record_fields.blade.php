@@ -11,7 +11,7 @@
         return (bool) old('exempt_'.$key, $exemptions[$key] ?? false);
     };
     $categories = ['residential' => 'Residential', 'commercial' => 'Commercial', 'mixed' => 'Mixed use', 'industrial' => 'Industrial', 'land' => 'Land'];
-    $specifications = ['multi_unit' => 'Multi-unit / multi-space', 'single_unit' => 'Single unit', 'mixed' => 'Mixed'];
+    $specifications = app(\App\Services\Property\PropertyWorkspaceCatalogService::class)->layouts();
     $storeyTypes = ['single_storey' => 'Single storey', 'multi_storey' => 'Multi storey', 'high_rise' => 'High rise'];
     $areaUnits = ['sqm' => 'Square metres', 'sqft' => 'Square feet', 'acre' => 'Acres'];
 @endphp
@@ -52,8 +52,21 @@
             @endif
             <div>
                 <label class="{{ $labelClass }}">Property type</label>
-                <input type="text" name="property_type" value="{{ old('property_type', $p?->property_type ?? '') }}" class="{{ $inputClass }}" placeholder="Apartment, offices, shops…" />
+                <input type="text" name="property_type" list="agency-property-types" value="{{ old('property_type', $p?->property_type ?? '') }}" class="{{ $inputClass }}" placeholder="Apartment, offices, shops…" />
+                <datalist id="agency-property-types">@foreach (app(\App\Services\Property\PropertyWorkspaceCatalogService::class)->propertyTypes() as $propertyType)<option value="{{ $propertyType }}">@endforeach</datalist>
                 @error('property_type')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+            </div>
+            <div>
+                <label class="{{ $labelClass }}">Branch / office</label>
+                <input type="text" name="branch" list="agency-branches" value="{{ old('branch', $p?->branch ?? '') }}" class="{{ $inputClass }}" placeholder="e.g. Nakuru office" />
+                <datalist id="agency-branches">@foreach (app(\App\Services\Property\PropertyWorkspaceCatalogService::class)->branches() as $branch)<option value="{{ $branch }}">@endforeach</datalist>
+                @error('branch')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+            </div>
+            <div>
+                <label class="{{ $labelClass }}">Operating zone</label>
+                <input type="text" name="zone" list="agency-zones" value="{{ old('zone', $p?->zone ?? '') }}" class="{{ $inputClass }}" placeholder="e.g. Rift Valley" />
+                <datalist id="agency-zones">@foreach (app(\App\Services\Property\PropertyWorkspaceCatalogService::class)->zones() as $zone)<option value="{{ $zone }}">@endforeach</datalist>
+                @error('zone')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
             </div>
             <div>
                 <label class="{{ $labelClass }}">Layout</label>
