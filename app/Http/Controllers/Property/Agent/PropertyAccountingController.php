@@ -1368,7 +1368,7 @@ class PropertyAccountingController extends Controller
     public function payroll(Request $request): View|StreamedResponse
     {
         $user = $request->user();
-        $agentUserId = (int) $user->id;
+        $workspaceOwnerIds = AgentWorkspaceScope::workspaceOwnerIds() ?: [(int) $user->id];
         $monthStart = now()->startOfMonth()->toDateString();
         $monthEnd = now()->endOfMonth()->toDateString();
         $filters = [
@@ -1381,9 +1381,7 @@ class PropertyAccountingController extends Controller
 
         $runsQuery = AccountingPayrollPeriod::query()
             ->with(['createdByUser:id,name', 'postedByUser:id,name'])
-            ->where(function ($q) use ($agentUserId) {
-                $q->whereNull('agent_user_id')->orWhere('agent_user_id', $agentUserId);
-            });
+            ->whereIn('agent_user_id', $workspaceOwnerIds);
 
         if ($filters['period'] !== '' && preg_match('/^\d{4}-\d{2}$/', $filters['period'])) {
             [$y, $m] = array_map('intval', explode('-', $filters['period']));
@@ -1494,7 +1492,7 @@ class PropertyAccountingController extends Controller
     public function payrollStore(Request $request): RedirectResponse
     {
         $user = $request->user();
-        $agentUserId = (int) $user->id;
+        $agentUserId = AgentWorkspaceScope::ownerIdForNewRecord();
         $data = $request->validate([
             'period_month' => ['required', 'integer', 'min:1', 'max:12'],
             'period_year' => ['required', 'integer', 'min:2000', 'max:2200'],
@@ -1514,9 +1512,7 @@ class PropertyAccountingController extends Controller
         $periodStart = Carbon::create($periodYear, $periodMonth, 1)->startOfMonth();
         $periodEnd = $periodStart->copy()->endOfMonth();
         $existing = AccountingPayrollPeriod::query()
-            ->where(function ($q) use ($agentUserId) {
-                $q->whereNull('agent_user_id')->orWhere('agent_user_id', $agentUserId);
-            })
+            ->whereIn('agent_user_id', AgentWorkspaceScope::workspaceOwnerIds() ?: [$agentUserId])
             ->where('period_month', $periodMonth)
             ->where('period_year', $periodYear)
             ->first();
@@ -1723,7 +1719,7 @@ class PropertyAccountingController extends Controller
 
     public function payrollPayslips(Request $request): View
     {
-        $agentUserId = (int) ($request->user()->id ?? 0);
+        $workspaceOwnerIds = AgentWorkspaceScope::workspaceOwnerIds() ?: [(int) ($request->user()->id ?? 0)];
         $filters = [
             'period' => trim((string) $request->query('period', '')),
             'employee_id' => (int) $request->integer('employee_id'),
@@ -1735,10 +1731,8 @@ class PropertyAccountingController extends Controller
 
         $query = AccountingPayrollLine::query()
             ->with(['employee', 'period.journalBatch'])
-            ->whereHas('period', function ($q) use ($agentUserId) {
-                $q->where(function ($sq) use ($agentUserId) {
-                    $sq->whereNull('agent_user_id')->orWhere('agent_user_id', $agentUserId);
-                });
+            ->whereHas('period', function ($q) use ($workspaceOwnerIds) {
+                $q->whereIn('agent_user_id', $workspaceOwnerIds);
             })
             ->when($filters['period'] !== '' && preg_match('/^\d{4}-\d{2}$/', $filters['period']), function ($q) use ($filters) {
                 [$year, $month] = array_map('intval', explode('-', $filters['period']));
