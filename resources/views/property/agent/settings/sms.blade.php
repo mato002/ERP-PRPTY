@@ -3,7 +3,7 @@
 
     <x-property.page
         title="SMS Provider"
-        subtitle="Choose a provider, manage your SMS balance, and set delivery options."
+        subtitle="Connect a company SMS account, manage its sender identity, and set delivery options."
     >
         @include('property.agent.settings.partials.subnav', ['active' => 'property.settings.sms'])
 
@@ -13,12 +13,12 @@
                     <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Current provider balance</h3>
                     <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ $smsWallet['headline'] ?? 'Balance unavailable' }}</p>
                 </div>
-                @if ($effectiveDriver !== 'africastalking' && $canTopupSms)
+                @if ($effectiveDriver === 'pradytec' && $canTopupSms)
                     <a href="#sms-topup-card" class="rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-800">Top up SMS wallet (STK Push)</a>
                 @endif
             </div>
             @include('property.agent.communications.partials.sms_wallet_banner', ['compact' => false])
-            @if ($effectiveDriver !== 'africastalking' && $canTopupSms)
+            @if ($effectiveDriver === 'pradytec' && $canTopupSms)
                 <div class="mt-4">@include('property.agent.communications.partials.sms_topup_card')</div>
             @endif
         </div>
@@ -30,9 +30,9 @@
                 <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Current provider</h3>
                 <p class="mt-1 text-xs text-slate-600 dark:text-slate-400">
                     @if ($usingDatabaseSetting)
-                        Using database setting: <span class="font-semibold text-blue-600 dark:text-blue-400">{{ $effectiveDriver === 'africastalking' ? "Africa's Talking" : 'Default SMS gateway' }}</span>
+                        Using database setting: <span class="font-semibold text-blue-600 dark:text-blue-400">{{ $effectiveDriverLabel }}</span>
                     @else
-                        Using .env file setting: <span class="font-semibold text-blue-600 dark:text-blue-400">{{ $effectiveDriver === 'africastalking' ? "Africa's Talking" : 'Default SMS gateway' }}</span>
+                        Using .env file setting: <span class="font-semibold text-blue-600 dark:text-blue-400">{{ $effectiveDriverLabel }}</span>
                     @endif
                 </p>
             </div>
@@ -42,14 +42,17 @@
                 <select name="bulksms_driver" x-model="driver" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
                     <option value="pradytec" @selected(old('bulksms_driver', $effectiveDriver) === 'pradytec')>Default SMS gateway</option>
                     <option value="africastalking" @selected(old('bulksms_driver', $effectiveDriver) === 'africastalking')>Africa's Talking</option>
+                    <option value="twilio" @selected(old('bulksms_driver', $effectiveDriver) === 'twilio')>Twilio</option>
+                    <option value="infobip" @selected(old('bulksms_driver', $effectiveDriver) === 'infobip')>Infobip</option>
+                    <option value="vonage" @selected(old('bulksms_driver', $effectiveDriver) === 'vonage')>Vonage</option>
                 </select>
                 @error('bulksms_driver')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
             </div>
 
             <div>
                 <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Sender ID / alphanumeric name</label>
-                <input name="bulksms_sender_id" value="{{ old('bulksms_sender_id', $senderId) }}" maxlength="11" pattern="[A-Za-z0-9]{1,11}" title="Use up to 11 letters or numbers." required class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="WISPAY" />
-                <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Use up to 11 letters or numbers.</p>
+                <input name="bulksms_sender_id" value="{{ old('bulksms_sender_id', $senderId) }}" maxlength="100" required class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="Sender name or approved sending number" />
+                <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Use the sender name or number approved by your provider. Twilio requires a number or Messaging Service SID.</p>
                 @error('bulksms_sender_id')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
             </div>
 
@@ -62,9 +65,27 @@
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">API key</label>
-                    <input type="password" name="bulksms_africastalking_api_key" autocomplete="new-password" placeholder="{{ $hasAfricaTalkKey ? 'Saved — leave blank to keep' : 'Enter API key' }}" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
+                    <input type="password" name="bulksms_africastalking_api_key" autocomplete="new-password" placeholder="{{ $hasAfricaTalkKey ? 'Saved - leave blank to keep' : 'Enter API key' }}" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
                     @error('bulksms_africastalking_api_key')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                 </div>
+            </section>
+
+            <section x-show="driver === 'twilio'" x-cloak class="grid gap-4 rounded-xl border border-slate-200 p-4 dark:border-slate-700 sm:grid-cols-2">
+                <h3 class="sm:col-span-2 text-sm font-semibold text-slate-900 dark:text-white">Twilio account</h3>
+                <div><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Account SID</label><input name="sms_twilio_account_sid" value="{{ old('sms_twilio_account_sid', $providerCredentials['twilio_account_sid'] ?? '') }}" autocomplete="off" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />@error('sms_twilio_account_sid')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror</div>
+                <div><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Auth token</label><input type="password" name="sms_twilio_auth_token" autocomplete="new-password" placeholder="{{ filled($providerCredentials['twilio_auth_token'] ?? null) ? 'Saved - leave blank to keep' : 'Enter auth token' }}" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />@error('sms_twilio_auth_token')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror</div>
+            </section>
+
+            <section x-show="driver === 'infobip'" x-cloak class="grid gap-4 rounded-xl border border-slate-200 p-4 dark:border-slate-700 sm:grid-cols-2">
+                <h3 class="sm:col-span-2 text-sm font-semibold text-slate-900 dark:text-white">Infobip account</h3>
+                <div><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Base URL</label><input type="url" name="sms_infobip_base_url" value="{{ old('sms_infobip_base_url', $providerCredentials['infobip_base_url'] ?? '') }}" placeholder="https://xxxxx.api.infobip.com" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />@error('sms_infobip_base_url')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror</div>
+                <div><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">API key</label><input type="password" name="sms_infobip_api_key" autocomplete="new-password" placeholder="{{ filled($providerCredentials['infobip_api_key'] ?? null) ? 'Saved - leave blank to keep' : 'Enter API key' }}" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />@error('sms_infobip_api_key')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror</div>
+            </section>
+
+            <section x-show="driver === 'vonage'" x-cloak class="grid gap-4 rounded-xl border border-slate-200 p-4 dark:border-slate-700 sm:grid-cols-2">
+                <h3 class="sm:col-span-2 text-sm font-semibold text-slate-900 dark:text-white">Vonage account</h3>
+                <div><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">API key</label><input name="sms_vonage_api_key" value="{{ old('sms_vonage_api_key', $providerCredentials['vonage_api_key'] ?? '') }}" autocomplete="off" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />@error('sms_vonage_api_key')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror</div>
+                <div><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">API secret</label><input type="password" name="sms_vonage_api_secret" autocomplete="new-password" placeholder="{{ filled($providerCredentials['vonage_api_secret'] ?? null) ? 'Saved - leave blank to keep' : 'Enter API secret' }}" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />@error('sms_vonage_api_secret')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror</div>
             </section>
 
             <section class="grid gap-4 rounded-xl border border-slate-200 p-4 dark:border-slate-700 sm:grid-cols-2">

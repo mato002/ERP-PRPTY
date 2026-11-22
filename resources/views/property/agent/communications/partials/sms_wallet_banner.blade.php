@@ -5,6 +5,12 @@
 @endphp
 
 @if ($wallet !== [])
+    @if (($wallet['status'] ?? '') === 'provider_account')
+        <div class="rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-900 dark:border-sky-800 dark:bg-sky-950/30 dark:text-sky-100">
+            <p class="font-semibold">{{ $wallet['headline'] ?? 'Provider account billing' }}</p>
+            <p class="mt-1">{{ $wallet['detail'] ?? 'Messages are charged to your provider account.' }}</p>
+        </div>
+    @else
     <div
         class="{{ $compact ? '' : 'grid grid-cols-2 gap-3 lg:grid-cols-4' }}"
         data-sms-wallet-banner
@@ -112,4 +118,5 @@
         @endunless
         @endif
     </div>
+    @endif
 @endif

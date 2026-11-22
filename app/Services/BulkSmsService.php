@@ -19,54 +19,131 @@ use Throwable;
 
 class BulkSmsService
 {
+    private ?array $baseBulksmsConfig = null;
+
+    private ?int $smsWorkspaceUserId = null;
+
     private function presentErrorForAgent(string $error): string
     {
         return app(SmsDeliveryErrorPresenter::class)->forAgent($error);
     }
 
-    /**
-     * Active SMS gateway: pradytec | africastalking
-     */
+    /** Active SMS gateway for the current company workspace. */
     public function smsDriver(): string
     {
-        $this->applyPortalProviderSettings();
-        // Check database setting first, fall back to .env config
-        $dbDriver = \App\Models\PropertyPortalSetting::getGlobalValue('bulksms_driver');
+        $this->applyPortalProviderSettings($this->smsWorkspaceUserId);
+        $dbDriver = config('bulksms.workspace_driver')
+            ?: PropertyPortalSetting::getGlobalValue('bulksms_driver');
         if ($dbDriver !== null && trim($dbDriver) !== '') {
             $driver = strtolower(trim($dbDriver));
         } else {
             $driver = strtolower(trim((string) config('bulksms.driver', 'pradytec')));
         }
 
-        return in_array($driver, ['pradytec', 'africastalking'], true) ? $driver : 'pradytec';
+        return in_array($driver, ['pradytec', 'africastalking', 'twilio', 'infobip', 'vonage'], true) ? $driver : 'pradytec';
     }
 
-    private function applyPortalProviderSettings(): void
+    private function applyPortalProviderSettings(?int $userId = null): void
     {
-        $senderId = trim((string) PropertyPortalSetting::getGlobalValue('bulksms_sender_id', ''));
+        $this->baseBulksmsConfig ??= (array) config('bulksms', []);
+        config(['bulksms' => $this->baseBulksmsConfig]);
+
+        $ownerId = $this->workspaceOwnerId($userId);
+        $this->smsWorkspaceUserId = $ownerId;
+        $workspaceCredentials = [];
+        if ($ownerId) {
+            $encrypted = PropertyPortalSetting::getWorkspaceValue('sms_provider_credentials', null, $ownerId);
+            if ($encrypted) {
+                try {
+                    $workspaceCredentials = (array) json_decode(decrypt($encrypted), true, flags: JSON_THROW_ON_ERROR);
+                } catch (Throwable) {
+                    $workspaceCredentials = [];
+                }
+            }
+            config(['bulksms.workspace_driver' => PropertyPortalSetting::getWorkspaceValue('bulksms_driver', null, $ownerId)]);
+        }
+
+        $senderId = trim((string) ($workspaceCredentials['sender_id'] ?? ''));
+        if ($senderId === '') {
+            $senderId = trim((string) PropertyPortalSetting::getGlobalValue('bulksms_sender_id', ''));
+        }
+        if ($senderId === '') {
+            $senderId = trim((string) config('bulksms.provider.sender_id', ''));
+        }
         if ($senderId !== '') {
-            config(['bulksms.provider.sender_id' => $senderId, 'bulksms.africastalking.sender_id' => $senderId]);
+            config([
+                'bulksms.provider.sender_id' => $senderId,
+                'bulksms.africastalking.sender_id' => $senderId,
+            ]);
         }
 
-        $username = trim((string) PropertyPortalSetting::getGlobalValue('bulksms_africastalking_username', ''));
-        if ($username !== '') {
-            config(['bulksms.africastalking.username' => $username]);
+        foreach ([
+            'username' => 'africastalking_username',
+            'api_key' => 'africastalking_api_key',
+        ] as $configKey => $credentialKey) {
+            $value = $workspaceCredentials[$credentialKey] ?? null;
+            if (! filled($value) && $configKey === 'username') {
+                $value = PropertyPortalSetting::getGlobalValue('bulksms_africastalking_username');
+            }
+            if (! filled($value) && $configKey === 'api_key') {
+                $value = $this->decryptPortalSecret('bulksms_africastalking_api_key');
+            }
+            if (filled($value)) config(['bulksms.africastalking.'.$configKey => $value]);
+        }
+        if (filled($workspaceCredentials['twilio_account_sid'] ?? null)) {
+            config(['bulksms.twilio.account_sid' => $workspaceCredentials['twilio_account_sid']]);
+        }
+        if (filled($workspaceCredentials['twilio_auth_token'] ?? null)) {
+            config(['bulksms.twilio.auth_token' => $workspaceCredentials['twilio_auth_token']]);
+        }
+        if (filled($workspaceCredentials['infobip_base_url'] ?? null)) {
+            config(['bulksms.infobip.base_url' => $workspaceCredentials['infobip_base_url']]);
+        }
+        if (filled($workspaceCredentials['infobip_api_key'] ?? null)) {
+            config(['bulksms.infobip.api_key' => $workspaceCredentials['infobip_api_key']]);
+        }
+        if (filled($workspaceCredentials['vonage_api_key'] ?? null)) {
+            config(['bulksms.vonage.api_key' => $workspaceCredentials['vonage_api_key']]);
+        }
+        if (filled($workspaceCredentials['vonage_api_secret'] ?? null)) {
+            config(['bulksms.vonage.api_secret' => $workspaceCredentials['vonage_api_secret']]);
         }
 
-        $apiKey = $this->decryptPortalSecret('bulksms_africastalking_api_key');
-        if ($apiKey !== '') {
-            config(['bulksms.africastalking.api_key' => $apiKey]);
-        }
-
+        // Delivery webhooks are currently shared Pradytec callbacks. Keep this
+        // secret global until callbacks can be routed to a workspace/provider.
         $webhookSecret = $this->decryptPortalSecret('bulksms_webhook_secret');
         if ($webhookSecret !== '') {
             config(['bulksms.webhook_secret' => $webhookSecret]);
         }
     }
 
-    private function decryptPortalSecret(string $key): string
+    private function workspaceOwnerId(?int $userId = null): ?int
     {
-        $value = trim((string) PropertyPortalSetting::getGlobalValue($key, ''));
+        $user = Auth::user();
+        if ($user && $user->property_portal_role === 'agent') {
+            return (int) $user->subscriptionOwnerId();
+        }
+        if ($userId) {
+            $actor = \App\Models\User::query()->find($userId);
+            if ($actor && $actor->property_portal_role === 'agent') {
+                return (int) $actor->subscriptionOwnerId();
+            }
+            if ($actor) {
+                $ownerIds = \App\Models\Concerns\AgentWorkspaceScope::workspaceOwnerIds();
+                if ($ownerIds !== []) return (int) $ownerIds[0];
+            }
+        }
+
+        $ownerIds = \App\Models\Concerns\AgentWorkspaceScope::workspaceOwnerIds();
+
+        return $ownerIds !== [] ? (int) $ownerIds[0] : null;
+    }
+
+    private function decryptPortalSecret(string $key, ?int $ownerId = null): string
+    {
+        $value = trim((string) ($ownerId
+            ? PropertyPortalSetting::getWorkspaceValue($key, '', $ownerId)
+            : PropertyPortalSetting::getGlobalValue($key, '')));
         if ($value === '') {
             return '';
         }
@@ -85,6 +162,13 @@ class BulkSmsService
 
     private function providerConfigured(): bool
     {
+        if (in_array($this->smsDriver(), ['twilio', 'infobip', 'vonage'], true)) {
+            return match ($this->smsDriver()) {
+                'twilio' => filled(config('bulksms.twilio.account_sid')) && filled(config('bulksms.twilio.auth_token')) && filled(config('bulksms.provider.sender_id')),
+                'infobip' => filled(config('bulksms.infobip.base_url')) && filled(config('bulksms.infobip.api_key')) && filled(config('bulksms.provider.sender_id')),
+                'vonage' => filled(config('bulksms.vonage.api_key')) && filled(config('bulksms.vonage.api_secret')) && filled(config('bulksms.provider.sender_id')),
+            };
+        }
         if ($this->isAfricasTalkingDriver()) {
             return $this->africastalkingConfigured();
         }
@@ -118,13 +202,23 @@ class BulkSmsService
 
     public function providerLabel(): string
     {
-        return $this->isAfricasTalkingDriver() ? "Africa's Talking" : 'Default SMS gateway';
+        return match ($this->smsDriver()) {
+            'africastalking' => "Africa's Talking",
+            'twilio' => 'Twilio',
+            'infobip' => 'Infobip',
+            'vonage' => 'Vonage',
+            default => 'Default SMS gateway',
+        };
     }
 
     private function billingMode(): string
     {
         // Africa's Talking bills its own account. The local sms_wallets row is the Pradytec ledger.
         if ($this->isAfricasTalkingDriver()) {
+            return 'provider';
+        }
+
+        if (in_array($this->smsDriver(), ['twilio', 'infobip', 'vonage'], true)) {
             return 'provider';
         }
 
@@ -142,6 +236,9 @@ class BulkSmsService
     {
         if ($this->isAfricasTalkingDriver()) {
             return $this->africastalkingBalance();
+        }
+        if (in_array($this->smsDriver(), ['twilio', 'infobip', 'vonage'], true)) {
+            return ['ok' => false, 'error' => $this->providerLabel().' balance is managed in the provider account.'];
         }
 
         $cfg = (array) config('bulksms.provider', []);
@@ -1041,6 +1138,9 @@ class BulkSmsService
 
     public function costPerSms(): float
     {
+        if (in_array($this->smsDriver(), ['twilio', 'infobip', 'vonage'], true)) {
+            return 0.0;
+        }
         if ($this->isAfricasTalkingDriver()) {
             return $this->africasTalkingUnitCost();
         }
@@ -1213,6 +1313,20 @@ class BulkSmsService
     {
         $currency = $this->currency();
         $mode = $this->billingMode();
+        if (in_array($this->smsDriver(), ['twilio', 'infobip', 'vonage'], true)) {
+            $configured = $this->providerConfigured();
+            $label = $this->providerLabel();
+            return [
+                'balance' => 0.0, 'provider_label' => $label, 'cost_per_sms' => 0.0,
+                'cost_source' => 'Billed directly by your provider account', 'provider_units' => null,
+                'currency' => $currency, 'billing_mode' => 'provider', 'balance_source' => $label.' account',
+                'max_recipients' => null, 'can_send_one' => $configured, 'status' => $configured ? 'provider_account' : 'not_configured',
+                'headline' => $configured ? $label.' account billing' : $label.' account not configured',
+                'detail' => $configured ? 'Messages are billed directly to your company’s '.$label.' account. Check its dashboard for balance and delivery details.' : 'Complete the provider credentials in SMS Settings before sending.',
+                'provider_ok' => $configured, 'provider_error' => $configured ? null : $label.' credentials are incomplete.',
+                'balance_updated_at' => null, 'balance_pending_debit' => null,
+            ];
+        }
         $source = strtolower((string) config('bulksms.dashboard_balance_source', 'auto'));
         $source = in_array($source, ['local', 'provider', 'auto'], true) ? $source : 'auto';
 
@@ -1369,6 +1483,11 @@ class BulkSmsService
         }
 
         if (in_array($mode, ['provider', 'both'], true)) {
+            if (in_array($this->smsDriver(), ['twilio', 'infobip', 'vonage'], true)) {
+                return $this->providerConfigured()
+                    ? ['ok' => true, 'required' => 0.0, 'available' => null, 'currency' => $this->currency()]
+                    : ['ok' => false, 'error' => $this->providerLabel().' credentials are incomplete.'];
+            }
             $bal = $this->providerBalance();
             if (! ($bal['ok'] ?? false)) {
                 return [
@@ -1433,6 +1552,8 @@ class BulkSmsService
         ?string $module = null,
         bool $verifyBalance = true
     ): array {
+        $this->smsWorkspaceUserId = $this->workspaceOwnerId($userId);
+        $this->applyPortalProviderSettings($this->smsWorkspaceUserId);
         if ($phones === []) {
             return ['ok' => false, 'error' => 'Add at least one valid phone number.'];
         }
@@ -1555,6 +1676,9 @@ class BulkSmsService
         if ($this->isAfricasTalkingDriver()) {
             return $this->sendViaAfricasTalking($message, $phones);
         }
+        if ($this->smsDriver() === 'twilio') return $this->sendViaTwilio($message, $phones);
+        if ($this->smsDriver() === 'infobip') return $this->sendViaInfobip($message, $phones);
+        if ($this->smsDriver() === 'vonage') return $this->sendViaVonage($message, $phones);
 
         $cfg = (array) config('bulksms.provider', []);
         $apiUrl = rtrim((string) ($cfg['api_url'] ?? ''), '/');
@@ -1835,6 +1959,101 @@ class BulkSmsService
      * @param  list<string>  $phones  Normalized digits (2547…)
      * @return array{ok: bool, error?: string, sent?: int, per_phone?: array<string, array{status:string,provider_message_id:string,error:?string}>}
      */
+    /** @param list<string> $phones @return array{ok:bool,error?:string,sent?:int,per_phone?:array<string,array<string,mixed>>} */
+    private function sendViaTwilio(string $message, array $phones): array
+    {
+        $sid = trim((string) config('bulksms.twilio.account_sid', ''));
+        $token = trim((string) config('bulksms.twilio.auth_token', ''));
+        $from = trim((string) config('bulksms.provider.sender_id', ''));
+        if ($sid === '' || $token === '' || $from === '') return ['ok' => false, 'error' => 'Twilio is not configured for this company.'];
+        $perPhone = [];
+        foreach ($phones as $phone) {
+            try {
+                $payload = ['To' => $this->toInternationalPlus($phone), 'Body' => $message];
+                if (str_starts_with(strtoupper($from), 'MG') && strlen($from) === 34) {
+                    $payload['MessagingServiceSid'] = $from;
+                } else {
+                    $payload['From'] = $from;
+                }
+                $response = Http::timeout((int) config('bulksms.timeout_seconds', 20))
+                    ->asForm()->withBasicAuth($sid, $token)
+                    ->post("https://api.twilio.com/2010-04-01/Accounts/{$sid}/Messages.json", $payload);
+                $json = $response->json();
+                $accepted = $response->successful() && is_array($json) && !empty($json['sid']);
+                $perPhone[$phone] = $accepted
+                    ? ['status' => 'sent', 'provider_message_id' => (string) $json['sid'], 'error' => null]
+                    : ['status' => 'failed', 'provider_message_id' => '', 'error' => 'Twilio send failed: '.(string) (is_array($json) ? ($json['message'] ?? $response->body()) : $response->body())];
+            } catch (Throwable $e) { $perPhone[$phone] = ['status' => 'failed', 'provider_message_id' => '', 'error' => 'Twilio connection failed: '.$e->getMessage()]; }
+        }
+        return ['ok' => true, 'sent' => count(array_filter($perPhone, fn ($row) => $row['status'] === 'sent')), 'per_phone' => $perPhone];
+    }
+
+    /** @param list<string> $phones @return array{ok:bool,error?:string,sent?:int,per_phone?:array<string,array<string,mixed>>} */
+    private function sendViaInfobip(string $message, array $phones): array
+    {
+        $baseUrl = rtrim(trim((string) config('bulksms.infobip.base_url', '')), '/');
+        $apiKey = trim((string) config('bulksms.infobip.api_key', ''));
+        $sender = trim((string) config('bulksms.provider.sender_id', ''));
+        if ($baseUrl === '' || $apiKey === '' || $sender === '') return ['ok' => false, 'error' => 'Infobip is not configured for this company.'];
+        try {
+            $response = Http::timeout((int) config('bulksms.timeout_seconds', 20))->withToken($apiKey, 'App')->acceptJson()->post($baseUrl.'/sms/3/messages', [
+                'messages' => [['sender' => $sender, 'destinations' => array_map(fn (string $phone) => ['to' => $this->toInternationalDigits($phone)], $phones), 'content' => ['text' => $message]]],
+            ]);
+            $json = $response->json();
+            if (!$response->successful() || !is_array($json)) return ['ok' => false, 'error' => 'Infobip send failed: '.$response->body()];
+            $perPhone = [];
+            foreach ((array) data_get($json, 'messages', []) as $row) {
+                $to = preg_replace('/\D+/', '', (string) data_get($row, 'to', ''));
+                $phone = collect($phones)->first(fn ($candidate) => $this->toInternationalDigits($candidate) === $to);
+                if ($phone) {
+                    $groupId = (int) data_get($row, 'status.groupId', 0);
+                    $accepted = in_array($groupId, [0, 1, 3], true) && filled(data_get($row, 'messageId'));
+                    $perPhone[$phone] = $accepted
+                        ? ['status' => 'sent', 'provider_message_id' => (string) data_get($row, 'messageId'), 'error' => null]
+                        : ['status' => 'failed', 'provider_message_id' => '', 'error' => (string) data_get($row, 'status.name', 'Infobip rejected the message.')];
+                }
+            }
+            foreach ($phones as $phone) {
+                $perPhone[$phone] ??= ['status' => 'failed', 'provider_message_id' => '', 'error' => (string) data_get($json, 'requestError.serviceException.text', 'Infobip did not return an acceptance result.')];
+            }
+            return ['ok' => true, 'sent' => count(array_filter($perPhone, fn ($row) => $row['status'] === 'sent')), 'per_phone' => $perPhone];
+        } catch (Throwable $e) {
+            return ['ok' => true, 'sent' => 0, 'per_phone' => array_fill_keys($phones, ['status' => 'failed', 'provider_message_id' => '', 'error' => 'Infobip connection failed: '.$e->getMessage()])];
+        }
+    }
+
+    /** @param list<string> $phones @return array{ok:bool,error?:string,sent?:int,per_phone?:array<string,array<string,mixed>>} */
+    private function sendViaVonage(string $message, array $phones): array
+    {
+        $apiKey = trim((string) config('bulksms.vonage.api_key', ''));
+        $apiSecret = trim((string) config('bulksms.vonage.api_secret', ''));
+        $sender = trim((string) config('bulksms.provider.sender_id', ''));
+        if ($apiKey === '' || $apiSecret === '' || $sender === '') return ['ok' => false, 'error' => 'Vonage is not configured for this company.'];
+        $perPhone = [];
+        foreach ($phones as $phone) {
+            try {
+                $response = Http::timeout((int) config('bulksms.timeout_seconds', 20))->asForm()->post('https://rest.nexmo.com/sms/json', [
+                    'api_key' => $apiKey, 'api_secret' => $apiSecret, 'from' => $sender, 'to' => $this->toInternationalDigits($phone), 'text' => $message,
+                ]);
+                $json = $response->json();
+                $row = (array) data_get($json, 'messages.0', []);
+                $accepted = $response->successful() && (string) ($row['status'] ?? '1') === '0';
+                $perPhone[$phone] = $accepted
+                    ? ['status' => 'sent', 'provider_message_id' => (string) ($row['message-id'] ?? ''), 'error' => null]
+                    : ['status' => 'failed', 'provider_message_id' => '', 'error' => 'Vonage send failed: '.(string) ($row['error-text'] ?? $response->body())];
+            } catch (Throwable $e) { $perPhone[$phone] = ['status' => 'failed', 'provider_message_id' => '', 'error' => 'Vonage connection failed: '.$e->getMessage()]; }
+        }
+        return ['ok' => true, 'sent' => count(array_filter($perPhone, fn ($row) => $row['status'] === 'sent')), 'per_phone' => $perPhone];
+    }
+
+    private function toInternationalDigits(string $phone): string
+    {
+        $digits = preg_replace('/\D+/', '', $phone) ?? '';
+        if (str_starts_with($digits, '0')) return '254'.substr($digits, 1);
+        if (str_starts_with($digits, '7') || str_starts_with($digits, '1')) return '254'.$digits;
+        return $digits;
+    }
+
     private function sendViaAfricasTalking(string $message, array $phones): array
     {
         $cfg = (array) config('bulksms.africastalking', []);

@@ -904,23 +904,41 @@ class PropertySettingsStoreWebController extends Controller
         $bulkSms = app(\App\Services\BulkSmsService::class);
         $topupConfig = $bulkSms->topupUiConfig();
         $canTopup = ($topupConfig['enabled'] ?? false) && (auth()->user()?->hasPmPermission('communications.manage') ?? false);
-        $currentDriver = PropertyPortalSetting::getGlobalValue('bulksms_driver');
+        $currentDriver = PropertyPortalSetting::getWorkspaceValue('bulksms_driver');
         $envDriver = config('bulksms.driver', 'pradytec');
         $usingDatabaseSetting = $currentDriver !== null && trim($currentDriver) !== '';
         $effectiveDriver = $usingDatabaseSetting ? $currentDriver : $envDriver;
+        $effectiveDriverLabel = match ($effectiveDriver) {
+            'africastalking' => "Africa's Talking",
+            'twilio' => 'Twilio',
+            'infobip' => 'Infobip',
+            'vonage' => 'Vonage',
+            default => 'Default SMS gateway',
+        };
+        $credentials = [];
+        $storedCredentials = PropertyPortalSetting::getWorkspaceValue('sms_provider_credentials');
+        if ($storedCredentials) {
+            try {
+                $credentials = json_decode(decrypt($storedCredentials), true, flags: JSON_THROW_ON_ERROR);
+            } catch (\Throwable) {
+                $credentials = [];
+            }
+        }
 
         return property_view('property.agent.settings.sms', [
             'currentDriver' => $currentDriver,
             'envDriver' => $envDriver,
             'usingDatabaseSetting' => $usingDatabaseSetting,
             'effectiveDriver' => $effectiveDriver,
-            'senderId' => PropertyPortalSetting::getGlobalValue('bulksms_sender_id', (string) config('bulksms.provider.sender_id', '')),
-            'africaTalkingUsername' => PropertyPortalSetting::getGlobalValue('bulksms_africastalking_username', (string) config('bulksms.africastalking.username', '')),
-            'hasAfricaTalkKey' => PropertyPortalSetting::getGlobalValue('bulksms_africastalking_api_key') !== null || filled(config('bulksms.africastalking.api_key')),
+            'effectiveDriverLabel' => $effectiveDriverLabel,
+            'senderId' => $credentials['sender_id'] ?? PropertyPortalSetting::getGlobalValue('bulksms_sender_id', (string) config('bulksms.provider.sender_id', '')),
+            'africaTalkingUsername' => $credentials['africastalking_username'] ?? PropertyPortalSetting::getGlobalValue('bulksms_africastalking_username', (string) config('bulksms.africastalking.username', '')),
+            'providerCredentials' => $credentials,
+            'hasAfricaTalkKey' => filled($credentials['africastalking_api_key'] ?? null) || PropertyPortalSetting::getGlobalValue('bulksms_africastalking_api_key') !== null || filled(config('bulksms.africastalking.api_key')),
             'hasWebhookSecret' => PropertyPortalSetting::getGlobalValue('bulksms_webhook_secret') !== null || filled(config('bulksms.webhook_secret')),
-            'lowBalanceAmount' => PropertyPortalSetting::getGlobalValue('sms_low_balance_threshold_amount', '500'),
-            'logDeliveryReports' => PropertyPortalSetting::getGlobalValue('sms_log_delivery_reports', '1') === '1',
-            'fallbackEmailOnSmsFailure' => PropertyPortalSetting::getGlobalValue('sms_fallback_email_on_failure', '0') === '1',
+            'lowBalanceAmount' => PropertyPortalSetting::getWorkspaceValue('sms_low_balance_threshold_amount', '500'),
+            'logDeliveryReports' => PropertyPortalSetting::getWorkspaceValue('sms_log_delivery_reports', '1') === '1',
+            'fallbackEmailOnSmsFailure' => PropertyPortalSetting::getWorkspaceValue('sms_fallback_email_on_failure', '0') === '1',
             'smsWallet' => $bulkSms->walletStatusForUi(),
             'smsTopup' => [
                 'config' => $topupConfig,
@@ -935,36 +953,96 @@ class PropertySettingsStoreWebController extends Controller
     public function storeSmsSettings(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'bulksms_driver' => ['required', 'in:pradytec,africastalking'],
-            'bulksms_sender_id' => ['required', 'string', 'max:11', 'regex:/^[A-Za-z0-9]{1,11}$/'],
+            'bulksms_driver' => ['required', 'in:pradytec,africastalking,twilio,infobip,vonage'],
+            'bulksms_sender_id' => ['nullable', 'string', 'max:100'],
             'bulksms_africastalking_username' => ['nullable', 'string', 'max:120'],
             'bulksms_africastalking_api_key' => ['nullable', 'string', 'max:500'],
+            'sms_twilio_account_sid' => ['nullable', 'string', 'max:120'],
+            'sms_twilio_auth_token' => ['nullable', 'string', 'max:500'],
+            'sms_infobip_base_url' => ['nullable', 'url', 'max:255'],
+            'sms_infobip_api_key' => ['nullable', 'string', 'max:500'],
+            'sms_vonage_api_key' => ['nullable', 'string', 'max:120'],
+            'sms_vonage_api_secret' => ['nullable', 'string', 'max:500'],
             'bulksms_webhook_secret' => ['nullable', 'string', 'max:500'],
             'sms_low_balance_threshold_amount' => ['required', 'numeric', 'min:0', 'max:10000000'],
             'sms_log_delivery_reports' => ['nullable', 'boolean'],
             'sms_fallback_email_on_failure' => ['nullable', 'boolean'],
         ]);
 
-        if ($data['bulksms_driver'] === 'africastalking') {
-            $hasStoredKey = filled(PropertyPortalSetting::getGlobalValue('bulksms_africastalking_api_key'))
-                || filled(config('bulksms.africastalking.api_key'));
-            if (! filled($data['bulksms_africastalking_username'] ?? null)) {
-                return back()->withErrors(['bulksms_africastalking_username' => 'Enter your Africa’s Talking username.'])->withInput();
+        $storedCredentials = [];
+        try {
+            $stored = PropertyPortalSetting::getWorkspaceValue('sms_provider_credentials');
+            $storedCredentials = $stored ? (array) json_decode(decrypt($stored), true, flags: JSON_THROW_ON_ERROR) : [];
+        } catch (\Throwable) {
+            $storedCredentials = [];
+        }
+
+        // Preserve gateways configured before credentials became workspace scoped.
+        foreach ([
+            'sender_id' => ['bulksms_sender_id', 'bulksms.provider.sender_id'],
+            'africastalking_username' => ['bulksms_africastalking_username', 'bulksms.africastalking.username'],
+        ] as $key => [$settingKey, $configKey]) {
+            if (! filled($storedCredentials[$key] ?? null)) {
+                $storedCredentials[$key] = PropertyPortalSetting::getGlobalValue($settingKey)
+                    ?: (string) config($configKey, '');
             }
-            if (! filled($data['bulksms_africastalking_api_key'] ?? null) && ! $hasStoredKey) {
-                return back()->withErrors(['bulksms_africastalking_api_key' => 'Enter your Africa’s Talking API key.'])->withInput();
+        }
+        if (! filled($storedCredentials['africastalking_api_key'] ?? null)) {
+            $legacyKey = PropertyPortalSetting::getGlobalValue('bulksms_africastalking_api_key');
+            if ($legacyKey) {
+                try { $legacyKey = decrypt($legacyKey); } catch (\Throwable) { /* legacy plaintext */ }
+                $storedCredentials['africastalking_api_key'] = (string) $legacyKey;
+            } else {
+                $storedCredentials['africastalking_api_key'] = (string) config('bulksms.africastalking.api_key', '');
             }
         }
 
-        PropertyPortalSetting::setGlobalValue('bulksms_driver', $data['bulksms_driver']);
-        PropertyPortalSetting::setGlobalValue('bulksms_sender_id', $data['bulksms_sender_id']);
-        PropertyPortalSetting::setGlobalValue('bulksms_africastalking_username', trim((string) ($data['bulksms_africastalking_username'] ?? '')) ?: null);
-        PropertyPortalSetting::setGlobalValue('sms_low_balance_threshold_amount', (string) $data['sms_low_balance_threshold_amount']);
-        PropertyPortalSetting::setGlobalValue('sms_log_delivery_reports', $request->boolean('sms_log_delivery_reports') ? '1' : '0');
-        PropertyPortalSetting::setGlobalValue('sms_fallback_email_on_failure', $request->boolean('sms_fallback_email_on_failure') ? '1' : '0');
-        if (filled($data['bulksms_africastalking_api_key'] ?? null)) {
-            PropertyPortalSetting::setGlobalValue('bulksms_africastalking_api_key', encrypt((string) $data['bulksms_africastalking_api_key']));
+        $credentials = array_merge($storedCredentials, array_filter([
+            'sender_id' => trim((string) ($data['bulksms_sender_id'] ?? '')),
+            'africastalking_username' => trim((string) ($data['bulksms_africastalking_username'] ?? '')),
+            'twilio_account_sid' => trim((string) ($data['sms_twilio_account_sid'] ?? '')),
+            'infobip_base_url' => rtrim(trim((string) ($data['sms_infobip_base_url'] ?? '')), '/'),
+            'vonage_api_key' => trim((string) ($data['sms_vonage_api_key'] ?? '')),
+        ], fn ($value) => $value !== ''));
+        foreach ([
+            'africastalking_api_key' => 'bulksms_africastalking_api_key',
+            'twilio_auth_token' => 'sms_twilio_auth_token',
+            'infobip_api_key' => 'sms_infobip_api_key',
+            'vonage_api_secret' => 'sms_vonage_api_secret',
+        ] as $credentialKey => $inputKey) {
+            if (filled($data[$inputKey] ?? null)) {
+                $credentials[$credentialKey] = (string) $data[$inputKey];
+            }
         }
+        $requiredCredentials = match ($data['bulksms_driver']) {
+            'africastalking' => ['africastalking_username', 'africastalking_api_key', 'sender_id'],
+            'twilio' => ['twilio_account_sid', 'twilio_auth_token', 'sender_id'],
+            'infobip' => ['infobip_base_url', 'infobip_api_key', 'sender_id'],
+            'vonage' => ['vonage_api_key', 'vonage_api_secret', 'sender_id'],
+            default => [],
+        };
+        foreach ($requiredCredentials as $requiredCredential) {
+            if (! filled($credentials[$requiredCredential] ?? null)) {
+                $field = match ($requiredCredential) {
+                    'sender_id' => 'bulksms_sender_id',
+                    'africastalking_username' => 'bulksms_africastalking_username',
+                    'africastalking_api_key' => 'bulksms_africastalking_api_key',
+                    'twilio_account_sid' => 'sms_twilio_account_sid',
+                    'twilio_auth_token' => 'sms_twilio_auth_token',
+                    'infobip_base_url' => 'sms_infobip_base_url',
+                    'infobip_api_key' => 'sms_infobip_api_key',
+                    'vonage_api_key' => 'sms_vonage_api_key',
+                    default => 'sms_vonage_api_secret',
+                };
+                return back()->withErrors([$field => 'Enter the required credential for the selected SMS provider.'])->withInput();
+            }
+        }
+
+        PropertyPortalSetting::setWorkspaceValue('bulksms_driver', $data['bulksms_driver']);
+        PropertyPortalSetting::setWorkspaceValue('sms_provider_credentials', encrypt(json_encode($credentials, JSON_THROW_ON_ERROR)));
+        PropertyPortalSetting::setWorkspaceValue('sms_low_balance_threshold_amount', (string) $data['sms_low_balance_threshold_amount']);
+        PropertyPortalSetting::setWorkspaceValue('sms_log_delivery_reports', $request->boolean('sms_log_delivery_reports') ? '1' : '0');
+        PropertyPortalSetting::setWorkspaceValue('sms_fallback_email_on_failure', $request->boolean('sms_fallback_email_on_failure') ? '1' : '0');
         if (filled($data['bulksms_webhook_secret'] ?? null)) {
             PropertyPortalSetting::setGlobalValue('bulksms_webhook_secret', encrypt((string) $data['bulksms_webhook_secret']));
         }
