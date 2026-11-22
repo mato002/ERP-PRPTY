@@ -1745,7 +1745,12 @@ class PropertyCommunicationsWebController extends Controller
             }
             $unlinked = array_diff($recipients, array_keys($tenantRecipientContext));
             if ($unlinked !== []) {
-                return back()->withInput()->withErrors(['recipients' => 'WhatsApp campaigns require contacts selected from the workspace list so identity and the open reply window can be checked.']);
+                return back()->withInput()->withErrors(['recipients' => 'WhatsApp campaigns require contacts selected from the workspace list so recipient identity and policy preferences can be checked.']);
+            }
+            $tenantOnlyVariables = ['tenant_name', 'unit_name', 'balance', 'due_date'];
+            $needsTenantData = $whatsappTemplate && array_intersect($tenantOnlyVariables, (array) ($whatsappTemplate->supported_variables ?? [])) !== [];
+            if ($needsTenantData && collect($tenantRecipientContext)->contains(fn (array $context) => ($context['type'] ?? '') !== 'tenant')) {
+                return back()->withInput()->withErrors(['recipients' => 'This Meta template uses tenancy data. Select tenant recipients only, or remove tenant-specific parameters from the template.']);
             }
             foreach ($tenantRecipientContext as $address => $context) {
                 if ($whatsappTemplate) continue;
