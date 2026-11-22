@@ -37,21 +37,26 @@ class PropertyCommunicationWebhookController extends Controller
         }
 
         $payload = $request->all();
-        $providerId = (string) ($payload['provider_message_id'] ?? $payload['message_id'] ?? $payload['id'] ?? '');
+        $providerId = (string) ($payload['provider_message_id'] ?? $payload['message_id'] ?? $payload['messageid'] ?? $payload['message-id'] ?? $payload['id'] ?? '');
         if ($providerId === '') {
             return response(['ok' => false, 'error' => 'provider_message_id is required'], 422);
         }
 
-        $status = strtolower(trim((string) ($payload['status'] ?? $payload['delivery_status'] ?? '')));
+        $status = strtolower(trim((string) ($payload['status'] ?? $payload['delivery_status'] ?? $payload['description'] ?? $payload['delivery-description'] ?? '')));
         $status = match ($status) {
-            'success', 'successful' => 'delivered',
-            'failed', 'failure' => 'failed',
+            'success', 'successful', 'deliveredtoterminal' => 'delivered',
+            'failed', 'failure', 'absentsubscriber', 'deliveryimpossible', 'unknown', 'sendername blacklisted' => 'failed',
+            'senttonetwork', 'scheduled', 'queued' => 'sent',
             default => $status,
         };
         $payload['status'] = $status;
         $payload['failure_reason'] = $payload['failure_reason'] ?? $payload['failureReason'] ?? null;
 
-        $service->markProviderCallback('bulksms', $providerId, $payload);
+        $provider = strtolower(trim((string) ($payload['provider'] ?? $request->query('provider', 'bulksms'))));
+        if (! in_array($provider, ['bulksms', 'pradytec', 'africastalking', 'twilio', 'infobip', 'vonage', 'advanta', 'celcom'], true)) {
+            return response(['ok' => false, 'error' => 'Unsupported delivery report provider'], 422);
+        }
+        $service->markProviderCallback($provider, $providerId, $payload);
 
         return response(['ok' => true]);
     }

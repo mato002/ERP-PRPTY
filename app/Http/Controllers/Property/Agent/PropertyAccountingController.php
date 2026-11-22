@@ -44,6 +44,7 @@ use App\Services\Property\FinancialReportingFormulaService;
 use App\Services\Property\FinanceIntegrityService;
 use App\Services\Property\PropertyAccountingPostingService;
 use App\Services\Property\PropertyMoney;
+use App\Services\Property\KenyaPayrollCalculator;
 use App\Services\Property\MriScheduleService;
 use App\Services\Property\PropertyTakeonBalanceService;
 use Carbon\Carbon;
@@ -1522,11 +1523,25 @@ class PropertyAccountingController extends Controller
 
         $totals = ['gross' => 0.0, 'deductions' => 0.0, 'net' => 0.0];
         $rows = [];
+        $employeeProfiles = Employee::query()->whereIn('id', array_map('intval', array_column($data['lines'], 'employee_id')))->get()->keyBy('id');
         foreach ($data['lines'] as $line) {
             $basic = (float) ($line['basic_pay'] ?? 0);
             $allowances = (float) ($line['allowances'] ?? 0);
-            $deductions = (float) ($line['deductions'] ?? 0);
             $gross = $basic + $allowances;
+            $otherDeductions = (float) ($line['deductions'] ?? 0);
+            $employee = $employeeProfiles->get((int) $line['employee_id']);
+            $statutory = app(KenyaPayrollCalculator::class)->calculate(
+                $gross,
+                $periodStart,
+                (string) ($employee?->tax_residency ?? 'resident') !== 'non_resident',
+                [
+                    'additional_pension_contribution' => $employee?->additional_pension_contribution ?? 0,
+                    'post_retirement_medical_fund' => $employee?->post_retirement_medical_fund ?? 0,
+                    'mortgage_interest' => $employee?->mortgage_interest ?? 0,
+                    'insurance_premiums' => $employee?->insurance_premiums ?? 0,
+                ],
+            );
+            $deductions = (float) $statutory['employee_statutory_total'] + $otherDeductions;
             $net = $gross - $deductions;
             if ($gross <= 0 || $net < 0) {
                 return back()->withErrors(['lines' => 'Each line must have positive gross and non-negative net pay.'])->withInput();
@@ -1537,6 +1552,8 @@ class PropertyAccountingController extends Controller
                 'allowances' => $allowances,
                 'gross_pay' => $gross,
                 'deductions' => $deductions,
+                'other_deductions' => $otherDeductions,
+                'statutory_breakdown' => $statutory,
                 'net_pay' => $net,
             ];
             $totals['gross'] += $gross;
@@ -2021,6 +2038,58 @@ class PropertyAccountingController extends Controller
         }, 'csv');
     }
 
+    public function payrollP9Export(Request $request, int $year): StreamedResponse
+    {
+        abort_unless($year >= 2000 && $year <= 2200, 404);
+        $ownerIds = AgentWorkspaceScope::workspaceOwnerIds() ?: [(int) $request->user()->id];
+        $lines = AccountingPayrollLine::query()
+            ->with(['employee', 'period'])
+            ->whereHas('period', fn ($q) => $q->whereIn('agent_user_id', $ownerIds)->where('period_year', $year)->where('status', AccountingPayrollPeriod::STATUS_POSTED))
+            ->get()
+            ->groupBy('employee_id');
+        $headers = ['Employee name', 'Employee KRA PIN'];
+        foreach (range(1, 12) as $month) {
+            $label = Carbon::create($year, $month, 1)->format('M');
+            $headers[] = $label.' gross pay';
+            $headers[] = $label.' taxable pay';
+            $headers[] = $label.' tax charged';
+            $headers[] = $label.' personal/insurance relief';
+            $headers[] = $label.' PAYE';
+        }
+        $headers = [...$headers, 'Annual gross pay', 'Annual taxable pay', 'Annual PAYE', 'Completeness'];
+
+        return TabularExport::stream('p9-tax-deduction-card-'.$year, $headers, function () use ($lines, $year) {
+            foreach ($lines as $employeeLines) {
+                /** @var AccountingPayrollLine|null $first */
+                $first = $employeeLines->first();
+                if (! $first) continue;
+                $monthMap = $employeeLines->keyBy(fn (AccountingPayrollLine $line): int => (int) $line->period->period_month);
+                $row = [(string) ($first->employee?->full_name ?: 'Employee #'.$first->employee_id), (string) ($first->employee?->kra_pin ?? '')];
+                $annualGross = $annualTaxable = $annualPaye = 0.0;
+                $complete = true;
+                foreach (range(1, 12) as $month) {
+                    $line = $monthMap->get($month);
+                    if (! $line || ! is_array($line->statutory_breakdown)) {
+                    array_push($row, '', '', '', '', '');
+                        $complete = false;
+                        continue;
+                    }
+                    $gross = (float) $line->gross_pay;
+                    $taxable = (float) data_get($line->statutory_breakdown, 'taxable_pay', 0);
+                    $paye = (float) data_get($line->statutory_breakdown, 'paye', 0);
+                    $taxCharged = (float) data_get($line->statutory_breakdown, 'paye_before_relief', 0);
+                    $reliefs = (float) data_get($line->statutory_breakdown, 'personal_relief', 0) + (float) data_get($line->statutory_breakdown, 'insurance_relief', 0);
+                    array_push($row, number_format($gross, 2, '.', ''), number_format($taxable, 2, '.', ''), number_format($taxCharged, 2, '.', ''), number_format($reliefs, 2, '.', ''), number_format($paye, 2, '.', ''));
+                    $annualGross += $gross;
+                    $annualTaxable += $taxable;
+                    $annualPaye += $paye;
+                }
+                array_push($row, number_format($annualGross, 2, '.', ''), number_format($annualTaxable, 2, '.', ''), number_format($annualPaye, 2, '.', ''), $complete ? 'Complete' : 'Incomplete: missing posted monthly statutory snapshots');
+                yield $row;
+            }
+        }, 'csv');
+    }
+
     public function payrollLinePayslipShow(Request $request, AccountingPayrollPeriod $period, AccountingPayrollLine $line): View
     {
         $this->ensurePayrollScope($request, $period);
@@ -2039,6 +2108,8 @@ class PropertyAccountingController extends Controller
             'allowances' => (float) $line->allowances,
             'grossPay' => (float) $line->gross_pay,
             'deductions' => (float) $line->deductions,
+            'otherDeductions' => (float) ($line->other_deductions ?? 0),
+            'statutoryBreakdown' => is_array($line->statutory_breakdown) ? $line->statutory_breakdown : [],
             'netPay' => (float) $line->net_pay,
             'entries' => $entries,
         ]);
@@ -2062,6 +2133,8 @@ class PropertyAccountingController extends Controller
             'allowances' => (float) $line->allowances,
             'grossPay' => (float) $line->gross_pay,
             'deductions' => (float) $line->deductions,
+            'otherDeductions' => (float) ($line->other_deductions ?? 0),
+            'statutoryBreakdown' => is_array($line->statutory_breakdown) ? $line->statutory_breakdown : [],
             'netPay' => (float) $line->net_pay,
             'entries' => $entries,
         ]);
@@ -2180,9 +2253,22 @@ class PropertyAccountingController extends Controller
         }
 
         $allowances = (float) ($data['allowances'] ?? 0);
-        $deductions = (float) ($data['deductions'] ?? 0);
         $basic = (float) $data['basic_pay'];
         $gross = $basic + $allowances;
+        $otherDeductions = (float) ($data['deductions'] ?? 0);
+        $employee = Employee::query()->findOrFail((int) $data['employee_id']);
+        $statutory = app(KenyaPayrollCalculator::class)->calculate(
+            $gross,
+            Carbon::create((int) $period->period_year, (int) $period->period_month, 1),
+            (string) ($employee->tax_residency ?? 'resident') !== 'non_resident',
+            [
+                'additional_pension_contribution' => $employee->additional_pension_contribution ?? 0,
+                'post_retirement_medical_fund' => $employee->post_retirement_medical_fund ?? 0,
+                'mortgage_interest' => $employee->mortgage_interest ?? 0,
+                'insurance_premiums' => $employee->insurance_premiums ?? 0,
+            ],
+        );
+        $deductions = (float) $statutory['employee_statutory_total'] + $otherDeductions;
         $net = $gross - $deductions;
 
         if ($net <= 0) {
@@ -2199,6 +2285,8 @@ class PropertyAccountingController extends Controller
                 'allowances' => $allowances,
                 'gross_pay' => $gross,
                 'deductions' => $deductions,
+                'other_deductions' => $otherDeductions,
+                'statutory_breakdown' => $statutory,
                 'net_pay' => $net,
                 'payslip_number' => 'PSL-'.$period->period_year.str_pad((string) $period->period_month, 2, '0', STR_PAD_LEFT).'-'.$data['employee_id'],
             ]
@@ -3475,6 +3563,9 @@ class PropertyAccountingController extends Controller
             'lines.*.amount' => ['nullable', 'numeric', 'min:0'],
             'lines.*.tax_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
         ]);
+        if ((float) ($data['wht_rate'] ?? 0) > 0 && ! in_array((string) $data['expense_group'], ['operating', 'utilities', 'repairs'], true)) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['wht_rate' => 'WHT is available for operating, utilities, and repairs vendor expenses.']);
+        }
 
         $voucher = $vouchers->recordManual(
             (int) $request->user()->id,
@@ -4754,7 +4845,11 @@ class PropertyAccountingController extends Controller
             }
         }
 
-        DB::transaction(function () use ($request, $period, $expenseAccount, $payableAccount, $deductionsAccount): void {
+        $employerStatutory = (float) $period->lines()->get()->sum(
+            fn (AccountingPayrollLine $line): float => (float) data_get($line->statutory_breakdown, 'employer_statutory_total', 0)
+        );
+
+        DB::transaction(function () use ($request, $period, $expenseAccount, $payableAccount, $deductionsAccount, $employerStatutory): void {
             $batch = AccountingJournalBatch::query()->create([
                 'date' => $period->period_end?->toDateString() ?? now()->toDateString(),
                 'description' => 'Payroll run #'.$period->id.' for '.$period->label,
@@ -4763,7 +4858,7 @@ class PropertyAccountingController extends Controller
                 'event_type' => 'payroll_posting',
                 'source_key' => 'payroll_run',
                 'status' => AccountingJournalBatch::STATUS_POSTED,
-                'agent_user_id' => $request->user()->id,
+                'agent_user_id' => AgentWorkspaceScope::ownerIdForNewRecord(),
                 'created_by' => $request->user()->id,
                 'posted_by' => $request->user()->id,
                 'posted_at' => now(),
@@ -4775,7 +4870,7 @@ class PropertyAccountingController extends Controller
                 'account_id' => $expenseAccount->id,
                 'accounting_chart_account_id' => $expenseAccount->id,
                 'description' => 'Payroll expense for '.$period->label,
-                'debit' => (float) $period->total_gross,
+                'debit' => (float) $period->total_gross + $employerStatutory,
                 'credit' => 0,
                 'reference' => 'PAY-'.$period->id,
             ]);
@@ -4797,15 +4892,15 @@ class PropertyAccountingController extends Controller
                     'accounting_chart_account_id' => $deductionsAccount->id,
                     'description' => 'Statutory payroll deductions for '.$period->label,
                     'debit' => 0,
-                    'credit' => (float) $period->total_deductions,
+                    'credit' => (float) $period->total_deductions + $employerStatutory,
                     'reference' => 'PAY-'.$period->id,
                 ]);
             }
 
             $this->mirrorPayrollToPmEntries(
                 $request,
-                (float) $period->total_gross,
-                (float) $period->total_deductions,
+                (float) $period->total_gross + $employerStatutory,
+                (float) $period->total_deductions + $employerStatutory,
                 (float) $period->total_net,
                 $period->period_end?->toDateString() ?? now()->toDateString(),
                 'PAY-'.$period->id,
@@ -4835,7 +4930,7 @@ class PropertyAccountingController extends Controller
         $creditType = $isReversal ? PmAccountingEntry::TYPE_DEBIT : PmAccountingEntry::TYPE_CREDIT;
         $common = [
             'property_id' => null,
-            'recorded_by_user_id' => $request->user()->id,
+            'recorded_by_user_id' => AgentWorkspaceScope::ownerIdForNewRecord(),
             'entry_date' => $entryDate,
             'reference' => $reference,
             'source_key' => $isReversal ? 'payroll_run_reversal' : 'payroll_run',

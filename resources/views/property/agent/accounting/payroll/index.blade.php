@@ -55,7 +55,7 @@
                     <table class="min-w-full text-sm">
                         <thead>
                             <tr class="text-left border-b border-slate-200 dark:border-slate-700">
-                                <th class="py-2 pr-2">Employee</th><th class="py-2 pr-2">Basic</th><th class="py-2 pr-2">Allowances</th><th class="py-2 pr-2">Deductions</th><th class="py-2">Net</th>
+                                <th class="py-2 pr-2">Employee</th><th class="py-2 pr-2">Basic</th><th class="py-2 pr-2">Allowances</th><th class="py-2 pr-2">Other deductions</th><th class="py-2">Net after statutory</th>
                             </tr>
                         </thead>
                         <tbody id="payroll-lines-body">
@@ -65,7 +65,7 @@
                                         <select name="lines[{{ $i }}][employee_id]" class="w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 px-2 py-1.5">
                                             <option value="">Select employee</option>
                                             @foreach ($employees as $emp)
-                                                <option value="{{ $emp->id }}" @selected((int) old("lines.$i.employee_id") === (int) $emp->id)>{{ $emp->full_name ?: ('Employee #'.$emp->id) }}</option>
+                                                <option value="{{ $emp->id }}" data-tax-residency="{{ $emp->tax_residency ?? 'resident' }}" data-pension="{{ $emp->additional_pension_contribution ?? 0 }}" data-prmf="{{ $emp->post_retirement_medical_fund ?? 0 }}" data-mortgage="{{ $emp->mortgage_interest ?? 0 }}" data-insurance="{{ $emp->insurance_premiums ?? 0 }}" @selected((int) old("lines.$i.employee_id") === (int) $emp->id)>{{ $emp->full_name ?: ('Employee #'.$emp->id) }}</option>
                                             @endforeach
                                         </select>
                                     </td>
@@ -114,6 +114,7 @@
                 'route' => 'property.accounting.payroll',
                 'query' => request()->except(['export', 'page']),
             ])
+            <a href="{{ route('property.accounting.payroll.p9.export', ['year' => now()->year]) }}" class="rounded-lg bg-emerald-700 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-800">Download {{ now()->year }} P9 tax card CSV</a>
         </form>
     </x-slot>
 
@@ -126,7 +127,7 @@
                 <div class="lg:col-span-2"><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Employee</label><select name="employee_id" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2"><option value="">Select employee</option>@foreach($employees as $emp)<option value="{{ $emp->id }}" @selected((string) old('employee_id') === (string) $emp->id)>{{ $emp->full_name ?: ('Employee #'.$emp->id) }}</option>@endforeach</select></div>
                 <div><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Basic pay</label><input type="number" step="0.01" min="0" name="basic_pay" value="{{ old('basic_pay', 0) }}" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" /></div>
                 <div><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Allowances</label><input type="number" step="0.01" min="0" name="allowances" value="{{ old('allowances', 0) }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" /></div>
-                <div><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Deductions</label><input type="number" step="0.01" min="0" name="deductions" value="{{ old('deductions', 0) }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" /></div>
+                <div><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Other deductions</label><input type="number" step="0.01" min="0" name="deductions" value="{{ old('deductions', 0) }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" /></div>
                 <label class="inline-flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300"><input type="checkbox" name="send_email" value="1" @checked(old('send_email')) class="rounded border-slate-300 dark:border-slate-600" />Send via email</label>
             </div>
             <div class="flex justify-end gap-2 border-t border-slate-200 pt-4"><button type="button" @click="showGeneratePayslipModal = false" class="rounded-xl border border-slate-300 px-4 py-2 text-sm">Cancel</button><button type="submit" class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700">Generate payslip</button></div>
@@ -183,6 +184,28 @@
     const form = document.getElementById('payroll-run-form');
     if (!form) return;
     const body = form.querySelector('#payroll-lines-body');
+    const statutoryEstimate = (gross, profile) => {
+        if (gross <= 0) return 0;
+        const year = Number(form.querySelector('[name="period_year"]')?.value || new Date().getFullYear());
+        const month = Number(form.querySelector('[name="period_month"]')?.value || new Date().getMonth() + 1);
+        const upper = year > 2026 || (year === 2026 && month >= 2) ? 108000 : 72000;
+        const nssf = Math.min(gross, upper) * 0.06;
+        const shif = Math.max(300, gross * 0.0275);
+        const ahl = gross * 0.015;
+        const pension = Math.min(30000, nssf + Number(profile.pension || 0));
+        const prmf = Math.min(15000, Number(profile.prmf || 0));
+        const mortgage = Math.min(30000, Number(profile.mortgage || 0));
+        let remaining = Math.max(0, gross - pension - shif - ahl - prmf - mortgage);
+        let tax = 0;
+        [[24000, .10], [8333, .25], [467667, .30], [300000, .325], [Infinity, .35]].forEach(([width, rate]) => {
+            const portion = Math.min(remaining, width);
+            tax += portion * rate;
+            remaining -= portion;
+        });
+        const personalRelief = profile.residency === 'non_resident' ? 0 : 2400;
+        const insuranceRelief = Math.min(5000, Number(profile.insurance || 0) * .15);
+        return nssf + shif + ahl + Math.max(0, tax - personalRelief - insuranceRelief);
+    };
     const recalc = () => {
         let gross = 0, ded = 0, net = 0;
         body?.querySelectorAll('tr').forEach((row) => {
@@ -190,11 +213,19 @@
             const allowances = parseFloat(row.querySelector('.payroll-allowances')?.value || '0');
             const deductions = parseFloat(row.querySelector('.payroll-deductions')?.value || '0');
             const lineGross = basic + allowances;
-            const lineNet = lineGross - deductions;
+            const selected = row.querySelector('select[name$="[employee_id]"] option:checked');
+            const statutory = statutoryEstimate(lineGross, {
+                residency: selected?.dataset.taxResidency || 'resident',
+                pension: selected?.dataset.pension || 0,
+                prmf: selected?.dataset.prmf || 0,
+                mortgage: selected?.dataset.mortgage || 0,
+                insurance: selected?.dataset.insurance || 0,
+            });
+            const lineNet = lineGross - deductions - statutory;
             const netEl = row.querySelector('.payroll-net');
             if (netEl) netEl.value = lineNet.toFixed(2);
             gross += lineGross;
-            ded += deductions;
+            ded += deductions + statutory;
             net += lineNet;
         });
         const grossEl = document.getElementById('grossTotal');
@@ -205,7 +236,7 @@
         if (netEl) netEl.textContent = net.toFixed(2);
     };
     form.addEventListener('input', (e) => {
-        if (e.target.matches('.payroll-basic, .payroll-allowances, .payroll-deductions')) recalc();
+        if (e.target.matches('.payroll-basic, .payroll-allowances, .payroll-deductions, [name$="[employee_id]"], [name="period_year"], [name="period_month"]')) recalc();
     });
     recalc();
 })();

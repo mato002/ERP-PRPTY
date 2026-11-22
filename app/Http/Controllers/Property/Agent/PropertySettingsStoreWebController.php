@@ -913,6 +913,8 @@ class PropertySettingsStoreWebController extends Controller
             'twilio' => 'Twilio',
             'infobip' => 'Infobip',
             'vonage' => 'Vonage',
+            'advanta' => 'Advanta',
+            'celcom' => 'Celcom Africa',
             default => 'Default SMS gateway',
         };
         $credentials = [];
@@ -952,14 +954,14 @@ class PropertySettingsStoreWebController extends Controller
                 'default_phone' => (string) auth()->user()?->phone,
             ],
             'canTopupSms' => $canTopup,
-            'smsDeliveryWebhookUrl' => url('/webhooks/property/communications/sms-delivery'),
+            'smsDeliveryWebhookUrl' => url('/webhooks/property/communications/sms-delivery').'?provider='.($effectiveDriver === 'pradytec' ? 'bulksms' : $effectiveDriver),
         ]);
     }
 
     public function storeSmsSettings(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'bulksms_driver' => ['required', 'in:pradytec,africastalking,twilio,infobip,vonage'],
+            'bulksms_driver' => ['required', 'in:pradytec,africastalking,twilio,infobip,vonage,advanta,celcom'],
             'bulksms_sender_id' => ['nullable', 'string', 'max:100'],
             'bulksms_africastalking_username' => ['nullable', 'string', 'max:120'],
             'bulksms_africastalking_api_key' => ['nullable', 'string', 'max:500'],
@@ -969,6 +971,10 @@ class PropertySettingsStoreWebController extends Controller
             'sms_infobip_api_key' => ['nullable', 'string', 'max:500'],
             'sms_vonage_api_key' => ['nullable', 'string', 'max:120'],
             'sms_vonage_api_secret' => ['nullable', 'string', 'max:500'],
+            'sms_advanta_partner_id' => ['nullable', 'string', 'max:120'],
+            'sms_advanta_api_key' => ['nullable', 'string', 'max:500'],
+            'sms_celcom_partner_id' => ['nullable', 'string', 'max:120'],
+            'sms_celcom_api_key' => ['nullable', 'string', 'max:500'],
             'bulksms_webhook_secret' => ['nullable', 'string', 'max:500'],
             'sms_low_balance_threshold_amount' => ['required', 'numeric', 'min:0', 'max:10000000'],
             'sms_log_delivery_reports' => ['nullable', 'boolean'],
@@ -1012,12 +1018,16 @@ class PropertySettingsStoreWebController extends Controller
             'twilio_account_sid' => trim((string) ($data['sms_twilio_account_sid'] ?? '')),
             'infobip_base_url' => rtrim(trim((string) ($data['sms_infobip_base_url'] ?? '')), '/'),
             'vonage_api_key' => trim((string) ($data['sms_vonage_api_key'] ?? '')),
+            'advanta_partner_id' => trim((string) ($data['sms_advanta_partner_id'] ?? '')),
+            'celcom_partner_id' => trim((string) ($data['sms_celcom_partner_id'] ?? '')),
         ], fn ($value) => $value !== ''));
         foreach ([
             'africastalking_api_key' => 'bulksms_africastalking_api_key',
             'twilio_auth_token' => 'sms_twilio_auth_token',
             'infobip_api_key' => 'sms_infobip_api_key',
             'vonage_api_secret' => 'sms_vonage_api_secret',
+            'advanta_api_key' => 'sms_advanta_api_key',
+            'celcom_api_key' => 'sms_celcom_api_key',
         ] as $credentialKey => $inputKey) {
             if (filled($data[$inputKey] ?? null)) {
                 $credentials[$credentialKey] = (string) $data[$inputKey];
@@ -1028,6 +1038,8 @@ class PropertySettingsStoreWebController extends Controller
             'twilio' => ['twilio_account_sid', 'twilio_auth_token', 'sender_id'],
             'infobip' => ['infobip_base_url', 'infobip_api_key', 'sender_id'],
             'vonage' => ['vonage_api_key', 'vonage_api_secret', 'sender_id'],
+            'advanta' => ['advanta_partner_id', 'advanta_api_key', 'sender_id'],
+            'celcom' => ['celcom_partner_id', 'celcom_api_key', 'sender_id'],
             default => [],
         };
         foreach ($requiredCredentials as $requiredCredential) {
@@ -1041,6 +1053,10 @@ class PropertySettingsStoreWebController extends Controller
                     'infobip_base_url' => 'sms_infobip_base_url',
                     'infobip_api_key' => 'sms_infobip_api_key',
                     'vonage_api_key' => 'sms_vonage_api_key',
+                    'advanta_partner_id' => 'sms_advanta_partner_id',
+                    'advanta_api_key' => 'sms_advanta_api_key',
+                    'celcom_partner_id' => 'sms_celcom_partner_id',
+                    'celcom_api_key' => 'sms_celcom_api_key',
                     default => 'sms_vonage_api_secret',
                 };
                 return back()->withErrors([$field => 'Enter the required credential for the selected SMS provider.'])->withInput();

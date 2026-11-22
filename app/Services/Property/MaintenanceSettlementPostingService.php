@@ -107,6 +107,10 @@ final class MaintenanceSettlementPostingService
             'agent_user_id' => $property->agent_user_id,
             'created_by' => $actor?->id, 'posted_by' => $actor?->id,
         ], $lines);
+        $job->forceFill([
+            'vendor_wht_rate' => (float) $voucher->wht_rate,
+            'vendor_wht_amount' => round((float) $job->vendor_wht_amount + $wht, 2),
+        ])->save();
 
         $date = $voucher->txn_date?->toDateString() ?? now()->toDateString();
         $entries = [

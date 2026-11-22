@@ -147,6 +147,17 @@
         <input type="text" name="nssf_number" value="{{ old('nssf_number', $employeeModel->nssf_number ?? '') }}" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
     </div>
     <div class="sm:col-span-2 rounded-xl border border-slate-200 dark:border-slate-700 p-4 space-y-3">
+        <h4 class="text-sm font-semibold text-slate-900 dark:text-white">PAYE declarations (monthly)</h4>
+        <div class="grid gap-3 sm:grid-cols-3">
+            <div><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Tax residency</label><select name="tax_residency" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2"><option value="resident" @selected(old('tax_residency', $employeeModel->tax_residency ?? 'resident') === 'resident')>Resident</option><option value="non_resident" @selected(old('tax_residency', $employeeModel->tax_residency ?? 'resident') === 'non_resident')>Non-resident</option></select></div>
+            <div><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Additional registered pension (KES)</label><input type="number" min="0" step="0.01" name="additional_pension_contribution" value="{{ old('additional_pension_contribution', $employeeModel->additional_pension_contribution ?? 0) }}" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" /></div>
+            <div><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Post-retirement medical fund (KES)</label><input type="number" min="0" step="0.01" name="post_retirement_medical_fund" value="{{ old('post_retirement_medical_fund', $employeeModel->post_retirement_medical_fund ?? 0) }}" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" /></div>
+            <div><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Eligible mortgage interest (KES)</label><input type="number" min="0" step="0.01" name="mortgage_interest" value="{{ old('mortgage_interest', $employeeModel->mortgage_interest ?? 0) }}" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" /></div>
+            <div><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Insurance premiums (KES)</label><input type="number" min="0" step="0.01" name="insurance_premiums" value="{{ old('insurance_premiums', $employeeModel->insurance_premiums ?? 0) }}" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" /></div>
+        </div>
+        <p class="text-xs text-slate-500">Enter amounts only after collecting supporting documents. Monthly statutory limits are applied by payroll.</p>
+    </div>
+    <div class="sm:col-span-2 rounded-xl border border-slate-200 dark:border-slate-700 p-4 space-y-3">
         <h4 class="text-sm font-semibold text-slate-900 dark:text-white">Compensation</h4>
         <div class="grid gap-3 sm:grid-cols-3">
             <div>

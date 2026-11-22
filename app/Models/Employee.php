@@ -36,6 +36,11 @@ class Employee extends Model
         'bank_account_number',
         'nhif_number',
         'nssf_number',
+        'tax_residency',
+        'additional_pension_contribution',
+        'post_retirement_medical_fund',
+        'mortgage_interest',
+        'insurance_premiums',
         'pay_basis',
         'pay_rate',
         'pay_frequency',
@@ -73,6 +78,10 @@ class Employee extends Model
             'onboarding_completed_at' => 'datetime',
             'exit_date' => 'date',
             'pay_rate' => 'decimal:2',
+            'additional_pension_contribution' => 'decimal:2',
+            'post_retirement_medical_fund' => 'decimal:2',
+            'mortgage_interest' => 'decimal:2',
+            'insurance_premiums' => 'decimal:2',
         ];
     }
 

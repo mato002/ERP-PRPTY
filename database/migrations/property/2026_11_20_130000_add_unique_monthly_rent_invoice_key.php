@@ -12,16 +12,34 @@ return new class extends Migration
             return;
         }
 
+        // MySQL does not permit AUTO_INCREMENT columns in generated expressions.
+        // The canonical schema defines pm_lease_id as a nullable FK, but some
+        // existing installations have drifted and expose it as AUTO_INCREMENT.
+        // In that case, use the invoice's tenant as the stable billing owner key.
+        $leaseColumn = 'pm_lease_id';
+        if (DB::getDriverName() === 'mysql') {
+            $leaseDefinition = DB::selectOne(
+                'SELECT EXTRA FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?',
+                ['pm_invoices', 'pm_lease_id']
+            );
+            if (str_contains(strtolower((string) ($leaseDefinition->EXTRA ?? '')), 'auto_increment')) {
+                if (! Schema::hasColumn('pm_invoices', 'pm_tenant_id')) {
+                    throw new RuntimeException('Cannot safely create monthly rent uniqueness: pm_lease_id is AUTO_INCREMENT and pm_tenant_id is unavailable.');
+                }
+                $leaseColumn = 'pm_tenant_id';
+            }
+        }
+
         $duplicates = DB::table('pm_invoices')
-            ->select('pm_lease_id', 'property_unit_id', 'billing_period', DB::raw('COUNT(*) as row_count'))
+            ->select($leaseColumn, 'property_unit_id', 'billing_period', DB::raw('COUNT(*) as row_count'))
             ->where('invoice_type', 'rent')
             ->where('invoice_kind', 'invoice')
             ->where('status', '!=', 'cancelled')
-            ->whereNotNull('pm_lease_id')
+            ->whereNotNull($leaseColumn)
             ->whereNotNull('property_unit_id')
             ->whereNotNull('billing_period')
             ->when(Schema::hasColumn('pm_invoices', 'deleted_at'), fn ($query) => $query->whereNull('deleted_at'))
-            ->groupBy('pm_lease_id', 'property_unit_id', 'billing_period')
+            ->groupBy($leaseColumn, 'property_unit_id', 'billing_period')
             ->havingRaw('COUNT(*) > 1')
             ->limit(10)
             ->get();
@@ -36,7 +54,7 @@ return new class extends Migration
         if ($driver === 'mysql') {
             if (! Schema::hasColumn('pm_invoices', 'rent_billing_unique_key')) {
                 $notDeleted = Schema::hasColumn('pm_invoices', 'deleted_at') ? ' AND deleted_at IS NULL' : '';
-                DB::statement("ALTER TABLE pm_invoices ADD rent_billing_unique_key VARCHAR(64) GENERATED ALWAYS AS (CASE WHEN invoice_type = 'rent' AND invoice_kind = 'invoice' AND status <> 'cancelled' AND pm_lease_id IS NOT NULL AND property_unit_id IS NOT NULL AND billing_period IS NOT NULL{$notDeleted} THEN CONCAT(pm_lease_id, ':', property_unit_id, ':', billing_period) ELSE NULL END) STORED");
+                DB::statement("ALTER TABLE pm_invoices ADD rent_billing_unique_key VARCHAR(64) GENERATED ALWAYS AS (CASE WHEN invoice_type = 'rent' AND invoice_kind = 'invoice' AND status <> 'cancelled' AND {$leaseColumn} IS NOT NULL AND property_unit_id IS NOT NULL AND billing_period IS NOT NULL{$notDeleted} THEN CONCAT({$leaseColumn}, ':', property_unit_id, ':', billing_period) ELSE NULL END) STORED");
             }
             if (! $hasIndex) {
                 Schema::table('pm_invoices', function ($table): void {

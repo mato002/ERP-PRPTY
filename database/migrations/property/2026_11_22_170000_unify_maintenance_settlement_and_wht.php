@@ -54,6 +54,7 @@ return new class extends Migration
                 ['code' => '1310', 'name' => 'Landlord Trust Receivable', 'type' => 'asset', 'balance' => 'debit'],
                 ['code' => '2410', 'name' => 'Withholding Tax Payable', 'type' => 'liability', 'balance' => 'credit'],
                 ['code' => '5102', 'name' => 'Agency Operating Repairs Expense', 'type' => 'expense', 'balance' => 'debit'],
+                ['code' => '5302', 'name' => 'Vendor Services Expense', 'type' => 'expense', 'balance' => 'debit'],
             ] as $account) {
                 if (DB::table('accounting_chart_accounts')->where('code', $account['code'])->exists()) {
                     continue;
@@ -70,7 +71,7 @@ return new class extends Migration
         }
 
         if (Schema::hasTable('property_portal_settings')) {
-            DB::table('property_portal_settings')->where('key', 'workflow_maintenance_approval_threshold')->where('value', '100')->update(['value' => '5000', 'updated_at' => now()]);
+            DB::table('property_portal_settings')->where('key', 'workflow_maintenance_approval_threshold')->whereIn('value', ['100', '100.00'])->update(['value' => '5000', 'updated_at' => now()]);
         }
 
         // Reconcile legacy direct/AP-paid landlord jobs against the ledger so the new guard starts from the real posted balance.

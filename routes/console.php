@@ -37,6 +37,7 @@ scheduleAutomation('communications:run-automations --limit=200', overlapMinutes:
 scheduleAutomation('communications:retry-failed-sms', overlapMinutes: 10)->everyFifteenMinutes();
 scheduleAutomation('payments:dispatch-pending-receipts', overlapMinutes: 10)->everyTenMinutes();
 scheduleAutomation('sms:monitor-wallet', overlapMinutes: 10)->everyFifteenMinutes();
+scheduleAutomation('sms:reconcile-kenyan-delivery-reports', oneServer: true, overlapMinutes: 4)->everyFiveMinutes();
 
 // Collection bank API sync: only register when the active bank supports auto sync and is configured.
 if (BankIntegrationConfig::syncEnabled()) {

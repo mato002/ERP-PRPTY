@@ -45,6 +45,8 @@
                     <option value="twilio" @selected(old('bulksms_driver', $effectiveDriver) === 'twilio')>Twilio</option>
                     <option value="infobip" @selected(old('bulksms_driver', $effectiveDriver) === 'infobip')>Infobip</option>
                     <option value="vonage" @selected(old('bulksms_driver', $effectiveDriver) === 'vonage')>Vonage</option>
+                    <option value="advanta" @selected(old('bulksms_driver', $effectiveDriver) === 'advanta')>Advanta</option>
+                    <option value="celcom" @selected(old('bulksms_driver', $effectiveDriver) === 'celcom')>Celcom Africa</option>
                 </select>
                 @error('bulksms_driver')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
             </div>
@@ -86,6 +88,17 @@
                 <h3 class="sm:col-span-2 text-sm font-semibold text-slate-900 dark:text-white">Vonage account</h3>
                 <div><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">API key</label><input name="sms_vonage_api_key" value="{{ old('sms_vonage_api_key', $providerCredentials['vonage_api_key'] ?? '') }}" autocomplete="off" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />@error('sms_vonage_api_key')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror</div>
                 <div><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">API secret</label><input type="password" name="sms_vonage_api_secret" autocomplete="new-password" placeholder="{{ filled($providerCredentials['vonage_api_secret'] ?? null) ? 'Saved - leave blank to keep' : 'Enter API secret' }}" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />@error('sms_vonage_api_secret')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror</div>
+            </section>
+
+            <section x-show="driver === 'advanta'" x-cloak class="grid gap-4 rounded-xl border border-slate-200 p-4 dark:border-slate-700 sm:grid-cols-2">
+                <h3 class="sm:col-span-2 text-sm font-semibold text-slate-900 dark:text-white">Advanta account</h3>
+                <div><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Partner ID</label><input name="sms_advanta_partner_id" value="{{ $providerCredentials['advanta_partner_id'] ?? '' }}" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" /></div>
+                <div><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">API key</label><input type="password" name="sms_advanta_api_key" autocomplete="new-password" placeholder="{{ filled($providerCredentials['advanta_api_key'] ?? null) ? 'Saved — leave blank to keep' : 'Enter API key' }}" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" /></div>
+            </section>
+            <section x-show="driver === 'celcom'" x-cloak class="grid gap-4 rounded-xl border border-slate-200 p-4 dark:border-slate-700 sm:grid-cols-2">
+                <h3 class="sm:col-span-2 text-sm font-semibold text-slate-900 dark:text-white">Celcom Africa account</h3>
+                <div><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Partner ID</label><input name="sms_celcom_partner_id" value="{{ $providerCredentials['celcom_partner_id'] ?? '' }}" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" /></div>
+                <div><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">API key</label><input type="password" name="sms_celcom_api_key" autocomplete="new-password" placeholder="{{ filled($providerCredentials['celcom_api_key'] ?? null) ? 'Saved — leave blank to keep' : 'Enter API key' }}" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" /></div>
             </section>
 
             <section class="grid gap-4 rounded-xl border border-slate-200 p-4 dark:border-slate-700 sm:grid-cols-2">

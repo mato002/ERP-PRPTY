@@ -97,6 +97,22 @@
                 </div>
             </div>
 
+            @if (! empty($statutoryBreakdown))
+                <div class="mt-5 rounded-xl border border-slate-200 dark:border-slate-700 p-4">
+                    <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Kenyan statutory payroll breakdown</h2>
+                    <div class="mt-3 grid gap-2 text-sm sm:grid-cols-2">
+                        <div>PAYE <span class="float-right font-medium">{{ \App\Services\Property\PropertyMoney::kes((float) ($statutoryBreakdown['paye'] ?? 0)) }}</span></div>
+                        <div>NSSF employee <span class="float-right font-medium">{{ \App\Services\Property\PropertyMoney::kes((float) ($statutoryBreakdown['nssf_employee'] ?? 0)) }}</span></div>
+                        <div>SHIF <span class="float-right font-medium">{{ \App\Services\Property\PropertyMoney::kes((float) ($statutoryBreakdown['shif_employee'] ?? 0)) }}</span></div>
+                        <div>Affordable Housing Levy employee <span class="float-right font-medium">{{ \App\Services\Property\PropertyMoney::kes((float) ($statutoryBreakdown['ahl_employee'] ?? 0)) }}</span></div>
+                        <div>NSSF employer contribution <span class="float-right font-medium">{{ \App\Services\Property\PropertyMoney::kes((float) ($statutoryBreakdown['nssf_employer'] ?? 0)) }}</span></div>
+                        <div>Affordable Housing Levy employer contribution <span class="float-right font-medium">{{ \App\Services\Property\PropertyMoney::kes((float) ($statutoryBreakdown['ahl_employer'] ?? 0)) }}</span></div>
+                        <div>Other deductions <span class="float-right font-medium">{{ \App\Services\Property\PropertyMoney::kes((float) ($otherDeductions ?? 0)) }}</span></div>
+                    </div>
+                    <p class="mt-3 text-xs text-slate-500">Ruleset {{ $statutoryBreakdown['ruleset'] ?? 'legacy' }}. Retain the approved source records and verify payroll declarations before remittance.</p>
+                </div>
+            @endif
+
             <div class="mt-5 overflow-x-auto">
                 <table class="min-w-full text-sm">
                     <thead class="text-left text-xs uppercase tracking-wide text-slate-500 border-b border-slate-200 dark:border-slate-700">

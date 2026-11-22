@@ -636,6 +636,7 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::post('/accounting/payroll/{period}/reverse', [PropertyAccountingController::class, 'payrollReverse'])->middleware('property.permission:accounting.payroll.manage')->name('accounting.payroll.reverse');
     Route::post('/accounting/payroll/{period}/payslips/email-all', [PropertyAccountingController::class, 'payrollPayslipsEmailAll'])->middleware('property.permission:accounting.payroll.manage')->name('accounting.payroll.payslips.email_all');
     Route::get('/accounting/payroll/{period}/export', [PropertyAccountingController::class, 'payrollExport'])->name('accounting.payroll.export');
+    Route::get('/accounting/payroll/p9/{year}/export', [PropertyAccountingController::class, 'payrollP9Export'])->whereNumber('year')->middleware('property.permission:accounting.payroll.manage')->name('accounting.payroll.p9.export');
     Route::get('/accounting/payroll/{period}/lines/{line}/payslip', [PropertyAccountingController::class, 'payrollLinePayslipShow'])->name('accounting.payroll.lines.payslip.show');
     Route::get('/accounting/payroll/{period}/lines/{line}/payslip/download', [PropertyAccountingController::class, 'payrollLinePayslipDownload'])->name('accounting.payroll.lines.payslip.download');
     Route::post('/accounting/payroll/{period}/lines/{line}/payslip/email', [PropertyAccountingController::class, 'payrollLinePayslipEmail'])->middleware('property.permission:accounting.payroll.manage')->name('accounting.payroll.lines.payslip.email');

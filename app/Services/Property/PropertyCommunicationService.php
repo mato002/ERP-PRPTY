@@ -427,7 +427,7 @@ class PropertyCommunicationService
 
         if (($result['ok'] ?? false) === true) {
             $this->markDeliverySuccess($recipient, $delivery, [
-                'provider' => 'bulksms',
+                'provider' => $this->sms->smsDriver() === 'pradytec' ? 'bulksms' : $this->sms->smsDriver(),
                 'provider_response' => $result,
                 'cost' => $this->sms->costPerSms(),
             ]);

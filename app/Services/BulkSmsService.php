@@ -40,7 +40,7 @@ class BulkSmsService
             $driver = strtolower(trim((string) config('bulksms.driver', 'pradytec')));
         }
 
-        return in_array($driver, ['pradytec', 'africastalking', 'twilio', 'infobip', 'vonage'], true) ? $driver : 'pradytec';
+        return in_array($driver, ['pradytec', 'africastalking', 'twilio', 'infobip', 'vonage', 'advanta', 'celcom'], true) ? $driver : 'pradytec';
     }
 
     private function applyPortalProviderSettings(?int $userId = null): void
@@ -108,6 +108,13 @@ class BulkSmsService
         if (filled($workspaceCredentials['vonage_api_secret'] ?? null)) {
             config(['bulksms.vonage.api_secret' => $workspaceCredentials['vonage_api_secret']]);
         }
+        foreach (['advanta', 'celcom'] as $gateway) {
+            foreach (['partner_id', 'api_key'] as $credential) {
+                if (filled($workspaceCredentials[$gateway.'_'.$credential] ?? null)) {
+                    config(['bulksms.'.$gateway.'.'.$credential => $workspaceCredentials[$gateway.'_'.$credential]]);
+                }
+            }
+        }
 
         // Delivery webhooks are currently shared Pradytec callbacks. Keep this
         // secret global until callbacks can be routed to a workspace/provider.
@@ -169,6 +176,10 @@ class BulkSmsService
                 'vonage' => filled(config('bulksms.vonage.api_key')) && filled(config('bulksms.vonage.api_secret')) && filled(config('bulksms.provider.sender_id')),
             };
         }
+        if (in_array($this->smsDriver(), ['advanta', 'celcom'], true)) {
+            $cfg = (array) config('bulksms.'.$this->smsDriver(), []);
+            return filled($cfg['partner_id'] ?? null) && filled($cfg['api_key'] ?? null) && filled(config('bulksms.provider.sender_id'));
+        }
         if ($this->isAfricasTalkingDriver()) {
             return $this->africastalkingConfigured();
         }
@@ -211,6 +222,8 @@ class BulkSmsService
             'twilio' => 'Twilio',
             'infobip' => 'Infobip',
             'vonage' => 'Vonage',
+            'advanta' => 'Advanta',
+            'celcom' => 'Celcom Africa',
             default => 'Default SMS gateway',
         };
     }
@@ -222,7 +235,7 @@ class BulkSmsService
         // Every agency send consumes its workspace credit, including when the
         // upstream gateway is billed directly. This prevents a shared platform
         // gateway account from becoming an unmetered agency balance.
-        if (in_array($this->smsDriver(), ['africastalking', 'twilio', 'infobip', 'vonage'], true)) {
+        if (in_array($this->smsDriver(), ['africastalking', 'twilio', 'infobip', 'vonage', 'advanta', 'celcom'], true)) {
             return 'both';
         }
 
@@ -239,7 +252,7 @@ class BulkSmsService
         if ($this->isAfricasTalkingDriver()) {
             return $this->africastalkingBalance();
         }
-        if (in_array($this->smsDriver(), ['twilio', 'infobip', 'vonage'], true)) {
+        if (in_array($this->smsDriver(), ['twilio', 'infobip', 'vonage', 'advanta', 'celcom'], true)) {
             return ['ok' => false, 'error' => $this->providerLabel().' balance is managed in the provider account.'];
         }
 
@@ -1133,7 +1146,7 @@ class BulkSmsService
 
     public function costPerSms(): float
     {
-        if (in_array($this->smsDriver(), ['twilio', 'infobip', 'vonage'], true)) {
+        if (in_array($this->smsDriver(), ['twilio', 'infobip', 'vonage', 'advanta', 'celcom'], true)) {
             return $this->configuredCostFallback();
         }
         if ($this->isAfricasTalkingDriver()) {
@@ -1161,6 +1174,39 @@ class BulkSmsService
         }
 
         return $this->configuredCostFallback();
+    }
+
+    /** Poll a provider's message-level delivery report for a sent agency SMS. */
+    public function queryGatewayDelivery(string $provider, string $providerMessageId, ?int $workspaceUserId = null): array
+    {
+        $provider = strtolower(trim($provider));
+        if (! in_array($provider, ['advanta', 'celcom'], true) || trim($providerMessageId) === '') {
+            return ['ok' => false, 'error' => 'Unsupported provider delivery lookup.'];
+        }
+        $ownerId = $this->workspaceOwnerId($workspaceUserId);
+        $this->applyPortalProviderSettings($ownerId);
+        $cfg = (array) config('bulksms.'.$provider, []);
+        $apiKey = trim((string) ($cfg['api_key'] ?? ''));
+        $partnerId = trim((string) ($cfg['partner_id'] ?? ''));
+        if ($apiKey === '' || $partnerId === '') return ['ok' => false, 'error' => $this->providerLabel().' credentials are incomplete.'];
+        $baseUrl = rtrim((string) ($cfg['api_url'] ?? ($provider === 'advanta' ? 'https://quicksms.advantasms.com' : 'https://isms.celcomafrica.com')), '/');
+        try {
+            $response = Http::timeout((int) ($cfg['timeout_seconds'] ?? 20))->acceptJson()->post($baseUrl.'/api/services/getdlr/', [
+                'apikey' => $apiKey, 'partnerID' => $partnerId, 'messageID' => $providerMessageId,
+            ]);
+            $payload = $response->json();
+            if (! $response->successful() || ! is_array($payload)) return ['ok' => false, 'error' => $this->providerLabel().' DLR request failed.'];
+            $description = strtolower(trim((string) ($payload['delivery-description'] ?? $payload['description'] ?? $payload['status'] ?? '')));
+            $status = match ($description) {
+                'deliveredtoterminal', 'delivered', 'success', 'successful' => 'delivered',
+                'absentsubscriber', 'deliveryimpossible', 'unknown', 'sendername blacklisted', 'failed', 'failure' => 'failed',
+                'senttonetwork', 'scheduled', 'queued', 'pending' => 'sent',
+                default => null,
+            };
+            return $status ? ['ok' => true, 'status' => $status, 'payload' => $payload] : ['ok' => false, 'error' => 'Provider has no final delivery report yet.', 'payload' => $payload];
+        } catch (Throwable $e) {
+            return ['ok' => false, 'error' => $this->providerLabel().' DLR request failed: '.$e->getMessage()];
+        }
     }
 
     /**
@@ -1313,7 +1359,7 @@ class BulkSmsService
             // can also report the shared upstream account balance.
             $balance = $this->localWalletBalanceValue();
         }
-        if (in_array($this->smsDriver(), ['twilio', 'infobip', 'vonage'], true)) {
+        if (in_array($this->smsDriver(), ['twilio', 'infobip', 'vonage', 'advanta', 'celcom'], true)) {
             $configured = $this->providerConfigured();
             $label = $this->providerLabel();
             $localBalance = $this->localWalletBalanceValue();
@@ -1487,7 +1533,7 @@ class BulkSmsService
         }
 
         if (in_array($mode, ['provider', 'both'], true)) {
-            if (in_array($this->smsDriver(), ['twilio', 'infobip', 'vonage'], true)) {
+            if (in_array($this->smsDriver(), ['twilio', 'infobip', 'vonage', 'advanta', 'celcom'], true)) {
                 return $this->providerConfigured()
                     ? ['ok' => true, 'required' => 0.0, 'available' => null, 'currency' => $this->currency()]
                     : ['ok' => false, 'error' => $this->providerLabel().' credentials are incomplete.'];
@@ -1588,6 +1634,12 @@ class BulkSmsService
             if (in_array($mode, ['local_wallet', 'both'], true)) {
                 $resolvedWallet = SmsWallet::forWorkspace($this->smsWorkspaceUserId);
                 $wallet = SmsWallet::query()->whereKey($resolvedWallet->id)->lockForUpdate()->firstOrFail();
+                if ($verifyBalance && (float) $wallet->balance + 0.0001 < $total) {
+                    return ['ok' => false, 'error' => $this->presentErrorForAgent(sprintf(
+                        'Insufficient local SMS wallet balance. Need %s %s; available %s %s.',
+                        number_format($total, 2), $this->currency(), number_format((float) $wallet->balance, 2), $this->currency()
+                    ))];
+                }
             }
 
             $send = $this->sendViaProvider($message, $phones);
@@ -1645,22 +1697,24 @@ class BulkSmsService
             }
 
             if ($wallet !== null && in_array($mode, ['local_wallet', 'both'], true)) {
-                $wallet->balance = round((float) $wallet->balance - $total, 2);
+                $acceptedCount = count(array_filter($send['per_phone'] ?? [], fn ($row) => ($row['status'] ?? 'sent') !== 'failed'));
+                $walletDebit = round($acceptedCount * $cost, 2);
+                $wallet->balance = round((float) $wallet->balance - $walletDebit, 2);
                 $wallet->save();
 
                 SmsWalletTransaction::query()->create([
                     'sms_wallet_id' => $wallet->id,
                     'direction' => 'debit',
                     'entry_type' => 'send_now',
-                    'amount' => $total,
+                    'amount' => $walletDebit,
                     'reference' => $scheduleId ? ('SCH-'.$scheduleId) : null,
                     'notes' => sprintf(
                         'Wallet debit for %d SMS message(s) via sendNow.',
-                        count($phones)
+                        $acceptedCount
                     ),
                     'meta' => [
                         'schedule_id' => $scheduleId,
-                        'recipient_count' => count($phones),
+                        'recipient_count' => $acceptedCount,
                         'charged_per_sms' => $cost,
                         'currency' => $this->currency(),
                     ],
@@ -1668,7 +1722,14 @@ class BulkSmsService
                 ]);
             }
 
-            return ['ok' => true, 'sent' => (int) ($send['sent'] ?? count($phones)), 'charged' => $total];
+            $acceptedCount = count(array_filter($send['per_phone'] ?? [], fn ($row) => ($row['status'] ?? 'sent') !== 'failed'));
+            return [
+                'ok' => true,
+                'sent' => (int) ($send['sent'] ?? $acceptedCount),
+                'charged' => round($acceptedCount * $cost, 2),
+                'provider' => $this->smsDriver() === 'pradytec' ? 'bulksms' : $this->smsDriver(),
+                'per_phone' => $send['per_phone'] ?? [],
+            ];
         });
     }
 
@@ -1684,6 +1745,7 @@ class BulkSmsService
         if ($this->smsDriver() === 'twilio') return $this->sendViaTwilio($message, $phones);
         if ($this->smsDriver() === 'infobip') return $this->sendViaInfobip($message, $phones);
         if ($this->smsDriver() === 'vonage') return $this->sendViaVonage($message, $phones);
+        if (in_array($this->smsDriver(), ['advanta', 'celcom'], true)) return $this->sendViaKenyanPartnerGateway($message, $phones);
 
         $cfg = (array) config('bulksms.provider', []);
         $apiUrl = rtrim((string) ($cfg['api_url'] ?? ''), '/');
@@ -2049,6 +2111,63 @@ class BulkSmsService
             } catch (Throwable $e) { $perPhone[$phone] = ['status' => 'failed', 'provider_message_id' => '', 'error' => 'Vonage connection failed: '.$e->getMessage()]; }
         }
         return ['ok' => true, 'sent' => count(array_filter($perPhone, fn ($row) => $row['status'] === 'sent')), 'per_phone' => $perPhone];
+    }
+
+    /** Advanta and Celcom use the same partnerID/apikey/shortcode bulk send contract. */
+    private function sendViaKenyanPartnerGateway(string $message, array $phones): array
+    {
+        $driver = $this->smsDriver();
+        $cfg = (array) config('bulksms.'.$driver, []);
+        $partnerId = trim((string) ($cfg['partner_id'] ?? ''));
+        $apiKey = trim((string) ($cfg['api_key'] ?? ''));
+        $sender = trim((string) config('bulksms.provider.sender_id', ''));
+        $apiUrl = rtrim((string) ($cfg['api_url'] ?? ($driver === 'advanta' ? 'https://quicksms.advantasms.com' : 'https://isms.celcomafrica.com')), '/');
+        if ($partnerId === '' || $apiKey === '' || $sender === '') {
+            return ['ok' => false, 'error' => $this->providerLabel().' needs a partner ID, API key and approved sender ID.'];
+        }
+
+        $perPhone = [];
+        foreach (array_chunk($phones, 1000) as $chunk) {
+            try {
+                $response = Http::timeout((int) ($cfg['timeout_seconds'] ?? 20))->acceptJson()->post($apiUrl.'/api/services/sendsms/', [
+                    'apikey' => $apiKey,
+                    'partnerID' => $partnerId,
+                    'message' => $message,
+                    'shortcode' => $sender,
+                    'mobile' => implode(',', $chunk),
+                    'pass_type' => 'plain',
+                ]);
+                $json = $response->json();
+                if (! $response->successful() || ! is_array($json)) {
+                    foreach ($chunk as $phone) $perPhone[$phone] = ['status' => 'failed', 'provider_message_id' => '', 'error' => $this->providerLabel().' send failed: '.$response->body()];
+                    continue;
+                }
+                $rows = (array) ($json['responses'] ?? []);
+                if ($rows === [] && (int) ($json['response-code'] ?? 0) === 200) {
+                    foreach ($chunk as $phone) $perPhone[$phone] = ['status' => 'sent', 'provider_message_id' => (string) ($json['messageid'] ?? ''), 'error' => null];
+                    continue;
+                }
+                foreach ($rows as $row) {
+                    if (! is_array($row)) continue;
+                    $returned = $this->digitsOnly((string) ($row['mobile'] ?? ''));
+                    $phone = collect($chunk)->first(fn (string $candidate) => $this->digitsOnly($candidate) === $returned);
+                    if (! $phone) continue;
+                    $accepted = (int) ($row['response-code'] ?? $row['statusCode'] ?? 0) === 200;
+                    $perPhone[$phone] = [
+                        'status' => $accepted ? 'sent' : 'failed',
+                        'provider_message_id' => (string) ($row['messageid'] ?? ''),
+                        'error' => $accepted ? null : (string) ($row['response-description'] ?? 'Provider rejected the message.'),
+                    ];
+                }
+                foreach ($chunk as $phone) $perPhone[$phone] ??= ['status' => 'failed', 'provider_message_id' => '', 'error' => (string) ($json['response-description'] ?? 'Provider returned no recipient result.')];
+            } catch (Throwable $e) {
+                foreach ($chunk as $phone) $perPhone[$phone] = ['status' => 'failed', 'provider_message_id' => '', 'error' => $this->providerLabel().' connection failed: '.$e->getMessage()];
+            }
+        }
+        $sent = count(array_filter($perPhone, fn ($row) => $row['status'] === 'sent'));
+        return $sent > 0
+            ? ['ok' => true, 'sent' => $sent, 'per_phone' => $perPhone, 'provider' => $driver]
+            : ['ok' => false, 'error' => (string) (collect($perPhone)->pluck('error')->filter()->first() ?? $this->providerLabel().' did not accept any recipients.'), 'per_phone' => $perPhone, 'provider' => $driver];
     }
 
     private function toInternationalDigits(string $phone): string
