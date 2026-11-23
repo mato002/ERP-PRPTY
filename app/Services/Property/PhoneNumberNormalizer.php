@@ -4,7 +4,11 @@ namespace App\Services\Property;
 
 final class PhoneNumberNormalizer
 {
-    /** Normalize a Kenyan mobile number to 254… when possible. */
+    /**
+     * Normalize Kenyan phone input to digits and use the 254 country prefix
+     * when a local mobile number is supplied. Shared by onboarding and login
+     * so equivalent local and international formats resolve consistently.
+     */
     public function normalize(string $value): string
     {
         $digits = preg_replace('/\D+/', '', $value) ?? '';
