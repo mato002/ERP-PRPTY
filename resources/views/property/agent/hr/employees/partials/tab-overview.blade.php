@@ -22,25 +22,25 @@
         <div class="property-compact-panel rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-4 sm:p-5 shadow-sm">
             <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Where to go next</h3>
             <div class="mt-3 grid gap-2 sm:grid-cols-2 text-sm">
-                <a href="{{ route('property.hr.employees.show', ['employee' => $employee->id, 'tab' => 'lifecycle'], false) }}" data-turbo-frame="property-main" class="rounded-lg border border-slate-200 px-3 py-2 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">
-                    <span class="block font-medium text-slate-900 dark:text-white">Lifecycle</span>
-                    <span class="text-xs text-slate-500">{{ $employee->employmentStatusLabel() }}</span>
+                <a href="{{ route('property.hr.employees.show', ['employee' => $employee->id, 'tab' => 'lifecycle'], false) }}" data-turbo-frame="property-main" class="group rounded-lg border border-blue-200 bg-blue-50/70 px-3 py-2 shadow-sm transition hover:border-blue-400 hover:bg-blue-100 hover:shadow dark:border-blue-900 dark:bg-blue-950/30 dark:hover:border-blue-700 dark:hover:bg-blue-950/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+                    <span class="flex items-center justify-between gap-2 font-semibold text-blue-900 dark:text-blue-100"><span>Lifecycle</span><span aria-hidden="true" class="text-blue-600 transition-transform group-hover:translate-x-1">→</span></span>
+                    <span class="text-xs text-slate-600 dark:text-slate-300">{{ $employee->employmentStatusLabel() }}</span>
                 </a>
-                <a href="{{ route('property.hr.employees.show', ['employee' => $employee->id, 'tab' => 'access'], false) }}" data-turbo-frame="property-main" class="rounded-lg border border-slate-200 px-3 py-2 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">
-                    <span class="block font-medium text-slate-900 dark:text-white">Access</span>
-                    <span class="text-xs text-slate-500">{{ $employee->user ? 'Portal login on file' : 'No portal login yet' }}</span>
+                <a href="{{ route('property.hr.employees.show', ['employee' => $employee->id, 'tab' => 'access'], false) }}" data-turbo-frame="property-main" class="group rounded-lg border border-blue-200 bg-blue-50/70 px-3 py-2 shadow-sm transition hover:border-blue-400 hover:bg-blue-100 hover:shadow dark:border-blue-900 dark:bg-blue-950/30 dark:hover:border-blue-700 dark:hover:bg-blue-950/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+                    <span class="flex items-center justify-between gap-2 font-semibold text-blue-900 dark:text-blue-100"><span>Access</span><span aria-hidden="true" class="text-blue-600 transition-transform group-hover:translate-x-1">→</span></span>
+                    <span class="text-xs text-slate-600 dark:text-slate-300">{{ $employee->user ? 'Portal login on file' : 'No portal login yet' }}</span>
                 </a>
-                <a href="{{ route('property.hr.employees.show', ['employee' => $employee->id, 'tab' => 'permissions'], false) }}" data-turbo-frame="property-main" class="rounded-lg border border-slate-200 px-3 py-2 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">
-                    <span class="block font-medium text-slate-900 dark:text-white">Role &amp; permissions</span>
-                    <span class="text-xs text-slate-500">{{ $employee->user?->pmRoles?->pluck('name')->join(', ') ?: 'Allow or deny' }}</span>
+                <a href="{{ route('property.hr.employees.show', ['employee' => $employee->id, 'tab' => 'permissions'], false) }}" data-turbo-frame="property-main" class="group rounded-lg border border-blue-200 bg-blue-50/70 px-3 py-2 shadow-sm transition hover:border-blue-400 hover:bg-blue-100 hover:shadow dark:border-blue-900 dark:bg-blue-950/30 dark:hover:border-blue-700 dark:hover:bg-blue-950/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+                    <span class="flex items-center justify-between gap-2 font-semibold text-blue-900 dark:text-blue-100"><span>Role &amp; permissions</span><span aria-hidden="true" class="text-blue-600 transition-transform group-hover:translate-x-1">→</span></span>
+                    <span class="text-xs text-slate-600 dark:text-slate-300">{{ $employee->user?->pmRoles?->pluck('name')->join(', ') ?: 'Allow or deny' }}</span>
                 </a>
-                <a href="{{ route('property.hr.employees.show', ['employee' => $employee->id, 'tab' => 'leave'], false) }}" data-turbo-frame="property-main" class="rounded-lg border border-slate-200 px-3 py-2 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">
-                    <span class="block font-medium text-slate-900 dark:text-white">Leave</span>
-                    <span class="text-xs text-slate-500">{{ ($recentLeaves ?? collect())->count() }} recent request{{ ($recentLeaves ?? collect())->count() === 1 ? '' : 's' }}</span>
+                <a href="{{ route('property.hr.employees.show', ['employee' => $employee->id, 'tab' => 'leave'], false) }}" data-turbo-frame="property-main" class="group rounded-lg border border-blue-200 bg-blue-50/70 px-3 py-2 shadow-sm transition hover:border-blue-400 hover:bg-blue-100 hover:shadow dark:border-blue-900 dark:bg-blue-950/30 dark:hover:border-blue-700 dark:hover:bg-blue-950/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+                    <span class="flex items-center justify-between gap-2 font-semibold text-blue-900 dark:text-blue-100"><span>Leave</span><span aria-hidden="true" class="text-blue-600 transition-transform group-hover:translate-x-1">→</span></span>
+                    <span class="text-xs text-slate-600 dark:text-slate-300">{{ ($recentLeaves ?? collect())->count() }} recent request{{ ($recentLeaves ?? collect())->count() === 1 ? '' : 's' }}</span>
                 </a>
-                <a href="{{ route('property.hr.employees.show', ['employee' => $employee->id, 'tab' => 'offboard'], false) }}" data-turbo-frame="property-main" class="rounded-lg border border-slate-200 px-3 py-2 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">
-                    <span class="block font-medium text-slate-900 dark:text-white">Offboard</span>
-                    <span class="text-xs text-slate-500">{{ $employee->isOffboarded() ? 'Exit recorded' : 'Still employed' }}</span>
+                <a href="{{ route('property.hr.employees.show', ['employee' => $employee->id, 'tab' => 'offboard'], false) }}" data-turbo-frame="property-main" class="group rounded-lg border border-blue-200 bg-blue-50/70 px-3 py-2 shadow-sm transition hover:border-blue-400 hover:bg-blue-100 hover:shadow dark:border-blue-900 dark:bg-blue-950/30 dark:hover:border-blue-700 dark:hover:bg-blue-950/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
+                    <span class="flex items-center justify-between gap-2 font-semibold text-blue-900 dark:text-blue-100"><span>Offboard</span><span aria-hidden="true" class="text-blue-600 transition-transform group-hover:translate-x-1">→</span></span>
+                    <span class="text-xs text-slate-600 dark:text-slate-300">{{ $employee->isOffboarded() ? 'Exit recorded' : 'Still employed' }}</span>
                 </a>
             </div>
         </div>
