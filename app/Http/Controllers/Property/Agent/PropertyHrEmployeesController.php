@@ -400,6 +400,43 @@ class PropertyHrEmployeesController extends Controller
         // self-service staff with a missing profile.
         if (! $employee && $this->canViewHrDirectory($request)) {
             if (($request->user()->is_super_admin ?? false) === true) {
+                $accountEmail = mb_strtolower(trim((string) $request->user()->email));
+                if ($accountEmail !== '') {
+                    $matchingProfiles = Employee::query()
+                        ->whereNull('user_id')
+                        ->whereNotNull('email')
+                        ->whereRaw('LOWER(TRIM(email)) = ?', [$accountEmail])
+                        ->limit(2)
+                        ->get(['id']);
+
+                    if ($matchingProfiles->count() === 1) {
+                        DB::transaction(function () use ($matchingProfiles, $request): void {
+                            $profile = Employee::query()
+                                ->whereKey($matchingProfiles->first()->id)
+                                ->lockForUpdate()
+                                ->first();
+
+                            if ($profile && $profile->user_id === null) {
+                                $profile->user_id = $request->user()->id;
+                                $profile->save();
+                            }
+                        });
+
+                        $employee = Employee::query()->where('user_id', $request->user()->id)->first();
+                        if ($employee) {
+                            return redirect()
+                                ->route('property.hr.employees.show', ['employee' => $employee->id, 'tab' => 'leave'])
+                                ->with('status', 'Your existing employee profile is now linked to your login.');
+                        }
+                    }
+
+                    if ($matchingProfiles->count() > 1) {
+                        return redirect()
+                            ->route('property.hr.employees.index')
+                            ->with('error', 'More than one unlinked employee profile uses your login email. Ask a workspace administrator to resolve the duplicate profiles before continuing.');
+                    }
+                }
+
                 return redirect()
                     ->route('property.hr.employees.create')
                     ->with('status', 'Create your HR profile: select the company workspace and link your existing super admin login.');
