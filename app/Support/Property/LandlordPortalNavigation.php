@@ -67,6 +67,7 @@ final class LandlordPortalNavigation
             ['label' => 'Properties', 'route' => 'property.landlord.properties', 'patterns' => ['property.landlord.properties*', 'property.landlord.vacancies']],
             ['label' => 'Reports', 'route' => 'property.landlord.reports.index', 'patterns' => ['property.landlord.reports.*', 'property.landlord.leases.*', 'property.landlord.documents']],
             ['label' => 'Maintenance', 'route' => 'property.landlord.maintenance', 'patterns' => ['property.landlord.maintenance*']],
+            ['label' => 'Account', 'route' => 'property.landlord.settings.index', 'patterns' => ['property.landlord.settings.*', 'property.landlord.audit_trail*', 'property.landlord.earnings.settings']],
         ];
     }
 }

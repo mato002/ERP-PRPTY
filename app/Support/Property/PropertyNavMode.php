@@ -25,7 +25,12 @@ final class PropertyNavMode
             self::HYBRID,
         ]);
 
-        $savedMode = strtolower(trim((string) (PropertyPortalSetting::getGlobalValue('property_nav_mode') ?? '')));
+        $agentUserId = PropertyWorkspaceBranding::resolveViewerAgentUserId($user);
+        $fallbackMode = (string) (PropertyPortalSetting::getGlobalValue('property_nav_mode') ?? '');
+        $saved = $agentUserId !== null
+            ? PropertyPortalSetting::getWorkspaceValue('property_nav_mode', $fallbackMode, $agentUserId)
+            : $fallbackMode;
+        $savedMode = strtolower(trim((string) $saved));
         if ($savedMode !== '' && in_array($savedMode, $allowed, true)) {
             return $savedMode;
         }

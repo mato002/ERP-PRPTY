@@ -205,6 +205,8 @@
             @media (min-width: 1024px) {
                 body[data-property-portal="agent"][data-property-nav-placement="header"] #property-shell-sidebar { display: none !important; }
                 body[data-property-portal="agent"][data-property-nav-placement="sidebar"] .property-main-module-nav { display: none !important; }
+                body[data-property-portal="landlord"][data-property-nav-placement="header"] #property-shell-sidebar { display: none !important; }
+                body[data-property-portal="landlord"][data-property-nav-placement="sidebar"] .property-landlord-module-nav { display: none !important; }
             }
             #property-shell-header {
                 position: relative;

@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Support\Property\BankIntegrationConfig;
 use App\Support\Property\BankIntegrationRegistry;
 use App\Support\Property\PropertyBrandPalette;
+use App\Support\Property\PropertyNavMode;
 use App\Support\Property\PropertyNavPlacement;
 use App\Support\Property\PropertyPortalTheme;
 use App\Support\Property\PropertyWorkspaceBranding;
@@ -92,10 +93,7 @@ class PropertySettingsStoreWebController extends Controller
     public function systemSetupApplication(): View
     {
         return property_view('property.agent.settings.system_setup.application', [
-            'navigationMode' => PropertyPortalSetting::getGlobalValue(
-                'property_nav_mode',
-                (string) config('property.navigation.mode', 'classic')
-            ),
+            'navigationMode' => PropertyNavMode::current(request()->user()),
             'navigationPlacement' => PropertyNavPlacement::current(),
             'openTasksEnabled' => PropertyPortalSetting::getGlobalValue('property_open_tasks_enabled', '1'),
             'uiV2Enabled' => PropertyPortalSetting::getGlobalValue('property_ui_v2')
@@ -112,8 +110,13 @@ class PropertySettingsStoreWebController extends Controller
             'property_ui_v2' => ['required', Rule::in(['0', '1'])],
         ]);
 
-        PropertyPortalSetting::setGlobalValue('property_nav_mode', $data['property_nav_mode']);
-        PropertyPortalSetting::setGlobalValue('property_nav_placement', $data['property_nav_placement']);
+        if (PropertyWorkspaceBranding::resolveViewerAgentUserId($request->user()) !== null) {
+            PropertyPortalSetting::setWorkspaceValue('property_nav_mode', $data['property_nav_mode']);
+            PropertyPortalSetting::setWorkspaceValue('property_nav_placement', $data['property_nav_placement']);
+        } else {
+            PropertyPortalSetting::setGlobalValue('property_nav_mode', $data['property_nav_mode']);
+            PropertyPortalSetting::setGlobalValue('property_nav_placement', $data['property_nav_placement']);
+        }
         PropertyPortalSetting::setGlobalValue('property_open_tasks_enabled', $data['property_open_tasks_enabled']);
         PropertyPortalSetting::setGlobalValue('property_ui_v2', $data['property_ui_v2']);
 
