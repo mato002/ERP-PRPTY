@@ -381,10 +381,13 @@ function bindGlobalDropdownListeners() {
 
     document.addEventListener('click', (event) => {
         const actionable = event.target?.closest?.(
-            `${PROPERTY_DROPDOWN_MENU_SELECTOR} a[href], ${PROPERTY_DROPDOWN_MENU_SELECTOR} button[type="submit"], ${PROPERTY_DROPDOWN_MENU_SELECTOR} button:not([type="button"]), ${PROPERTY_DROPDOWN_MENU_SELECTOR} [data-property-lease-row-action]`,
+            `${PROPERTY_DROPDOWN_MENU_SELECTOR} a[href], ${PROPERTY_DROPDOWN_MENU_SELECTOR} button[type="submit"], ${PROPERTY_DROPDOWN_MENU_SELECTOR} button:not([type="button"]), ${PROPERTY_DROPDOWN_MENU_SELECTOR} [data-property-modal-open], ${PROPERTY_DROPDOWN_MENU_SELECTOR} [data-property-lease-row-action]`,
         );
         if (actionable) {
-            closeAllPropertyDropdowns();
+            // Let delegated action handlers (modal open, Turbo navigation,
+            // confirmation, etc.) receive the click before the menu is moved
+            // back into its table cell.
+            window.setTimeout(() => closeAllPropertyDropdowns(), 0);
         }
     }, true);
 

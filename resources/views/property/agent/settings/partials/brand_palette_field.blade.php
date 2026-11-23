@@ -5,6 +5,16 @@
 <div>
     <p class="block text-xs font-medium text-slate-600 dark:text-slate-400">{{ $paletteFieldTitle ?? 'Brand color palette' }}</p>
     <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ $paletteFieldDescription ?? 'Public website, portal chrome, and print letterheads follow this palette. Switch here when a client logo uses different colors.' }}</p>
+    @if ($compactBrandPalette ?? false)
+        <label class="mt-2 block">
+            <span class="sr-only">Choose a brand color palette</span>
+            <select name="brand_palette" class="min-h-[44px] w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 dark:border-slate-600 dark:bg-gray-900 dark:text-slate-100">
+                @foreach ($brandPaletteOptions as $paletteKey => $palette)
+                    <option value="{{ $paletteKey }}" @selected($selectedPalette === $paletteKey)>{{ $palette['label'] }} — {{ $palette['hint'] }}</option>
+                @endforeach
+            </select>
+        </label>
+    @else
     <div class="mt-2 grid gap-2 sm:grid-cols-2">
         @foreach ($brandPaletteOptions as $paletteKey => $palette)
             <label class="relative flex cursor-pointer gap-3 rounded-xl border p-3 transition {{ $selectedPalette === $paletteKey ? 'border-slate-900 bg-slate-50 ring-1 ring-slate-900 dark:border-white dark:bg-slate-800 dark:ring-white' : 'border-slate-200 hover:border-slate-300 dark:border-slate-600' }}">
@@ -32,5 +42,6 @@
             </label>
         @endforeach
     </div>
+    @endif
     @error('brand_palette')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
 </div>
