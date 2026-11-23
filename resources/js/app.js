@@ -52,24 +52,41 @@ document.addEventListener('DOMContentLoaded', refreshSuperAdminCharts);
 document.addEventListener('turbo:load', refreshSuperAdminCharts);
 document.addEventListener('turbo:frame-load', refreshSuperAdminCharts);
 
+let superAdminFrameLoadingTimer = null;
+
 function setSuperAdminFrameLoading(isLoading) {
     const indicator = document.getElementById('superadmin-frame-loading');
+    if (superAdminFrameLoadingTimer !== null) {
+        window.clearTimeout(superAdminFrameLoadingTimer);
+        superAdminFrameLoadingTimer = null;
+    }
     if (!indicator) return;
     indicator.classList.toggle('hidden', !isLoading);
     indicator.classList.toggle('flex', isLoading);
+
+    // A canceled/failed Turbo request must never leave the blocking overlay on screen.
+    if (isLoading) {
+        superAdminFrameLoadingTimer = window.setTimeout(() => setSuperAdminFrameLoading(false), 15000);
+    }
 }
 
 document.addEventListener('turbo:before-fetch-request', (event) => {
     const target = event.target;
-    if (target instanceof HTMLElement && (target.matches('turbo-frame#superadmin-main') || target.closest('#superadmin-main'))) {
+    if (target instanceof HTMLElement && target.closest('turbo-frame#superadmin-main')) {
         setSuperAdminFrameLoading(true);
     }
 });
 document.addEventListener('turbo:frame-load', (event) => {
     if (event.target instanceof HTMLElement && event.target.id === 'superadmin-main') setSuperAdminFrameLoading(false);
 });
+document.addEventListener('turbo:frame-render', (event) => {
+    if (event.target instanceof HTMLElement && event.target.id === 'superadmin-main') setSuperAdminFrameLoading(false);
+});
 document.addEventListener('turbo:frame-missing', (event) => {
     if (event.target instanceof HTMLElement && event.target.id === 'superadmin-main') setSuperAdminFrameLoading(false);
+});
+document.addEventListener('turbo:fetch-request-error', (event) => {
+    if (event.target instanceof HTMLElement && event.target.closest('turbo-frame#superadmin-main')) setSuperAdminFrameLoading(false);
 });
 
 /** Sidebar accordion groups: survives Turbo navigations (sessionStorage). */

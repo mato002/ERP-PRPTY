@@ -62,6 +62,7 @@ Route::middleware('superadmin')->prefix('superadmin')->name('superadmin.')->grou
     Route::get('/maintenance', fn () => redirect()->route('superadmin.ops.index', ['tab' => 'maintenance']))->name('maintenance');
     Route::post('/ops/landlord-scope/assign', [SuperAdminOpsConsoleController::class, 'assignLandlord'])->name('ops.landlord_scope.assign');
     Route::post('/ops/landlord-scope/release', [SuperAdminOpsConsoleController::class, 'releaseLandlord'])->name('ops.landlord_scope.release');
+    Route::post('/ops/properties/assign', [SuperAdminOpsConsoleController::class, 'assignProperty'])->name('ops.properties.assign');
 });
 
 Route::get('/google-calendar/demo-booking/callback', [\App\Http\Controllers\SuperAdmin\SuperAdminDemoBookingController::class, 'callback'])

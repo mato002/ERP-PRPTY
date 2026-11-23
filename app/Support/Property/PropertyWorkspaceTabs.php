@@ -740,7 +740,11 @@ final class PropertyWorkspaceTabs
                     $required = PropertyModuleAccess::requiredForRoute((string) ($tab['route'] ?? ''));
                 }
 
-                return PropertyModuleAccess::userHasAny($user instanceof User ? $user : null, $required);
+                $resolvedUser = $user instanceof User ? $user : null;
+                $route = (string) ($tab['route'] ?? '');
+
+                return PropertyModuleAccess::userHasAny($resolvedUser, $required)
+                    && SubscriptionPackageFeatureAccess::allowsRoute($resolvedUser, $route);
             }
         ));
     }

@@ -5,18 +5,19 @@ namespace App\Http\Controllers\SuperAdmin;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\SuperAdmin\OpsLandlordScopeService;
+use App\Services\SuperAdmin\SuperAdminPropertyAssignmentService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class SuperAdminOpsConsoleController extends Controller
 {
-    public function index(Request $request, OpsLandlordScopeService $landlordScope): View
+    public function index(Request $request, OpsLandlordScopeService $landlordScope, SuperAdminPropertyAssignmentService $propertyAssignment): View
     {
         $agentId = (int) $request->query('agent_id', 0);
         $inspectLandlordId = (int) $request->query('inspect_landlord_id', 0);
         $tab = (string) $request->query('tab', 'landlord-scope');
-        if (! in_array($tab, ['landlord-scope', 'commands', 'maintenance'], true)) {
+        if (! in_array($tab, ['landlord-scope', 'property-assignment', 'commands', 'maintenance'], true)) {
             $tab = 'landlord-scope';
         }
 
@@ -56,7 +57,22 @@ class SuperAdminOpsConsoleController extends Controller
             'commandReferenceHtml' => $commandReferenceHtml,
             'maintenanceCommandGroups' => $maintenanceCommandGroups,
             'landlordScope' => $landlordScope,
+            'propertyAssignmentProperties' => $tab === 'property-assignment' ? $propertyAssignment->propertiesAvailableForAssignment((int) $request->user()->id) : collect(),
         ]);
+    }
+
+    public function assignProperty(Request $request, SuperAdminPropertyAssignmentService $propertyAssignment): RedirectResponse
+    {
+        $data = $request->validate([
+            'property_id' => ['required', 'integer', 'exists:properties,id'],
+            'agent_id' => ['required', 'integer', 'exists:users,id'],
+        ]);
+
+        $result = $propertyAssignment->assign((int) $data['property_id'], (int) $request->user()->id, (int) $data['agent_id']);
+        $agent = User::query()->findOrFail((int) $data['agent_id']);
+
+        return redirect()->route('superadmin.ops.index', ['tab' => 'property-assignment'])
+            ->with('success', 'Assigned "'.$result['property'].'" and its linked records to '.$agent->name.'. Units: '.$result['units'].', tenants: '.$result['tenants'].', invoices: '.$result['invoices'].', payments: '.$result['payments'].'.');
     }
 
     public function assignLandlord(Request $request, OpsLandlordScopeService $landlordScope): RedirectResponse

@@ -217,6 +217,97 @@ class SuperAdminUserController extends Controller
             ? $selectedRoleIds
             : $suggestedPropertyPmRoleIds;
 
+        // Show the account's actual workspace placement from the records that
+        // drive access: employee, landlord-property, or tenant workspace links.
+        $directory = app(PlatformPeopleDirectory::class);
+        $directory->decorate(collect([$user]));
+        $agentLinks = collect();
+        $employeePlacement = null;
+        $tenantPlacement = null;
+        $landlordPropertyCount = 0;
+        $agentIds = collect();
+
+        if ((bool) $user->is_super_admin) {
+            // Platform administrators are intentionally outside agent workspaces.
+        } elseif ($user->property_portal_role === 'agent') {
+            $agentIds->push((int) $user->id);
+        } elseif (Schema::hasTable('employees') && Schema::hasColumn('employees', 'user_id') && Schema::hasColumn('employees', 'agent_user_id')) {
+            $employeeColumns = ['agent_user_id'];
+            foreach (['employee_number', 'department', 'job_title', 'employment_status'] as $column) {
+                if (Schema::hasColumn('employees', $column)) $employeeColumns[] = $column;
+            }
+            $employeePlacement = DB::table('employees')
+                ->where('user_id', $user->id)
+                ->orderByDesc('id')
+                ->first($employeeColumns);
+            if ($employeePlacement && (int) ($employeePlacement->agent_user_id ?? 0) > 0) {
+                $agentIds->push((int) $employeePlacement->agent_user_id);
+            }
+        }
+
+        if (! (bool) $user->is_super_admin && $user->property_portal_role === 'landlord'
+            && Schema::hasTable('property_landlord') && Schema::hasTable('properties')
+            && Schema::hasColumn('properties', 'agent_user_id')) {
+            $propertyLinks = DB::table('property_landlord as pl')
+                ->join('properties as p', 'p.id', '=', 'pl.property_id')
+                ->where('pl.user_id', $user->id)
+                ->whereNotNull('p.agent_user_id')
+                ->groupBy('p.agent_user_id')
+                ->select('p.agent_user_id', DB::raw('COUNT(DISTINCT p.id) as property_count'))
+                ->get();
+            $landlordPropertyCount = (int) DB::table('property_landlord')->where('user_id', $user->id)->count();
+            foreach ($propertyLinks as $link) {
+                $agentIds->push((int) $link->agent_user_id);
+            }
+        }
+
+        if (! (bool) $user->is_super_admin && $user->property_portal_role === 'tenant'
+            && Schema::hasTable('pm_tenants') && Schema::hasColumn('pm_tenants', 'user_id')) {
+            $tenantQuery = DB::table('pm_tenants')->where('user_id', $user->id)->orderByDesc('id');
+            $tenantColumns = ['agent_user_id'];
+            if (Schema::hasColumn('pm_tenants', 'account_number')) $tenantColumns[] = 'account_number';
+            if (Schema::hasColumn('pm_tenants', 'name')) $tenantColumns[] = 'name';
+            $tenantPlacement = $tenantQuery->first($tenantColumns);
+            if ($tenantPlacement && (int) ($tenantPlacement->agent_user_id ?? 0) > 0) {
+                $agentIds->push((int) $tenantPlacement->agent_user_id);
+            }
+        }
+
+        $agentIds = $agentIds->filter(fn (int $id) => $id > 0)->unique()->values();
+        if ($agentIds->isNotEmpty()) {
+            $agents = User::query()->whereIn('id', $agentIds)->get(['id', 'name', 'email'])->keyBy('id');
+            $companyNames = [];
+            if (Schema::hasTable('property_portal_settings') && Schema::hasColumn('property_portal_settings', 'agent_user_id')) {
+                $companyNames = DB::table('property_portal_settings')
+                    ->where('key', 'company_name')
+                    ->whereIn('agent_user_id', $agentIds)
+                    ->pluck('value', 'agent_user_id')
+                    ->all();
+            }
+            $propertyCounts = [];
+            if (Schema::hasTable('property_landlord') && Schema::hasTable('properties') && Schema::hasColumn('properties', 'agent_user_id')) {
+                $propertyCounts = DB::table('property_landlord as pl')
+                    ->join('properties as p', 'p.id', '=', 'pl.property_id')
+                    ->where('pl.user_id', $user->id)
+                    ->whereIn('p.agent_user_id', $agentIds)
+                    ->groupBy('p.agent_user_id')
+                    ->select('p.agent_user_id', DB::raw('COUNT(DISTINCT p.id) as total'))
+                    ->pluck('total', 'agent_user_id')
+                    ->all();
+            }
+            $agentLinks = $agentIds->map(function (int $agentId) use ($agents, $companyNames, $propertyCounts, $user) {
+                $agent = $agents->get($agentId);
+                return [
+                    'id' => $agentId,
+                    'name' => $agent?->name ?? 'Agent #'.$agentId,
+                    'email' => $agent?->email,
+                    'company' => trim((string) ($companyNames[$agentId] ?? '')) ?: ($agent?->name ?? 'Agent #'.$agentId),
+                    'property_count' => (int) ($propertyCounts[$agentId] ?? 0),
+                    'is_self' => (int) $user->id === $agentId,
+                ];
+            });
+        }
+
         return view('superadmin.users.edit', compact(
             'user',
             'moduleAccess',
@@ -225,6 +316,10 @@ class SuperAdminUserController extends Controller
             'selectedRoleIds',
             'selectedPermissionIds',
             'propertyPmRoleCheckboxDefaults',
+            'agentLinks',
+            'employeePlacement',
+            'tenantPlacement',
+            'landlordPropertyCount',
         ));
     }
 

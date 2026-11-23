@@ -5,6 +5,7 @@ namespace App\Support\Property;
 use App\Models\PropertyPortalSetting;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 final class PropertyWorkspaceBranding
@@ -875,24 +876,51 @@ final class PropertyWorkspaceBranding
         }
 
         $tenantId = $user->pm_tenant_id ?? null;
-        if (! $tenantId) {
-            return null;
+        if ($tenantId) {
+            $agentId = \App\Models\PmTenant::query()
+                ->whereKey((int) $tenantId)
+                ->value('agent_user_id');
+            if ($agentId) {
+                return (int) $agentId;
+            }
         }
 
-        $agentId = \App\Models\PmTenant::query()
-            ->whereKey((int) $tenantId)
-            ->value('agent_user_id');
+        if (Schema::hasColumn('pm_tenants', 'user_id')) {
+            $agentId = DB::table('pm_tenants')
+                ->where('user_id', $user->id)
+                ->whereNotNull('agent_user_id')
+                ->orderByDesc('id')
+                ->value('agent_user_id');
 
-        return $agentId ? (int) $agentId : null;
+            return $agentId ? (int) $agentId : null;
+        }
+
+        return null;
     }
 
     private static function landlordAgentUserId(User $user): ?int
     {
-        if (! Schema::hasColumn('users', 'agent_user_id')) {
+        if (Schema::hasColumn('users', 'agent_user_id')) {
+            $agentId = $user->agent_user_id ?? null;
+            if ($agentId) {
+                return (int) $agentId;
+            }
+        }
+
+        // Landlords are commonly linked to agents through managed properties,
+        // rather than a direct users.agent_user_id assignment.
+        if (! Schema::hasTable('property_landlord') || ! Schema::hasTable('properties')
+            || ! Schema::hasColumn('properties', 'agent_user_id')) {
             return null;
         }
 
-        $agentId = $user->agent_user_id ?? null;
+        $agentId = DB::table('property_landlord as pl')
+            ->join('properties as p', 'p.id', '=', 'pl.property_id')
+            ->where('pl.user_id', $user->id)
+            ->whereNotNull('p.agent_user_id')
+            ->groupBy('p.agent_user_id')
+            ->orderByRaw('COUNT(DISTINCT p.id) DESC')
+            ->value('p.agent_user_id');
 
         return $agentId ? (int) $agentId : null;
     }

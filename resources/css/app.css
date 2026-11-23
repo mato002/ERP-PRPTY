@@ -3439,3 +3439,139 @@ html:not(.dark) #property-main .property-erp-table tbody td {
 :is(html.dark, body.dark) #property-main:has(#property-main-route[data-route-name='property.properties.list']) [data-workspace-above] > * {
   color: #cbd5e1;
 }
+
+/* Agent palettes also skin landlord portal chrome, which uses a separate nav. */
+html[data-pwa-context='portal'][data-brand-palette] .property-topbar > .bg-gradient-to-r {
+  background-color: var(--brand-primary) !important;
+  background-image: linear-gradient(to right, var(--brand-primary-dark), var(--brand-primary), var(--brand-primary-dark)) !important;
+}
+
+html[data-pwa-context='portal'][data-brand-palette] .property-sidebar {
+  background-color: var(--brand-navy) !important;
+  border-color: var(--brand-navy-border) !important;
+}
+
+html[data-pwa-context='portal'][data-brand-palette] .property-sidebar a[aria-current='page'],
+html[data-pwa-context='portal'][data-brand-palette] .property-sidebar [data-section-active] > .property-section-toggle {
+  background-color: var(--brand-primary) !important;
+  border-left-color: var(--brand-primary) !important;
+  color: var(--brand-on-primary) !important;
+}
+
+html[data-pwa-context='portal'][data-brand-palette] .property-sidebar a[aria-current='page'] span,
+html[data-pwa-context='portal'][data-brand-palette] .property-sidebar a[aria-current='page'] i,
+html[data-pwa-context='portal'][data-brand-palette] .property-sidebar [data-section-active] > .property-section-toggle span,
+html[data-pwa-context='portal'][data-brand-palette] .property-sidebar [data-section-active] > .property-section-toggle i {
+  color: var(--brand-on-primary) !important;
+}
+
+html[data-pwa-context='portal'][data-brand-palette] .property-landlord-module-nav {
+  background-color: var(--brand-navy) !important;
+  border-color: var(--brand-navy-border) !important;
+}
+
+html[data-pwa-context='portal'][data-brand-palette] .property-landlord-module-nav a {
+  color: color-mix(in srgb, white 90%, var(--brand-navy)) !important;
+}
+
+html[data-pwa-context='portal'][data-brand-palette] .property-landlord-module-nav a:hover {
+  background-color: var(--brand-navy-hover) !important;
+}
+
+html[data-pwa-context='portal'][data-brand-palette] .property-landlord-module-nav a[aria-current='page'] {
+  background-color: var(--brand-primary) !important;
+  color: var(--brand-on-primary) !important;
+  box-shadow: inset 0 -2px 0 var(--brand-primary-hover) !important;
+}
+
+/* These palettes deliberately use light navigation surfaces. */
+html[data-pwa-context='portal'][data-brand-palette='clean-light-monochrome'] .property-sidebar,
+html[data-pwa-context='portal'][data-brand-palette='real-estate-dashboard'] .property-sidebar {
+  background-color: #ffffff !important;
+  color: #334155 !important;
+  box-shadow: none !important;
+}
+
+html[data-pwa-context='portal'][data-brand-palette='clean-light-monochrome'] .property-sidebar a,
+html[data-pwa-context='portal'][data-brand-palette='clean-light-monochrome'] .property-sidebar button,
+html[data-pwa-context='portal'][data-brand-palette='clean-light-monochrome'] .property-sidebar span,
+html[data-pwa-context='portal'][data-brand-palette='clean-light-monochrome'] .property-sidebar i,
+html[data-pwa-context='portal'][data-brand-palette='real-estate-dashboard'] .property-sidebar a,
+html[data-pwa-context='portal'][data-brand-palette='real-estate-dashboard'] .property-sidebar button,
+html[data-pwa-context='portal'][data-brand-palette='real-estate-dashboard'] .property-sidebar span,
+html[data-pwa-context='portal'][data-brand-palette='real-estate-dashboard'] .property-sidebar i {
+  color: #334155 !important;
+}
+
+html[data-pwa-context='portal'][data-brand-palette='clean-light-monochrome'] .property-sidebar a[aria-current='page'],
+html[data-pwa-context='portal'][data-brand-palette='clean-light-monochrome'] .property-sidebar [data-section-active] > .property-section-toggle,
+html[data-pwa-context='portal'][data-brand-palette='real-estate-dashboard'] .property-sidebar a[aria-current='page'],
+html[data-pwa-context='portal'][data-brand-palette='real-estate-dashboard'] .property-sidebar [data-section-active] > .property-section-toggle {
+  background-color: var(--brand-primary-soft) !important;
+  border-left-color: var(--brand-primary) !important;
+  color: var(--brand-primary) !important;
+}
+
+html[data-pwa-context='portal'][data-brand-palette='clean-light-monochrome'] .property-sidebar a[aria-current='page'] span,
+html[data-pwa-context='portal'][data-brand-palette='clean-light-monochrome'] .property-sidebar a[aria-current='page'] i,
+html[data-pwa-context='portal'][data-brand-palette='real-estate-dashboard'] .property-sidebar a[aria-current='page'] span,
+html[data-pwa-context='portal'][data-brand-palette='real-estate-dashboard'] .property-sidebar a[aria-current='page'] i {
+  color: var(--brand-primary) !important;
+}
+
+html[data-pwa-context='portal'][data-brand-palette='slate-royal-blue'] .property-landlord-module-nav,
+html[data-pwa-context='portal'][data-brand-palette='clean-light-monochrome'] .property-landlord-module-nav,
+html[data-pwa-context='portal'][data-brand-palette='real-estate-dashboard'] .property-landlord-module-nav {
+  background-color: #ffffff !important;
+  border-top: 0 !important;
+  border-bottom: 1px solid var(--brand-navy-border) !important;
+}
+
+html[data-pwa-context='portal'][data-brand-palette='slate-royal-blue'] .property-landlord-module-nav a,
+html[data-pwa-context='portal'][data-brand-palette='clean-light-monochrome'] .property-landlord-module-nav a,
+html[data-pwa-context='portal'][data-brand-palette='real-estate-dashboard'] .property-landlord-module-nav a {
+  color: #475569 !important;
+}
+
+html[data-pwa-context='portal'][data-brand-palette='slate-royal-blue'] .property-landlord-module-nav a:hover,
+html[data-pwa-context='portal'][data-brand-palette='clean-light-monochrome'] .property-landlord-module-nav a:hover,
+html[data-pwa-context='portal'][data-brand-palette='real-estate-dashboard'] .property-landlord-module-nav a:hover {
+  background-color: var(--brand-primary-soft) !important;
+  color: var(--brand-primary) !important;
+}
+
+html[data-pwa-context='portal'][data-brand-palette='slate-royal-blue'] .property-landlord-module-nav a[aria-current='page'],
+html[data-pwa-context='portal'][data-brand-palette='clean-light-monochrome'] .property-landlord-module-nav a[aria-current='page'],
+html[data-pwa-context='portal'][data-brand-palette='real-estate-dashboard'] .property-landlord-module-nav a[aria-current='page'] {
+  background-color: var(--brand-primary-soft) !important;
+  color: var(--brand-primary) !important;
+  box-shadow: inset 0 -2px 0 var(--brand-primary) !important;
+}
+
+html[data-pwa-context='portal'][data-brand-palette='slate-royal-blue'] .property-topbar > .bg-gradient-to-r,
+html[data-pwa-context='portal'][data-brand-palette='clean-light-monochrome'] .property-topbar > .bg-gradient-to-r,
+html[data-pwa-context='portal'][data-brand-palette='real-estate-dashboard'] .property-topbar > .bg-gradient-to-r {
+  background: #ffffff !important;
+  background-image: none !important;
+  color: #0f172a !important;
+  border-bottom: 1px solid var(--brand-navy-border) !important;
+  box-shadow: none !important;
+}
+
+html[data-pwa-context='portal'][data-brand-palette='slate-royal-blue'] .property-topbar .text-white:not([class*='bg-rose']):not([class*='bg-amber']),
+html[data-pwa-context='portal'][data-brand-palette='slate-royal-blue'] .property-topbar .text-white\/90,
+html[data-pwa-context='portal'][data-brand-palette='slate-royal-blue'] .property-topbar .text-white\/95,
+html[data-pwa-context='portal'][data-brand-palette='slate-royal-blue'] .property-topbar .text-white\/85,
+html[data-pwa-context='portal'][data-brand-palette='slate-royal-blue'] .property-topbar .text-white\/70,
+html[data-pwa-context='portal'][data-brand-palette='clean-light-monochrome'] .property-topbar .text-white:not([class*='bg-rose']):not([class*='bg-amber']),
+html[data-pwa-context='portal'][data-brand-palette='clean-light-monochrome'] .property-topbar .text-white\/90,
+html[data-pwa-context='portal'][data-brand-palette='clean-light-monochrome'] .property-topbar .text-white\/95,
+html[data-pwa-context='portal'][data-brand-palette='clean-light-monochrome'] .property-topbar .text-white\/85,
+html[data-pwa-context='portal'][data-brand-palette='clean-light-monochrome'] .property-topbar .text-white\/70,
+html[data-pwa-context='portal'][data-brand-palette='real-estate-dashboard'] .property-topbar .text-white:not([class*='bg-rose']):not([class*='bg-amber']),
+html[data-pwa-context='portal'][data-brand-palette='real-estate-dashboard'] .property-topbar .text-white\/90,
+html[data-pwa-context='portal'][data-brand-palette='real-estate-dashboard'] .property-topbar .text-white\/95,
+html[data-pwa-context='portal'][data-brand-palette='real-estate-dashboard'] .property-topbar .text-white\/85,
+html[data-pwa-context='portal'][data-brand-palette='real-estate-dashboard'] .property-topbar .text-white\/70 {
+  color: #334155 !important;
+}

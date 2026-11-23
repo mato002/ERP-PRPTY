@@ -1,12 +1,14 @@
 @php
     use App\Support\Property\PropertyNavigation;
 
-    // Use the same branding context as Settings → Branding. This also handles
-    // Super Admin's deployment branding editor, where viewer-scoped lookup is null.
-    $companyLogoUrl = \App\Support\Property\PropertyWorkspaceBranding::resolveAssetUrl(
-        (string) (\App\Support\Property\PropertyWorkspaceBranding::getForSettings('company_logo_url', '') ?? '')
-    );
-    $companyName = \App\Support\Property\PropertyWorkspaceBranding::getForSettings('company_name', '');
+    // Use the current viewer's agent workspace branding (landlords resolve
+    // through their managed properties); keep the settings fallback for admins.
+    $brandingAgentId = \App\Support\Property\PropertyWorkspaceBranding::resolveViewerAgentUserId();
+    $brandingValue = fn (string $key) => $brandingAgentId
+        ? \App\Support\Property\PropertyWorkspaceBranding::getForAgent($key, $brandingAgentId, '')
+        : \App\Support\Property\PropertyWorkspaceBranding::getForSettings($key, '');
+    $companyLogoUrl = \App\Support\Property\PropertyWorkspaceBranding::resolveAssetUrl((string) ($brandingValue('company_logo_url') ?? ''));
+    $companyName = $brandingValue('company_name') ?? '';
     $navActive = function ($patterns): bool {
         $patterns = is_array($patterns) ? $patterns : [$patterns];
         foreach ($patterns as $p) {
@@ -735,6 +737,13 @@
             'kicker' => null,
             'items' => [
                 [
+                    'label' => 'Settings overview',
+                    'sublabel' => 'Workspace configuration',
+                    'route' => 'property.settings.index',
+                    'active' => ['property.settings.index'],
+                    'badge' => null,
+                ],
+                [
                     'label' => 'Users & roles',
                     'sublabel' => 'Manage access',
                     'route' => 'property.settings.roles',
@@ -806,6 +815,9 @@
             if (! $propertyAgentIsSuperAdmin && ! empty($item['requires_superadmin'])) {
                 continue;
             }
+            if (! \App\Support\Property\SubscriptionPackageFeatureAccess::allowsRoute(auth()->user(), (string) ($item['route'] ?? ''))) {
+                continue;
+            }
             if (! empty($item['requires_pm_permission'] ?? null)) {
                 $u = auth()->user();
                 if (! $u || ! $u->hasPmPermission($item['requires_pm_permission'])) {
@@ -831,6 +843,9 @@
                 $section['items'],
                 static function (array $item): bool {
                     if (! empty($item['requires_superadmin'])) {
+                        return false;
+                    }
+                    if (! \App\Support\Property\SubscriptionPackageFeatureAccess::allowsRoute(auth()->user(), (string) ($item['route'] ?? ''))) {
                         return false;
                     }
                     if (! empty($item['requires_pm_permission'] ?? null)) {

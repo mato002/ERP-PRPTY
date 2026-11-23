@@ -87,6 +87,9 @@ final class PropertyNavigation
             $ordered,
             static function (array $workspace) use ($user): bool {
                 $key = (string) ($workspace['key'] ?? '');
+                if (! SubscriptionPackageFeatureAccess::allowsRoute($user, (string) ($workspace['route'] ?? ''))) {
+                    return false;
+                }
                 $required = PropertyModuleAccess::forWorkspace($key);
                 if ($required !== null && ! PropertyModuleAccess::userHasAny($user, $required)) {
                     $combinedModules = [
@@ -133,7 +136,8 @@ final class PropertyNavigation
                 : ($workspace['flyout'] ?? []);
             $workspace['flyout'] = array_values(array_filter(
                 $flyout,
-                static fn (array $item): bool => PropertyModuleAccess::allows($user, (string) ($item['route'] ?? '')),
+                static fn (array $item): bool => PropertyModuleAccess::allows($user, (string) ($item['route'] ?? ''))
+                    && SubscriptionPackageFeatureAccess::allowsRoute($user, (string) ($item['route'] ?? '')),
             ));
 
             if ($key === '' || ! in_array($key, PropertyWorkspaceTabs::implementedWorkspaceKeys(), true)) {

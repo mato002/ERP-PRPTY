@@ -3,9 +3,9 @@
 
 @section('content')
     <div class="mb-6">
-        <h1 class="text-2xl font-black tracking-tight text-slate-900">{{ $tab === 'maintenance' ? 'System maintenance' : 'Operations console' }}</h1>
+        <h1 class="text-2xl font-black tracking-tight text-slate-900">{{ $tab === 'maintenance' ? 'System maintenance' : ($tab === 'property-assignment' ? 'Assign a property' : 'Operations console') }}</h1>
         <p class="mt-1 text-sm text-slate-600 max-w-3xl">
-            {{ $tab === 'maintenance' ? 'Copy a command and run it from the application server.' : 'Super-admin only tools for server operations: landlord/agent visibility, command reference, and quick repairs.' }}
+            {{ $tab === 'maintenance' ? 'Copy a command and run it from the application server.' : ($tab === 'property-assignment' ? 'Move one property and its connected records from your Super Admin workspace to an agent workspace.' : 'Super-admin tools for assigning landlords, moving properties, and system operations.') }}
         </p>
     </div>
 
@@ -15,6 +15,12 @@
             class="inline-flex rounded-xl px-4 py-2 text-sm font-bold transition {{ $tab === 'landlord-scope' ? 'bg-emerald-600 text-white' : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50' }}"
         >
             Landlord assignments
+        </a>
+        <a
+            href="{{ route('superadmin.ops.index', ['tab' => 'property-assignment']) }}"
+            class="inline-flex rounded-xl px-4 py-2 text-sm font-bold transition {{ $tab === 'property-assignment' ? 'bg-emerald-600 text-white' : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50' }}"
+        >
+            Assign a property
         </a>
         <a
             href="{{ route('superadmin.ops.index', ['tab' => 'commands']) }}"
@@ -90,6 +96,39 @@
                 });
             </script>
         @endif
+    @elseif ($tab === 'property-assignment')
+        <section class="max-w-3xl rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+            <h2 class="text-lg font-black text-slate-900">Move a property to an agent</h2>
+            <p class="mt-2 text-sm text-slate-600">Choose a property currently managed by you or another agent. This changes its workspace owner; linked records follow it where the system tracks workspace ownership.</p>
+            <p class="mt-2 text-sm text-amber-800">This action changes workspace ownership. Check the property and agent before confirming.</p>
+
+            @if ($propertyAssignmentProperties->isEmpty())
+                <p class="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">There are no properties available to assign.</p>
+            @else
+                <form method="post" action="{{ route('superadmin.ops.properties.assign') }}" class="mt-5 space-y-4" onsubmit="return confirm('Move this property and its linked records to the selected agent?')">
+                    @csrf
+                    <label class="block text-sm font-semibold text-slate-700">Property
+                        <select name="property_id" required class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5">
+                            <option value="">Choose a property…</option>
+                            @foreach ($propertyAssignmentProperties as $property)
+                                <option value="{{ $property->id }}">{{ $property->name }}{{ $property->code ? ' · '.$property->code : '' }}{{ $property->city ? ' · '.$property->city : '' }}{{ $property->managing_agent_name ? ' · Currently: '.$property->managing_agent_name : ' · Currently: Super Admin' }}</option>
+                            @endforeach
+                        </select>
+                    </label>
+                    <label class="block text-sm font-semibold text-slate-700">Assign to agent
+                        <select name="agent_id" required class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5">
+                            <option value="">Choose an agent…</option>
+                            @foreach ($agents as $agent)
+                                <option value="{{ $agent->id }}">{{ $agent->name }}{{ $agent->email ? ' · '.$agent->email : '' }}</option>
+                            @endforeach
+                        </select>
+                    </label>
+                    @error('property_id')<p class="text-sm text-rose-700">{{ $message }}</p>@enderror
+                    @error('agent_id')<p class="text-sm text-rose-700">{{ $message }}</p>@enderror
+                    <button type="submit" class="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-emerald-700">Move property to agent</button>
+                </form>
+            @endif
+        </section>
     @else
         <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
             <div class="xl:col-span-1 space-y-6">

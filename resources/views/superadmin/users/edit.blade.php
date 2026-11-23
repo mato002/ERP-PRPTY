@@ -12,6 +12,84 @@
         </a>
     </div>
 
+    <section class="mb-6 rounded-2xl border border-indigo-200 bg-indigo-50/70 p-5 shadow-sm" aria-labelledby="account-placement-title">
+        <div class="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+                <h2 id="account-placement-title" class="text-lg font-black text-slate-900">Account placement & access</h2>
+                <p class="mt-1 text-sm text-slate-600">Where this login sits in the platform and which agent workspace it is connected to.</p>
+            </div>
+            <span class="inline-flex w-fit items-center rounded-full border border-indigo-200 bg-white px-3 py-1 text-xs font-bold text-indigo-800">
+                {{ $user->directory_label ?? 'Not classified' }}
+            </span>
+        </div>
+
+        <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <div class="rounded-xl border border-white bg-white p-4">
+                <p class="text-xs font-bold uppercase tracking-wide text-slate-500">Company / workspace</p>
+                <p class="mt-1 font-bold text-slate-900">{{ $user->directory_company ?? '—' }}</p>
+                <p class="mt-1 text-xs text-slate-500">{{ $user->directory_note ?? 'No placement information available.' }}</p>
+            </div>
+            <div class="rounded-xl border border-white bg-white p-4">
+                <p class="text-xs font-bold uppercase tracking-wide text-slate-500">Portal role</p>
+                <p class="mt-1 font-bold text-slate-900">{{ $user->property_portal_role ? ucfirst($user->property_portal_role) : 'Not assigned' }}</p>
+                <p class="mt-1 text-xs text-slate-500">Property module: {{ ucfirst($moduleAccess['property'] ?? 'unknown') }}</p>
+            </div>
+            @if ($employeePlacement)
+                <div class="rounded-xl border border-white bg-white p-4">
+                    <p class="text-xs font-bold uppercase tracking-wide text-slate-500">Staff profile</p>
+                    <p class="mt-1 font-bold text-slate-900">{{ $employeePlacement->job_title ?: 'Job title not set' }}</p>
+                    <p class="mt-1 text-xs text-slate-500">{{ $employeePlacement->department ?: 'Department not set' }} · {{ $employeePlacement->employee_number ?: 'No staff number' }}</p>
+                </div>
+            @elseif ($tenantPlacement)
+                <div class="rounded-xl border border-white bg-white p-4">
+                    <p class="text-xs font-bold uppercase tracking-wide text-slate-500">Tenant profile</p>
+                    <p class="mt-1 font-bold text-slate-900">{{ $tenantPlacement->name ?: $user->name }}</p>
+                    <p class="mt-1 text-xs text-slate-500">Account {{ $tenantPlacement->account_number ?: 'number not set' }}</p>
+                </div>
+            @elseif ($user->property_portal_role === 'landlord')
+                <div class="rounded-xl border border-white bg-white p-4">
+                    <p class="text-xs font-bold uppercase tracking-wide text-slate-500">Landlord properties</p>
+                    <p class="mt-1 font-bold text-slate-900">{{ number_format($landlordPropertyCount) }} linked</p>
+                    <p class="mt-1 text-xs text-slate-500">Property ownership records connected to this login.</p>
+                </div>
+            @else
+                <div class="rounded-xl border border-white bg-white p-4">
+                    <p class="text-xs font-bold uppercase tracking-wide text-slate-500">Platform access</p>
+                    <p class="mt-1 font-bold text-slate-900">{{ $user->is_super_admin ? 'Super admin' : 'Standard account' }}</p>
+                    <p class="mt-1 text-xs text-slate-500">{{ $user->is_super_admin ? 'Platform-level access; not assigned to an agent.' : 'No staff or portal profile is linked.' }}</p>
+                </div>
+            @endif
+        </div>
+
+        <div class="mt-4 rounded-xl border border-indigo-100 bg-white p-4">
+            <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    <h3 class="text-sm font-black text-slate-800">Agent relationship</h3>
+                    @if ($agentLinks->isEmpty())
+                        <p class="mt-1 text-sm text-slate-600">No agent workspace is linked to this account yet.</p>
+                    @else
+                        <div class="mt-2 flex flex-wrap gap-2">
+                            @foreach ($agentLinks as $agentLink)
+                                <div class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
+                                    <p class="font-bold text-slate-900">{{ $agentLink['company'] }}</p>
+                                    <p class="text-xs text-slate-600">{{ $agentLink['is_self'] ? 'Workspace owner' : 'Agent account' }}: {{ $agentLink['name'] }} · {{ $agentLink['email'] ?: 'email unavailable' }}</p>
+                                    @if ($agentLink['property_count'] > 0)
+                                        <p class="mt-1 text-xs text-slate-500">{{ number_format($agentLink['property_count']) }} linked property/properties</p>
+                                    @endif
+                                </div>
+                            @endforeach
+                        </div>
+                    @endif
+                </div>
+                @if ($agentLinks->contains(fn ($link) => $link['is_self']))
+                    <a href="{{ route('superadmin.agent_workspaces.show', $user) }}" data-turbo-frame="superadmin-main" class="inline-flex w-fit items-center rounded-lg border border-indigo-200 px-3 py-2 text-xs font-bold text-indigo-800 hover:bg-indigo-50">Open agent workspace</a>
+                @elseif ($agentLinks->isNotEmpty())
+                    <a href="{{ route('superadmin.agent_workspaces.show', $agentLinks->first()['id']) }}" data-turbo-frame="superadmin-main" class="inline-flex w-fit items-center rounded-lg border border-indigo-200 px-3 py-2 text-xs font-bold text-indigo-800 hover:bg-indigo-50">Open linked workspace</a>
+                @endif
+            </div>
+        </div>
+    </section>
+
     <form method="post" action="{{ route('superadmin.users.update', $user) }}" class="space-y-8">
         @csrf
         @method('PUT')

@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Models\AgentSubscription;
 use App\Services\Property\PropertyRegisterImportService;
+use App\Support\Property\SubscriptionPackageFeatureAccess;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -12,30 +13,6 @@ use Symfony\Component\HttpFoundation\Response;
 
 final class EnsureSubscriptionPackageFeature
 {
-    /** Features explicitly listed as tier upgrades in the public packages. */
-    private const FEATURES = [
-        ['prefix' => 'property.revenue.utilities', 'minimum_units' => 11, 'package' => 'Starter'],
-        ['prefix' => 'property.maintenance', 'minimum_units' => 11, 'package' => 'Starter'],
-        ['prefix' => 'property.revenue.arrears', 'minimum_units' => 11, 'package' => 'Starter'],
-        ['prefix' => 'property.notifications.bulk', 'minimum_units' => 11, 'package' => 'Starter'],
-        ['prefix' => 'property.hr', 'minimum_units' => 51, 'package' => 'Business'],
-        ['prefix' => 'property.settings.team_users', 'minimum_units' => 51, 'package' => 'Business'],
-        ['prefix' => 'property.settings.roles', 'minimum_units' => 51, 'package' => 'Business'],
-        ['prefix' => 'property.settings.permissions', 'minimum_units' => 51, 'package' => 'Business'],
-        ['prefix' => 'property.performance', 'minimum_units' => 51, 'package' => 'Business'],
-        ['prefix' => 'property.properties.performance', 'minimum_units' => 51, 'package' => 'Business'],
-        ['prefix' => 'property.vendors.performance', 'minimum_units' => 51, 'package' => 'Business'],
-        ['prefix' => 'property.equity', 'minimum_units' => 51, 'package' => 'Business'],
-        ['prefix' => 'property.revenue.statements', 'minimum_units' => 51, 'package' => 'Business'],
-        ['prefix' => 'property.accounting.reconciliation', 'minimum_units' => 51, 'package' => 'Business'],
-        ['prefix' => 'property.accounting.financial_reconciliation', 'minimum_units' => 51, 'package' => 'Business'],
-        ['prefix' => 'property.reports.financial', 'minimum_units' => 51, 'package' => 'Business'],
-        ['prefix' => 'property.communications.bulk', 'minimum_units' => 51, 'package' => 'Business'],
-        ['prefix' => 'property.communications.messages.bulk', 'minimum_units' => 51, 'package' => 'Business'],
-        ['prefix' => 'property.communications.messages.export', 'minimum_units' => 51, 'package' => 'Business'],
-        ['prefix' => 'property.exports.performance_snapshot', 'minimum_units' => 51, 'package' => 'Business'],
-    ];
-
     public function handle(Request $request, Closure $next): Response
     {
         $user = Auth::user();
@@ -44,21 +21,12 @@ final class EnsureSubscriptionPackageFeature
         }
 
         $routeName = (string) ($request->route()?->getName() ?? '');
-        foreach (self::FEATURES as $feature) {
-            if ($routeName !== $feature['prefix'] && ! str_starts_with($routeName, $feature['prefix'].'.')) {
-                continue;
-            }
-
-            $subscription = AgentSubscription::getActiveSubscriptionForUser($user->subscriptionOwnerId());
-            $package = $subscription?->subscriptionPackage;
-            if (! $package || (int) ($package->min_units ?? 0) < $feature['minimum_units']) {
-                return redirect()->route('subscription.required')->with(
-                    'error',
-                    $feature['package'].' package or higher is required for this feature. Choose a higher plan; it will take effect when your current subscription period ends.',
-                );
-            }
-
-            break;
+        $feature = SubscriptionPackageFeatureAccess::featureForRoute($routeName);
+        if ($feature !== null && ! SubscriptionPackageFeatureAccess::allowsRoute($user, $routeName)) {
+            return redirect()->route('subscription.required')->with(
+                'error',
+                $feature['package'].' package or higher is required for this feature. Choose a higher plan; it will take effect when your current subscription period ends.',
+            );
         }
 
         // WhatsApp uses the Business tier described in the public package
