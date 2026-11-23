@@ -2,6 +2,10 @@
     <x-property.responsive.kpi-card-grid :kpis="$financialKpis" class="mb-3 sm:mb-4" />
 @endif
 
+@php
+    $chartOccupancyPayload = $chartOccupancy ?? [];
+@endphp
+
 <div
     id="property-dashboard-charts"
     class="hidden"
@@ -13,7 +17,7 @@
     data-rent-collections='@json($chartRentCollections ?? [])'
     data-commission-by-property='@json($chartCommissionByProperty ?? ['labels' => [], 'values' => []])'
     data-commission-split='@json($chartCommissionSplit ?? ['labels' => [], 'values' => []])'
-    data-occupancy='@json($chartOccupancy ?? ['labels' => [], 'occupied' => [], 'vacant' => [], 'ownerOccupied' => [], 'notice' => []])'
+    data-occupancy='@json($chartOccupancyPayload)'
     data-collection-rate='@json($chartCollectionRate ?? [])'
 ></div>
 
