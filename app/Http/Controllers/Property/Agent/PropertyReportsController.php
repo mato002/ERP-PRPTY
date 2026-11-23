@@ -190,7 +190,7 @@ class PropertyReportsController extends Controller
         }
 
         $export = strtolower((string) $request->query('export', ''));
-        if (in_array($export, ['csv', 'xls', 'pdf', 'word'], true)) {
+        if (in_array($export, TabularExport::REVENUE_FORMATS, true)) {
             return $this->exportTenantStatements($exportRows, $export);
         }
 
@@ -223,7 +223,7 @@ class PropertyReportsController extends Controller
         $columns = ['Tenant', 'Account Number', 'Phone', 'Email', 'Invoice Count', 'Payment Count', 'Invoiced', 'Collected', 'Pending Payments', 'Outstanding', 'Last Invoice Date', 'Last Payment Date'];
         $stamp = now()->format('Ymd_His');
 
-        if ($format === 'pdf') {
+        if (in_array($format, TabularExport::REVENUE_FORMATS, true)) {
             $totals = [
                 'Total invoiced (KES)' => number_format(array_sum(array_map(static fn ($r) => (float) ($r[6] ?? 0), $rows)), 2),
                 'Total collected (KES)' => number_format(array_sum(array_map(static fn ($r) => (float) ($r[7] ?? 0), $rows)), 2),
@@ -238,7 +238,7 @@ class PropertyReportsController extends Controller
                         yield $row;
                     }
                 },
-                TabularExport::FORMAT_PDF,
+                $format,
                 [
                     'filename_base' => 'tenant-statements-'.$stamp,
                     'title' => 'Tenant Statements',
@@ -512,7 +512,7 @@ class PropertyReportsController extends Controller
         }
 
         $export = strtolower((string) $request->query('export', ''));
-        if (in_array($export, ['csv', 'xls', 'pdf', 'word'], true)) {
+        if (in_array($export, TabularExport::REVENUE_FORMATS, true)) {
             return $this->exportLandlordStatements($exportRows, $export);
         }
 
@@ -550,7 +550,7 @@ class PropertyReportsController extends Controller
         $columns = ['Landlord', 'Properties', 'IncomeCollected', 'Commission', 'GrossPayable', 'ExpenseShare', 'NetPayable'];
         $stamp = now()->format('Ymd_His');
 
-        if ($format === 'pdf') {
+        if (in_array($format, TabularExport::REVENUE_FORMATS, true)) {
             $totals = [
                 'Total income collected (KES)' => number_format(array_sum(array_map(static fn ($r) => (float) ($r[2] ?? 0), $rows)), 2),
                 'Total commission (KES)' => number_format(array_sum(array_map(static fn ($r) => (float) ($r[3] ?? 0), $rows)), 2),
@@ -566,7 +566,7 @@ class PropertyReportsController extends Controller
                         yield $row;
                     }
                 },
-                TabularExport::FORMAT_PDF,
+                $format,
                 [
                     'filename_base' => 'landlord-statements-'.$stamp,
                     'title' => 'Landlord Statements',

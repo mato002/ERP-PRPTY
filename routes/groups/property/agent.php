@@ -657,6 +657,10 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::get('/accounting/reports/balance-sheet', [PropertyAccountingController::class, 'balanceSheet'])->name('accounting.reports.balance_sheet');
     Route::get('/accounting/reports/aged-receivables', [PropertyAccountingController::class, 'agedReceivables'])->name('accounting.reports.aged_receivables');
     Route::get('/accounting/reports/mri-schedule', [PropertyAccountingController::class, 'mriSchedule'])->name('accounting.reports.mri_schedule');
+    Route::get('/accounting/reports/rental-withholding', [PropertyAccountingController::class, 'rentalWithholdingSchedule'])->name('accounting.reports.rental_withholding');
+    Route::get('/accounting/reports/vat-schedule', [PropertyAccountingController::class, 'vatSchedule'])->name('accounting.reports.vat_schedule');
+    Route::get('/accounting/reports/landlord-remittance', [PropertyAccountingController::class, 'landlordRemittanceReconciliation'])->name('accounting.reports.landlord_remittance');
+    Route::get('/accounting/reports/collection-reconciliation', [PropertyAccountingController::class, 'bankCollectionReconciliation'])->name('accounting.reports.collection_reconciliation');
     Route::get('/accounting/reports/aged-payables', [PropertyAccountingController::class, 'agedPayables'])->name('accounting.reports.aged_payables');
     Route::get('/accounting/reports/deposit-liability', [PropertyAccountingController::class, 'depositLiabilityReport'])->name('accounting.reports.deposit_liability');
     Route::get('/accounting/reports/cash-book', [PropertyAccountingController::class, 'cashBook'])->name('accounting.reports.cash_book');

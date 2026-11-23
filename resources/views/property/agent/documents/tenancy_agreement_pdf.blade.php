@@ -3,7 +3,7 @@
 @page{size:A4;margin:18mm}*{box-sizing:border-box}body{font-family:DejaVu Sans,sans-serif;font-size:11px;line-height:1.55;color:#182230;margin:0}.letterhead{display:flex;align-items:center;gap:14px;border-bottom:3px solid {{ $branding['colour'] ?? '#0f766e' }};padding-bottom:12px;margin-bottom:18px}.letterhead img{max-width:115px;max-height:55px;object-fit:contain}.company{font-size:16px;font-weight:700;color:{{ $branding['colour'] ?? '#0f766e' }}}.contact{font-size:9px;color:#526173;margin-top:3px}h1{text-align:center;font-size:20px;margin:0 0 24px;color:{{ $branding['colour'] ?? '#0f766e' }}}h2{font-size:13px;border-bottom:1px solid #cbd5e1;padding-bottom:4px;margin-top:20px}.meta{color:#526173}.box{border:1px solid #cbd5e1;padding:12px;margin:10px 0}.sign{margin-top:52px;display:flex;justify-content:space-between}.line{border-top:1px solid #475569;width:42%;padding-top:7px}.small{font-size:9px;color:#526173}.preview-tools{padding:8px;background:#f1f5f9;border:1px solid #cbd5e1;margin-bottom:14px;font:12px Arial,sans-serif}@media print{.preview-tools{display:none}}
 </style></head><body>
 <div class="preview-tools">Agreement preview · print or save as PDF <span>@if(auth()->user()?->hasPmPermission('settings.manage'))<a href="{{ route('property.settings.system_setup.templates') }}">Adjust default terms</a> <a href="{{ route('property.settings.branding') }}">Adjust branding</a>@endif <button onclick="window.print()">Print / save PDF</button></span></div>
-<header class="letterhead">@if(!empty($branding['logo_src']))<img src="{{ $branding['logo_src'] }}" alt="">@endif<div><div class="company">{{ $branding['company_name'] ?? config('app.name') }}</div><div class="contact">{{ $branding['contact_line'] ?? '' }}</div></div></header>
+<header class="letterhead">@if(!empty($branding['logo_src']))<img src="{{ $branding['logo_src'] }}" alt="">@endif<div><div class="company">{{ $branding['company_name'] ?? config('app.name') }}</div><div class="contact">{{ $branding['contact_line'] ?? '' }}</div>@if(filled($branding['document_header_note'] ?? ''))<div class="contact" style="white-space:pre-line">{{ $branding['document_header_note'] }}</div>@endif</div></header>
 <h1>RESIDENTIAL TENANCY AGREEMENT</h1>
 <p>This agreement records the tenancy terms entered in the agency property management workspace as at {{ $generatedAt->format('d M Y') }}.</p>
 <h2>Parties and premises</h2>
@@ -21,4 +21,5 @@
 <p>Additional agreed terms: {{ $lease->terms_summary ?: 'None recorded.' }}</p>
 <div class="sign"><div class="line">Tenant signature / date</div><div class="line">Landlord or agent signature / date</div></div>
 <p class="small">Generated {{ $generatedAt->format('d M Y H:i') }}. Review party names, rent, dates, deposit and any special terms before signing.</p>
+@if(filled($branding['footer_note'] ?? ''))<p class="small" style="white-space:pre-line;border-top:1px solid #cbd5e1;padding-top:8px">{{ $branding['footer_note'] }}</p>@endif
 </body></html>

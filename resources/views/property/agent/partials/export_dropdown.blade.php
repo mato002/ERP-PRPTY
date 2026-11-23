@@ -1,6 +1,7 @@
 @props([
     'csvUrl' => null,
     'xlsUrl' => null,
+    'xlsxUrl' => null,
     'pdfUrl' => null,
     'wordUrl' => null,
     'route' => null,
@@ -20,11 +21,12 @@
         );
         $csvUrl = $csvUrl ?? ($generated['csvUrl'] ?? null);
         $xlsUrl = $xlsUrl ?? ($generated['xlsUrl'] ?? null);
+        $xlsxUrl = $xlsxUrl ?? ($generated['xlsxUrl'] ?? null);
         $pdfUrl = $pdfUrl ?? ($generated['pdfUrl'] ?? null);
         $wordUrl = $wordUrl ?? ($generated['wordUrl'] ?? null);
     }
 
-    foreach (['xls' => 'xlsUrl', 'pdf' => 'pdfUrl', 'word' => 'wordUrl'] as $format => $urlKey) {
+    foreach (['xls' => 'xlsUrl', 'xlsx' => 'xlsxUrl', 'pdf' => 'pdfUrl', 'word' => 'wordUrl'] as $format => $urlKey) {
         if (! empty($$urlKey) || empty($csvUrl)) {
             continue;
         }
@@ -45,6 +47,7 @@
     $exportOptions = array_filter([
         'CSV' => $csvUrl,
         'XLS' => $xlsUrl,
+        'XLSX' => $xlsxUrl,
         'PDF' => $pdfUrl,
         'Word' => $wordUrl,
     ]);

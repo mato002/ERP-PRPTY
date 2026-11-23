@@ -24,7 +24,7 @@ class ReportExportController
     {
         $data = $request->validate([
             'title' => ['required', 'string', 'max:180'],
-            'format' => ['required', 'in:csv,xls,pdf,word'],
+            'format' => ['required', 'in:csv,xls,xlsx,pdf,word'],
             'headers' => ['required', 'array', 'min:1', 'max:40'],
             'headers.*' => ['string', 'max:120'],
             'rows' => ['required', 'array', 'max:10000'],

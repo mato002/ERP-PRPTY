@@ -82,6 +82,7 @@
     </table>
 
     <div class="footer">
+        @if(filled($branding['footer_note'] ?? ''))<div style="white-space:pre-line;margin-bottom:5px">{{ $branding['footer_note'] }}</div>@endif
         Utility ledger covers water and mixed utility invoices, penalties, payments, reversals, and credit applications.
         Trace source documents in the agent portal for journal batch links.
     </div>

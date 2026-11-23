@@ -103,6 +103,7 @@
                                     @if ($phone !== '' || $email !== '')
                                         <div>{{ collect([$phone, $email])->filter()->implode(' · ') }}</div>
                                     @endif
+                                    @if (filled($doc['document_header_note'] ?? ''))<div style="white-space:pre-line;">{{ $doc['document_header_note'] }}</div>@endif
                                     @if ($regNo !== '')<div>Reg: {{ $regNo }}</div>@endif
                                 @endif
                             </div>
@@ -202,6 +203,7 @@
                 @if ($phone !== '' || $email !== '')
                     · {{ collect([$phone, $email])->filter()->implode(' · ') }}
                 @endif
+                @if (filled($doc['footer_note'] ?? ''))<div class="mt-2 whitespace-pre-line">{{ $doc['footer_note'] }}</div>@endif
             </div>
         </div>
     </div>

@@ -6,6 +6,9 @@
     :columns="$columns ?? []"
     :table-rows="$tableRows ?? []"
 >
+    <x-slot name="actions">
+        @include('property.agent.partials.export_dropdown', ['csvUrl' => route('property.performance.vacancy', array_merge(request()->query(), ['export' => 'csv'])), 'xlsUrl' => route('property.performance.vacancy', array_merge(request()->query(), ['export' => 'xls'])), 'pdfUrl' => route('property.performance.vacancy', array_merge(request()->query(), ['export' => 'pdf']))])
+    </x-slot>
     <x-property.chart-bar
         title="Vacant unit count by property (top 12)"
         value-format="number"

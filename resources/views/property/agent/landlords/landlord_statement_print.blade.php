@@ -132,6 +132,7 @@
     </table>
 
     <div class="footer">
+        @if(filled($branding['footer_note'] ?? ''))<div style="white-space:pre-line;margin-bottom:5px">{{ $branding['footer_note'] }}</div>@endif
         Owner share is calculated from collected rent in the selected period, adjusted by ownership percentage.
         Pending share reflects outstanding invoices at period end. Agent earnings apply property commission rates.
     </div>

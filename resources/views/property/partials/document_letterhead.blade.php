@@ -24,6 +24,7 @@
         ?: \App\Support\Property\PropertyWorkspaceBranding::embeddableLogoSrc($doc)
         ?: ($doc['logo_url'] ?? $doc['company_logo_url'] ?? ''));
     $contactLine = (string) ($doc['contact_line'] ?? '');
+    $documentHeaderNote = trim((string) ($doc['document_header_note'] ?? ''));
     $colour = (string) ($doc['colour'] ?? '#0f766e');
     $isPdf = $variant === 'pdf';
     $address = trim((string) ($doc['address'] ?? $doc['contact_address'] ?? ''));
@@ -63,6 +64,9 @@
                             @if ($credential)<div style="font-size:8pt; color:#64748b;">{{ $credential }}</div>@endif
                         @endforeach
                     @endif
+                    @if ($documentHeaderNote !== '')
+                        <div style="margin-top:4px; font-size:8pt; color:#475569; white-space:pre-line;">{{ $documentHeaderNote }}</div>
+                    @endif
                     @if (filled($title))
                         <div style="margin-top:6px; font-size:11pt; font-weight:bold; color:#0f172a;">{{ $title }}</div>
                     @endif
@@ -101,6 +105,9 @@
                         @foreach ([$kraPin !== '' ? 'KRA PIN: '.$kraPin : null, $earbNo !== '' ? 'EARB: '.$earbNo : null, $boraqsNo !== '' ? 'BORAQS: '.$boraqsNo : null] as $credential)
                             @if ($credential)<div class="text-xs text-slate-500">{{ $credential }}</div>@endif
                         @endforeach
+                    @endif
+                    @if ($documentHeaderNote !== '')
+                        <div class="mt-1 whitespace-pre-line text-xs text-slate-600">{{ $documentHeaderNote }}</div>
                     @endif
                     @if (filled($title))
                         <div class="mt-2 text-base font-semibold text-slate-900">{{ $title }}</div>

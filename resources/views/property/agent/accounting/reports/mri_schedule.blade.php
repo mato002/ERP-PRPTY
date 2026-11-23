@@ -11,6 +11,7 @@
                 </form>
                 <div class="flex gap-2">
                     <a href="{{ route('property.accounting.reports.mri_schedule', ['year' => $year, 'export' => 'csv']) }}" class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold">CSV</a>
+                    <a href="{{ route('property.accounting.reports.mri_schedule', ['year' => $year, 'export' => 'xlsx']) }}" class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold">XLSX</a>
                     <a href="{{ route('property.accounting.reports.mri_schedule', ['year' => $year, 'export' => 'pdf']) }}" class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold">PDF</a>
                 </div>
             </div>

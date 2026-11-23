@@ -7,11 +7,15 @@ use App\Models\PmMaintenanceJob;
 use App\Models\PmInvoice;
 use App\Models\PmTenant;
 use App\Models\PropertyUnit;
+use App\Models\PmLease;
 use App\Services\Property\PropertyChartSeries;
 use App\Services\Property\PropertyDashboardStats;
 use App\Services\Property\PropertyMoney;
 use Carbon\Carbon;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+use App\Support\TabularExport;
 
 class PerformanceWorkspaceController extends Controller
 {
@@ -37,18 +41,27 @@ class PerformanceWorkspaceController extends Controller
         ]);
     }
 
-    public function vacancy(): View
+    public function vacancy(Request $request): View|StreamedResponse
     {
-        $rate = PropertyDashboardStats::occupancyRate();
-        $total = PropertyUnit::query()->count();
-        $vac = PropertyUnit::query()->where('status', PropertyUnit::STATUS_VACANT)->count();
-        $vacantRent = (float) PropertyUnit::query()
-            ->where('status', PropertyUnit::STATUS_VACANT)
-            ->sum('rent_amount');
-
-        $byProperty = PropertyUnit::query()
+        $vacantUnits = PropertyUnit::query()
             ->with('property')
             ->where('status', PropertyUnit::STATUS_VACANT)
+            ->whereDoesntHave('leases', fn ($query) => $query->where('pm_leases.status', PmLease::STATUS_ACTIVE));
+        $export = strtolower((string) $request->query('export', $request->query('format', '')));
+        if (in_array($export, TabularExport::REVENUE_FORMATS, true)) {
+            $units = (clone $vacantUnits)->orderBy('property_id')->orderBy('label')->get();
+            return TabularExport::stream('vacancy-register', ['Property', 'Unit', 'Status', 'Asking rent (KES)'], static function () use ($units): iterable {
+                foreach ($units as $unit) {
+                    yield [(string) ($unit->property?->name ?? ''), (string) $unit->label, (string) $unit->status, (string) ($unit->rent_amount ?? 0)];
+                }
+            }, $export);
+        }
+        $rate = PropertyDashboardStats::occupancyRate();
+        $total = PropertyUnit::query()->count();
+        $vac = (clone $vacantUnits)->count();
+        $vacantRent = (float) (clone $vacantUnits)->sum('rent_amount');
+
+        $byProperty = (clone $vacantUnits)
             ->get()
             ->groupBy('property_id')
             ->map(fn ($g) => [

@@ -87,6 +87,16 @@
                 <a href="{{ route('property.accounting.gl.chart_accounts') }}" data-turbo-frame="property-main" class="quick-action-btn border border-slate-200 bg-white text-slate-800 hover:bg-slate-50">Chart of accounts</a>
                 <a href="{{ route('property.accounting.gl.journal_batches') }}" data-turbo-frame="property-main" class="quick-action-btn border border-slate-200 bg-white text-slate-800 hover:bg-slate-50">Journal batches</a>
                 <a href="{{ route('property.accounting.reports.balance_sheet') }}" data-turbo-frame="property-main" class="quick-action-btn border border-slate-200 bg-white text-slate-800 hover:bg-slate-50">Balance sheet</a>
+                <a href="{{ route('property.accounting.reports.aged_receivables') }}" data-turbo-frame="property-main" class="quick-action-btn border border-slate-200 bg-white text-slate-800 hover:bg-slate-50">Aged receivables</a>
+                <a href="{{ route('property.accounting.reports.aged_payables') }}" data-turbo-frame="property-main" class="quick-action-btn border border-slate-200 bg-white text-slate-800 hover:bg-slate-50">Aged payables</a>
+                <a href="{{ route('property.accounting.reports.deposit_liability') }}" data-turbo-frame="property-main" class="quick-action-btn border border-slate-200 bg-white text-slate-800 hover:bg-slate-50">Deposit liability</a>
+                <a href="{{ route('property.accounting.reports.landlord_remittance') }}" data-turbo-frame="property-main" class="quick-action-btn border border-slate-200 bg-white text-slate-800 hover:bg-slate-50">Landlord remittance</a>
+                <a href="{{ route('property.accounting.reports.collection_reconciliation') }}" data-turbo-frame="property-main" class="quick-action-btn border border-slate-200 bg-white text-slate-800 hover:bg-slate-50">Bank / M-Pesa reconciliation</a>
+                @if (\App\Support\Property\OperatingRegion::currentCountryCode() === 'KE')
+                    <a href="{{ route('property.accounting.reports.rental_withholding') }}" data-turbo-frame="property-main" class="quick-action-btn border border-slate-200 bg-white text-slate-800 hover:bg-slate-50">Rental withholding schedule</a>
+                    <a href="{{ route('property.accounting.reports.vat_schedule') }}" data-turbo-frame="property-main" class="quick-action-btn border border-slate-200 bg-white text-slate-800 hover:bg-slate-50">VAT support schedule</a>
+                    <a href="{{ route('property.accounting.reports.mri_schedule') }}" data-turbo-frame="property-main" class="quick-action-btn border border-slate-200 bg-white text-slate-800 hover:bg-slate-50">MRI schedule</a>
+                @endif
                 <a href="{{ route('property.accounting.controls.reversals') }}" data-turbo-frame="property-main" class="quick-action-btn border border-slate-200 bg-white text-slate-800 hover:bg-slate-50">Reversals</a>
                 <a href="{{ route('property.accounting.finance_integrity') }}" data-turbo-frame="property-main" class="quick-action-btn border border-rose-400 bg-rose-50 text-rose-900 hover:bg-rose-100">Finance integrity</a>
                 <a href="{{ route('property.accounting.finance_diagnostics') }}" data-turbo-frame="property-main" class="quick-action-btn border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100">Finance diagnostics</a>

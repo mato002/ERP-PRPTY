@@ -66,6 +66,7 @@
                     <div class="small">{{ $branding['address'] ?? '' }}</div>
                     <div class="small">{{ $branding['phone'] ?? '' }} @if (!empty($branding['email']))  ·  {{ $branding['email'] }} @endif</div>
                 @endif
+                @if (filled($branding['document_header_note'] ?? ''))<div class="small" style="white-space:pre-line;">{{ $branding['document_header_note'] }}</div>@endif
             </td>
             <td class="meta">
                 <h1>{{ $invoice->isCreditNote() ? 'CREDIT NOTE' : 'INVOICE' }}</h1>

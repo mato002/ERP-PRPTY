@@ -48,6 +48,7 @@
     ])
 
     <div class="footer">
+        @if(filled($branding['footer_note'] ?? ''))<div style="white-space:pre-line;margin-bottom:5px">{{ $branding['footer_note'] }}</div>@endif
         Generated {{ $generatedAt ?? now()->format('d M Y H:i') }}.
         Figures from posted invoices, collections, deposits, and landlord ledger for this property.
     </div>

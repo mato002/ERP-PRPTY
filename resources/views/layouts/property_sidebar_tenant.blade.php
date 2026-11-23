@@ -15,6 +15,8 @@
     $menu = [
         'Home' => ['route' => 'property.tenant.home', 'active' => 'property.tenant.home', 'icon' => 'M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6'],
         'Payments' => ['route' => 'property.tenant.payments.index', 'active' => 'property.tenant.payments.*', 'icon' => 'M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z'],
+        'Statement' => ['route' => 'property.tenant.statement', 'active' => 'property.tenant.statement*', 'icon' => 'M7 8h10M7 12h10M7 16h6m5 5H6a2 2 0 01-2-2V5a2 2 0 012-2h8l6 6v10a2 2 0 01-2 2z'],
+        'Invoices' => ['route' => 'property.tenant.invoices.index', 'active' => 'property.tenant.invoices.*', 'icon' => 'M7 3h7l5 5v13H7a2 2 0 01-2-2V5a2 2 0 012-2zm7 1v5h5M8 13h8M8 17h8'],
         'Lease' => ['route' => 'property.tenant.lease', 'active' => 'property.tenant.lease', 'icon' => 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z'],
         'Maintenance' => ['route' => 'property.tenant.maintenance.index', 'active' => 'property.tenant.maintenance.*', 'icon' => 'M14.121 14.121L19 19m-7-7l7-7m-7 7l-2.879 2.879M12 12L9.121 9.121m0 5.758a3 3 0 10-4.243-4.243 3 3 0 004.243 4.243z'],
         'Requests & notices' => ['route' => 'property.tenant.requests', 'active' => 'property.tenant.requests', 'icon' => 'M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z'],

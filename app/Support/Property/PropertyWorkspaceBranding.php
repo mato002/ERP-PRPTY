@@ -471,6 +471,7 @@ final class PropertyWorkspaceBranding
         $doc = [
             'company_name' => $companyName,
             'company_tagline' => self::documentValue('company_tagline', $agentUserId, ''),
+            'document_header_note' => self::documentValue('document_header_note', $agentUserId, ''),
             'footer_note' => self::documentValue('footer_note', $agentUserId, ''),
             'official_stamp_url' => self::resolveAssetUrl($stampRaw),
             'official_stamp_embed' => $stampPath !== '' && is_file($stampPath) ? self::fileToDataUri($stampPath) : self::resolveAssetUrl($stampRaw),

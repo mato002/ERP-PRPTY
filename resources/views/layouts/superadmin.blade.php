@@ -208,7 +208,6 @@
                 <nav class="flex-1 px-4 py-5 space-y-2 overflow-y-auto">
                     <a
                         href="{{ route('superadmin.dashboard') }}" data-turbo-frame="superadmin-main"
-                        data-turbo-frame="superadmin-main"
                         class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition
                             {{ request()->routeIs('superadmin.dashboard') ? 'bg-emerald-700 text-white border border-emerald-800 shadow-sm' : 'text-slate-700 hover:bg-emerald-50 hover:text-emerald-900 border border-transparent' }}"
                     >

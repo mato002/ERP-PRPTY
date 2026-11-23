@@ -42,6 +42,13 @@
                     @error('company_tagline')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                 </div>
 
+                <div class="rounded-xl border border-teal-200 bg-teal-50/60 p-4 dark:border-teal-900 dark:bg-teal-950/20">
+                    <label class="block text-xs font-semibold text-slate-700 dark:text-slate-200">Document header note</label>
+                    <textarea name="document_header_note" rows="2" maxlength="500" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-gray-900" placeholder="Optional line below your company contact details">{{ old('document_header_note', $documentHeaderNote ?? '') }}</textarea>
+                    <p class="mt-1 text-xs text-slate-600 dark:text-slate-400">Appears below the company name and contacts on invoices, receipts, lease agreements, notices, payslips, and statements.</p>
+                    @error('document_header_note')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+                </div>
+
                 @include('property.agent.settings.partials.brand_palette_field')
 
                 <div>
@@ -181,7 +188,7 @@
                     <div>
                         <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Document footer note / payment instructions</label>
                         <textarea name="footer_note" rows="3" maxlength="1000" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="Payment instructions, accepted channels, or a short standard note">{{ old('footer_note', $footerNote ?? '') }}</textarea>
-                        <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Printed on branded invoices, receipts, and owner statements where supported.</p>
+                        <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Printed at the bottom of invoices, receipts, lease agreements, notices, payslips, and statements.</p>
                         @error('footer_note')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                     </div>
                     <div class="grid gap-3 sm:grid-cols-2">
@@ -203,11 +210,16 @@
             </form>
 
             <div class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-5 shadow-sm">
-                <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Public website preview</h2>
-                <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">This is how your branding appears on invoices, receipts, tenant portals, and public listings.</p>
+                <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Document header and footer preview</h2>
+                <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Save your changes, then preview a real invoice, receipt, lease, notice, payslip, or statement.</p>
 
                 <div class="mt-4 rounded-xl border border-slate-200 dark:border-slate-700 p-4">
                     <p class="text-sm font-semibold text-slate-900 dark:text-white">{{ $companyName !== '' ? $companyName : 'Company name not set' }}</p>
+                    @if (filled(old('document_header_note', $documentHeaderNote ?? '')))<p class="mt-1 whitespace-pre-line text-xs text-slate-600">{{ old('document_header_note', $documentHeaderNote ?? '') }}</p>@endif
+                    <div class="mt-4 border-t border-slate-200 pt-3 text-xs text-slate-600 dark:border-slate-700">
+                        <span class="font-semibold uppercase tracking-wide text-slate-400">Sample document footer</span>
+                        <p class="mt-1 whitespace-pre-line">{{ old('footer_note', $footerNote ?? '') ?: 'Your footer note or payment instructions will appear here.' }}</p>
+                    </div>
                     @if ($companyLogoUrl)
                         <img src="{{ $companyLogoUrl }}" alt="Company logo" class="mt-3 h-16 w-auto object-contain rounded border border-slate-200 dark:border-slate-700 bg-white p-1" />
                     @else

@@ -6,7 +6,7 @@
     :columns="['Supplier/Landlord', '0-30', '31-60', '61-90', '90+', 'Amount']"
     :table-rows="collect($rows)->map(function($r){
         $amount = (float) ($r->amount ?? 0);
-        $days = isset($r->invoice_date) ? max(0, \Carbon\Carbon::parse($r->invoice_date)->diffInDays(now(), false) * -1) : 0;
+        $days = isset($r->invoice_date) ? max(0, \Carbon\Carbon::parse($r->invoice_date)->startOfDay()->diffInDays(now()->startOfDay(), false)) : 0;
         return [
             (string) ($r->supplier_name ?? '—'),
             $days <= 30 ? \App\Services\Property\PropertyMoney::kes($amount) : \App\Services\Property\PropertyMoney::kes(0),

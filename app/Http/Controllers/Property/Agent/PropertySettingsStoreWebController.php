@@ -2069,6 +2069,7 @@ class PropertySettingsStoreWebController extends Controller
         return property_view('property.agent.settings.branding', [
             'companyName' => PropertyWorkspaceBranding::getForSettings('company_name', ''),
             'companyTagline' => PropertyWorkspaceBranding::getForSettings('company_tagline', ''),
+            'documentHeaderNote' => PropertyWorkspaceBranding::getForSettings('document_header_note', ''),
             'companyLogoUrl' => PropertyWorkspaceBranding::getForSettings('company_logo_url', ''),
             'officialStampUrl' => PropertyWorkspaceBranding::getForSettings('official_stamp_url', ''),
             'footerNote' => PropertyWorkspaceBranding::getForSettings('footer_note', ''),
@@ -2119,6 +2120,7 @@ class PropertySettingsStoreWebController extends Controller
             'site_favicon_url' => ['nullable', 'string', 'max:2048'],
             'site_favicon' => ['nullable', 'image', 'max:512'],
             'company_tagline' => ['nullable', 'string', 'max:180'],
+            'document_header_note' => ['nullable', 'string', 'max:500'],
             'footer_note' => ['nullable', 'string', 'max:1000'],
             'social_facebook' => ['nullable', 'url', 'max:2048'],
             'social_instagram' => ['nullable', 'url', 'max:2048'],
@@ -2185,6 +2187,7 @@ class PropertySettingsStoreWebController extends Controller
 
         PropertyWorkspaceBranding::setForSettings('company_name', $data['company_name'] ?? '', $request->user());
         PropertyWorkspaceBranding::setForSettings('company_tagline', $data['company_tagline'] ?? '', $request->user());
+        PropertyWorkspaceBranding::setForSettings('document_header_note', $data['document_header_note'] ?? '', $request->user());
         PropertyWorkspaceBranding::setForSettings('footer_note', $data['footer_note'] ?? '', $request->user());
         foreach (['facebook', 'instagram', 'linkedin', 'x', 'tiktok'] as $network) {
             PropertyWorkspaceBranding::setForSettings('social_'.$network, $data['social_'.$network] ?? '', $request->user());

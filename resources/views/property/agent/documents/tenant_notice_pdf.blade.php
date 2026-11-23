@@ -12,7 +12,7 @@
 <div class="preview-tools">Notice preview <span>@if(auth()->user()?->hasPmPermission('settings.manage'))<a href="{{ route('property.settings.system_setup.templates') }}">Adjust default wording</a> <a href="{{ route('property.settings.branding') }}">Adjust branding</a>@endif <button onclick="window.print()">Print / save PDF</button></span></div>
 <header class="letterhead">
     @if (!empty($branding['logo_src']))<img src="{{ $branding['logo_src'] }}" alt="">@endif
-    <div><div class="company">{{ $branding['company_name'] ?? config('app.name') }}</div><div class="contact">{{ $branding['contact_line'] ?? '' }}</div></div>
+    <div><div class="company">{{ $branding['company_name'] ?? config('app.name') }}</div><div class="contact">{{ $branding['contact_line'] ?? '' }}</div>@if(filled($branding['document_header_note'] ?? ''))<div class="contact" style="white-space:pre-line">{{ $branding['document_header_note'] }}</div>@endif</div>
 </header>
 <h1>{{ strtoupper(str_replace('_', ' ', $notice->notice_type)) }}</h1>
 <p><strong>Date:</strong> {{ optional($notice->effective_date)->format('d M Y') ?? $generatedAt->format('d M Y') }}</p>
@@ -25,5 +25,6 @@
 <p>Please contact the managing agency promptly if you believe the account or the facts stated above are incorrect.</p>
 <div class="sign">For the landlord / managing agent</div>
 <p class="small">Generated {{ $generatedAt->format('d M Y H:i') }}. Notice record status: {{ strtoupper(str_replace('_', ' ', $notice->status)) }}.</p>
+@if(filled($branding['footer_note'] ?? ''))<p class="small" style="white-space:pre-line;border-top:1px solid #cbd5e1;padding-top:8px">{{ $branding['footer_note'] }}</p>@endif
 </body>
 </html>

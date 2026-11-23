@@ -1,3 +1,4 @@
+@php $documentBranding = \App\Support\Property\PropertyWorkspaceBranding::documentSnapshot(); @endphp
 <x-property-layout>
     <x-slot name="header">Payslip</x-slot>
 
@@ -55,6 +56,7 @@
                         @endif
                         <div>
                             <p class="text-sm font-bold text-slate-900">{{ $companyName }} Payroll</p>
+                            @if (filled($documentBranding['document_header_note'] ?? ''))<p class="whitespace-pre-line text-xs text-slate-500">{{ $documentBranding['document_header_note'] }}</p>@endif
                             <p class="text-xs text-slate-500">Official employee payment slip</p>
                         </div>
                     </div>
@@ -148,6 +150,7 @@
                     <p class="mt-1 text-xs text-slate-500">Employee signature</p>
                 </div>
             </div>
+            @if (filled($documentBranding['footer_note'] ?? ''))<div class="mt-5 border-t pt-3 whitespace-pre-line text-center text-xs text-slate-500">{{ $documentBranding['footer_note'] }}</div>@endif
         </div>
     </x-property.page>
 </x-property-layout>

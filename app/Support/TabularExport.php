@@ -58,7 +58,7 @@ class TabularExport
             $export = ReportExport::create([
                 'user_id' => $user->id,
                 'title' => $title,
-                'format' => $format === 'xlsx' ? 'xls' : $format,
+                'format' => $format,
                 'filters' => $filterSnapshot,
                 'status' => 'queued',
                 'disk' => 'local',
@@ -85,8 +85,47 @@ class TabularExport
             self::FORMAT_WORD => self::streamWordHtml($filenameBase.'.doc', $headers, $rows, $options),
             'xlsx' => self::streamXlsx($filenameBase.'.xlsx', $headers, $rows, $options),
             self::FORMAT_XLS => self::streamSpreadsheetMl($filenameBase.'.xls', $headers, $rows, $options),
-            default => CsvExport::stream($filenameBase.'.csv', $headers, $rows),
+            default => self::streamCsv($filenameBase.'.csv', $headers, $rows),
         };
+    }
+
+    /** @param list<string> $headers */
+    private static function streamCsv(string $filename, array $headers, Closure $rows): StreamedResponse
+    {
+        $numericColumns = self::numericColumnIndexes($headers);
+        return CsvExport::stream($filename, $headers, static function () use ($rows, $numericColumns): iterable {
+            foreach ($rows() as $row) {
+                yield self::normalizeNumericCells((array) $row, $numericColumns);
+            }
+        });
+    }
+
+    /** @param list<string> $headers @return list<int> */
+    private static function numericColumnIndexes(array $headers): array
+    {
+        $numeric = [];
+        foreach ($headers as $index => $header) {
+            $label = strtolower((string) $header);
+            if (! preg_match('/\b(phone|account|pin|reference|invoice|payout|period|date|year|status|tenant|property|landlord|unit|description|code|id)\b/i', $label)
+                && preg_match('/\b(amount|rent|balance|debit|credit|tax|gross|collected|paid|total|due|charge|rate|percent|count|days|units|invoices|exposure|liability|equity|assets|expenses|income|net|variance)\b/i', $label)) {
+                $numeric[] = (int) $index;
+            }
+        }
+        return $numeric;
+    }
+
+    /** @param array<int,mixed> $row @param list<int> $numericColumns @return array<int,mixed> */
+    private static function normalizeNumericCells(array $row, array $numericColumns): array
+    {
+        foreach ($numericColumns as $index) {
+            if (! array_key_exists($index, $row) || ! is_scalar($row[$index])) continue;
+            $raw = trim((string) $row[$index]);
+            $numeric = preg_replace('/(?:KES|KSh|,|%|\s)/i', '', $raw) ?? $raw;
+            if ($numeric !== '' && preg_match('/^-?\d+(\.\d+)?$/', $numeric) === 1) {
+                $row[$index] = $numeric;
+            }
+        }
+        return $row;
     }
 
     /**
@@ -212,7 +251,7 @@ class TabularExport
         $brandName = self::brandName($doc);
         $title = trim((string) ($options['title'] ?? 'Report'));
         $subtitle = trim((string) ($options['subtitle'] ?? ''));
-        $contact = implode(' · ', array_values(array_filter([
+        $contact = trim((string) ($doc['contact_line'] ?? '')) ?: implode(' · ', array_values(array_filter([
             trim((string) ($doc['contact_phone'] ?? '')),
             trim((string) ($doc['contact_email_primary'] ?? '')),
             trim((string) ($doc['contact_address'] ?? '')),
@@ -239,7 +278,9 @@ class TabularExport
         $xml .= $banner('Generated '.now()->format('d M Y, h:i A'), 'meta');
         $xml .= '<Row></Row>';
         $xml .= '<Row>'.implode('', array_map(fn ($header) => $cell($header, 'head'), $headers)).'</Row>';
+        $numericColumns = self::numericColumnIndexes($headers);
         foreach ($rows() as $row) {
+            $row = self::normalizeNumericCells((array) $row, $numericColumns);
             $xml .= '<Row>';
             foreach ($row as $value) {
                 $xml .= $cell($value);
@@ -259,7 +300,7 @@ class TabularExport
     private static function streamXlsx(string $filename, array $headers, Closure $rows, array $options = []): StreamedResponse
     {
         if (! class_exists(\ZipArchive::class)) {
-            return CsvExport::stream(preg_replace('/\.xlsx$/', '.csv', $filename) ?: 'report.csv', $headers, $rows);
+            throw new \RuntimeException('XLSX export requires the PHP zip extension.');
         }
 
         $agentUserId = isset($options['agent_user_id']) && (int) $options['agent_user_id'] > 0
@@ -288,14 +329,16 @@ class TabularExport
             }
             return $name;
         };
-        $writeRow = static function (array $values, int $rowNumber, bool $bold = false) use ($sheet, $esc, $columnName): void {
+        $numericColumns = self::numericColumnIndexes($headers);
+        $writeRow = static function (array $values, int $rowNumber, bool $bold = false, array $typedNumericColumns = []) use ($sheet, $esc, $columnName): void {
             fwrite($sheet, '<row r="'.$rowNumber.'">');
             foreach (array_values($values) as $index => $value) {
                 $cellRef = $columnName($index + 1).$rowNumber;
                 $raw = trim((string) ($value ?? ''));
                 $style = $bold ? ' s="1"' : '';
-                if (! $bold && $raw !== '' && preg_match('/^-?\d+(\.\d+)?$/', $raw) === 1) {
-                    fwrite($sheet, '<c r="'.$cellRef.'"'.$style.'><v>'.$esc($raw).'</v></c>');
+                $numeric = in_array($index, $typedNumericColumns, true) ? (string) (self::normalizeNumericCells([$index => $raw], [$index])[$index] ?? $raw) : $raw;
+                if (! $bold && in_array($index, $typedNumericColumns, true) && $numeric !== '' && preg_match('/^-?\d+(\.\d+)?$/', $numeric) === 1) {
+                    fwrite($sheet, '<c r="'.$cellRef.'"'.$style.'><v>'.$esc($numeric).'</v></c>');
                 } else {
                     fwrite($sheet, '<c r="'.$cellRef.'" t="inlineStr"'.$style.'><is><t xml:space="preserve">'.$esc($raw).'</t></is></c>');
                 }
@@ -310,7 +353,7 @@ class TabularExport
         $writeRow($headers, 4, true);
         $line = 5;
         foreach ($rows() as $row) {
-            $writeRow((array) $row, $line++);
+            $writeRow((array) $row, $line++, false, $numericColumns);
         }
         fwrite($sheet, '</sheetData><autoFilter ref="A4:'.$columnName(max(1, count($headers))).max(4, $line - 1).'"/></worksheet>');
         fclose($sheet);
@@ -437,7 +480,8 @@ class TabularExport
                 $stampSrc = $candidateStamp;
             }
         }
-        $contactParts = array_values(array_filter([
+        $contactLine = trim((string) ($doc['contact_line'] ?? ''));
+        $contactParts = $contactLine !== '' ? [$contactLine] : array_values(array_filter([
             trim((string) ($doc['contact_phone'] ?? '')),
             trim((string) ($doc['contact_email_primary'] ?? '')),
             trim((string) ($doc['contact_address'] ?? '')),

@@ -1539,7 +1539,7 @@ SQL;
         ];
 
         $export = strtolower((string) $request->query('export', ''));
-        if (in_array($export, ['csv', 'xls', 'pdf', 'word'], true)) {
+        if (in_array($export, TabularExport::REVENUE_FORMATS, true)) {
             return $this->leaseListExportResponse($activeTab, $filters, $export);
         }
 

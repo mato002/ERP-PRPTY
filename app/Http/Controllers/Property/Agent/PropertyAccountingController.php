@@ -13,6 +13,7 @@ use App\Models\AccountingPayrollPeriod;
 use App\Models\AccountingPeriod;
 use App\Models\Employee;
 use App\Models\PmInvoice;
+use App\Models\PmPayment;
 use App\Models\PmLandlordLedgerEntry;
 use App\Models\PmLandlordPayout;
 use App\Models\PmLandlordPayoutItem;
@@ -24,6 +25,10 @@ use App\Models\PmBankStatementLine;
 use App\Models\PmEzenBill;
 use App\Models\PmEzenPaymentVoucher;
 use App\Models\PmTenant;
+use App\Models\PmTenantDeposit;
+use App\Models\PmTenantDepositRefund;
+use App\Models\LeaseDepositLine;
+use App\Models\PmLeaseDepositDeduction;
 use App\Models\UnassignedPayment;
 use App\Models\PmPropertyTakeonBalance;
 use App\Models\Property;
@@ -1613,6 +1618,10 @@ class PropertyAccountingController extends Controller
         $asAt = $request->date('as_at')?->toDateString() ?? now()->toDateString();
         $q = trim($request->string('q')->toString());
         $category = strtolower(trim($request->string('category')->toString()));
+        $onlyImbalanced = $request->boolean('only_imbalanced');
+        $sort = strtolower(trim($request->string('sort')->toString()));
+        $sort = in_array($sort, ['account', 'category', 'debit', 'credit', 'balance'], true) ? $sort : 'account';
+        $dir = strtolower(trim($request->string('dir')->toString())) === 'desc' ? 'desc' : 'asc';
 
         $entries = PmAccountingEntry::query()->whereDate('entry_date', '<=', $asAt);
         if ($from) {
@@ -1624,22 +1633,19 @@ class PropertyAccountingController extends Controller
         $grouped = $entries->get()->groupBy('account_name');
         $format = TabularExport::requestedFormat($request->query('export'), $request->query('format'));
         $headers = ['Account', 'Type', 'Debit', 'Credit', 'Balance'];
-        $rowsClosure = function () use ($grouped, $category) {
-            foreach ($grouped as $accountName => $group) {
+        $accounts = $grouped->map(function ($group, $accountName) {
                 $byCategory = $group->groupBy('category')->map(fn ($g) => (float) $g->sum('amount'));
                 $dominantCategory = (string) ($byCategory->sortDesc()->keys()->first() ?? '');
-                if ($category !== '' && $dominantCategory !== $category) {
-                    continue;
-                }
                 $debit = (float) $group->where('entry_type', PmAccountingEntry::TYPE_DEBIT)->sum('amount');
                 $credit = (float) $group->where('entry_type', PmAccountingEntry::TYPE_CREDIT)->sum('amount');
-                yield [
-                    (string) $accountName,
-                    $dominantCategory,
-                    (string) $debit,
-                    (string) $credit,
-                    (string) ($debit - $credit),
-                ];
+                return ['account' => (string) $accountName, 'category' => $dominantCategory, 'debit' => $debit, 'credit' => $credit, 'balance' => $debit - $credit];
+            })
+            ->filter(fn (array $row) => ($category === '' || $row['category'] === $category) && (! $onlyImbalanced || abs($row['balance']) > 0.0001))
+            ->sortBy($sort, SORT_NATURAL | SORT_FLAG_CASE, $dir === 'desc')
+            ->values();
+        $rowsClosure = function () use ($accounts) {
+            foreach ($accounts as $account) {
+                yield [$account['account'], $account['category'], (string) $account['debit'], (string) $account['credit'], (string) $account['balance']];
             }
         };
 
@@ -4681,8 +4687,9 @@ class PropertyAccountingController extends Controller
     {
         if (Schema::hasTable('pm_ezen_bills') && PmEzenBill::query()->exists()) {
             $rows = PmEzenBill::query()
-                ->selectRaw('vendor_name as supplier_name, total_amount as amount, bill_date as invoice_date, payment_status as status')
-                ->orderByDesc('bill_date')
+                ->selectRaw('vendor_name as supplier_name, amount_due as amount, due_date as invoice_date, payment_status as status')
+                ->where('amount_due', '>', 0)
+                ->orderByDesc('due_date')
                 ->get();
 
             return $this->agedPayablesResponse($request, $rows);
@@ -4765,30 +4772,206 @@ class PropertyAccountingController extends Controller
         ]);
     }
 
+    public function rentalWithholdingSchedule(Request $request): View|StreamedResponse
+    {
+        abort_unless(\App\Support\Property\OperatingRegion::currentCountryCode() === 'KE', 404);
+        $from = $request->date('from')?->toDateString() ?? now()->startOfYear()->toDateString();
+        $to = $request->date('to')?->toDateString() ?? now()->toDateString();
+        abort_if($from > $to, 422, 'The start date must be before the end date.');
+        $payments = PmPayment::query()
+            ->where('channel', 'withholding_tax')
+            ->where('status', PmPayment::STATUS_COMPLETED)
+            ->whereDate('paid_at', '>=', $from)
+            ->whereDate('paid_at', '<=', $to)
+            ->with(['tenant:id,name,account_number', 'allocations.invoice.unit.property'])
+            ->orderBy('paid_at')
+            ->get();
+        $rows = [];
+        foreach ($payments as $payment) {
+            foreach ($payment->allocations as $allocation) {
+                $invoice = $allocation->invoice;
+                if (! $invoice) continue;
+                $rows[] = [
+                    $payment->paid_at?->toDateString() ?? '',
+                    (string) ($payment->external_ref ?? data_get($payment->meta, 'certificate_number', '')),
+                    (string) ($payment->tenant?->name ?? ''),
+                    (string) ($invoice->unit?->property?->name ?? ''),
+                    (string) $invoice->invoice_no,
+                    (string) $allocation->amount,
+                    (string) data_get($payment->meta, 'tax_rate_percent', ''),
+                ];
+            }
+        }
+        $export = strtolower((string) $request->query('export', $request->query('format', '')));
+        if (in_array($export, TabularExport::REVENUE_FORMATS, true)) {
+            return TabularExport::stream('rental-withholding-credits', ['Date', 'KRA certificate', 'Tenant', 'Property', 'Rent invoice', 'Credit amount (KES)', 'Recorded rate %'], static function () use ($rows): iterable { yield from $rows; }, $export);
+        }
+        return property_view('property.agent.accounting.reports.rental_withholding', compact('from', 'to', 'rows'));
+    }
+
+    public function landlordRemittanceReconciliation(Request $request): View|StreamedResponse
+    {
+        $from = trim((string) $request->query('from', ''));
+        $to = trim((string) $request->query('to', ''));
+        $propertyId = max(0, (int) $request->query('property_id', 0));
+        $landlordId = max(0, (int) $request->query('landlord_id', 0));
+        $payouts = PmLandlordPayout::query()->with(['items.property', 'items.landlord'])
+            ->when($from !== '', fn ($query) => $query->whereHas('items', fn ($items) => $items->where('period_month', '>=', $from)))
+            ->when($to !== '', fn ($query) => $query->whereHas('items', fn ($items) => $items->where('period_month', '<=', $to)))
+            ->when($propertyId > 0, fn ($query) => $query->whereHas('items', fn ($items) => $items->where('property_id', $propertyId)))
+            ->when($landlordId > 0, fn ($query) => $query->whereHas('items', fn ($items) => $items->where('landlord_id', $landlordId)))
+            ->latest('id')->get();
+        $rows = [];
+        foreach ($payouts as $payout) {
+            foreach ($payout->items as $item) {
+                if (($from !== '' && (string) $item->period_month < $from) || ($to !== '' && (string) $item->period_month > $to)) continue;
+                if ($propertyId > 0 && (int) $item->property_id !== $propertyId) continue;
+                if ($landlordId > 0 && (int) $item->landlord_id !== $landlordId) continue;
+                $rows[] = [
+                    (string) $payout->id,
+                    (string) ($item->period_month ?? ''),
+                    (string) ($item->landlord?->name ?? ''),
+                    (string) ($item->property?->name ?? ''),
+                    (string) $item->line_type,
+                    (string) $item->amount,
+                    (string) $payout->status,
+                    $payout->paid_at?->toDateString() ?? '',
+                    (string) ($item->payment_reference ?? $payout->payout_transaction_id ?? ''),
+                ];
+            }
+        }
+        $export = strtolower((string) $request->query('export', $request->query('format', '')));
+        if (in_array($export, TabularExport::REVENUE_FORMATS, true)) {
+            return TabularExport::stream('landlord-remittance-reconciliation', ['Payout #', 'Period', 'Landlord', 'Property', 'Line type', 'Amount (KES)', 'Payout status', 'Paid date', 'Payment reference'], static function () use ($rows): iterable { yield from $rows; }, $export);
+        }
+        $landlords = User::query()->where('property_portal_role', 'landlord')->orderBy('name')->get(['id', 'name']);
+        $properties = Property::query()->orderBy('name')->get(['id', 'name']);
+        return property_view('property.agent.accounting.reports.landlord_remittance', compact('rows', 'from', 'to', 'propertyId', 'landlordId', 'landlords', 'properties'));
+    }
+
+    public function bankCollectionReconciliation(Request $request): View|StreamedResponse
+    {
+        $from = $request->date('from')?->toDateString();
+        $to = $request->date('to')?->toDateString();
+        $status = strtolower(trim((string) $request->query('status', '')));
+        $q = trim((string) $request->query('q', ''));
+        $lines = PmBankStatementLine::query()->with(['payment.tenant', 'unassignedPayment', 'statement'])
+            ->when($from, fn ($query) => $query->whereDate('txn_date', '>=', $from))
+            ->when($to, fn ($query) => $query->whereDate('txn_date', '<=', $to))
+            ->when(in_array($status, ['matched', 'unmatched', 'bank_only'], true), fn ($query) => $query->where('match_status', $status))
+            ->when($q !== '', fn ($query) => $query->where(function ($sub) use ($q): void {
+                $sub->where('reference', 'like', '%'.$q.'%')->orWhere('counterparty', 'like', '%'.$q.'%')->orWhere('phone', 'like', '%'.$q.'%')->orWhere('narration', 'like', '%'.$q.'%')
+                    ->orWhereHas('payment.tenant', fn ($tenant) => $tenant->where('name', 'like', '%'.$q.'%'));
+            }))
+            ->orderByDesc('txn_date')->orderByDesc('id')->get();
+        $rows = $lines->map(static function (PmBankStatementLine $line): array {
+            $tenant = $line->payment?->tenant ?? $line->unassignedPayment?->tenant;
+            return [
+                $line->txn_date?->toDateString() ?? '',
+                (string) ($line->statement?->bank_name ?? $line->source_key ?? ''),
+                (string) ($line->reference ?? ''),
+                (string) ($line->counterparty ?? ''),
+                (string) ($line->phone ?? ''),
+                (string) ($tenant?->name ?? ''),
+                (string) $line->direction,
+                (string) $line->amount,
+                (string) $line->match_status,
+                (string) ($line->matched_type ?? ''),
+                (string) ($line->narration ?? ''),
+            ];
+        })->all();
+        $export = strtolower((string) $request->query('export', $request->query('format', '')));
+        if (in_array($export, TabularExport::REVENUE_FORMATS, true)) {
+            return TabularExport::stream('bank-and-mpesa-collection-reconciliation', ['Transaction date', 'Statement / source', 'Reference', 'Counterparty', 'Phone', 'Tenant', 'Direction', 'Amount (KES)', 'Match status', 'Matched as', 'Narration'], static function () use ($rows): iterable { yield from $rows; }, $export);
+        }
+        return property_view('property.agent.accounting.reports.bank_collection_reconciliation', compact('rows', 'from', 'to', 'status', 'q'));
+    }
+
+    public function vatSchedule(Request $request): View|StreamedResponse
+    {
+        abort_unless(\App\Support\Property\OperatingRegion::currentCountryCode() === 'KE', 404);
+        $from = $request->date('from')?->toDateString() ?? now()->startOfMonth()->toDateString();
+        $to = $request->date('to')?->toDateString() ?? now()->endOfMonth()->toDateString();
+        abort_if($from > $to, 422, 'The start date must be before the end date.');
+        $invoices = PmInvoice::query()
+            ->whereNotIn('status', [PmInvoice::STATUS_DRAFT, PmInvoice::STATUS_CANCELLED])
+            ->whereBetween('issue_date', [$from, $to])
+            ->with(['tenant:id,name', 'unit.property', 'items'])
+            ->orderBy('issue_date')
+            ->get();
+        $rows = [];
+        foreach ($invoices as $invoice) {
+            foreach ($invoice->items as $item) {
+                if ((float) ($item->tax_amount ?? 0) <= 0) continue;
+                $rows[] = [
+                    $invoice->issue_date?->toDateString() ?? '',
+                    (string) $invoice->invoice_no,
+                    (string) ($invoice->tenant?->name ?? ''),
+                    (string) ($invoice->unit?->property?->name ?? ''),
+                    (string) ($item->description ?? ''),
+                    (string) ($item->tax_pct ?? ''),
+                    (string) ($item->line_subtotal ?? 0),
+                    (string) ($item->tax_amount ?? 0),
+                    (string) ($item->line_total ?? 0),
+                ];
+            }
+        }
+        $export = strtolower((string) $request->query('export', $request->query('format', '')));
+        if (in_array($export, TabularExport::REVENUE_FORMATS, true)) {
+            return TabularExport::stream('vat-sales-support-schedule', ['Date', 'Invoice', 'Tenant', 'Property', 'Taxable line', 'Tax rate %', 'Taxable amount (KES)', 'Tax amount (KES)', 'Gross line (KES)'], static function () use ($rows): iterable { yield from $rows; }, $export);
+        }
+        return property_view('property.agent.accounting.reports.vat_schedule', compact('from', 'to', 'rows'));
+    }
+
     public function depositLiabilityReport(Request $request): View|StreamedResponse
     {
-        $agentId = AgentWorkspaceScope::currentAgentUserId();
-        $rows = Schema::hasTable('pm_tenant_deposits')
-            ? DB::table('pm_tenant_deposits as d')
-                ->leftJoin('pm_tenants as t', 't.id', '=', 'd.tenant_id')
-                ->selectRaw('d.id, t.name as tenant_name, d.amount, d.status')
-                ->when($agentId !== null, fn ($q) => $q->where('d.agent_user_id', $agentId))
-                ->orderByDesc('d.id')
-                ->get()
+        $rows = [];
+        $deposits = PmTenantDeposit::query()->with('tenant')->latest('id')->get();
+        $refundTotals = Schema::hasTable('pm_tenant_deposit_refunds')
+            ? PmTenantDepositRefund::query()->whereIn('pm_tenant_deposit_id', $deposits->pluck('id'))
+                ->selectRaw('pm_tenant_deposit_id, SUM(amount) as total')->groupBy('pm_tenant_deposit_id')->pluck('total', 'pm_tenant_deposit_id')
             : collect();
+        foreach ($deposits as $deposit) {
+            $refunded = (float) ($refundTotals[$deposit->id] ?? 0);
+            $held = (float) $deposit->amount;
+            $isUsed = strtolower((string) $deposit->status) === 'used';
+            $isRefunded = strtolower((string) $deposit->status) === 'refunded';
+            $used = $isUsed ? $held : 0.0;
+            $refunded = $isRefunded ? max($held - $used, $refunded) : $refunded;
+            $rows[] = [
+                'source' => 'Tenant deposit',
+                'tenant' => (string) ($deposit->tenant?->name ?? ''),
+                'held' => $held,
+                'used' => $used,
+                'refunded' => min($held, $refunded),
+                'liability' => max(0, round($held - $used - $refunded, 2)),
+                'status' => (string) $deposit->status,
+            ];
+        }
+        if (Schema::hasTable('lease_deposit_lines') && Schema::hasTable('pm_lease_deposit_deductions')) {
+            $lines = LeaseDepositLine::query()->where('is_refundable', true)->whereHas('lease')->with('lease.pmTenant')->orderBy('id')->get();
+            foreach ($lines as $line) {
+                $paid = (float) $line->paid_amount;
+                $deducted = (float) PmLeaseDepositDeduction::query()->where('lease_deposit_line_id', $line->id)->whereIn('status', ['approved', 'posted'])->sum('amount');
+                $refundable = max(0, round($paid - $deducted, 2));
+                $isRefunded = strtolower((string) $line->refund_status) === 'refunded';
+                $rows[] = [
+                    'source' => 'Lease deposit · '.$line->label,
+                    'tenant' => (string) ($line->lease?->pmTenant?->name ?? ''),
+                    'held' => $paid,
+                    'used' => min($paid, $deducted),
+                    'refunded' => $isRefunded ? $refundable : 0.0,
+                    'liability' => $isRefunded ? 0.0 : $refundable,
+                    'status' => (string) $line->refund_status,
+                ];
+            }
+        }
 
         $export = strtolower((string) $request->query('export', $request->query('format', '')));
         if (in_array($export, TabularExport::REVENUE_FORMATS, true)) {
-            return TabularExport::stream('tenant-deposit-liability', ['Tenant', 'Deposit held (KES)', 'Used (KES)', 'Refunded (KES)', 'Remaining liability (KES)', 'Status'], static function () use ($rows, $agentId): iterable {
-                $depositIds = $rows->pluck('id')->filter()->all();
-                $refunds = Schema::hasTable('pm_tenant_deposit_refunds')
-                    ? DB::table('pm_tenant_deposit_refunds')->whereIn('pm_tenant_deposit_id', $depositIds)->when($agentId !== null, fn ($q) => $q->where('agent_user_id', $agentId))->selectRaw('pm_tenant_deposit_id, SUM(amount) as total')->groupBy('pm_tenant_deposit_id')->pluck('total', 'pm_tenant_deposit_id')
-                    : collect();
-                foreach ($rows as $deposit) {
-                    $held = (float) $deposit->amount;
-                    $refunded = (float) ($refunds[$deposit->id] ?? 0);
-                    $used = strtolower((string) $deposit->status) === 'used' ? $held : 0.0;
-                    yield [(string) ($deposit->tenant_name ?? ''), (string) $held, (string) $used, (string) $refunded, (string) max(0, $held - $used - $refunded), (string) $deposit->status];
+            return TabularExport::stream('tenant-deposit-liability', ['Source', 'Tenant', 'Deposit held (KES)', 'Used (KES)', 'Refunded (KES)', 'Remaining liability (KES)', 'Status'], static function () use ($rows): iterable {
+                foreach ($rows as $row) {
+                    yield [$row['source'], $row['tenant'], (string) $row['held'], (string) $row['used'], (string) $row['refunded'], (string) $row['liability'], $row['status']];
                 }
             }, $export);
         }

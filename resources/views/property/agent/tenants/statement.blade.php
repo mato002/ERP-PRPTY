@@ -1,3 +1,4 @@
+@php $statementBranding = \App\Support\Property\PropertyWorkspaceBranding::documentSnapshot(); @endphp
 <x-property.workspace
     :title="'Tenant Statement: '.$tenant->name"
         subtitle="Full tenant ledger — invoices, payments, imported receipts, and running balance."
@@ -75,6 +76,9 @@
     </x-slot>
 
     <x-slot name="above">
+        <div class="hidden print:block">
+            @include('property.partials.document_letterhead', ['branding' => $statementBranding, 'title' => 'Tenant statement — '.$tenant->name, 'variant' => 'pdf'])
+        </div>
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
             <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
                 <h3 class="text-sm font-semibold text-slate-900">Tenant details</h3>
@@ -173,4 +177,5 @@
         </div>
     </x-slot>
 </x-property.workspace>
+@if (filled($statementBranding['footer_note'] ?? ''))<div class="hidden print:block whitespace-pre-line border-t border-slate-300 pt-2 text-center text-xs text-slate-600">{{ $statementBranding['footer_note'] }}</div>@endif
 
