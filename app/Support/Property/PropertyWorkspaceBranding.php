@@ -261,8 +261,9 @@ final class PropertyWorkspaceBranding
 
     /**
      * Branding for unauthenticated pages (staff login, password reset, etc.).
-     * When a login agent is configured (env or sole agent), that workspace wins over
-     * legacy global rows so stale platform names do not override tenant branding.
+     * Resolve a workspace from the current host first, then use the explicit login
+     * workspace fallback. Shared platform hosts use global branding when neither
+     * source identifies an agent.
      */
     public static function forGuestPage(string $key, ?string $default = null): ?string
     {
@@ -270,7 +271,7 @@ final class PropertyWorkspaceBranding
             return PropertyPortalSetting::getGlobalValue($key, $default);
         }
 
-        $loginAgentUserId = self::loginBrandingAgentUserId();
+        $loginAgentUserId = self::resolvePublicSiteAgentUserId();
         if ($loginAgentUserId !== null) {
             $scoped = self::readScopedValue($key, $loginAgentUserId);
             if ($scoped !== null && $scoped !== '') {

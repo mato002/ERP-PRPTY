@@ -26,9 +26,25 @@ function initializePlatformPage() {
     const menu = document.getElementById('main-nav');
     if (menuButton && menu && menuButton.dataset.turboReady !== 'true') {
         menuButton.dataset.turboReady = 'true';
-        menuButton.addEventListener('click', () => {
-            const open = menu.classList.toggle('is-open');
+        const setMenuOpen = (open) => {
+            menu.classList.toggle('is-open', open);
             menuButton.setAttribute('aria-expanded', String(open));
+            menuButton.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
+        };
+        menuButton.addEventListener('click', () => {
+            setMenuOpen(!menu.classList.contains('is-open'));
+        });
+        menu.querySelectorAll('a').forEach((link) => link.addEventListener('click', () => setMenuOpen(false)));
+        window.addEventListener('scroll', () => {
+            if (menu.classList.contains('is-open')) setMenuOpen(false);
+        }, { passive: true });
+        document.addEventListener('click', (event) => {
+            if (menu.classList.contains('is-open') && !menu.contains(event.target) && !menuButton.contains(event.target)) {
+                setMenuOpen(false);
+            }
+        });
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape' && menu.classList.contains('is-open')) setMenuOpen(false);
         });
     }
 

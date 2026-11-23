@@ -34,6 +34,22 @@
                     {{ $searchError }}
                 </div>
             @endif
+            @foreach (['pages' => 'Pages', 'actions' => 'Actions'] as $resultKey => $resultTitle)
+                @php($searchDestinations = $resultKey === 'pages' ? $pages : $actions)
+                @if (!empty($searchDestinations))
+                    <section class="mb-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                        <h3 class="text-sm font-black text-slate-900">{{ $resultTitle }} <span class="ml-1 text-xs font-bold text-slate-500">{{ count($searchDestinations) }}</span></h3>
+                        <div class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                            @foreach ($searchDestinations as $result)
+                                <a href="{{ $result['url'] }}" data-turbo-frame="property-main" class="block rounded-xl border border-slate-100 px-4 py-3 hover:bg-slate-50">
+                                    <div class="font-bold text-slate-900">{{ $result['title'] }}</div>
+                                    <div class="mt-0.5 text-xs text-slate-500">{{ $result['subtitle'] }}</div>
+                                </a>
+                            @endforeach
+                        </div>
+                    </section>
+                @endif
+            @endforeach
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                     <div class="flex items-center justify-between">

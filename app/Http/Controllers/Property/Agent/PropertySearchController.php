@@ -9,6 +9,9 @@ use App\Models\PmTenant;
 use App\Models\Property;
 use App\Models\PropertyUnit;
 use App\Models\User;
+use App\Support\Property\PropertyModuleAccess;
+use App\Support\Property\PropertyNavigation;
+use App\Support\Property\PropertyWorkspaceTabs;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
@@ -41,12 +44,21 @@ class PropertySearchController extends Controller
         $units = collect();
         $invoices = collect();
         $payments = collect();
+        $pages = [];
+        $actions = [];
         $searchError = null;
 
         if ($q !== '') {
             try {
                 $wantAll = $scope === '';
                 $isNumeric = ctype_digit($needle);
+
+                if ($wantAll || $scope === 'page') {
+                    $pages = $this->searchablePages($needle);
+                }
+                if ($wantAll || $scope === 'action') {
+                    $actions = $this->searchableActions($needle, $request->user());
+                }
 
                 if (($wantAll || $scope === 'landlord') && Schema::hasTable('users')) {
                     $landlords = User::query()
@@ -186,6 +198,8 @@ class PropertySearchController extends Controller
             'units' => $units,
             'invoices' => $invoices,
             'payments' => $payments,
+            'pages' => $pages,
+            'actions' => $actions,
             'searchError' => $searchError,
         ]);
     }
@@ -202,6 +216,7 @@ class PropertySearchController extends Controller
             'scope' => $scope,
             'groups' => [
                 'pages' => [],
+                'actions' => [],
                 'landlords' => [],
                 'tenants' => [],
                 'properties' => [],
@@ -224,6 +239,9 @@ class PropertySearchController extends Controller
         try {
             if ($wantAll || $scope === 'page') {
                 $groups['pages'] = $this->searchablePages($needle);
+            }
+            if ($wantAll || $scope === 'action') {
+                $groups['actions'] = $this->searchableActions($needle, $request->user());
             }
 
             if (($wantAll || $scope === 'landlord') && Schema::hasTable('users')) {
@@ -417,6 +435,8 @@ class PropertySearchController extends Controller
         $aliases = [
             'page' => 'page',
             'pages' => 'page',
+            'action' => 'action',
+            'actions' => 'action',
             'landlord' => 'landlord',
             'landlords' => 'landlord',
             'tenant' => 'tenant',
@@ -441,58 +461,83 @@ class PropertySearchController extends Controller
      */
     private function searchablePages(string $needle): array
     {
-        $catalog = [
-            ['title' => 'Overview', 'subtitle' => 'Occupancy, income and work needing attention', 'route' => 'property.dashboard', 'keywords' => 'home summary overview'],
-            ['title' => 'Collections overview', 'subtitle' => 'Rent roll, arrears, invoices and payments', 'route' => 'property.revenue.overview', 'keywords' => 'revenue collections billing receipts income rent overview'],
-            ['title' => 'Properties', 'subtitle' => 'Manage properties list', 'route' => 'property.properties.list', 'keywords' => 'buildings real estate assets'],
-            ['title' => 'Units', 'subtitle' => 'Manage property units', 'route' => 'property.properties.units', 'keywords' => 'rooms apartments occupancy'],
-            ['title' => 'Tenants', 'subtitle' => 'Tenant directory and profiles', 'route' => 'property.tenants.directory', 'keywords' => 'clients renters occupants'],
-            ['title' => 'Leases', 'subtitle' => 'Allocate units and manage leases', 'route' => 'property.tenants.leases', 'keywords' => 'contracts tenancy'],
-            ['title' => 'Invoices', 'subtitle' => 'Create and track invoices', 'route' => 'property.revenue.invoices', 'keywords' => 'billing rent bills'],
-            ['title' => 'Payments', 'subtitle' => 'Record and track payments', 'route' => 'property.revenue.payments', 'keywords' => 'receipts collection mpesa bank cash'],
-            ['title' => 'Arrears', 'subtitle' => 'Overdue invoices and reminders', 'route' => 'property.revenue.arrears', 'keywords' => 'overdue aging late'],
-            ['title' => 'Uninvoiced leases', 'subtitle' => 'Active leases missing rent invoice', 'route' => 'property.revenue.uninvoiced_leases', 'keywords' => 'uninvoiced missing bill billing not invoiced'],
-            ['title' => 'Rent Roll', 'subtitle' => 'Unit-by-unit billing status', 'route' => 'property.revenue.rent_roll', 'keywords' => 'roll schedule'],
-            ['title' => 'Receipts', 'subtitle' => 'Fiscal receipts and eTIMS records', 'route' => 'property.revenue.receipts', 'keywords' => 'receipts etims tax invoices'],
-            ['title' => 'Utilities Charges', 'subtitle' => 'Water and utility recoveries', 'route' => 'property.revenue.utilities', 'keywords' => 'utilities water charges billing'],
-            ['title' => 'Maintenance', 'subtitle' => 'Requests, jobs, and costs', 'route' => 'property.maintenance.requests', 'keywords' => 'repairs tickets jobs'],
-            ['title' => 'Vendors', 'subtitle' => 'Vendor directory and work records', 'route' => 'property.vendors.directory', 'keywords' => 'contractors suppliers quotes'],
-            ['title' => 'Listings', 'subtitle' => 'Vacant units, leads, applications', 'route' => 'property.listings.create', 'keywords' => 'ads public vacant'],
-            ['title' => 'Financials', 'subtitle' => 'Income/expense and owner balances', 'route' => 'property.financials.index', 'keywords' => 'cashflow commission'],
-            ['title' => 'Accounting', 'subtitle' => 'Entries, reports, trial balance', 'route' => 'property.accounting.index', 'keywords' => 'ledger journal books trial'],
-            ['title' => 'Trial Balance', 'subtitle' => 'Accounting report', 'route' => 'property.accounting.reports.trial_balance', 'keywords' => 'debit credit balance'],
-            ['title' => 'Income Statement', 'subtitle' => 'Accounting report', 'route' => 'property.accounting.reports.income_statement', 'keywords' => 'profit loss noi'],
-            ['title' => 'Cash Book', 'subtitle' => 'Accounting report', 'route' => 'property.accounting.reports.cash_book', 'keywords' => 'cash bank running balance'],
-            ['title' => 'Landlords', 'subtitle' => 'Manage landlord profiles and ownership', 'route' => 'property.landlords.index', 'keywords' => 'owners portfolio'],
-            ['title' => 'Communications', 'subtitle' => 'Messages, templates, bulk sends', 'route' => 'property.communications.index', 'keywords' => 'sms email logs'],
-            ['title' => 'Settings', 'subtitle' => 'System setup and permissions', 'route' => 'property.settings.index', 'keywords' => 'roles access config'],
-            ['title' => 'Performance', 'subtitle' => 'Collection rate, vacancy, arrears trends', 'route' => 'property.performance.index', 'keywords' => 'kpi analytics trends'],
-            ['title' => 'Reports', 'subtitle' => 'Tenant, landlord, financial reports', 'route' => 'property.reports.center', 'keywords' => 'analytics exports reporting'],
-        ];
-
         $n = mb_strtolower(trim($needle));
         if ($n === '') {
             return [];
         }
 
         $hits = [];
-        foreach ($catalog as $i => $row) {
-            $hay = mb_strtolower($row['title'].' '.$row['subtitle'].' '.$row['keywords']);
-            if (! str_contains($hay, $n)) {
-                continue;
-            }
+        $user = auth()->user();
+        $add = function (string $title, string $subtitle, string $routeName, array $params = [], array $query = [], string $keywords = '') use (&$hits, $n, $user): void {
+            if ($routeName === '' || ! PropertyModuleAccess::allows($user, $routeName)) return;
+            $hay = mb_strtolower($title.' '.$subtitle.' '.$routeName.' '.$keywords);
+            if (! str_contains($hay, $n)) return;
             try {
-                $hits[] = [
-                    'id' => $i + 1,
-                    'title' => $row['title'],
-                    'subtitle' => $row['subtitle'],
-                    'url' => route($row['route']),
-                ];
+                $url = route($routeName, $params, false);
+                if ($query !== []) $url .= (str_contains($url, '?') ? '&' : '?').http_build_query($query);
+                if (collect($hits)->contains(fn ($hit) => $hit['url'] === $url)) return;
+                $hits[] = ['id' => count($hits) + 1, 'title' => $title, 'subtitle' => $subtitle, 'url' => $url];
             } catch (Throwable) {
-                // Ignore invalid routes in this environment.
+                // Some routes require a record context; skip those destinations.
             }
-            if (count($hits) >= 5) {
-                break;
+        };
+
+        foreach (PropertyNavigation::allAgentWorkspaces($user) as $workspace) {
+            $routeName = (string) ($workspace['route'] ?? '');
+            $add((string) ($workspace['label'] ?? 'Workspace'), (string) ($workspace['sublabel'] ?? ''), $routeName, $workspace['route_params'] ?? [], $workspace['route_query'] ?? [], (string) ($workspace['key'] ?? ''));
+            foreach (($workspace['flyout'] ?? []) as $item) {
+                $add((string) ($item['label'] ?? ''), (string) ($workspace['label'] ?? ''), (string) ($item['route'] ?? ''), $item['route_params'] ?? [], $item['query'] ?? [], (string) ($workspace['key'] ?? ''));
+            }
+        }
+
+        foreach (PropertyWorkspaceTabs::implementedWorkspaceKeys() as $workspaceKey) {
+            foreach (PropertyWorkspaceTabs::tabsFor($workspaceKey, $user) as $tab) {
+                $routeName = (string) ($tab['route'] ?? '');
+                $title = (string) ($tab['label'] ?? $tab['hub_title'] ?? '');
+                $add($title, (string) ($tab['hub_description'] ?? $workspaceKey), $routeName, $tab['route_params'] ?? [], $tab['query'] ?? [], $workspaceKey.' '.(string) ($tab['key'] ?? ''));
+            }
+            foreach (PropertyWorkspaceTabs::subTabGroupsFor($workspaceKey, $user) as $group) {
+                foreach (($group['tabs'] ?? []) as $tab) {
+                    $add((string) ($tab['label'] ?? ''), (string) ($group['label'] ?? $workspaceKey), (string) ($tab['route'] ?? ''), $tab['route_params'] ?? [], $tab['query'] ?? [], $workspaceKey);
+                }
+            }
+        }
+        foreach (PropertyWorkspaceTabs::settingsHubSections($user) as $section) {
+            foreach (($section['items'] ?? []) as $item) {
+                $add((string) ($item['title'] ?? ''), (string) ($item['description'] ?? $section['title'] ?? 'Settings'), (string) ($item['route'] ?? ''), [], [], 'settings setup configuration');
+            }
+        }
+        return array_slice($hits, 0, 20);
+    }
+
+    /** Safe navigation shortcuts only; mutations still require confirmation on their destination form. */
+    private function searchableActions(string $needle, ?User $user): array
+    {
+        $actions = [
+            ['Add tenant', 'Create a tenant profile', 'property.tenants.directory', ['new' => 1], 'tenant resident renter people'],
+            ['Add lease', 'Start a tenancy and allocate a unit', 'property.tenants.leases', ['open_create' => 1], 'tenancy contract agreement'],
+            ['Record payment', 'Enter rent or other tenant payment', 'property.revenue.payments', ['form' => 'invoice'], 'receipt mpesa cash bank collection'],
+            ['Enter meter reading', 'Capture a utility meter reading', 'property.field.readings', [], 'water electricity utility'],
+            ['Manage properties', 'Open the property register to add or update buildings', 'property.properties.list', [], 'add create building portfolio'],
+            ['Manage units', 'Open the unit register to add or update spaces', 'property.properties.units', [], 'add create room apartment'],
+            ['Manage invoices', 'Open rent and charge invoices', 'property.revenue.invoices', [], 'create bill charge billing rent'],
+            ['Manage landlords', 'Open landlord profiles and ownership links', 'property.landlords.index', [], 'add create owner'],
+            ['Add employee', 'Create an employee HR profile', 'property.hr.employees.create', [], 'staff hr profile'],
+            ['Open maintenance requests', 'Log and manage repairs or service requests', 'property.maintenance.requests', [], 'create repair job'],
+            ['Set rent penalties', 'Configure late-rent penalty rules', 'property.settings.rules', [], 'penalty penalties late rent fine rules'],
+            ['Configure charge types', 'Set invoice charge labels and defaults', 'property.settings.invoice_types', [], 'charges fees invoice types'],
+            ['Manage tenant credits', 'Review tenant credit balances and adjustments', 'property.revenue.tenant_credits', [], 'credit balance refund'],
+            ['Edit sidebar navigation', 'Open navigation and workspace configuration', 'property.settings.system_setup.application', [], 'sidebar menu navigation'],
+        ];
+        $needle = mb_strtolower(trim($needle));
+        $hits = [];
+        foreach ($actions as [$title, $subtitle, $routeName, $query, $keywords]) {
+            if (! str_contains(mb_strtolower($title.' '.$subtitle.' '.$keywords), $needle)) continue;
+            try {
+                if (! PropertyModuleAccess::allows($user, $routeName)) continue;
+                $hits[] = ['id' => count($hits) + 1, 'title' => $title, 'subtitle' => $subtitle, 'url' => route($routeName, $query, false)];
+            } catch (Throwable) {
+                continue;
             }
         }
         return $hits;

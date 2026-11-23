@@ -1,14 +1,15 @@
-<x-guest-layout :title="__('Sign in').' — '.\App\Support\Property\PlatformWebsiteContent::brandNameForCurrentSite()">
+<x-guest-layout :title="__('Sign in').' — '.(\App\Support\Property\PropertyWorkspaceBranding::forGuestPage('company_name') ?: config('app.name'))">
     @php
         $emailErr = $errors->first('email');
         $passErr = $errors->first('password');
         $moduleErr = $errors->first('module');
+        $loginBrandName = \App\Support\Property\PropertyWorkspaceBranding::forGuestPage('company_name') ?: config('app.name');
         $companyTagline = \App\Support\Property\PropertyWorkspaceBranding::forGuestPage('company_tagline', '');
         $badgeClass = 'inline-flex items-center rounded-full bg-[#6a9f97]/15 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-[#386f66] ring-1 ring-[#6a9f97]/35';
     @endphp
 
     <div class="text-center mb-5">
-        <p class="{{ $badgeClass }}">{{ \App\Support\Property\PlatformWebsiteContent::brandNameForCurrentSite() }}</p>
+        <p class="{{ $badgeClass }}">{{ $loginBrandName }}</p>
         <h1 class="mt-3 text-xl sm:text-2xl font-bold tracking-tight text-slate-900">{{ __('Welcome back') }}</h1>
         <p class="mt-1.5 text-sm leading-snug text-slate-500">
             {{ $companyTagline !== '' ? $companyTagline : __('Sign in to continue to your workspace.') }}

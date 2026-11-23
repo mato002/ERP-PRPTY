@@ -32,4 +32,78 @@
     @yield('content')
 </turbo-frame>
 <style>.footer-qr{display:flex;align-items:center;gap:12px;margin-top:18px}.footer-qr img{width:76px;height:76px;flex:0 0 76px;padding:4px;background:#fff;border-radius:8px}.footer-qr-copy{min-width:0}.footer-qr-copy strong{display:block;color:#fff;font:700 13px Manrope,sans-serif}.footer-qr-copy span{display:block;color:#a9bdb6;font-size:11px;overflow-wrap:anywhere}.footer-qr-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:5px}.footer-qr-actions a,.footer-qr-actions button{padding:0;border:0;background:none;color:#b8c9c3;font:700 11px "DM Sans",sans-serif;text-decoration:underline;cursor:pointer}.footer-qr-actions a:hover,.footer-qr-actions button:hover{color:#fff}</style><footer class="site-footer"><div class="footer-main"><div class="footer-brand"><a class="brand" href="{{ route('public.home') }}"><span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20V6.5L12 3l8 3.5V20M8 20v-5h8v5M8 9h2m4 0h2m-8 3h2m4 0h2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>@if($platformSite['logo_url'] !== '')<img src="{{ $platformSite['logo_url'] }}" alt="{{ $platformSite['site_name'] }}" style="max-height:40px;width:auto">@else<span>{{ $platformSite['site_name'] }}</span>@endif</a><p>{{ $platformSite['footer_description'] }}</p>@if(request()->routeIs('public.home'))@php($footerWebsiteQrUrl = route('public.home'))@php($footerWebsiteQrCode = (new \chillerlan\QRCode\QRCode())->render($footerWebsiteQrUrl))<div class="footer-qr"><img src="{{ $footerWebsiteQrCode }}" alt="QR code linking to the {{ $platformSite['site_name'] }} website"><div class="footer-qr-copy"><strong>{{ $platformSite['website_qr_title'] }}</strong><span>{{ $platformSite['website_qr_eyebrow'] }} · {{ $footerWebsiteQrUrl }}</span><div class="footer-qr-actions"><button type="button" data-website-qr-print data-qr-image="{{ $footerWebsiteQrCode }}" data-qr-url="{{ $footerWebsiteQrUrl }}" data-brand-name="{{ $platformSite['site_name'] }}">Print</button><a href="{{ $footerWebsiteQrCode }}" download="{{ \Illuminate\Support\Str::slug($platformSite['site_name']) }}-website-qr.svg">Download</a></div></div></div>@endif<div class="socials"><a href="{{ route('platform.pricing') }}" aria-label="Packages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M6 4h12v16H6zM9 11h6m-6 4h6" stroke-linecap="round"/></svg></a></div></div><div><div class="footer-title">{{ $platformSite['footer_explore'] }}</div><div class="footer-links"><a href="{{ route('public.home') }}#platform">{{ $platformSite['footer_platform_link'] }}</a><a href="{{ route('platform.pricing') }}">{{ $platformSite['footer_packages_link'] }}</a><a href="{{ route('public.about') }}">{{ $platformSite['footer_about_link'] }}</a></div></div><div><div class="footer-title">{{ $platformSite['footer_for_agents'] }}</div><div class="footer-links"><a href="{{ route('platform.signup') }}">{{ $platformSite['footer_signup_link'] }}</a><a href="{{ route('login') }}">{{ $platformSite['footer_signin_link'] }}</a><a href="{{ route('platform.pricing') }}">{{ $platformSite['footer_compare_link'] }}</a></div></div><div><div class="footer-title">{{ $platformSite['footer_subscription'] }}</div><div class="footer-links"><span>Features vary by package</span><span>Unit capacity by plan</span><span>M-Pesa and card checkout</span></div></div><div><div class="footer-title">{{ $platformSite['footer_legal'] }}</div><div class="footer-links"><a href="{{ route('public.terms') }}">{{ $platformSite['footer_terms_link'] }}</a><a href="{{ route('public.privacy') }}">{{ $platformSite['footer_privacy_link'] }}</a></div></div></div><div class="footer-bottom"><span>© {{ date('Y') }} {{ $platformSite['site_name'] }}. All rights reserved.</span><span>{{ $platformSite['footer_location'] }}</span></div></footer>
+<style id="public-mobile-layout">
+    @media (max-width: 760px) {
+        .main-nav.is-open {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 4px;
+            max-height: calc(100dvh - 72px);
+            overflow-y: auto;
+        }
+        .main-nav a:not(.button) {
+            padding: 10px 9px;
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            background: var(--wash);
+            font-size: 13px;
+        }
+        .main-nav .button { grid-column: 1 / -1; margin-top: 4px; }
+        .hero { height: auto; min-height: min(72svh, 610px); }
+        .hero-content { padding: 48px 22px 82px; }
+        .hero-note { margin-top: 22px; font-size: 12px; }
+        .wrap { padding: 40px 20px; }
+        .section { padding-block: 42px; }
+        .section-head { margin-bottom: 22px; }
+        .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+        .card { padding: 15px; }
+        .card h3 { font-size: 17px; }
+        .card p { font-size: 12px; line-height: 1.45; }
+        .card .icon-box { width: 34px; height: 34px; margin-bottom: 12px; }
+        .logo-strip-inner { align-items: center; gap: 10px; }
+        .module-pills { width: 100%; flex-wrap: nowrap; overflow-x: auto; padding-bottom: 3px; }
+        .module-pill { flex: 0 0 auto; }
+        .split { gap: 24px; }
+        .photo-frame { min-height: 260px; }
+        .checks { gap: 9px; margin: 18px 0; }
+        .check-row { font-size: 14px; }
+        .wide-cta-inner { padding: 42px 20px; gap: 16px; }
+        .footer-main { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 14px; padding: 30px 20px 24px; }
+        .footer-brand { grid-column: 1 / -1; }
+        .footer-main > div { min-width: 0; }
+        .footer-title { margin-bottom: 8px; font-size: 10px; }
+        .footer-links { gap: 5px; }
+        .footer-links a, .footer-links span { font-size: 12px; line-height: 1.4; }
+        .footer-bottom { padding: 14px 20px; gap: 4px; font-size: 11px; }
+    }
+    @media (max-width: 480px) {
+        .hero { min-height: min(72svh, 570px); }
+        .hero h1 { font-size: clamp(36px, 10vw, 48px); }
+        .hero p { font-size: 15px; line-height: 1.5; }
+        .hero-actions { gap: 8px; }
+        .hero-actions .button { padding: 11px 12px; font-size: 13px; }
+        .wrap { padding: 34px 16px; }
+        .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+        .capabilities .card, .about-steps .card { padding: 13px; }
+        .pricing-band .grid, .pricing-grid {
+            display: flex;
+            gap: 10px;
+            overflow-x: auto;
+            overscroll-behavior-x: contain;
+            scroll-snap-type: x mandatory;
+            padding: 2px 2px 12px;
+            scrollbar-width: thin;
+        }
+        .pricing-band .price-card, .pricing-grid .plan-card {
+            flex: 0 0 min(84vw, 340px);
+            scroll-snap-align: start;
+        }
+        .pricing-wrap { padding: 22px 16px 32px; }
+        .pricing-grid .plan-card { padding: 16px; }
+        .pricing-grid .plan-price { font-size: 23px; }
+        .pricing-extras { grid-template-columns: 1fr; }
+        .footer-main { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .footer-brand { grid-column: 1 / -1; }
+    }
+</style>
 </body></html>
