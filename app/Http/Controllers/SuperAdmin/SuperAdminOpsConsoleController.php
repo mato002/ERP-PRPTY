@@ -21,6 +21,10 @@ class SuperAdminOpsConsoleController extends Controller
         }
 
         $agents = $landlordScope->listAgents();
+        $landlords = User::query()
+            ->where('property_portal_role', 'landlord')
+            ->orderBy('name')
+            ->get(['id', 'name', 'email', 'phone']);
         $agentLandlords = $agentId > 0 ? $landlordScope->listLandlordsForAgent($agentId) : collect();
         $orphans = $landlordScope->listOrphanLandlords();
 
@@ -42,6 +46,7 @@ class SuperAdminOpsConsoleController extends Controller
         return view('superadmin.ops.index', [
             'tab' => $tab,
             'agents' => $agents,
+            'landlords' => $landlords,
             'selectedAgentId' => $agentId,
             'selectedAgent' => $agentId > 0 ? $agents->firstWhere('id', $agentId) : null,
             'agentLandlords' => $agentLandlords,

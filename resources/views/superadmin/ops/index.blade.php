@@ -122,14 +122,19 @@
                         @if ($selectedAgentId > 0)
                             <input type="hidden" name="agent_id" value="{{ $selectedAgentId }}">
                         @endif
-                        <input
-                            type="number"
+                        <select
                             name="inspect_landlord_id"
-                            value="{{ $inspectLandlord?->id }}"
-                            placeholder="Landlord user ID"
-                            class="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-sm"
-                            min="1"
+                            required
+                            aria-label="Select landlord to inspect"
+                            class="min-w-0 flex-1 rounded-xl border border-slate-200 px-3 py-2 text-sm"
                         >
+                            <option value="">Select a landlord…</option>
+                            @foreach ($landlords as $landlord)
+                                <option value="{{ $landlord->id }}" @selected((int) ($inspectLandlord?->id ?? 0) === (int) $landlord->id)>
+                                    {{ $landlord->name }} — {{ $landlord->email ?: $landlord->phone ?: 'No contact' }}
+                                </option>
+                            @endforeach
+                        </select>
                         <button type="submit" class="rounded-xl bg-slate-800 px-4 py-2 text-sm font-bold text-white hover:bg-slate-900">Inspect</button>
                     </form>
                 </div>
