@@ -211,7 +211,6 @@ final class PropertyNavigation
                     'property.dashboard',
                 ],
                 'flyout' => [
-                    ['label' => 'Command center', 'route' => 'property.dashboard', 'active' => ['property.dashboard']],
                     ['label' => 'Search', 'route' => 'property.search', 'active' => ['property.search', 'property.search.*']],
                 ],
             ],

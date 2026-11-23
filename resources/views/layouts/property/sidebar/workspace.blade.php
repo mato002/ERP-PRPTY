@@ -103,16 +103,18 @@
                     class="property-workspace-rail-item relative"
                     data-property-nav-aggregate="{{ $navPatterns }}"
                     @if ($active) data-section-active @endif
+                    x-data="propertySidebarGroup(@js('property-mobile-' . ($workspace['key'] ?? $wi)), false)"
                 >
-                    <a
-                        href="{{ PropertyNavigation::workspaceHref($workspace) }}"
-                        data-turbo-frame="property-main"
-                        data-property-nav="{{ $navPatterns }}"
-                        @if ($active) aria-current="page" @endif
-                        @click="if (window.innerWidth < 1024) sidebarOpen = false"
-                        class="property-nav-single-link group flex items-center gap-2.5 rounded-xl border-l-[3px] px-3 py-3 text-left transition-all duration-150 border-transparent text-[#d4e4e3] hover:bg-[#406866]/50 hover:text-white aria-[current=page]:border-emerald-300 aria-[current=page]:bg-[#406866]/80 aria-[current=page]:text-white property-collapse-center property-collapse-compact"
-                        :title="sidebarDesktopOpen ? '' : '{{ $workspace['label'] }}'"
-                    >
+                    <div class="flex items-stretch gap-1">
+                        <a
+                            href="{{ PropertyNavigation::workspaceHref($workspace) }}"
+                            data-turbo-frame="property-main"
+                            data-property-nav="{{ $navPatterns }}"
+                            @if ($active) aria-current="page" @endif
+                            @click="if (window.innerWidth < 1024) sidebarOpen = false"
+                            class="property-nav-single-link group flex flex-1 items-center gap-2.5 rounded-xl border-l-[3px] px-3 py-3 text-left transition-all duration-150 border-transparent text-[#d4e4e3] hover:bg-[#406866]/50 hover:text-white aria-[current=page]:border-emerald-300 aria-[current=page]:bg-[#406866]/80 aria-[current=page]:text-white property-collapse-center property-collapse-compact min-w-0"
+                            :title="sidebarDesktopOpen ? '' : '{{ $workspace['label'] }}'"
+                        >
                         <span class="property-workspace-icon-wrap relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#406866]/35 ring-1 ring-[#5a8583]/40 group-aria-[current=page]:bg-[#406866]/60">
                             <i class="fa-solid {{ $workspace['icon'] }} text-base text-[#c5ebe8] group-aria-[current=page]:text-white" aria-hidden="true"></i>
                             @if (($workspace['key'] ?? '') === 'maintenance')
@@ -130,11 +132,36 @@
                                 <span class="text-xs text-[#8db1af] group-hover:text-[#c5ebe8] group-aria-[current=page]:text-[#d4e4e3]">{{ $workspace['sublabel'] }}</span>
                             @endif
                         </span>
-                    </a>
+                        </a>
+
+                        @if ($flyoutLinks !== [])
+                            <button
+                                type="button"
+                                class="property-workspace-mobile-toggle hidden max-lg:inline-flex items-center justify-center rounded-lg px-3 text-[#8db1af] hover:bg-[#406866]/50 hover:text-white"
+                                @click="toggleGroup()"
+                                :aria-expanded="open"
+                                aria-label="Toggle {{ $workspace['label'] }} links"
+                            >
+                                <i class="fa-solid fa-chevron-down text-xs transition-transform duration-200" :class="{ 'rotate-180': open }" aria-hidden="true"></i>
+                            </button>
+                        @endif
+                    </div>
 
                     @if ($flyoutLinks !== [])
-                        <div class="property-workspace-flyout" role="menu" aria-label="{{ $workspace['label'] }} shortcuts">
-                            <div class="px-3 py-2 border-b border-[#406866]/50">
+                        <div
+                            x-cloak
+                            x-show="open"
+                            x-transition:enter="transition ease-out duration-150"
+                            x-transition:enter-start="opacity-0 -translate-y-0.5"
+                            x-transition:enter-end="opacity-100 translate-y-0"
+                            x-transition:leave="transition ease-in duration-100"
+                            x-transition:leave-start="opacity-100"
+                            x-transition:leave-end="opacity-0"
+                            class="property-workspace-flyout property-workspace-flyout-mobile"
+                            role="menu"
+                            aria-label="{{ $workspace['label'] }} shortcuts"
+                        >
+                            <div class="property-workspace-flyout-heading px-3 py-2 border-b border-[#406866]/50">
                                 <p class="text-sm font-semibold text-white">{{ $workspace['label'] }}</p>
                                 @if (! empty($workspace['sublabel']))
                                     <p class="text-[11px] text-[#8db1af] mt-0.5">{{ $workspace['sublabel'] }}</p>
@@ -148,6 +175,7 @@
                                         data-turbo-frame="property-main"
                                         data-property-nav="{{ implode('|', $link['active']) }}"
                                         @if ($linkActive) aria-current="page" @endif
+                                        @click="if (window.innerWidth < 1024) sidebarOpen = false"
                                         class="block px-3 py-2 text-sm text-[#d4e4e3] hover:bg-[#406866]/60 hover:text-white aria-[current=page]:bg-[#406866]/80 aria-[current=page]:text-white aria-[current=page]:font-semibold"
                                         role="menuitem"
                                     >

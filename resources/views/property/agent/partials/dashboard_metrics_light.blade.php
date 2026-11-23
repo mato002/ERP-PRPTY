@@ -13,72 +13,46 @@
     data-rent-collections='@json($chartRentCollections ?? [])'
     data-commission-by-property='@json($chartCommissionByProperty ?? ['labels' => [], 'values' => []])'
     data-commission-split='@json($chartCommissionSplit ?? ['labels' => [], 'values' => []])'
-    data-occupancy='@json($chartOccupancy ?? ['labels' => [], 'values' => []])'
-    data-collections-billed='@json($chartCollectionsBilled ?? ['labels' => [], 'values' => []])'
+    data-occupancy='@json($chartOccupancy ?? ['labels' => [], 'occupied' => [], 'vacant' => [], 'ownerOccupied' => [], 'notice' => []])'
+    data-collection-rate='@json($chartCollectionRate ?? [])'
 ></div>
 
 <div class="property-compact-panel rounded-xl sm:rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/90 shadow-sm mb-3 sm:mb-4">
     <div class="flex flex-wrap items-center justify-between gap-2 mb-3 sm:mb-4">
         <h2 class="text-sm sm:text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2">
             <i class="fa-solid fa-chart-column text-rose-600 dark:text-rose-400" aria-hidden="true"></i>
-            Rental charge vs rental collection
+            Monthly rent billed vs received
         </h2>
         <span class="text-xs font-medium text-slate-500 dark:text-slate-400">{{ $chartYear }}</span>
     </div>
-    <div class="h-64 sm:h-72 w-full min-w-0 overflow-hidden">
-        <canvas id="dashboard-chart-rent-comparison" aria-label="Rental charge versus rental collection by month"></canvas>
+    <div class="relative h-64 sm:h-72 w-full min-w-0 overflow-hidden">
+        <canvas id="dashboard-chart-rent-comparison" aria-label="Monthly rent billed versus received"></canvas>
+        <p id="dashboard-chart-rent-comparison-empty" class="hidden absolute inset-0 flex items-center justify-center text-xs text-slate-500 dark:text-slate-400 px-4 text-center">No rent activity recorded this year yet.</p>
     </div>
 </div>
-
-<x-property.responsive.compact-card-grid class="gap-3 sm:gap-4">
-    <div class="property-compact-panel rounded-xl sm:rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/90 shadow-sm">
-        <div class="flex items-center justify-between gap-2 mb-3 sm:mb-4">
-            <h2 class="text-sm sm:text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-                <i class="fa-solid fa-file-invoice text-emerald-600 dark:text-emerald-400" aria-hidden="true"></i>
-                Monthly invoices issued
-            </h2>
-            <span class="text-xs font-medium text-slate-500 dark:text-slate-400">{{ $chartYear }}</span>
-        </div>
-        <div class="h-48 sm:h-56 w-full min-w-0 overflow-hidden">
-            <canvas id="dashboard-chart-invoices" aria-label="Invoices by month chart"></canvas>
-        </div>
-    </div>
-    <div class="property-compact-panel rounded-xl sm:rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/90 shadow-sm">
-        <div class="flex items-center justify-between gap-2 mb-3 sm:mb-4">
-            <h2 class="text-sm sm:text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-                <i class="fa-solid fa-money-bill-transfer text-teal-600 dark:text-teal-400" aria-hidden="true"></i>
-                Monthly payments received
-            </h2>
-            <span class="text-xs font-medium text-slate-500 dark:text-slate-400">{{ $chartYear }}</span>
-        </div>
-        <div class="h-48 sm:h-56 w-full min-w-0 overflow-hidden">
-            <canvas id="dashboard-chart-payments" aria-label="Payments by month chart"></canvas>
-        </div>
-    </div>
-</x-property.responsive.compact-card-grid>
 
 <x-property.responsive.compact-card-grid class="gap-3 sm:gap-4 mt-3 sm:mt-4">
     <div class="property-compact-panel rounded-xl sm:rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/90 shadow-sm">
         <div class="flex items-center justify-between gap-2 mb-3 sm:mb-4">
             <h2 class="text-sm sm:text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-                <i class="fa-solid fa-chart-pie text-indigo-600 dark:text-indigo-400" aria-hidden="true"></i>
+                <i class="fa-solid fa-chart-bar text-indigo-600 dark:text-indigo-400" aria-hidden="true"></i>
                 @if ($commissionByPropertyFallback ?? false)
                     Collections by property (MTD)
                 @else
-                    Your commission by property (MTD)
+                    Commission by property (MTD)
                 @endif
             </h2>
             <a href="{{ route('property.financials.commission') }}" data-turbo-frame="property-main" class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">Details</a>
         </div>
         <div class="relative h-48 sm:h-56 w-full min-w-0">
-            <canvas id="dashboard-chart-commission-properties" aria-label="Commission by property chart"></canvas>
+            <canvas id="dashboard-chart-commission-properties" aria-label="Collections or commission by property ranked chart"></canvas>
             <p id="dashboard-chart-commission-properties-empty" class="hidden absolute inset-0 flex items-center justify-center text-xs text-slate-500 dark:text-slate-400 px-4 text-center">No collections this month yet.</p>
         </div>
     </div>
     <div class="property-compact-panel rounded-xl sm:rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/90 shadow-sm">
         <div class="flex items-center justify-between gap-2 mb-3 sm:mb-4">
             <h2 class="text-sm sm:text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-                <i class="fa-solid fa-chart-pie text-violet-600 dark:text-violet-400" aria-hidden="true"></i>
+                <i class="fa-solid fa-chart-bar text-violet-600 dark:text-violet-400" aria-hidden="true"></i>
                 @if ($commissionSplitFallback ?? false)
                     Collections vs billed (MTD)
                 @else
@@ -88,7 +62,7 @@
             <a href="{{ route('property.financials.commission') }}" data-turbo-frame="property-main" class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">Earnings</a>
         </div>
         <div class="relative h-48 sm:h-56 w-full min-w-0">
-            <canvas id="dashboard-chart-commission-split" aria-label="Commission split chart"></canvas>
+            <canvas id="dashboard-chart-commission-split" aria-label="Commission and landlord net comparison chart"></canvas>
             <p id="dashboard-chart-commission-split-empty" class="hidden absolute inset-0 flex items-center justify-center text-xs text-slate-500 dark:text-slate-400 px-4 text-center">No financial activity this month yet.</p>
         </div>
     </div>
@@ -98,25 +72,27 @@
     <div class="property-compact-panel rounded-xl sm:rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/90 shadow-sm">
         <div class="flex items-center justify-between gap-2 mb-3 sm:mb-4">
             <h2 class="text-sm sm:text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-                <i class="fa-solid fa-chart-pie text-emerald-600 dark:text-emerald-400" aria-hidden="true"></i>
-                Unit occupancy
+                <i class="fa-solid fa-chart-bar text-emerald-600 dark:text-emerald-400" aria-hidden="true"></i>
+                Occupancy by property
             </h2>
             <a href="{{ route('property.properties.occupancy') }}" data-turbo-frame="property-main" class="text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:underline">Units</a>
         </div>
-        <div class="relative h-48 sm:h-56 w-full min-w-0">
-            <canvas id="dashboard-chart-occupancy" aria-label="Occupancy chart"></canvas>
+        <div class="relative h-64 sm:h-72 w-full min-w-0">
+            <canvas id="dashboard-chart-occupancy" aria-label="Occupied and vacant units by property"></canvas>
+            <p id="dashboard-chart-occupancy-empty" class="hidden absolute inset-0 flex items-center justify-center text-xs text-slate-500 dark:text-slate-400 px-4 text-center">No unit occupancy data yet.</p>
         </div>
     </div>
     <div class="property-compact-panel rounded-xl sm:rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/90 shadow-sm">
         <div class="flex items-center justify-between gap-2 mb-3 sm:mb-4">
             <h2 class="text-sm sm:text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-                <i class="fa-solid fa-chart-pie text-teal-600 dark:text-teal-400" aria-hidden="true"></i>
-                Billed vs collected (MTD)
+                <i class="fa-solid fa-chart-line text-teal-600 dark:text-teal-400" aria-hidden="true"></i>
+                Rent collection rate by month
             </h2>
             <a href="{{ route('property.revenue.overview') }}" data-turbo-frame="property-main" class="text-xs font-semibold text-teal-600 dark:text-teal-400 hover:underline">Collections</a>
         </div>
         <div class="relative h-48 sm:h-56 w-full min-w-0">
-            <canvas id="dashboard-chart-collections-billed" aria-label="Collections vs billed chart"></canvas>
+            <canvas id="dashboard-chart-collection-rate" aria-label="Monthly rent collection rate percentage trend"></canvas>
+            <p id="dashboard-chart-collection-rate-empty" class="hidden absolute inset-0 flex items-center justify-center text-xs text-slate-500 dark:text-slate-400 px-4 text-center">No rent billed in this period yet.</p>
         </div>
     </div>
 </x-property.responsive.compact-card-grid>

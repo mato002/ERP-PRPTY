@@ -217,8 +217,6 @@ async function loadHeavyDashboardMetrics(host) {
     }
 }
 
-const PIE_COLORS = ['#4f46e5', '#0891b2', '#059669', '#f59e0b', '#ef4444', '#8b5cf6', '#64748b', '#ec4899'];
-
 function chartColors() {
     if (document.documentElement.dataset.brandPalette === 'real-estate-dashboard') {
         const style = getComputedStyle(document.documentElement);
@@ -226,18 +224,14 @@ function chartColors() {
         const blue = color('--brand-chart-blue', '#2697F3');
         const red = color('--brand-chart-red', '#EF4B55');
         const teal = color('--brand-chart-teal', '#20B4B2');
-        const yellow = color('--brand-chart-yellow', '#FFCC45');
         const orange = color('--brand-chart-orange', '#FF8A00');
+        const yellow = color('--brand-chart-yellow', '#FFCC45');
 
         return {
             charge: red,
             collection: blue,
             invoices: orange,
-            payments: teal,
-            pies: [blue, teal, red, yellow, orange],
-            split: [blue, red],
-            occupancy: [teal, red],
-            billed: [blue, orange],
+            occupancy: [teal, red, blue, yellow],
         };
     }
 
@@ -245,97 +239,47 @@ function chartColors() {
         charge: '#ef4444',
         collection: '#94a3b8',
         invoices: '#059669',
-        payments: '#0d9488',
-        pies: PIE_COLORS,
-        split: ['#4f46e5', '#7c3aed'],
-        occupancy: ['#059669', '#f59e0b'],
-        billed: ['#0d9488', '#f97316'],
+        occupancy: ['#059669', '#f59e0b', '#0d9488', '#6366f1'],
     };
 }
 
-function pieOptions(showLegend = true) {
-    return {
-        responsive: true,
-        maintainAspectRatio: false,
-        layout: { padding: 4 },
-        plugins: {
-            legend: {
-                display: showLegend,
-                position: 'bottom',
-                labels: { boxWidth: 10, font: { size: 10 }, padding: 8 },
-            },
-            tooltip: {
-                callbacks: {
-                    label(ctx) {
-                        const v = ctx.parsed ?? 0;
-                        const s = Number(v).toLocaleString(undefined, {
-                            minimumFractionDigits: 0,
-                            maximumFractionDigits: 0,
-                        });
-                        return `${ctx.label}: ${Number.isFinite(v) && v >= 1000 ? `KES ${s}` : s}`;
-                    },
-                },
+function horizontalMoneyBarOptions() {
+    const options = baseOptions();
+    options.indexAxis = 'y';
+    options.scales.x = {
+        beginAtZero: true,
+        ticks: {
+            callback(value) {
+                const n = Number(value);
+                if (n >= 1e6) return `${(n / 1e6).toFixed(1)}M`;
+                if (n >= 1000) return `${(n / 1000).toFixed(0)}k`;
+                return n;
             },
         },
     };
+    options.scales.y = { beginAtZero: true };
+    options.plugins.tooltip.callbacks.label = (ctx) => {
+        const value = Number(ctx.parsed.x ?? 0);
+        return `${ctx.dataset.label}: KES ${value.toLocaleString(undefined, { maximumFractionDigits: 0 })}`;
+    };
+    return options;
 }
 
-function normalizePieSeries(labels, values) {
-    const nums = (values ?? []).map((v) => Number(v) || 0);
-    const total = nums.reduce((sum, v) => sum + v, 0);
-    if (total <= 0) {
-        return { labels: [], values: [], isEmpty: true };
-    }
-
-    return { labels: labels ?? [], values: nums, isEmpty: false };
-}
-
-function togglePieEmptyState(canvasId, isEmpty, root = document) {
-    const emptyEl = root.querySelector?.(`#${CSS.escape(canvasId)}-empty`)
-        ?? document.getElementById(`${canvasId}-empty`);
-    const canvas = root.querySelector?.(`#${CSS.escape(canvasId)}`) ?? document.getElementById(canvasId);
-    if (emptyEl instanceof HTMLElement) {
-        emptyEl.classList.toggle('hidden', !isEmpty);
-    }
-    if (canvas instanceof HTMLCanvasElement) {
-        canvas.classList.toggle('hidden', isEmpty);
-    }
-}
-
-function renderPieChart(canvasId, labels, values, colors = PIE_COLORS, root = document) {
+function renderHorizontalMoneyBars(canvasId, labels, datasets, root = document) {
     destroyChartOnCanvas(canvasId, root);
     const canvas = root.querySelector?.(`#${CSS.escape(canvasId)}`) ?? document.getElementById(canvasId);
-    if (!canvas?.getContext) {
+    const hasData = Boolean(labels?.length && datasets?.some((dataset) => (dataset.data ?? []).some((value) => Number(value) > 0)));
+    const empty = root.querySelector?.(`#${CSS.escape(canvasId)}-empty`) ?? document.getElementById(`${canvasId}-empty`);
+    if (canvas instanceof HTMLCanvasElement) canvas.classList.toggle('hidden', !hasData);
+    if (empty instanceof HTMLElement) empty.classList.toggle('hidden', hasData);
+    if (!canvas?.getContext || !hasData) {
         return null;
     }
-
-    const series = normalizePieSeries(labels, values);
-    togglePieEmptyState(canvasId, series.isEmpty, root);
-    if (series.isEmpty) {
-        return null;
-    }
-
-    const chart = new Chart(canvas.getContext('2d'), {
-        type: 'pie',
-        data: {
-            labels: series.labels,
-            datasets: [{
-                data: series.values,
-                backgroundColor: colors.slice(0, series.values.length),
-                borderWidth: 1,
-                borderColor: '#ffffff',
-            }],
-        },
-        options: pieOptions(true),
+    return new Chart(canvas.getContext('2d'), {
+        type: 'bar',
+        data: { labels, datasets },
+        options: horizontalMoneyBarOptions(),
     });
-
-    window.requestAnimationFrame(() => chart.resize());
-
-    return chart;
-}
-
-function doughnutOptions() {
-    return pieOptions(true);
 }
 
 function initPropertyDashboardCharts(root = document) {
@@ -350,48 +294,48 @@ function initPropertyDashboardCharts(root = document) {
     destroyChartOnCanvas('dashboard-chart-commission-properties', root);
     destroyChartOnCanvas('dashboard-chart-commission-split', root);
     destroyChartOnCanvas('dashboard-chart-occupancy', root);
-    destroyChartOnCanvas('dashboard-chart-collections-billed', root);
+    destroyChartOnCanvas('dashboard-chart-collection-rate', root);
 
     let labels = [];
-    let invoices = [];
-    let payments = [];
     let rentCharges = [];
     let rentCollections = [];
     let commissionByProperty = { labels: [], values: [] };
     let commissionSplit = { labels: [], values: [] };
     let occupancy = { labels: [], values: [] };
-    let collectionsBilled = { labels: [], values: [] };
+    let collectionRate = [];
     try {
         labels = JSON.parse(holder.dataset.labels || '[]');
-        invoices = JSON.parse(holder.dataset.invoices || '[]');
-        payments = JSON.parse(holder.dataset.payments || '[]');
         rentCharges = JSON.parse(holder.dataset.rentCharges || '[]');
         rentCollections = JSON.parse(holder.dataset.rentCollections || '[]');
         commissionByProperty = JSON.parse(holder.dataset.commissionByProperty || '{"labels":[],"values":[]}');
         commissionSplit = JSON.parse(holder.dataset.commissionSplit || '{"labels":[],"values":[]}');
         occupancy = JSON.parse(holder.dataset.occupancy || '{"labels":[],"values":[]}');
-        collectionsBilled = JSON.parse(holder.dataset.collectionsBilled || '{"labels":[],"values":[]}');
+        collectionRate = JSON.parse(holder.dataset.collectionRate || '[]');
     } catch {
         return;
     }
 
     const colors = chartColors();
     const rentCanvas = root.querySelector?.('#dashboard-chart-rent-comparison') ?? document.getElementById('dashboard-chart-rent-comparison');
-    if (rentCanvas?.getContext) {
+    const rentEmpty = root.querySelector?.('#dashboard-chart-rent-comparison-empty') ?? document.getElementById('dashboard-chart-rent-comparison-empty');
+    const hasRentActivity = [...rentCharges, ...rentCollections].some((value) => Number(value) > 0);
+    if (rentCanvas instanceof HTMLCanvasElement) rentCanvas.classList.toggle('hidden', !hasRentActivity);
+    if (rentEmpty instanceof HTMLElement) rentEmpty.classList.toggle('hidden', hasRentActivity);
+    if (rentCanvas?.getContext && hasRentActivity) {
         new Chart(rentCanvas.getContext('2d'), {
             type: 'bar',
             data: {
                 labels,
                 datasets: [
                     {
-                        label: 'Rental charge',
+                        label: 'Rent billed',
                         data: rentCharges,
                         backgroundColor: colors.charge,
                         borderRadius: 2,
                         maxBarThickness: 22,
                     },
                     {
-                        label: 'Rent collection',
+                        label: 'Rent collected',
                         data: rentCollections,
                         backgroundColor: colors.collection,
                         borderRadius: 2,
@@ -403,34 +347,69 @@ function initPropertyDashboardCharts(root = document) {
         });
     }
 
-    const invCanvas = root.querySelector?.('#dashboard-chart-invoices') ?? document.getElementById('dashboard-chart-invoices');
-    if (invCanvas?.getContext) {
-        new Chart(invCanvas.getContext('2d'), {
-            type: 'line',
+    renderHorizontalMoneyBars('dashboard-chart-commission-properties', commissionByProperty.labels, [{
+        label: commissionByProperty.fallback === 'collections' ? 'Collections' : 'Commission',
+        data: commissionByProperty.values,
+        backgroundColor: colors.invoices,
+        borderRadius: 4,
+        maxBarThickness: 24,
+    }], root);
+    renderHorizontalMoneyBars('dashboard-chart-commission-split', commissionSplit.labels, [{
+        label: 'This month',
+        data: commissionSplit.values,
+        backgroundColor: [colors.collection, colors.invoices],
+        borderRadius: 4,
+        maxBarThickness: 30,
+    }], root);
+
+    const occupancyCanvas = root.querySelector?.('#dashboard-chart-occupancy') ?? document.getElementById('dashboard-chart-occupancy');
+    const occupancyValues = [
+        ...(occupancy.occupied ?? []),
+        ...(occupancy.vacant ?? []),
+        ...(occupancy.ownerOccupied ?? []),
+        ...(occupancy.notice ?? []),
+    ];
+    const occupancyHasData = Boolean(occupancy.labels?.length && occupancyValues.some((value) => Number(value) > 0));
+    const occupancyEmpty = root.querySelector?.('#dashboard-chart-occupancy-empty') ?? document.getElementById('dashboard-chart-occupancy-empty');
+    if (occupancyCanvas instanceof HTMLCanvasElement) occupancyCanvas.classList.toggle('hidden', !occupancyHasData);
+    if (occupancyEmpty instanceof HTMLElement) occupancyEmpty.classList.toggle('hidden', occupancyHasData);
+    if (occupancyCanvas?.getContext && occupancyHasData) {
+        new Chart(occupancyCanvas.getContext('2d'), {
+            type: 'bar',
             data: {
-                labels,
-                datasets: [lineDataset('Invoices issued', invoices, colors.invoices)],
+                labels: occupancy.labels,
+                datasets: [
+                    { label: 'Occupied units', data: occupancy.occupied, backgroundColor: colors.occupancy[0], borderRadius: 3, maxBarThickness: 20 },
+                    { label: 'Vacant units', data: occupancy.vacant, backgroundColor: colors.occupancy[1], borderRadius: 3, maxBarThickness: 20 },
+                    { label: 'Owner occupied', data: occupancy.ownerOccupied, backgroundColor: colors.occupancy[2], borderRadius: 3, maxBarThickness: 20 },
+                    { label: 'Notice given', data: occupancy.notice, backgroundColor: colors.occupancy[3], borderRadius: 3, maxBarThickness: 20 },
+                ],
             },
-            options: baseOptions(),
+            options: {
+                ...baseOptions(),
+                indexAxis: 'y',
+                scales: { x: { beginAtZero: true, stacked: true, ticks: { precision: 0 } }, y: { stacked: true } },
+                plugins: { ...baseOptions().plugins, tooltip: { callbacks: { label: (ctx) => `${ctx.dataset.label}: ${ctx.parsed.x}` } } },
+            },
         });
     }
 
-    const payCanvas = root.querySelector?.('#dashboard-chart-payments') ?? document.getElementById('dashboard-chart-payments');
-    if (payCanvas?.getContext) {
-        new Chart(payCanvas.getContext('2d'), {
+    const rateCanvas = root.querySelector?.('#dashboard-chart-collection-rate') ?? document.getElementById('dashboard-chart-collection-rate');
+    const rateEmpty = root.querySelector?.('#dashboard-chart-collection-rate-empty') ?? document.getElementById('dashboard-chart-collection-rate-empty');
+    const hasRentBills = rentCharges.some((value) => Number(value) > 0);
+    if (rateCanvas instanceof HTMLCanvasElement) rateCanvas.classList.toggle('hidden', !hasRentBills);
+    if (rateEmpty instanceof HTMLElement) rateEmpty.classList.toggle('hidden', hasRentBills);
+    if (rateCanvas?.getContext && hasRentBills) {
+        new Chart(rateCanvas.getContext('2d'), {
             type: 'line',
-            data: {
-                labels,
-                datasets: [lineDataset('Payments received', payments, colors.payments)],
+            data: { labels, datasets: [lineDataset('Collected against billed rent', collectionRate, colors.collection)] },
+            options: {
+                ...baseOptions(),
+                scales: { ...baseOptions().scales, y: { beginAtZero: true, max: 100, ticks: { callback: (value) => `${value}%` } } },
+                plugins: { ...baseOptions().plugins, tooltip: { callbacks: { label: (ctx) => `${ctx.dataset.label}: ${ctx.parsed.y}%` } } },
             },
-            options: baseOptions(),
         });
     }
-
-    renderPieChart('dashboard-chart-commission-properties', commissionByProperty.labels, commissionByProperty.values, colors.pies, root);
-    renderPieChart('dashboard-chart-commission-split', commissionSplit.labels, commissionSplit.values, colors.split, root);
-    renderPieChart('dashboard-chart-occupancy', occupancy.labels, occupancy.values, colors.occupancy, root);
-    renderPieChart('dashboard-chart-collections-billed', collectionsBilled.labels, collectionsBilled.values, colors.billed, root);
 }
 
 export function bootPropertyDashboard(scope = document) {

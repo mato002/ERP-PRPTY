@@ -121,7 +121,7 @@
 
         .property-sidebar[data-collapsed="1"] .property-workspace-rail-item:hover > .property-workspace-flyout,
         .property-sidebar[data-collapsed="1"] .property-workspace-rail-item:focus-within > .property-workspace-flyout {
-            display: block;
+            display: block !important;
         }
 
         .property-sidebar[data-collapsed="1"] .property-workspace-rail-item::before {
@@ -142,5 +142,22 @@
     /* Expanded sidebar: hide flyout panels (main link is enough) */
     .property-sidebar[data-collapsed="0"] .property-workspace-flyout {
         display: none !important;
+    }
+
+    @media (max-width: 1023px) {
+        .property-workspace-flyout-heading {
+            display: none;
+        }
+
+        .property-workspace-flyout-mobile {
+            position: static;
+            margin: 0.25rem 0.25rem 0.5rem 2.75rem;
+            min-width: 0;
+            max-width: none;
+            border-radius: 0.75rem;
+            border: 1px solid rgb(64 104 102 / 0.55);
+            background: rgb(36 61 61 / 0.48);
+            box-shadow: none;
+        }
     }
 </style>

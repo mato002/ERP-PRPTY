@@ -26,7 +26,7 @@
         </div>
     @endif
 
-    <div class="overflow-x-auto">
+    <div class="property-table-scroll overflow-x-auto w-full min-w-0">
         <table class="min-w-full text-sm">
             <thead class="bg-slate-50 dark:bg-slate-900/60 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700">
                 <tr>

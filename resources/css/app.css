@@ -190,6 +190,8 @@ form label:not(.sr-only):not(.inline-flex):not(.flex) {
     .property-table-scroll th,
     .property-table-scroll td {
       padding: 0.45rem 0.5rem;
+      min-width: 0;
+      white-space: normal;
       overflow-wrap: anywhere;
     }
   }
@@ -3358,4 +3360,12 @@ html:not(.dark) #property-main .property-erp-table thead th {
 html:not(.dark) #property-main .property-erp-table tbody td {
   color: #111827;
   font-size: 14px;
+}
+
+/* Table cell content must stay inside its column, including legacy nowrap cells. */
+#property-main .property-table-scroll th,
+#property-main .property-table-scroll td {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }

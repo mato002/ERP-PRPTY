@@ -264,11 +264,49 @@ final class PropertyDashboardOverview
         }
 
         $operationalPropertyIds = Property::query()->operational()->select('id');
-        $unitsOccupied = PropertyUnit::query()->whereIn('property_id', $operationalPropertyIds)->where('status', PropertyUnit::STATUS_OCCUPIED)->count();
-        $unitsVacant = PropertyUnit::query()->whereIn('property_id', $operationalPropertyIds)->where('status', PropertyUnit::STATUS_VACANT)->count();
+        $occupancyByProperty = PropertyUnit::query()
+            ->whereIn('property_id', $operationalPropertyIds)
+            ->whereIn('status', [PropertyUnit::STATUS_OCCUPIED, PropertyUnit::STATUS_VACANT, PropertyUnit::STATUS_OWNER_OCCUPIED, PropertyUnit::STATUS_NOTICE])
+            ->selectRaw('property_id, status, COUNT(*) as unit_count')
+            ->groupBy('property_id', 'status')
+            ->get();
+        $occupancyPropertyIds = $occupancyByProperty->pluck('property_id')->unique()->values();
+        $occupancyPropertyNames = Property::query()
+            ->whereIn('id', $occupancyPropertyIds)
+            ->pluck('name', 'id');
+        $occupancyGroups = [];
+        foreach ($occupancyByProperty as $row) {
+            $propertyId = (int) $row->property_id;
+            $occupancyGroups[$propertyId] ??= [
+                'label' => (string) ($occupancyPropertyNames[$propertyId] ?? 'Property '.$propertyId),
+                'occupied' => 0,
+                'vacant' => 0,
+                'owner_occupied' => 0,
+                'notice' => 0,
+            ];
+            if ($row->status === PropertyUnit::STATUS_OCCUPIED) {
+                $occupancyGroups[$propertyId]['occupied'] = (int) $row->unit_count;
+            } elseif ($row->status === PropertyUnit::STATUS_VACANT) {
+                $occupancyGroups[$propertyId]['vacant'] = (int) $row->unit_count;
+            } elseif ($row->status === PropertyUnit::STATUS_OWNER_OCCUPIED) {
+                $occupancyGroups[$propertyId]['owner_occupied'] = (int) $row->unit_count;
+            } else {
+                $occupancyGroups[$propertyId]['notice'] = (int) $row->unit_count;
+            }
+        }
+        uasort($occupancyGroups, static function (array $a, array $b): int {
+            $totalA = $a['occupied'] + $a['vacant'] + $a['owner_occupied'] + $a['notice'];
+            $totalB = $b['occupied'] + $b['vacant'] + $b['owner_occupied'] + $b['notice'];
+
+            return $totalB <=> $totalA;
+        });
+        $occupancyGroups = array_slice($occupancyGroups, 0, 8, true);
         $chartOccupancy = [
-            'labels' => ['Occupied', 'Vacant'],
-            'values' => [(float) $unitsOccupied, (float) $unitsVacant],
+            'labels' => array_column($occupancyGroups, 'label'),
+            'occupied' => array_column($occupancyGroups, 'occupied'),
+            'vacant' => array_column($occupancyGroups, 'vacant'),
+            'ownerOccupied' => array_column($occupancyGroups, 'owner_occupied'),
+            'notice' => array_column($occupancyGroups, 'notice'),
         ];
         $chartCollectionsBilled = [
             'labels' => ['Collected (MTD)', 'Billed not yet collected'],
@@ -374,6 +412,12 @@ final class PropertyDashboardOverview
             ->all();
 
         $rentComparison = self::rentChargeVsCollectionByMonth($year);
+        $chartCollectionRate = [];
+        foreach ($rentComparison['charges'] as $index => $charge) {
+            $chartCollectionRate[] = $charge > 0
+                ? round(min(100, ($rentComparison['collections'][$index] / $charge) * 100), 1)
+                : 0;
+        }
 
         return [
             'financialKpis' => $financialKpis,
@@ -387,6 +431,7 @@ final class PropertyDashboardOverview
             'chartCommissionSplit' => $commissionSplit,
             'chartOccupancy' => $chartOccupancy,
             'chartCollectionsBilled' => $chartCollectionsBilled,
+            'chartCollectionRate' => $chartCollectionRate,
             'commissionByPropertyFallback' => ($commissionByProperty['fallback'] ?? '') === 'collections',
             'commissionSplitFallback' => ($commissionSplit['fallback'] ?? '') === 'collections',
             'recentRequests' => $recentRequests,
