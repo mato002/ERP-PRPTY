@@ -913,7 +913,10 @@ class PropertyPortfolioController extends Controller
                 ? $property->landlords->firstWhere('id', $requestedLandlordId)
                 : null;
             $landlordId = $statementScope === 'landlord' ? (int) ($selectedLandlord?->id ?? 0) : 0;
-            $openMonth = preg_match('/^\d{4}-\d{2}$/', $month) === 1 ? $month : '';
+            $openMonth = preg_match('/^\d{4}-\d{2}$/', $month) === 1
+                && checkdate((int) substr($month, 5, 2), 1, (int) substr($month, 0, 4))
+                ? $month
+                : '';
             $fromYm = (string) $request->query('from', '');
             $toYm = (string) $request->query('to', '');
             $reportMode = strtolower((string) $request->query('report', ''));
@@ -927,6 +930,22 @@ class PropertyPortfolioController extends Controller
             $propertyStatement['landlord_id'] = $landlordId > 0 ? $landlordId : null;
             $propertyStatement['landlord_name'] = $selectedLandlord?->name;
             $propertyStatement['unit_grid_loaded'] = $request->boolean('show_unit_grid');
+            if ($request->query('statement_fragment') === 'month'
+                && $openMonth !== ''
+                && ($statementScope === 'property' || $landlordId > 0)) {
+                $monthStart = Carbon::createFromFormat('Y-m', $openMonth)->startOfMonth();
+
+                return response()->view('property.agent.properties.partials.statement_month_fragment', [
+                    'month' => $openMonth,
+                    'settlement' => app(LandlordSettlementService::class)->buildPropertyPeriodStatement(
+                        (int) $property->id,
+                        $monthStart,
+                        $monthStart->copy()->endOfMonth(),
+                        $landlordId > 0 ? $landlordId : null,
+                    ),
+                ]);
+            }
+
             if ($units->isNotEmpty() && ($statementScope === 'property' || $landlordId > 0)) {
                 $propertyStatement = app(LandlordSettlementService::class)->buildPropertyStatementHub(
                     (int) $property->id,
@@ -940,13 +959,6 @@ class PropertyPortfolioController extends Controller
                     'landlord_name' => $selectedLandlord?->name,
                     'unit_grid_loaded' => $request->boolean('show_unit_grid'),
                 ];
-            }
-
-            if ($request->query('statement_fragment') === 'month' && $openMonth !== '') {
-                return response()->view('property.agent.properties.partials.statement_month_fragment', [
-                    'month' => $openMonth,
-                    'settlement' => $propertyStatement['month_settlement'] ?? null,
-                ]);
             }
 
             $printScope = strtolower((string) $request->query('print_scope', ''));

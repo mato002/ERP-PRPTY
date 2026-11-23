@@ -3,14 +3,14 @@
 @tailwind utilities;
 
 /* Keep field names easy to scan on dense property and finance forms. */
-label.block.text-xs.font-medium {
+form label:not(.sr-only):not(.inline-flex):not(.flex) {
   color: #1e293b;
   font-size: 0.875rem;
   font-weight: 700;
   line-height: 1.25rem;
 }
 
-.dark label.block.text-xs.font-medium {
+.dark form label:not(.sr-only):not(.inline-flex):not(.flex) {
   color: #f1f5f9;
 }
 

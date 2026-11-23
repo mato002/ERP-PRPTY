@@ -1147,9 +1147,8 @@ final class PropertyWorkspaceTabs
     public static function collectionsUtilitySubTabs(): array
     {
         return [
-            ['key' => 'overview', 'label' => 'Overview', 'route' => 'property.revenue.utilities', 'active' => ['property.revenue.utilities'], 'query_default' => ['ops_tab' => 'overview']],
+            ['key' => 'readings', 'label' => 'Record readings', 'route' => 'property.revenue.utilities', 'active' => ['property.revenue.utilities'], 'query_default' => ['ops_tab' => 'readings']],
             ['key' => 'standing', 'label' => 'Recurring charges', 'route' => 'property.revenue.utilities', 'query' => ['ops_tab' => 'standing'], 'active' => ['property.revenue.utilities']],
-            ['key' => 'readings', 'label' => 'Record readings', 'route' => 'property.revenue.utilities', 'query' => ['ops_tab' => 'readings'], 'active' => ['property.revenue.utilities']],
             ['key' => 'billing', 'label' => 'Create bills', 'route' => 'property.revenue.utilities', 'query' => ['ops_tab' => 'billing'], 'active' => ['property.revenue.utilities']],
             ['key' => 'charges', 'label' => 'Charge history', 'route' => 'property.revenue.utilities', 'query' => ['ops_tab' => 'charges'], 'active' => ['property.revenue.utilities']],
             ['key' => 'reconciliation', 'label' => 'Reconciliation', 'route' => 'property.revenue.utilities.reconciliation', 'active' => ['property.revenue.utilities.reconciliation', 'property.revenue.utilities.ledger']],

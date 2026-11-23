@@ -988,10 +988,11 @@ document.addEventListener('click', async (event) => {
 
     event.preventDefault();
     event.stopImmediatePropagation();
+    const cacheKey = control.dataset.monthDetailUrl || month;
 
     const current = frame.querySelector(`[data-statement-month-detail="${CSS.escape(month)}"]`);
     if (current instanceof HTMLTableRowElement) {
-        statementMonthDetailCache.set(month, current.innerHTML);
+        statementMonthDetailCache.set(cacheKey, current.innerHTML);
         current.remove();
         setStatementMonthExpanded(frame, month, false);
         return;
@@ -999,7 +1000,8 @@ document.addEventListener('click', async (event) => {
 
     frame.querySelectorAll('[data-statement-month-detail]').forEach((row) => {
         const openMonth = row.getAttribute('data-statement-month-detail') || '';
-        statementMonthDetailCache.set(openMonth, row.innerHTML);
+        const openControl = frame.querySelector(`[data-property-statement-month-toggle][data-month="${CSS.escape(openMonth)}"]`);
+        statementMonthDetailCache.set(openControl?.dataset.monthDetailUrl || openMonth, row.innerHTML);
         row.remove();
         setStatementMonthExpanded(frame, openMonth, false);
     });
@@ -1011,7 +1013,7 @@ document.addEventListener('click', async (event) => {
     detailRow.innerHTML = '<td colspan="4" class="px-3 py-4"><p class="text-sm text-slate-600">Loading this month’s unit detail…</p></td>';
     summary.insertAdjacentElement('afterend', detailRow);
 
-    const cachedHtml = statementMonthDetailCache.get(month);
+    const cachedHtml = statementMonthDetailCache.get(cacheKey);
     if (cachedHtml) {
         detailRow.innerHTML = cachedHtml;
         return;
@@ -1038,7 +1040,7 @@ document.addEventListener('click', async (event) => {
             throw new Error('The month detail response was incomplete.');
         }
 
-        statementMonthDetailCache.set(month, fragment.innerHTML);
+        statementMonthDetailCache.set(cacheKey, fragment.innerHTML);
         if (detailRow.isConnected) {
             detailRow.innerHTML = fragment.innerHTML;
         }

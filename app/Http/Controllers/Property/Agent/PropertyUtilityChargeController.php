@@ -54,7 +54,7 @@ class PropertyUtilityChargeController extends Controller
             'rr_month' => trim((string) $request->query('rr_month', '')),
             'ops_tab' => strtolower(trim((string) $request->query('ops_tab', ''))),
         ];
-        $allowedOpsTabs = ['overview', 'readings', 'billing', 'standing', 'charges'];
+        $allowedOpsTabs = ['readings', 'billing', 'standing', 'charges'];
         if (! in_array($filters['ops_tab'], $allowedOpsTabs, true)) {
             $filters['ops_tab'] = '';
         }

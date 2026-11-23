@@ -1,12 +1,12 @@
 @php
     $utilityActiveTab = (string) ($filters['ops_tab'] ?? '');
-    if (! in_array($utilityActiveTab, ['overview', 'readings', 'billing', 'standing', 'charges'], true)) {
-        $utilityActiveTab = $utilityCreateFormHasErrors ? 'readings' : 'overview';
+    if (! in_array($utilityActiveTab, ['readings', 'billing', 'standing', 'charges'], true)) {
+        $utilityActiveTab = 'readings';
     }
 @endphp
 <div
             x-data="{
-                activeTab: @js($utilityCreateFormHasErrors ? 'readings' : 'overview'),
+                activeTab: @js($utilityActiveTab),
                 penaltyModalOpen: false,
                 penaltyLoading: false,
                 penaltyRows: [],
@@ -269,23 +269,9 @@
                     return ids.includes(Number(unitId));
                 },
             }"
-            x-init="try { const allowed = ['overview','readings','billing','standing','charges']; const q = @js($filters['ops_tab'] ?? ''); if (q && allowed.includes(q)) activeTab = q; } catch (e) {} $watch('selectedReadingUnitId', () => { autofillWaterRates(); scheduleFetchWaterPrevious(); }); $watch('selectedWaterMonth', () => scheduleFetchWaterPrevious()); $watch('selectedChargeUnitId', () => syncChargeDefaults()); if (this.waterPrevAutofillOnMount) { $nextTick(() => scheduleFetchWaterPrevious()); }"
+            x-init="try { const allowed = ['readings','billing','standing','charges']; const q = @js($filters['ops_tab'] ?? ''); if (q && allowed.includes(q)) activeTab = q; } catch (e) {} $watch('selectedReadingUnitId', () => { autofillWaterRates(); scheduleFetchWaterPrevious(); }); $watch('selectedWaterMonth', () => scheduleFetchWaterPrevious()); $watch('selectedChargeUnitId', () => syncChargeDefaults()); if (this.waterPrevAutofillOnMount) { $nextTick(() => scheduleFetchWaterPrevious()); }"
             class="utility-ops-shell space-y-4"
         >
-            @if ($utilityActiveTab === 'overview')
-            <div class="space-y-4">
-                <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-gray-800/80">
-                    <h3 class="text-sm font-semibold text-slate-900 dark:text-white">This month’s utility work</h3>
-                    <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">Start by recording meter readings, then create bills and review what has been charged.</p>
-                    <div class="mt-4 flex flex-wrap gap-2">
-                        <button type="button" data-property-modal-open="showWaterReadingForm" @click="showWaterReadingForm = true" class="rounded-lg bg-cyan-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-cyan-800">Record readings</button>
-                        <button type="button" data-property-modal-open="showBillingActionsForm" @click="showBillingActionsForm = true" class="rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800">Create utility bills</button>
-                        <button type="button" data-property-modal-open="showAddChargeForm" @click="showAddChargeForm = true" class="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50">Add a charge</button>
-                        <a href="{{ route('property.revenue.utilities', ['ops_tab' => 'standing'], false) }}" data-turbo-frame="property-main" class="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50">Manage recurring charges</a>
-                    </div>
-                </div>
-            </div>
-            @endif
             @if ($utilityActiveTab === 'readings')
             <div class="space-y-4">
                 @include('property.agent.partials.filter_toolbars.utilities', get_defined_vars())
