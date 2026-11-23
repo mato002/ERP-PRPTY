@@ -7,6 +7,7 @@ use App\Models\PropertyPortalSetting;
 use App\Models\PropertyWorkspaceCustomFieldValue;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 
@@ -94,7 +95,17 @@ class WorkspaceDynamicFields
             ->where('record_type', $record->getMorphClass())
             ->where('record_id', $record->getKey())
             ->get(['field_key', 'field_value'])
-            ->mapWithKeys(fn ($row) => [$row->field_key => json_decode((string) $row->field_value, true) ?? $row->field_value])
+            ->mapWithKeys(function ($row): array {
+                $payload = (string) $row->field_value;
+                try {
+                    $payload = Crypt::decryptString($payload);
+                } catch (\Throwable) {
+                    // Support values stored before at-rest encryption was enabled.
+                }
+                $decoded = json_decode($payload, true);
+
+                return [$row->field_key => json_last_error() === JSON_ERROR_NONE ? $decoded : $payload];
+            })
             ->all();
     }
 
@@ -122,7 +133,7 @@ class WorkspaceDynamicFields
             ], [
                 'field_label' => $field['label'],
                 'field_type' => $field['type'],
-                'field_value' => json_encode($values[$field['key']], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                'field_value' => Crypt::encryptString(json_encode($values[$field['key']], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)),
             ]);
         }
     }

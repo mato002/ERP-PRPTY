@@ -3,7 +3,7 @@
 
     <x-property.page
         title="Form adjustments"
-        subtitle="Adjust which core forms are active and store custom field mapping for future dynamic form rendering."
+        subtitle="Control whether tenant move-in and maintenance forms are available. Configure additional fields on the matching module field screens."
     >
         @include('property.agent.settings.system_setup.partials.hub_nav', ['active' => 'property.settings.system_setup.forms'])
         <form method="post" action="{{ route('property.settings.system_setup.forms.store') }}" class="max-w-3xl rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-5 shadow-sm space-y-4">
@@ -21,11 +21,11 @@
                 Enable maintenance request form
             </label>
 
-            <div>
-                <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Custom fields mapping (JSON)</label>
-                <textarea name="form_custom_fields_json" rows="8" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder='[{"form":"tenant_move_in","field":"emergency_contact","label":"Emergency Contact","required":false}]'>{{ old('form_custom_fields_json', $customFields) }}</textarea>
-                @error('form_custom_fields_json')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
-            </div>
+            <p class="rounded-lg border border-indigo-100 bg-indigo-50 p-3 text-sm text-indigo-900">
+                Add and manage custom fields in the module screens: <a class="font-semibold underline" href="{{ route('property.settings.system_setup.tenant_fields') }}">Tenant fields</a>,
+                <a class="font-semibold underline" href="{{ route('property.settings.system_setup.movement_fields') }}">Move-in / move-out fields</a>, and
+                <a class="font-semibold underline" href="{{ route('property.settings.system_setup.maintenance_fields') }}">Maintenance fields</a>.
+            </p>
 
             <button type="submit" class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">Save form adjustments</button>
         </form>

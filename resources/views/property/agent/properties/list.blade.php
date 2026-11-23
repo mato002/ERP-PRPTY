@@ -285,6 +285,7 @@
                     @error('charge_templates')<p class="text-xs text-red-600 mt-2">{{ $message }}</p>@enderror
                 </div>
                 </details>
+                @include('property.agent.settings.system_setup.partials.record_custom_fields', ['module' => 'property_onboarding'])
                 <button type="submit" class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">Save property</button>
             </form>
         </x-property.modal>

@@ -121,16 +121,13 @@
                                 @include('property.partials.maintenance_request_bell', ['count' => (int) ($workspace['badge'] ?? 0), 'variant' => 'dot'])
                             @endif
                         </span>
-                        <span class="property-collapse-text flex flex-col gap-0.5 min-w-0 flex-1">
+                        <span class="property-collapse-text flex min-w-0 flex-1 items-center">
                             <span class="flex items-center gap-1 text-base font-medium leading-snug text-[#d4e4e3] group-hover:text-white group-aria-[current=page]:text-white group-aria-[current=page]:font-semibold">
                                 {{ $workspace['label'] }}
                                 @if (($workspace['key'] ?? '') === 'maintenance')
                                     @include('property.partials.maintenance_request_bell', ['count' => (int) ($workspace['badge'] ?? 0), 'variant' => 'inline'])
                                 @endif
                             </span>
-                            @if (! empty($workspace['sublabel']))
-                                <span class="text-xs text-[#8db1af] group-hover:text-[#c5ebe8] group-aria-[current=page]:text-[#d4e4e3]">{{ $workspace['sublabel'] }}</span>
-                            @endif
                         </span>
                         </a>
 
@@ -163,9 +160,6 @@
                         >
                             <div class="property-workspace-flyout-heading px-3 py-2 border-b border-[#406866]/50">
                                 <p class="text-sm font-semibold text-white">{{ $workspace['label'] }}</p>
-                                @if (! empty($workspace['sublabel']))
-                                    <p class="text-[11px] text-[#8db1af] mt-0.5">{{ $workspace['sublabel'] }}</p>
-                                @endif
                             </div>
                             <div class="py-1">
                                 @foreach ($flyoutLinks as $link)

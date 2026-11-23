@@ -729,9 +729,6 @@
                                     <span class="shrink-0 rounded px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wide bg-emerald-500/25 text-emerald-100 ring-1 ring-emerald-400/30">{{ $item['badge'] }}</span>
                                 @endif
                             </span>
-                            @if (! empty($item['sublabel']))
-                                <span class="text-sm leading-snug text-[#8db1af] group-hover:text-[#d4e4e3] group-aria-[current=page]:text-[#c5ddd9]">{{ $item['sublabel'] }}</span>
-                            @endif
                         </span>
                     </a>
                 </div>
@@ -760,9 +757,6 @@
                                 @endif
                                 <span>{{ $section['heading'] }}</span>
                             </span>
-                            @if (! empty($section['kicker']))
-                                <span class="mt-0.5 block text-xs leading-snug text-[#a8c9c7]/95 group-data-[section-active]:text-[#c5ebe8]/95">{{ $section['kicker'] }}</span>
-                            @endif
                         </span>
                     </button>
 
@@ -794,9 +788,6 @@
                                         <span class="shrink-0 mt-0.5 rounded px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wide bg-emerald-500/25 text-emerald-100 ring-1 ring-emerald-400/30">{{ $item['badge'] }}</span>
                                     @endif
                                 </span>
-                                @if (! empty($item['sublabel']))
-                                    <span class="text-sm leading-snug text-[#8db1af] group-hover:text-[#d4e4e3] group-aria-[current=page]:text-[#c5ddd9]">{{ $item['sublabel'] }}</span>
-                                @endif
                             </a>
                         @endforeach
                     </div>

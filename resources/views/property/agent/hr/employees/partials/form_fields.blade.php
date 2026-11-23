@@ -224,29 +224,29 @@
     @error('documents.*')<p class="text-xs text-red-600">{{ $message }}</p>@enderror
 </fieldset>
 
-@if ($rolesReady ?? false)
-    @php
-        $oldRoleIds = old('role_ids');
-        $selectedRoleId = 0;
-        if (is_array($oldRoleIds) && $oldRoleIds !== []) {
-            $selectedRoleId = (int) ($oldRoleIds[0] ?? 0);
-        } elseif ($oldRoleIds !== null && $oldRoleIds !== '') {
-            $selectedRoleId = (int) $oldRoleIds;
-        } elseif (! empty($linkedRoleIds ?? [])) {
-            $selectedRoleId = (int) ($linkedRoleIds[0] ?? 0);
-        }
-        if ($selectedRoleId === 0 && ($defaultIsFieldOfficer ?? $isFieldOfficer ?? false)) {
-            foreach ($propertyRoles as $role) {
-                $roleSlug = strtolower(str_replace('_', '-', (string) $role->slug));
-                $roleName = strtolower((string) $role->name);
-                if (in_array($roleSlug, ['field-officer', 'fieldofficer'], true) || str_contains($roleName, 'field officer')) {
-                    $selectedRoleId = (int) $role->id;
-                    break;
-                }
+@php
+    $propertyRoles = $propertyRoles ?? collect();
+    $oldRoleIds = old('role_ids');
+    $selectedRoleId = 0;
+    if (is_array($oldRoleIds) && $oldRoleIds !== []) {
+        $selectedRoleId = (int) ($oldRoleIds[0] ?? 0);
+    } elseif ($oldRoleIds !== null && $oldRoleIds !== '') {
+        $selectedRoleId = (int) $oldRoleIds;
+    } elseif (! empty($linkedRoleIds ?? [])) {
+        $selectedRoleId = (int) ($linkedRoleIds[0] ?? 0);
+    }
+    if ($selectedRoleId === 0 && ($defaultIsFieldOfficer ?? $isFieldOfficer ?? false)) {
+        foreach ($propertyRoles as $role) {
+            $roleSlug = strtolower(str_replace('_', '-', (string) $role->slug));
+            $roleName = strtolower((string) $role->name);
+            if (in_array($roleSlug, ['field-officer', 'fieldofficer'], true) || str_contains($roleName, 'field officer')) {
+                $selectedRoleId = (int) $role->id;
+                break;
             }
         }
-    @endphp
-    <div class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/40 p-4 space-y-3">
+    }
+@endphp
+<div class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/40 p-4 space-y-3">
         <h4 class="text-sm font-semibold text-slate-900 dark:text-white">Property portal login</h4>
         @if ($employeeModel?->user_id)
             <p class="text-sm text-emerald-700 dark:text-emerald-300">Linked login: {{ $employeeModel->user?->email ?? $employeeModel->email }}</p>
@@ -284,7 +284,9 @@
                     </label>
                 @endforeach
             </div>
+            @if ($propertyRoles->isEmpty())
+                <p class="mt-2 text-xs text-amber-700 dark:text-amber-300">No property roles are configured yet. You can save this employee without assigning a role.</p>
+            @endif
             @error('role_ids')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
         </fieldset>
-    </div>
-@endif
+</div>

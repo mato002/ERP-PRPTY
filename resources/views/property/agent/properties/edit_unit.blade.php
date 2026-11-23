@@ -92,6 +92,7 @@
         </div>
 
         <div class="flex gap-2">
+            @include('property.agent.settings.system_setup.partials.record_custom_fields', ['module' => 'unit', 'record' => $unit])
             <button type="submit" class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">Save changes</button>
             <a href="{{ route('property.properties.units', ['property_id' => $unit->property_id], absolute: false) }}" data-turbo-frame="property-main" class="rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/50">Cancel</a>
         </div>

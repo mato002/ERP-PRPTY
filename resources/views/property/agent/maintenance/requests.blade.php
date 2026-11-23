@@ -242,6 +242,7 @@
                     @error('description')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                 </div>
                 @include('property.partials.maintenance_attachments_field')
+                @include('property.agent.settings.system_setup.partials.record_custom_fields', ['module' => 'maintenance'])
                 <button type="submit" class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">Submit request</button>
             </form>
             </x-property.modal>

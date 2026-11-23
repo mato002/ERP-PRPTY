@@ -182,6 +182,7 @@
                     <input type="text" name="creditor_account" value="{{ old('creditor_account') }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
                 </div>
             </div>
+            @include('property.agent.settings.system_setup.partials.record_custom_fields', ['module' => 'vendor'])
             <button type="submit" class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">Save vendor</button>
         </form>
         </x-property.modal>

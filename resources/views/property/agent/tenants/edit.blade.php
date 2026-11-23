@@ -170,6 +170,7 @@
             <textarea name="notes" rows="3" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">{{ old('notes', $tenant->notes) }}</textarea>
             @error('notes')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
         </div>
+        @include('property.agent.settings.system_setup.partials.record_custom_fields', ['module' => 'tenant', 'record' => $tenant])
         <div class="flex gap-2">
             <button type="submit" class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">Save changes</button>
             @unless($inPropertyFormModal ?? false)

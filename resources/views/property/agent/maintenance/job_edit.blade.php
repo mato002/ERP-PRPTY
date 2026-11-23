@@ -93,6 +93,7 @@
             </section>
 
             <div class="flex gap-2">
+                @include('property.agent.settings.system_setup.partials.record_custom_fields', ['module' => 'maintenance', 'record' => $job])
                 <button type="submit" class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">Save changes</button>
                 <a href="{{ route('property.maintenance.jobs') }}" class="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Back</a>
             </div>

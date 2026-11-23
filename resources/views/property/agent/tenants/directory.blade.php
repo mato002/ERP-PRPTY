@@ -236,6 +236,7 @@
                     <span class="block text-slate-500 dark:text-slate-400 mt-0.5">Requires a unique email. The tenant receives sign-in instructions and a temporary password.</span>
                 </span>
             </label>
+            @include('property.agent.settings.system_setup.partials.record_custom_fields', ['module' => 'tenant'])
             <div class="flex flex-wrap gap-2">
                 <button type="submit" class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Save tenant</button>
                 <button type="submit" name="allocate_immediately" value="1" class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">Save &amp; allocate unit immediately</button>

@@ -9,7 +9,7 @@
         <form method="post" action="{{ route('property.settings.system_setup.'.$module.'_fields.store') }}" class="space-y-4" x-data="{
             rows: @js(old('fields', $fields)),
             addRow() {
-                this.rows.push({ key: '', label: '', type: 'text', required: false, enabled: true, help_text: '', options: '' });
+                this.rows.push({ key: '', label: '', type: 'text', required: false, enabled: true, help_text: '', options: '', custom: true });
             },
             removeRow(index) {
                 this.rows.splice(index, 1);
@@ -59,6 +59,7 @@
                         <template x-for="(row, index) in rows" :key="index">
                             <tr class="border-t border-slate-100 dark:border-slate-700/80">
                                 <td class="px-3 py-2 align-top">
+                                    <input type="hidden" :name="`fields[${index}][custom]`" :value="row.custom ? '1' : '0'" />
                                     <input :name="`fields[${index}][key]`" x-model="row.key" type="text" class="w-full min-w-0 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 px-2 py-1.5 text-sm" placeholder="e.g. email" />
                                 </td>
                                 <td class="px-3 py-2 align-top">

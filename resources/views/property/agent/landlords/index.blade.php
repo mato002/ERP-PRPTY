@@ -122,6 +122,7 @@
                     @error('ownership_percent')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                 </div>
                 @include('property.agent.properties.partials.agreed_pay_fields')
+                @include('property.agent.settings.system_setup.partials.record_custom_fields', ['module' => 'landlord'])
                 <button type="submit" class="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700">Create landlord account</button>
             </form>
             </x-property.modal>

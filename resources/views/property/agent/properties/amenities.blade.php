@@ -62,6 +62,7 @@
                     <input type="text" name="category" value="{{ old('category') }}" class="mt-1 w-full rounded-lg border border-slate-200 bg-white text-sm px-3 py-2" placeholder="e.g. Utilities" />
                     @error('category')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                 </div>
+                @include('property.agent.settings.system_setup.partials.record_custom_fields', ['module' => 'amenity'])
                 <button type="submit" class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">Save amenity</button>
             </form>
         </x-property.modal>
@@ -164,6 +165,7 @@
                             @csrf @method('PATCH')
                             <input name="name" value="{{ $a->name }}" required maxlength="128" class="rounded-lg border border-slate-200 px-2 py-1.5 text-sm" aria-label="Amenity name">
                             <input name="category" value="{{ $a->category }}" maxlength="64" class="rounded-lg border border-slate-200 px-2 py-1.5 text-sm" aria-label="Amenity category">
+                            @include('property.agent.settings.system_setup.partials.record_custom_fields', ['module' => 'amenity', 'record' => $a])
                             <button class="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white sm:col-span-2">Save amenity</button>
                         </form>
                     </details>

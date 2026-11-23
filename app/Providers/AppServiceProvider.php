@@ -15,12 +15,21 @@ use App\Models\PmLease;
 use App\Models\PmPaymentAllocation;
 use App\Models\PmMaintenanceJob;
 use App\Models\PmMaintenanceRequest;
+use App\Models\PmMaintenanceJob;
+use App\Models\PmAmenity;
+use App\Models\PmListingApplication;
+use App\Models\PmListingLead;
+use App\Models\PmTenantNotice;
+use App\Models\PmUnitMovement;
+use App\Models\PmVendor;
 use App\Models\PmPayment;
 use App\Models\PmTenant;
 use App\Models\Property;
 use App\Models\PropertyUnit;
+use App\Models\User;
 use App\Models\UnassignedPayment;
 use App\Observers\PropertyDashboardCacheObserver;
+use App\Observers\WorkspaceDynamicFieldsObserver;
 use App\Support\Property\PropertySessionActivity;
 use App\Support\Property\OperatingRegion;
 use App\View\Compilers\AppBladeCompiler;
@@ -109,6 +118,26 @@ class AppServiceProvider extends ServiceProvider
             DepositDefinition::class,
         ] as $model) {
             $model::observe($dashboardCacheObserver);
+        }
+
+        $customFieldsObserver = WorkspaceDynamicFieldsObserver::class;
+        foreach ([
+            Property::class,
+            PropertyUnit::class,
+            PmAmenity::class,
+            User::class,
+            PmListingLead::class,
+            PmListingApplication::class,
+            PmTenant::class,
+            PmLease::class,
+            PmMaintenanceRequest::class,
+            PmMaintenanceJob::class,
+            PmVendor::class,
+            PmInvoice::class,
+            PmTenantNotice::class,
+            PmUnitMovement::class,
+        ] as $model) {
+            $model::observe($customFieldsObserver);
         }
 
         Paginator::defaultView('pagination::tailwind');

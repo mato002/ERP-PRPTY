@@ -123,7 +123,6 @@ class PropertySettingsStoreWebController extends Controller
         return property_view('property.agent.settings.system_setup.forms', [
             'tenantMoveInEnabled' => PropertyPortalSetting::getWorkspaceValue('form_tenant_move_in_enabled', '1') === '1',
             'maintenanceEnabled' => PropertyPortalSetting::getWorkspaceValue('form_maintenance_enabled', '1') === '1',
-            'customFields' => PropertyPortalSetting::getWorkspaceValue('form_custom_fields_json', ''),
         ]);
     }
 
@@ -132,12 +131,10 @@ class PropertySettingsStoreWebController extends Controller
         $data = $request->validate([
             'tenant_move_in_enabled' => ['nullable', 'in:0,1'],
             'maintenance_enabled' => ['nullable', 'in:0,1'],
-            'form_custom_fields_json' => ['nullable', 'string', 'max:10000'],
         ]);
 
         PropertyPortalSetting::setWorkspaceValue('form_tenant_move_in_enabled', (string) ($data['tenant_move_in_enabled'] ?? '0'));
         PropertyPortalSetting::setWorkspaceValue('form_maintenance_enabled', (string) ($data['maintenance_enabled'] ?? '0'));
-        PropertyPortalSetting::setWorkspaceValue('form_custom_fields_json', $data['form_custom_fields_json'] ?? '');
         PropertyPortalSetting::setWorkspaceValue('system_setup_forms_count', '2');
 
         return back()->with('success', __('Form setup saved.'));
@@ -632,6 +629,7 @@ class PropertySettingsStoreWebController extends Controller
                             'enabled' => ! array_key_exists('enabled', $row) || (bool) $row['enabled'],
                             'help_text' => trim((string) ($row['help_text'] ?? '')),
                             'options' => trim((string) ($row['options'] ?? '')),
+                            'custom' => (bool) ($row['custom'] ?? false),
                         ];
                     })
                     ->filter(fn (array $row) => $row['key'] !== '' && $row['label'] !== '')
@@ -729,6 +727,7 @@ class PropertySettingsStoreWebController extends Controller
             'fields.*.enabled' => ['nullable', 'in:0,1'],
             'fields.*.help_text' => ['nullable', 'string', 'max:300'],
             'fields.*.options' => ['nullable', 'string', 'max:1000'],
+            'fields.*.custom' => ['nullable', 'in:0,1'],
         ]);
 
         $rows = [];
@@ -751,6 +750,7 @@ class PropertySettingsStoreWebController extends Controller
                 'enabled' => (string) ($row['enabled'] ?? '1') === '1',
                 'help_text' => trim((string) ($row['help_text'] ?? '')),
                 'options' => trim((string) ($row['options'] ?? '')),
+                'custom' => (string) ($row['custom'] ?? '0') === '1',
             ];
         }
 
