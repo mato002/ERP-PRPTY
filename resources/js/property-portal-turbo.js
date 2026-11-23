@@ -957,6 +957,98 @@ document.addEventListener('turbo:load', syncStatementBulkReversalSelection);
 document.addEventListener('DOMContentLoaded', syncStatementBulkReversalSelection);
 syncStatementBulkReversalSelection();
 
+const statementMonthDetailCache = new Map();
+
+function setStatementMonthExpanded(frame, month, expanded) {
+    frame.querySelectorAll('[data-property-statement-month-toggle]').forEach((control) => {
+        if (control.dataset.month !== month) {
+            return;
+        }
+        control.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+        control.textContent = control.dataset.monthToggleRole === 'icon'
+            ? (expanded ? '−' : '+')
+            : (expanded ? 'Hide units' : 'Unit breakdown');
+    });
+}
+
+document.addEventListener('click', async (event) => {
+    const control = event.target instanceof Element
+        ? event.target.closest('[data-property-statement-month-toggle]')
+        : null;
+    if (!(control instanceof HTMLAnchorElement)) {
+        return;
+    }
+
+    const frame = control.closest(`#${PROPERTY_MAIN_FRAME_ID}`);
+    const month = control.dataset.month || '';
+    const summary = frame?.querySelector(`[data-statement-month-summary="${CSS.escape(month)}"]`);
+    if (!(frame instanceof HTMLElement) || !(summary instanceof HTMLTableRowElement) || month === '') {
+        return;
+    }
+
+    event.preventDefault();
+    event.stopImmediatePropagation();
+
+    const current = frame.querySelector(`[data-statement-month-detail="${CSS.escape(month)}"]`);
+    if (current instanceof HTMLTableRowElement) {
+        statementMonthDetailCache.set(month, current.innerHTML);
+        current.remove();
+        setStatementMonthExpanded(frame, month, false);
+        return;
+    }
+
+    frame.querySelectorAll('[data-statement-month-detail]').forEach((row) => {
+        const openMonth = row.getAttribute('data-statement-month-detail') || '';
+        statementMonthDetailCache.set(openMonth, row.innerHTML);
+        row.remove();
+        setStatementMonthExpanded(frame, openMonth, false);
+    });
+
+    setStatementMonthExpanded(frame, month, true);
+    const detailRow = document.createElement('tr');
+    detailRow.dataset.statementMonthDetail = month;
+    detailRow.className = 'bg-slate-50/80';
+    detailRow.innerHTML = '<td colspan="4" class="px-3 py-4"><p class="text-sm text-slate-600">Loading this month’s unit detail…</p></td>';
+    summary.insertAdjacentElement('afterend', detailRow);
+
+    const cachedHtml = statementMonthDetailCache.get(month);
+    if (cachedHtml) {
+        detailRow.innerHTML = cachedHtml;
+        return;
+    }
+
+    const detailUrl = control.dataset.monthDetailUrl;
+    if (!detailUrl) {
+        detailRow.innerHTML = '<td colspan="4" class="px-3 py-4"><p class="text-sm text-rose-700">Unable to load this month’s details.</p></td>';
+        return;
+    }
+
+    try {
+        const response = await fetch(detailUrl, {
+            credentials: 'same-origin',
+            headers: { Accept: 'text/html' },
+        });
+        if (!response.ok) {
+            throw new Error(`Request failed (${response.status})`);
+        }
+        const html = await response.text();
+        const parsed = new DOMParser().parseFromString(html, 'text/html');
+        const fragment = parsed.querySelector(`[data-property-statement-month-fragment="${CSS.escape(month)}"]`);
+        if (!(fragment instanceof HTMLTableRowElement)) {
+            throw new Error('The month detail response was incomplete.');
+        }
+
+        statementMonthDetailCache.set(month, fragment.innerHTML);
+        if (detailRow.isConnected) {
+            detailRow.innerHTML = fragment.innerHTML;
+        }
+    } catch {
+        if (detailRow.isConnected) {
+            detailRow.innerHTML = '<td colspan="4" class="px-3 py-4"><p class="text-sm text-rose-700">Could not load this month. Click “Unit breakdown” to try again.</p></td>';
+        }
+    }
+}, true);
+
 /**
  * Keep every in-shell property navigation inside the persistent main frame.
  * This capture-phase guard also covers links added by older/legacy workspace

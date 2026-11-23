@@ -200,14 +200,14 @@
                         ])>
                             <td class="px-3 py-2">
                                 <div class="flex items-center gap-2">
-                                    <a href="{{ $toggleUrl }}" data-property-statement-month-toggle data-month="{{ $ym }}" data-month-detail-url="{{ $monthDetailUrl }}" class="inline-flex h-7 w-7 items-center justify-center rounded-md border border-slate-300 bg-white text-sm font-bold text-slate-700 hover:bg-slate-50" aria-expanded="{{ $isOpen ? 'true' : 'false' }}">{{ $isOpen ? '−' : '+' }}</a>
+                                    <a href="{{ $toggleUrl }}" data-property-statement-month-toggle data-month-toggle-role="icon" data-month="{{ $ym }}" data-month-detail-url="{{ $monthDetailUrl }}" class="inline-flex h-7 w-7 items-center justify-center rounded-md border border-slate-300 bg-white text-sm font-bold text-slate-700 hover:bg-slate-50" aria-expanded="{{ $isOpen ? 'true' : 'false' }}">{{ $isOpen ? '−' : '+' }}</a>
                                     <span @class(['font-semibold text-teal-900' => $isOpen])>{{ $row['month_label'] ?? $ym }}</span>
                                 </div>
                             </td>
                             <td class="px-3 py-2 text-right tabular-nums">{{ $kes((float) ($row['billed'] ?? 0)) }}</td>
                             <td class="px-3 py-2 text-right tabular-nums">{{ $kes((float) ($row['received'] ?? 0)) }}</td>
                             <td class="px-3 py-2 text-xs">
-                                <a href="{{ $toggleUrl }}" data-property-statement-month-toggle data-month="{{ $ym }}" data-month-detail-url="{{ $monthDetailUrl }}" class="font-semibold text-indigo-700 hover:underline" aria-expanded="{{ $isOpen ? 'true' : 'false' }}">{{ $isOpen ? 'Hide units' : 'Unit breakdown' }}</a>
+                                <a href="{{ $toggleUrl }}" data-property-statement-month-toggle data-month-toggle-role="label" data-month="{{ $ym }}" data-month-detail-url="{{ $monthDetailUrl }}" class="font-semibold text-indigo-700 hover:underline" aria-expanded="{{ $isOpen ? 'true' : 'false' }}">{{ $isOpen ? 'Hide units' : 'Unit breakdown' }}</a>
                             </td>
                         </tr>
                         @if ($isOpen)
