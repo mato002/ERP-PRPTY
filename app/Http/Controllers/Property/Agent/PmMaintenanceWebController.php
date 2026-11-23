@@ -80,6 +80,13 @@ class PmMaintenanceWebController extends Controller
             ['label' => 'Done', 'value' => (string) ($requestStats['done'] ?? 0), 'hint' => ''],
             ['label' => 'Total', 'value' => (string) $requests->total(), 'hint' => 'Filtered'],
         ];
+        if (Schema::hasColumn('pm_maintenance_requests', 'sla_resolution_due_at')) {
+            $overdue = PmMaintenanceRequest::query()->whereNotIn('status', ['done', 'closed', 'cancelled'])
+                ->where(function (Builder $query): void {
+                    $query->where('sla_response_due_at', '<', now())->orWhere('sla_resolution_due_at', '<', now());
+                })->count();
+            $stats[] = ['label' => 'SLA overdue', 'value' => (string) $overdue, 'hint' => 'Open requests past target'];
+        }
 
         $canManageRequests = (bool) $request->user()?->hasPmPermission('maintenance.manage');
         $hrWorkflow = app(PropertyHrWorkflowService::class);
@@ -139,6 +146,13 @@ class PmMaintenanceWebController extends Controller
                 '</div>'
             );
 
+            $sla = ! Schema::hasColumn('pm_maintenance_requests', 'sla_resolution_due_at')
+                ? 'SLA migration required'
+                : (in_array($r->status, ['done', 'closed', 'cancelled'], true)
+                    ? 'Closed'
+                    : ((($r->sla_response_due_at && $r->sla_response_due_at->isPast()) || ($r->sla_resolution_due_at && $r->sla_resolution_due_at->isPast()))
+                        ? 'OVERDUE'
+                        : 'On track'));
             return [
                 new HtmlString('<a href="'.route('property.maintenance.requests.show', $r).'" data-turbo-frame="property-main" class="font-medium text-blue-700 hover:underline">#'.$r->id.'</a>'),
                 $r->locationLabel(),
@@ -151,13 +165,14 @@ class PmMaintenanceWebController extends Controller
                     '<span class="block"><span class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Staff</span> '.e($r->assignedUser?->name ?? 'Unassigned').'</span>'
                     .'<span class="mt-1 block"><span class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Vendor</span> '.e($vendorJob?->vendor?->name ?? 'Not assigned').'</span>'
                 ),
+                $sla,
                 $actions,
             ];
         })->all();
 
         return property_view('property.agent.maintenance.requests', [
             'stats' => $stats,
-            'columns' => ['ID', 'Unit', 'Category', 'Summary', 'Reported', 'Priority', 'Status', 'Assigned staff / vendor', 'Actions'],
+            'columns' => ['ID', 'Unit', 'Category', 'Summary', 'Reported', 'Priority', 'Status', 'Assigned staff / vendor', 'SLA', 'Actions'],
             'tableRows' => $rows,
             'properties' => Property::query()->orderBy('name')->get(['id', 'name']),
             'unitOptionsUrl' => route('property.maintenance.unit_options', absolute: false),
@@ -1015,6 +1030,13 @@ class PmMaintenanceWebController extends Controller
             if ($v !== '') {
                 $q->where($f, $v);
             }
+        }
+
+        if (($filters['sla'] ?? '') === 'overdue' && Schema::hasColumn('pm_maintenance_requests', 'sla_resolution_due_at')) {
+            $q->whereNotIn('status', ['done', 'closed', 'cancelled'])
+                ->where(function (Builder $query): void {
+                    $query->where('sla_response_due_at', '<', now())->orWhere('sla_resolution_due_at', '<', now());
+                });
         }
 
         $unitId = (int) ($filters['unit_id'] ?? 0);

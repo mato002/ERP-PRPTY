@@ -8,6 +8,7 @@
             \App\Support\Property\PlatformWebsiteContent::get('site_name')
         );
         $companyName = $publicBrand['company_name'];
+        $companyTagline = $publicBrand['company_tagline'];
         $companyLogoUrl = $publicBrand['company_logo_url'];
         $siteFaviconUrl = $publicBrand['site_favicon_url'];
         $contactEmailPrimary = $publicBrand['contact_email_primary'];
@@ -147,6 +148,8 @@
         :contact-address="$contactAddress"
         :contact-reg-no="$contactRegNo"
         :contact-map-embed-url="$contactMapEmbedUrl"
+        :company-tagline="$companyTagline"
+        :social-links="collect(['Facebook' => $publicBrand['social_facebook'], 'Instagram' => $publicBrand['social_instagram'], 'LinkedIn' => $publicBrand['social_linkedin'], 'X' => $publicBrand['social_x'], 'TikTok' => $publicBrand['social_tiktok']])->filter()"
     />
 
     <x-public.pwa-install-prompt />

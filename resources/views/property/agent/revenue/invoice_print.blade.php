@@ -36,9 +36,15 @@
     .status-cancelled { background: #e5e7eb; color: #475569; }
     .footer { margin-top: 24px; padding-top: 10px; border-top: 1px solid #e5e7eb; font-size: 9pt; color: #64748b; text-align: center; }
     .small { font-size: 9pt; color: #64748b; }
+    .preview-tools { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 14px; margin: 0 0 16px; background: #f1f5f9; border: 1px solid #cbd5e1; font: 12px Arial, sans-serif; }
+    .preview-tools a, .preview-tools button { border: 1px solid #cbd5e1; background: #fff; color: #1e293b; border-radius: 6px; padding: 6px 10px; text-decoration: none; cursor: pointer; }
+    @media print { .preview-tools { display: none; } }
 </style>
 </head>
 <body>
+@if ($previewMode ?? false)
+<div class="preview-tools"><span>Invoice preview · review before sending</span><span><button type="button" onclick="window.print()">Print / save PDF</button> <a href="{{ route('property.revenue.invoices.edit', $invoice) }}">Edit invoice details</a> @if(auth()->user()?->hasPmPermission('settings.manage'))<a href="{{ route('property.settings.branding') }}">Adjust branding</a>@endif</span></div>
+@endif
 @php
     $branding = $branding ?? \App\Support\Property\PropertyWorkspaceBranding::documentSnapshot();
     $logoSrc = (string) (($branding['logo_embed'] ?? '')

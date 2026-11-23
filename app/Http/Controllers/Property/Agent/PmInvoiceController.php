@@ -1329,9 +1329,13 @@ class PmInvoiceController extends Controller
 
     public function printable(PmInvoice $invoice): View
     {
+        abort_unless(auth()->user()?->hasPmPermission('invoices.manage'), 403);
         $invoice->loadMissing(['tenant', 'unit.property', 'items']);
 
-        return property_view('property.agent.revenue.invoice_print', $this->invoicePrintViewData($invoice));
+        return property_view('property.agent.revenue.invoice_print', array_merge(
+            $this->invoicePrintViewData($invoice),
+            ['previewMode' => true],
+        ));
     }
 
     /**

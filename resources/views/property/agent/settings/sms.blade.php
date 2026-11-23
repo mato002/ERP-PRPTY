@@ -137,6 +137,13 @@
 
             <button type="submit" class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">Save SMS settings</button>
         </form>
+        <form method="post" action="{{ route('property.settings.sms.test') }}" class="mt-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-gray-800/80">
+            @csrf
+            <h2 class="font-semibold text-slate-900 dark:text-white">Send a test SMS</h2>
+            <p class="mt-1 text-xs text-slate-500">Sends a real SMS and deducts it from this agency’s wallet/provider balance.</p>
+            <div class="mt-3 flex gap-2"><input name="test_phone" value="{{ old('test_phone') }}" placeholder="0712345678" required class="min-w-0 flex-1 rounded-lg border px-3 py-2 dark:bg-gray-900"><button class="rounded-lg border px-4 py-2 text-sm">Send test</button></div>
+            @error('test_phone')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+        </form>
 
         <div class="mt-6">
             <a href="{{ route('property.settings.index') }}" class="text-sm font-medium text-blue-600 dark:text-blue-400 hover:underline">← Back to settings</a>

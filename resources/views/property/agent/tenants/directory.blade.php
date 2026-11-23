@@ -128,7 +128,8 @@
             <div class="grid gap-3 sm:grid-cols-2">
                 <div>
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Primary phone / WhatsApp</label>
-                    <input type="text" name="phone" value="{{ old('phone', $conversionApplication?->applicant_phone ?? '') }}" @required($tenantRequired('phone', true)) class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
+                    <input type="tel" inputmode="tel" autocomplete="tel" name="phone" value="{{ old('phone', $conversionApplication?->applicant_phone ?? '') }}" @required($tenantRequired('phone', true)) class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="07… / 01… / +254…" />
+                    <p class="mt-1 text-[11px] text-slate-500">Use the number they receive M-Pesa and WhatsApp messages on.</p>
                     @error('phone')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                 </div>
                 <div>
@@ -139,13 +140,13 @@
             </div>
             <div>
                 <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Alternative phone / WhatsApp (optional)</label>
-                <input type="text" name="secondary_phone" value="{{ old('secondary_phone') }}" maxlength="64" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
+                    <input type="tel" inputmode="tel" autocomplete="tel-national" name="secondary_phone" value="{{ old('secondary_phone') }}" maxlength="64" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="Alternative 07… / 01… / +254…" />
                 @error('secondary_phone')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
             </div>
             <div class="grid gap-3 sm:grid-cols-2">
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">National ID / ref</label>
-                    <input type="text" name="national_id" value="{{ old('national_id') }}" @required($tenantRequired('id_number', false)) class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">National ID or passport number</label>
+                    <input type="text" name="national_id" value="{{ old('national_id') }}" @required($tenantRequired('id_number', false)) autocomplete="off" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="Enter the ID/passport number, if available" />
                     @error('national_id')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                 </div>
             </div>

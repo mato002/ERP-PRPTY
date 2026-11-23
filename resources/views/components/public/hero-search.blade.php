@@ -9,6 +9,7 @@
     use App\Support\Property\PropertyWorkspaceBranding;
 
     $brandName = PropertyWorkspaceBranding::forPublicSite('company_name', config('app.name', 'Property Platform'));
+    $brandTagline = PropertyWorkspaceBranding::forPublicSite('company_tagline', '');
     $bg = $heroImage ?: \App\Http\Controllers\PublicController::LISTING_PLACEHOLDER_IMAGE;
     $vacantCount = (int) ($stats['vacant_listings'] ?? 0);
     $propertyCount = (int) ($stats['properties'] ?? 0);
@@ -22,7 +23,7 @@
 
     <div class="relative public-container py-16 sm:py-20 lg:py-24 w-full">
         <div class="max-w-4xl public-animate-in is-visible">
-            <p class="text-emerald-300 text-xs sm:text-sm font-bold uppercase tracking-[0.2em] mb-3">Kenya's trusted rental marketplace</p>
+            <p class="text-emerald-300 text-xs sm:text-sm font-bold uppercase tracking-[0.2em] mb-3">{{ $brandTagline !== '' ? $brandTagline : "Kenya's trusted rental marketplace" }}</p>
             <h1 class="text-3xl sm:text-5xl lg:text-6xl font-black text-white tracking-tight leading-[1.05] mb-4 sm:mb-5">
                 Find your next home with confidence.
             </h1>

@@ -66,6 +66,19 @@ class MpesaDarajaService
         return $this->baseUrl();
     }
 
+    /** Validate live Daraja credentials by requesting an OAuth token; this does not initiate a charge. */
+    public function testConnection(): array
+    {
+        $missing = $this->missingConfigKeys();
+        if ($missing !== []) return ['ok' => false, 'environment' => $this->currentEnv(), 'error' => 'Missing configuration: '.implode(', ', $missing)];
+        try {
+            $this->getAccessToken();
+            return ['ok' => true, 'environment' => $this->currentEnv()];
+        } catch (Throwable $e) {
+            return ['ok' => false, 'environment' => $this->currentEnv(), 'error' => mb_substr($e->getMessage(), 0, 500)];
+        }
+    }
+
     public function isConfigured(): bool
     {
         return $this->missingConfigKeys() === [];

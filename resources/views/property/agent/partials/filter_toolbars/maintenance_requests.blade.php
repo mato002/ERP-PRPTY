@@ -11,6 +11,7 @@
         'q' => 'Search',
         'status' => 'Status',
         'urgency' => 'Urgency',
+        'sla' => 'SLA',
         'from' => 'From',
         'to' => 'To',
     ]"
@@ -37,6 +38,7 @@
             ])->all()"
             :value="$filters['urgency'] ?? ''"
         />
+        <x-property.filter-field type="select" name="sla" label="Service level" empty-option="SLA: All" :options="[['value' => 'overdue', 'label' => 'Overdue']]" :value="$filters['sla'] ?? ''" />
         <x-property.filter-field type="date" name="from" label="From" :value="$filters['from'] ?? ''" />
         <x-property.filter-field type="date" name="to" label="To" :value="$filters['to'] ?? ''" />
         <x-property.filter-field type="select"

@@ -15,6 +15,7 @@
     <x-slot name="actions">
         <a href="{{ route('property.tenants.utility.statement', array_merge(['tenant' => $tenant->id], request()->query(), ['export' => 'pdf']), false) }}" target="_blank" class="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 min-h-[44px]">Download PDF</a>
         <button type="button" onclick="window.print()" class="inline-flex items-center justify-center rounded-xl bg-teal-700 px-3 py-2 text-sm font-semibold text-white hover:bg-teal-800 min-h-[44px] print-hide">Print</button>
+        @if (auth()->user()?->hasPmPermission('settings.manage'))<a href="{{ route('property.settings.branding') }}" class="inline-flex items-center justify-center rounded-xl border border-teal-200 px-3 py-2 text-sm font-semibold text-teal-700 hover:bg-teal-50 min-h-[44px] print-hide">Adjust document branding</a>@endif
     </x-slot>
 
     <x-slot name="toolbar">

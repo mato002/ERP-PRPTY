@@ -3,9 +3,12 @@
 
     <x-property.page
         title="Template adjustments"
-        subtitle="Set default text templates that can be used by lease and notice-related forms."
+        subtitle="Set this agency’s default wording for new lease terms and tenant notices. Existing documents keep their saved wording."
     >
         @include('property.agent.settings.system_setup.partials.hub_nav', ['active' => 'property.settings.system_setup.templates'])
+        <div class="mb-4 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-950 dark:border-teal-800 dark:bg-teal-950/30 dark:text-teal-100">
+            Preview a saved agreement or notice from its record before printing. The preview uses this agency’s letterhead and branding. Change the company logo, contact details, or colour under <a href="{{ route('property.settings.branding') }}" class="font-semibold underline">Branding</a>.
+        </div>
         <form method="post" action="{{ route('property.settings.system_setup.templates.store') }}" class="max-w-3xl rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-5 shadow-sm space-y-4">
             @csrf
             <div>

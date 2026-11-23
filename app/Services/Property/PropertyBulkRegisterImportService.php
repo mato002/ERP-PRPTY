@@ -46,6 +46,7 @@ final class PropertyBulkRegisterImportService
     public const TYPE_ACTIVE_LEASES_CSV = 'active_leases_csv';
 
     public const TYPE_WATER_BASELINES_CSV = 'water_baselines_csv';
+    public const TYPE_LANDLORD_TAKEON_CSV = 'landlord_takeon_csv';
 
     /**
      * @return array<string, array{label:string, description:string, accept:string, secondary?:bool}>
@@ -134,6 +135,11 @@ final class PropertyBulkRegisterImportService
             self::TYPE_WATER_BASELINES_CSV => [
                 'label' => 'Agency onboarding: water meter baselines',
                 'description' => 'Record the first meter value at cutover so the next billing month starts from the imported baseline.',
+                'accept' => '.csv,.txt',
+            ],
+            self::TYPE_LANDLORD_TAKEON_CSV => [
+                'label' => 'Agency onboarding: landlord opening balances',
+                'description' => 'Import opening amounts owed to or from a landlord, matched by property code and landlord email. Dry run before applying.',
                 'accept' => '.csv,.txt',
             ],
         ];
@@ -336,6 +342,9 @@ final class PropertyBulkRegisterImportService
                 $type,
                 $agentUserId,
                 $dryRun,
+            ),
+            self::TYPE_LANDLORD_TAKEON_CSV => app(PropertyTakeonBalanceService::class)->importFromPath(
+                $path, $agentUserId, $actor, $dryRun, ! (bool) ($options['no_update'] ?? false),
             ),
             default => throw new RuntimeException('Unsupported import type.'),
         };

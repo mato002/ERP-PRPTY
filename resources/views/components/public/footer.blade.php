@@ -6,6 +6,8 @@
     'contactAddress' => '',
     'contactRegNo' => '',
     'contactMapEmbedUrl' => '',
+    'companyTagline' => '',
+    'socialLinks' => collect(),
 ])
 
 <footer class="bg-gray-950 text-gray-300 pt-12 sm:pt-16 pb-28 md:pb-10 border-t border-gray-800">
@@ -26,8 +28,15 @@
                     @endif
                 </a>
                 <p class="text-xs sm:text-sm text-gray-400 leading-relaxed max-w-xs">
-                    Kenya's modern property marketplace — discover verified rentals backed by professional management operations.
+                    {{ $companyTagline !== '' ? $companyTagline : "Kenya's modern property marketplace — discover verified rentals backed by professional management operations." }}
                 </p>
+                @if ($socialLinks->isNotEmpty())
+                    <nav aria-label="Social media" class="mt-4 flex flex-wrap gap-3 text-xs">
+                        @foreach ($socialLinks as $network => $url)
+                            <a href="{{ $url }}" target="_blank" rel="noopener noreferrer" class="text-gray-300 underline decoration-gray-700 underline-offset-4 hover:text-emerald-300">{{ $network }}</a>
+                        @endforeach
+                    </nav>
+                @endif
             </div>
 
             <div>

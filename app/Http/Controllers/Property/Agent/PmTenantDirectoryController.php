@@ -1559,7 +1559,7 @@ class PmTenantDirectoryController extends Controller
             'hubLeases' => $hubLeases,
             'hubUnits' => $hubUnits,
             'maintenanceRequests' => $maintenanceRequests,
-            'noticeTemplate' => (string) PropertyPortalSetting::getValue('template_notice_text', ''),
+            'noticeTemplate' => (string) PropertyPortalSetting::getWorkspaceValue('template_notice_text', ''),
             'lastPayment' => $lastPayment,
             'lastPaymentAmount' => $lastPaymentAmount,
             'recentInvoices' => $recentInvoices,

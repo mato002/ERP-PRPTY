@@ -678,6 +678,13 @@ class PropertyReportsController extends Controller
             ));
         }
 
+        if (isset($payload['exportRows']) && is_array($payload['exportRows']) && $q !== '') {
+            $payload['exportRows'] = $this->filterReportRowsBySearch($payload['exportRows'], $q);
+        } elseif (! isset($payload['exportRows']) && isset($payload['tableRows']) && is_array($payload['tableRows'])) {
+            // Preserve the full filtered result before the display table is paginated.
+            $payload['exportRows'] = $payload['tableRows'];
+        }
+
         if (! isset($payload['paginator']) && isset($payload['tableRows']) && is_array($payload['tableRows'])) {
             $payload['paginator'] = $this->paginateRows($payload['tableRows'], $perPage, $request);
             $payload['tableRows'] = $payload['paginator']->getCollection()->all();
@@ -685,7 +692,7 @@ class PropertyReportsController extends Controller
         }
 
         $export = strtolower((string) $request->query('export', ''));
-        if (in_array($export, ['csv', 'xls', 'pdf', 'word'], true) && (! empty($payload['exportRows']) || ! empty($payload['tableRows']))) {
+        if (in_array($export, TabularExport::REVENUE_FORMATS, true) && (! empty($payload['exportRows']) || ! empty($payload['tableRows']))) {
             $columns = (array) ($payload['exportColumns'] ?? $payload['columns'] ?? []);
             $rows = (array) ($payload['exportRows'] ?? $payload['tableRows'] ?? []);
             $safeTitle = preg_replace('/[^a-z0-9\-]+/i', '-', (string) ($report['title'] ?? 'report'));
@@ -724,23 +731,17 @@ class PropertyReportsController extends Controller
                 );
             }
 
-            $delimiter = $export === 'xls' ? "\t" : ',';
-            $filename = $baseName.'-'.now()->format('Ymd_His').($export === 'xls' ? '.xls' : '.csv');
-            $contentType = $export === 'xls'
-                ? 'application/vnd.ms-excel; charset=UTF-8'
-                : 'text/csv; charset=UTF-8';
-
-            return response()->streamDownload(function () use ($columns, $rows, $delimiter) {
-                $out = fopen('php://output', 'w');
-                if ($out === false) {
-                    return;
-                }
-                fputcsv($out, $columns, $delimiter);
-                foreach ($rows as $row) {
-                    fputcsv($out, (array) $row, $delimiter);
-                }
-                fclose($out);
-            }, $filename, ['Content-Type' => $contentType]);
+            return TabularExport::stream(
+                $baseName.'-'.now()->format('Ymd_His'),
+                $columns,
+                function () use ($rows) {
+                    foreach ($rows as $row) {
+                        yield array_map(static fn ($cell) => is_scalar($cell) || $cell === null ? $cell : json_encode($cell), (array) $row);
+                    }
+                },
+                $export,
+                ['title' => (string) ($report['title'] ?? 'Report')],
+            );
         }
 
         $viewName = $report['view'] ?? 'property.agent.reports.table';
@@ -798,6 +799,10 @@ class PropertyReportsController extends Controller
         $payload = ($report['builder'])();
         $columns = array_values((array) ($payload['exportColumns'] ?? $payload['columns'] ?? []));
         $rows = array_values((array) ($payload['exportRows'] ?? $payload['tableRows'] ?? []));
+        $q = trim((string) $request->query('q', ''));
+        if ($q !== '') {
+            $rows = $this->filterReportRowsBySearch($rows, $q);
+        }
         $format = TabularExport::requestedFormat($request->query('export'), $request->query('format'));
 
         $safeTitle = preg_replace('/[^a-z0-9\-]+/i', '-', (string) ($report['title'] ?? 'report'));
@@ -812,6 +817,21 @@ class PropertyReportsController extends Controller
             },
             $format,
         );
+    }
+
+    /** @param array<int,mixed> $rows @return array<int,mixed> */
+    private function filterReportRowsBySearch(array $rows, string $search): array
+    {
+        $needle = mb_strtolower($search);
+        return array_values(array_filter($rows, static function ($row) use ($needle): bool {
+            $cells = array_map(static function ($cell): string {
+                if ($cell instanceof HtmlString) {
+                    return strip_tags((string) $cell);
+                }
+                return is_scalar($cell) || $cell === null ? (string) $cell : (string) json_encode($cell);
+            }, (array) $row);
+            return str_contains(mb_strtolower(implode(' ', $cells)), $needle);
+        }));
     }
 
     /**

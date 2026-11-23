@@ -18,7 +18,7 @@ class PropertyBulkRegisterImportController extends Controller
             AgencyCutoverCsvImportService::TYPE_TENANTS => $cutover->template($type),
             'opening_arrears' => "property_code,unit_label,rent_bf,garbage_bf,water_bf,as_of,tenant_name,notes\nRIFT-001,A1,12000,0,0,".now()->toDateString().",John Kamau,Opening balance at agency cutover\n",
             'opening_deposits' => "tnt_account,type,tenant_name,unit_label,amount,held,held_by,date\nTNT-0001,Rent deposit,John Kamau,A1,50000,50000,landlord,".now()->toDateString()."\n",
-            'landlord_takeon' => "property_code,landlord_id,balance,balance_date,notes\nRIFT-001,42,125000,".now()->toDateString().",Opening landlord balance at agency cutover\n",
+            'landlord_takeon', 'landlord_takeon_csv' => "property_code,landlord_email,balance,balance_date,notes\nRIFT-001,jane@example.co.ke,125000,".now()->toDateString().",Opening landlord balance at agency cutover\n",
             AgencyCutoverCsvImportService::TYPE_LANDLORDS, AgencyCutoverCsvImportService::TYPE_ACTIVE_LEASES, AgencyCutoverCsvImportService::TYPE_WATER_BASELINES => $cutover->template($type),
             default => abort(404),
         };
@@ -169,6 +169,21 @@ class PropertyBulkRegisterImportController extends Controller
         ];
         // Persist until the next import so warnings remain visible after SweetAlert is dismissed.
         $request->session()->put('register_import_last_result', $lastResult);
+        if (in_array($type, [
+            'properties_units', 'landlords_csv', 'tenants_csv', 'active_leases_csv', 'water_baselines_csv',
+            'opening_arrears', 'opening_deposits', 'landlord_takeon', 'landlord_takeon_csv',
+        ], true)) {
+            $rawLog = \App\Models\PropertyPortalSetting::getWorkspaceValue('agency_cutover_import_log_json', '[]');
+            $log = json_decode((string) $rawLog, true);
+            $log = is_array($log) ? $log : [];
+            array_unshift($log, [
+                'type' => $type, 'label' => $lastResult['label'], 'dry_run' => $lastResult['dry_run'],
+                'committed' => $lastResult['committed'], 'ran_at' => $lastResult['ran_at'],
+                'created' => (int) ($summary['created'] ?? 0), 'updated' => (int) ($summary['updated'] ?? 0),
+                'errors' => count($errors), 'warnings' => count($warnings),
+            ]);
+            \App\Models\PropertyPortalSetting::setWorkspaceValue('agency_cutover_import_log_json', json_encode(array_slice($log, 0, 40), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
+        }
 
         if ($errors !== []) {
             return redirect()

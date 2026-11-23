@@ -17,6 +17,7 @@
     $canManage = (bool) (auth()->user()?->hasPmPermission('invoices.manage'));
     $canPay = (bool) (auth()->user()?->hasPmPermission('payments.record'));
     $canSend = (bool) (auth()->user()?->hasPmPermission('communications.manage'));
+    $canCustomizeDocuments = (bool) (auth()->user()?->hasPmPermission('settings.manage'));
     $chargeCategory = $invoice->chargeCategoryLabel();
     $chargeHint = $invoice->chargeDetailHint();
     $leaseRentExpectation = $invoice->leaseRentExpectationForUnit();
@@ -51,8 +52,9 @@
                             <i class="fa-solid fa-file-pdf"></i> PDF
                         </a>
                         <a href="{{ route('property.revenue.invoices.print', $invoice) }}" target="_blank" class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
-                            <i class="fa-solid fa-print"></i> Print
+                            <i class="fa-solid fa-eye"></i> Preview / print
                         </a>
+                        @if ($canCustomizeDocuments)<a href="{{ route('property.settings.branding') }}" class="rounded-lg border border-teal-200 px-3 py-1.5 text-xs font-semibold text-teal-700 hover:bg-teal-50">Adjust document branding</a>@endif
                         @if ($canManage && $invoice->status !== 'paid')
                             <a href="{{ route('property.revenue.invoices.edit', $invoice) }}" class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">Edit</a>
                         @endif

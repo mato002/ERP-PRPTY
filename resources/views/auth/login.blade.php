@@ -3,6 +3,7 @@
         $emailErr = $errors->first('email');
         $passErr = $errors->first('password');
         $moduleErr = $errors->first('module');
+        $companyTagline = \App\Support\Property\PropertyWorkspaceBranding::forGuestPage('company_tagline', '');
         $badgeClass = 'inline-flex items-center rounded-full bg-[#6a9f97]/15 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-[#386f66] ring-1 ring-[#6a9f97]/35';
     @endphp
 
@@ -10,7 +11,7 @@
         <p class="{{ $badgeClass }}">{{ \App\Support\Property\PlatformWebsiteContent::brandNameForCurrentSite() }}</p>
         <h1 class="mt-3 text-xl sm:text-2xl font-bold tracking-tight text-slate-900">{{ __('Welcome back') }}</h1>
         <p class="mt-1.5 text-sm leading-snug text-slate-500">
-            {{ __('Sign in to continue to your workspace.') }}
+            {{ $companyTagline !== '' ? $companyTagline : __('Sign in to continue to your workspace.') }}
         </p>
     </div>
 

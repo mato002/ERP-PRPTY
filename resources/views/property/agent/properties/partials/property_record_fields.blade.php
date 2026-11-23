@@ -100,13 +100,38 @@
         <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Location</p>
         <div class="mt-2 grid gap-3 sm:grid-cols-2">
             <div>
+                <label class="{{ $labelClass }}">County</label>
+                <select name="county" class="{{ $inputClass }}">
+                    <option value="">Select county…</option>
+                    @foreach (config('kenya.counties', []) as $county)
+                        <option value="{{ $county }}" @selected(old('county', $p?->county ?? '') === $county)>{{ $county }}</option>
+                    @endforeach
+                </select>
+                @error('county')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+            </div>
+            <div>
+                <label class="{{ $labelClass }}">Sub-county / constituency</label>
+                <input type="text" name="sub_county" value="{{ old('sub_county', $p?->sub_county ?? '') }}" maxlength="128" class="{{ $inputClass }}" placeholder="e.g. Westlands" />
+                @error('sub_county')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+            </div>
+            <div>
+                <label class="{{ $labelClass }}">Ward (optional)</label>
+                <input type="text" name="ward" value="{{ old('ward', $p?->ward ?? '') }}" maxlength="128" class="{{ $inputClass }}" placeholder="e.g. Parklands / Highridge" />
+                @error('ward')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+            </div>
+            <div>
+                <label class="{{ $labelClass }}">Nearest landmark / directions</label>
+                <input type="text" name="nearest_landmark" value="{{ old('nearest_landmark', $p?->nearest_landmark ?? '') }}" maxlength="255" class="{{ $inputClass }}" placeholder="Near ..., opposite ..., next to ..." />
+                @error('nearest_landmark')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+            </div>
+            <div>
                 <label class="{{ $labelClass }}">Country</label>
                 <input type="text" name="country" value="{{ old('country', $p?->country ?? 'Kenya') }}" class="{{ $inputClass }}" />
                 @error('country')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
             </div>
             <div>
-                <label class="{{ $labelClass }}">Estate / area</label>
-                <input type="text" name="estate" value="{{ old('estate', $p?->estate ?? '') }}" class="{{ $inputClass }}" />
+                <label class="{{ $labelClass }}">Estate / neighbourhood</label>
+                <input type="text" name="estate" value="{{ old('estate', $p?->estate ?? '') }}" class="{{ $inputClass }}" placeholder="e.g. Kilimani, Nyali, Milimani" />
                 @error('estate')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
             </div>
             <div>

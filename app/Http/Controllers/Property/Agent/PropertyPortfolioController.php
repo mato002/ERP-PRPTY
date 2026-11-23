@@ -345,7 +345,8 @@ class PropertyPortfolioController extends Controller
             $addressCityCell = new HtmlString(
                 '<div class="space-y-0.5">'.
                 '<div class="text-slate-700">'.e((string) ($p->address_line ?? '—')).'</div>'.
-                '<div class="text-xs text-slate-500">'.e((string) ($p->city ?? '—')).'</div>'.
+                '<div class="text-xs text-slate-500">'.e(collect([$p->estate, $p->city, $p->county])->filter(fn ($part) => filled($part))->implode(', ') ?: 'Location not recorded').'</div>'.
+                (filled($p->nearest_landmark) ? '<div class="text-xs text-slate-400">Near '.e((string) $p->nearest_landmark).'</div>' : '').
                 '</div>'
             );
 
@@ -5349,6 +5350,10 @@ class PropertyPortfolioController extends Controller
             'storey_type' => ['sometimes', 'nullable', 'string', 'max:64'],
             'floors_count' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:200'],
             'country' => ['sometimes', 'nullable', 'string', 'max:64'],
+            'county' => ['sometimes', 'nullable', 'string', 'max:128'],
+            'sub_county' => ['sometimes', 'nullable', 'string', 'max:128'],
+            'ward' => ['sometimes', 'nullable', 'string', 'max:128'],
+            'nearest_landmark' => ['sometimes', 'nullable', 'string', 'max:255'],
             'estate' => ['sometimes', 'nullable', 'string', 'max:128'],
             'zone' => ['sometimes', 'nullable', 'string', 'max:128'],
             'branch' => ['sometimes', 'nullable', 'string', 'max:128'],
@@ -5389,7 +5394,7 @@ class PropertyPortfolioController extends Controller
 
         $stringKeys = [
             'management_mode', 'lr_number', 'category', 'property_type', 'specification',
-            'storey_type', 'country', 'estate', 'zone', 'branch', 'notes', 'contact_info', 'area_unit',
+            'storey_type', 'country', 'county', 'sub_county', 'ward', 'nearest_landmark', 'estate', 'zone', 'branch', 'notes', 'contact_info', 'area_unit',
             'listing_notes', 'listing_agent_name', 'listing_contact_email', 'listing_contact_phone',
         ];
         foreach ($stringKeys as $key) {

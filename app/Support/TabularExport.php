@@ -83,7 +83,8 @@ class TabularExport
         return match ($format) {
             self::FORMAT_PDF => self::streamPdf($filenameBase.'.pdf', $headers, $rows, $options),
             self::FORMAT_WORD => self::streamWordHtml($filenameBase.'.doc', $headers, $rows, $options),
-            self::FORMAT_XLS, 'xlsx' => self::streamSpreadsheetMl($filenameBase.'.xls', $headers, $rows, $options),
+            'xlsx' => self::streamXlsx($filenameBase.'.xlsx', $headers, $rows, $options),
+            self::FORMAT_XLS => self::streamSpreadsheetMl($filenameBase.'.xls', $headers, $rows, $options),
             default => CsvExport::stream($filenameBase.'.csv', $headers, $rows),
         };
     }
@@ -254,6 +255,87 @@ class TabularExport
         ]);
     }
 
+    /** @param list<string> $headers */
+    private static function streamXlsx(string $filename, array $headers, Closure $rows, array $options = []): StreamedResponse
+    {
+        if (! class_exists(\ZipArchive::class)) {
+            return CsvExport::stream(preg_replace('/\.xlsx$/', '.csv', $filename) ?: 'report.csv', $headers, $rows);
+        }
+
+        $agentUserId = isset($options['agent_user_id']) && (int) $options['agent_user_id'] > 0
+            ? (int) $options['agent_user_id']
+            : PropertyWorkspaceBranding::resolveViewerAgentUserId();
+        $doc = PropertyWorkspaceBranding::documentSnapshot($agentUserId);
+        $tmp = tempnam(sys_get_temp_dir(), 'pm-xlsx-');
+        $sheetPath = tempnam(sys_get_temp_dir(), 'pm-sheet-');
+        if ($tmp === false || $sheetPath === false) {
+            abort(500, 'Could not prepare spreadsheet export.');
+        }
+
+        $sheet = fopen($sheetPath, 'wb');
+        if ($sheet === false) {
+            @unlink($tmp);
+            @unlink($sheetPath);
+            abort(500, 'Could not prepare spreadsheet export.');
+        }
+        $esc = static fn ($v): string => htmlspecialchars((string) ($v ?? ''), ENT_QUOTES | ENT_XML1, 'UTF-8');
+        $columnName = static function (int $index): string {
+            $name = '';
+            while ($index > 0) {
+                $index--;
+                $name = chr(65 + ($index % 26)).$name;
+                $index = intdiv($index, 26);
+            }
+            return $name;
+        };
+        $writeRow = static function (array $values, int $rowNumber, bool $bold = false) use ($sheet, $esc, $columnName): void {
+            fwrite($sheet, '<row r="'.$rowNumber.'">');
+            foreach (array_values($values) as $index => $value) {
+                $cellRef = $columnName($index + 1).$rowNumber;
+                $raw = trim((string) ($value ?? ''));
+                $style = $bold ? ' s="1"' : '';
+                if (! $bold && $raw !== '' && preg_match('/^-?\d+(\.\d+)?$/', $raw) === 1) {
+                    fwrite($sheet, '<c r="'.$cellRef.'"'.$style.'><v>'.$esc($raw).'</v></c>');
+                } else {
+                    fwrite($sheet, '<c r="'.$cellRef.'" t="inlineStr"'.$style.'><is><t xml:space="preserve">'.$esc($raw).'</t></is></c>');
+                }
+            }
+            fwrite($sheet, '</row>');
+        };
+
+        fwrite($sheet, '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>');
+        $writeRow([$doc['company_name'] ?? config('app.name'), $doc['contact_line'] ?? ''], 1, true);
+        $writeRow([trim((string) ($options['title'] ?? Str::headline(pathinfo($filename, PATHINFO_FILENAME))))], 2, true);
+        $writeRow(['Generated '.now()->format('Y-m-d H:i:s')], 3);
+        $writeRow($headers, 4, true);
+        $line = 5;
+        foreach ($rows() as $row) {
+            $writeRow((array) $row, $line++);
+        }
+        fwrite($sheet, '</sheetData><autoFilter ref="A4:'.$columnName(max(1, count($headers))).max(4, $line - 1).'"/></worksheet>');
+        fclose($sheet);
+
+        $zip = new \ZipArchive();
+        if ($zip->open($tmp, \ZipArchive::CREATE | \ZipArchive::OVERWRITE) !== true) {
+            @unlink($tmp);
+            @unlink($sheetPath);
+            abort(500, 'Could not build spreadsheet export.');
+        }
+        $zip->addFromString('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>');
+        $zip->addFromString('_rels/.rels', '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>');
+        $zip->addFromString('xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Report" sheetId="1" r:id="rId1"/></sheets></workbook>');
+        $zip->addFromString('xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>');
+        $zip->addFromString('xl/styles.xml', '<?xml version="1.0" encoding="UTF-8"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="1"><fill><patternFill patternType="none"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="2"><xf fontId="0" fillId="0" borderId="0" xfId="0"/><xf fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs></styleSheet>');
+        $zip->addFile($sheetPath, 'xl/worksheets/sheet1.xml');
+        $zip->close();
+
+        return response()->streamDownload(static function () use ($tmp, $sheetPath): void {
+            readfile($tmp);
+            @unlink($tmp);
+            @unlink($sheetPath);
+        }, $filename, ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
+    }
+
     /**
      * @param  array<string, mixed>  $options
      * @return array<string, mixed>
@@ -341,15 +423,18 @@ class TabularExport
             : PropertyWorkspaceBranding::resolveViewerAgentUserId();
         $doc = PropertyWorkspaceBranding::documentSnapshot($agentUserId);
         $brandName = self::brandName($doc);
-        $brandTagline = Schema::hasTable('property_portal_settings')
-            ? trim((string) (PropertyPortalSetting::getValue('company_tagline', '') ?? ''))
-            : '';
+        $brandTagline = trim((string) ($doc['company_tagline'] ?? ''));
         $omitImages = (bool) ($options['omit_images'] ?? false);
         $logoSrc = '';
+        $stampSrc = '';
         if (! $omitImages) {
             $candidate = (string) (($doc['logo_embed'] ?? '') ?: PropertyWorkspaceBranding::embeddableLogoSrc($doc, $agentUserId));
             if (str_starts_with($candidate, 'data:image/')) {
                 $logoSrc = $candidate;
+            }
+            $candidateStamp = trim((string) ($doc['official_stamp_embed'] ?? ''));
+            if (str_starts_with($candidateStamp, 'data:image/')) {
+                $stampSrc = $candidateStamp;
             }
         }
         $contactParts = array_values(array_filter([
@@ -438,7 +523,7 @@ class TabularExport
             '<table><thead><tr>'.$th.'</tr></thead><tbody>'.$trs.'</tbody></table>'.
             $summaryHtml.
             '</div>'.
-            '<div class="footer">'.$esc($copyright).'</div>'.
+            '<div class="footer">'.($stampSrc !== '' ? '<img src="'.$esc($stampSrc).'" alt="" style="max-height:36px;max-width:100px;vertical-align:middle;margin-right:8px">' : '').$esc(trim((string) ($doc['footer_note'] ?? '')) ?: $copyright).'</div>'.
             '</body></html>';
     }
 

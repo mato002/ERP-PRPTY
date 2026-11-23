@@ -12,8 +12,16 @@ final class PropertyWorkspaceBranding
     /** @var list<string> */
     public const KEYS = [
         'company_name',
+        'company_tagline',
         'company_logo_url',
+        'official_stamp_url',
         'site_favicon_url',
+        'footer_note',
+        'social_facebook',
+        'social_instagram',
+        'social_linkedin',
+        'social_x',
+        'social_tiktok',
         'public_website_domain',
         'public_workspace_slug',
         'custom_domain_verification_token',
@@ -326,6 +334,7 @@ final class PropertyWorkspaceBranding
 
         return [
             'company_name' => (string) $companyName,
+            'company_tagline' => (string) (self::forPublicSite('company_tagline', '') ?? ''),
             'company_logo_url' => self::resolveAssetUrl((string) (self::forPublicSite('company_logo_url', '') ?? '')),
             'site_favicon_url' => self::resolveAssetUrl((string) (self::forPublicSite('site_favicon_url', '') ?? '')),
             'contact_email_primary' => (string) (self::forPublicSite('contact_email_primary', '') ?? ''),
@@ -335,6 +344,11 @@ final class PropertyWorkspaceBranding
             'contact_address' => (string) (self::forPublicSite('contact_address', '') ?? ''),
             'contact_reg_no' => (string) (self::forPublicSite('contact_reg_no', '') ?? ''),
             'contact_map_embed_url' => (string) (self::forPublicSite('contact_map_embed_url', '') ?? ''),
+            'social_facebook' => (string) (self::forPublicSite('social_facebook', '') ?? ''),
+            'social_instagram' => (string) (self::forPublicSite('social_instagram', '') ?? ''),
+            'social_linkedin' => (string) (self::forPublicSite('social_linkedin', '') ?? ''),
+            'social_x' => (string) (self::forPublicSite('social_x', '') ?? ''),
+            'social_tiktok' => (string) (self::forPublicSite('social_tiktok', '') ?? ''),
             'public_site_agent_user_id' => $agentUserId,
         ];
     }
@@ -409,6 +423,8 @@ final class PropertyWorkspaceBranding
         $kraPin = self::documentValue('contact_kra_pin', $agentUserId, '');
         $earbNo = self::documentValue('contact_earb_no', $agentUserId, '');
         $boraqsNo = self::documentValue('contact_boraqs_no', $agentUserId, '');
+        $stampRaw = self::documentValue('official_stamp_url', $agentUserId, '');
+        $stampPath = self::resolveLocalFileSrc($stampRaw);
         $paletteKey = PropertyBrandPalette::normalize(self::documentValue('brand_palette', $agentUserId, PropertyBrandPalette::DEFAULT));
         $colour = PropertyBrandPalette::color($paletteKey, 'primary');
 
@@ -454,6 +470,10 @@ final class PropertyWorkspaceBranding
 
         $doc = [
             'company_name' => $companyName,
+            'company_tagline' => self::documentValue('company_tagline', $agentUserId, ''),
+            'footer_note' => self::documentValue('footer_note', $agentUserId, ''),
+            'official_stamp_url' => self::resolveAssetUrl($stampRaw),
+            'official_stamp_embed' => $stampPath !== '' && is_file($stampPath) ? self::fileToDataUri($stampPath) : self::resolveAssetUrl($stampRaw),
             'company_logo_url' => $logoUrl,
             'logo_url' => $logoUrl,
             'logo_src' => $logoSrc,

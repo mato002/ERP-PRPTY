@@ -31,6 +31,9 @@
             rel="noopener"
             class="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
         >Print / Save PDF</a>
+        @if (auth()->user()?->hasPmPermission('settings.manage'))
+            <a href="{{ route('property.settings.branding') }}" class="inline-flex items-center justify-center rounded-xl border border-teal-200 bg-white px-4 py-2 text-sm font-semibold text-teal-700 hover:bg-teal-50">Adjust receipt branding</a>
+        @endif
     </x-slot>
 
     <div class="mx-auto max-w-4xl space-y-4 print:max-w-none">

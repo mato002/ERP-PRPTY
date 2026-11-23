@@ -15,12 +15,8 @@
         </div>
         <div>
             <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">City</label>
-            <select name="city" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
-                <option value="">Select…</option>
-                @foreach (config('kenya.cities', []) as $city)
-                    <option value="{{ $city }}" @selected(old('city', $property->city) === $city)>{{ $city }}</option>
-                @endforeach
-            </select>
+            <input type="text" name="city" list="kenya-cities-property-edit" value="{{ old('city', $property->city) }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="Town / city" />
+            <datalist id="kenya-cities-property-edit">@foreach (config('kenya.cities', []) as $city)<option value="{{ $city }}">@endforeach</datalist>
             @error('city')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
         </div>
     </div>

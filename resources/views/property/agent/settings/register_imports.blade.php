@@ -126,13 +126,13 @@
             @foreach ([
                 'properties_units' => 'Properties & units', 'landlords_csv' => 'Landlords', 'tenants_csv' => 'Tenants',
                 'active_leases_csv' => 'Active leases & opening arrears', 'opening_arrears' => 'Opening arrears only',
-                'opening_deposits' => 'Held deposits', 'landlord_takeon' => 'Landlord take-on balances',
+                'opening_deposits' => 'Held deposits', 'landlord_takeon_csv' => 'Landlord take-on balances',
                 'water_baselines_csv' => 'Water meter baselines',
             ] as $templateType => $templateLabel)
                 <a href="{{ route('property.settings.register_imports.template', ['type' => $templateType], absolute: false) }}" class="rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50">{{ $templateLabel }} CSV</a>
             @endforeach
         </div>
-        <p class="mt-2 text-xs text-slate-500">For template-only registers, choose the matching import type: opening arrears → Tenant statement balances (B/F); held deposits → Rent & utility deposits; landlord take-on → Landlord / property ledger.</p>
+        <p class="mt-2 text-xs text-slate-500">Each downloadable cutover template has a matching import type, including standalone opening arrears, deposits, and landlord balances. Match property codes, unit labels, tenant accounts, and landlord email exactly.</p>
     </div>
 
     <div

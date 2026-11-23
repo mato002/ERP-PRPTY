@@ -33,6 +33,7 @@
     $kraPin = trim((string) ($doc['contact_kra_pin'] ?? ''));
     $earbNo = trim((string) ($doc['contact_earb_no'] ?? ''));
     $boraqsNo = trim((string) ($doc['contact_boraqs_no'] ?? ''));
+    $stampUrl = trim((string) (($doc['official_stamp_embed'] ?? '') ?: ($doc['official_stamp_url'] ?? '')));
 @endphp
 
 @if ($isPdf)
@@ -74,6 +75,7 @@
                 </td>
             </tr>
         </table>
+        @if ($stampUrl !== '')<div style="text-align:right; margin-top:6px;"><img src="{{ $stampUrl }}" alt="Official stamp or signature" style="max-height:64px; max-width:150px; object-fit:contain;"></div>@endif
     </div>
 @else
     <div class="property-doc-letterhead" @if ($showAccentBar) style="border-bottom:3px solid {{ $colour }};" @endif>
@@ -113,4 +115,5 @@
             </div>
         </div>
     </div>
+    @if ($stampUrl !== '')<div class="mt-2 flex justify-end"><img src="{{ $stampUrl }}" alt="Official stamp or signature" class="max-h-16 max-w-36 object-contain"></div>@endif
 @endif

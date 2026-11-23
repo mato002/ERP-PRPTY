@@ -370,8 +370,8 @@ class PropertySettingsStoreWebController extends Controller
     public function systemSetupTemplates(): View
     {
         return property_view('property.agent.settings.system_setup.templates', [
-            'leaseTemplate' => PropertyPortalSetting::getValue('template_lease_text', ''),
-            'noticeTemplate' => PropertyPortalSetting::getValue('template_notice_text', ''),
+            'leaseTemplate' => PropertyPortalSetting::getWorkspaceValue('template_lease_text', ''),
+            'noticeTemplate' => PropertyPortalSetting::getWorkspaceValue('template_notice_text', ''),
         ]);
     }
 
@@ -382,8 +382,8 @@ class PropertySettingsStoreWebController extends Controller
             'template_notice_text' => ['nullable', 'string', 'max:10000'],
         ]);
 
-        PropertyPortalSetting::setValue('template_lease_text', $data['template_lease_text'] ?? '');
-        PropertyPortalSetting::setValue('template_notice_text', $data['template_notice_text'] ?? '');
+        PropertyPortalSetting::setWorkspaceValue('template_lease_text', $data['template_lease_text'] ?? '');
+        PropertyPortalSetting::setWorkspaceValue('template_notice_text', $data['template_notice_text'] ?? '');
         PropertyPortalSetting::setValue('system_setup_templates_count', '2');
 
         $this->logSettingsActivity('templates', 'Template setup updated');
@@ -1101,6 +1101,32 @@ class PropertySettingsStoreWebController extends Controller
         app(\App\Services\BulkSmsService::class)->clearProviderBalanceCache();
 
         return back()->with('success', __('SMS provider settings saved.'));
+    }
+
+    public function testSmsGateway(Request $request): RedirectResponse
+    {
+        $data = $request->validate(['test_phone' => ['required', 'string', 'max:32', 'regex:/^(?:\\+?254|0)?[17][0-9]{8}$/']]);
+        $phone = app(\App\Services\BulkSmsService::class)->normalizeRecipientList($data['test_phone'])[0] ?? '';
+        if ($phone === '') return back()->withErrors(['test_phone' => 'Enter a valid Kenyan mobile number, such as 0712345678.'])->withInput();
+        $result = app(\App\Services\BulkSmsService::class)->sendNow(
+            'Test SMS from '.(PropertyPortalSetting::getWorkspaceValue('company_name', config('app.name')) ?: config('app.name')).'. Your agency SMS gateway is working.',
+            [$phone], (int) $request->user()->id, null, 'property'
+        );
+        if (($result['ok'] ?? false) !== true) return back()->withErrors(['test_phone' => $result['error'] ?? 'SMS test failed. Check provider settings and agency wallet balance.'])->withInput();
+        $profile = json_decode((string) PropertyPortalSetting::getWorkspaceValue('agency_onboarding_profile_json', '{}'), true) ?: [];
+        $profile['sms_tested_at'] = now()->toIso8601String();
+        PropertyPortalSetting::setWorkspaceValue('agency_onboarding_profile_json', json_encode($profile, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
+        return back()->with('success', 'Test SMS submitted. Charged KES '.number_format((float) ($result['charged'] ?? 0), 2).'; check delivery status in the communications log.');
+    }
+
+    public function testMpesaGateway(): RedirectResponse
+    {
+        $result = app(\App\Services\Integrations\MpesaDarajaService::class)->testConnection();
+        if (! ($result['ok'] ?? false)) return back()->withErrors(['mpesa_test' => ($result['error'] ?? 'Daraja connection failed.').' Environment: '.($result['environment'] ?? 'unknown')]);
+        $profile = json_decode((string) PropertyPortalSetting::getWorkspaceValue('agency_onboarding_profile_json', '{}'), true) ?: [];
+        $profile['mpesa_tested_at'] = now()->toIso8601String();
+        PropertyPortalSetting::setWorkspaceValue('agency_onboarding_profile_json', json_encode($profile, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
+        return back()->with('success', 'Daraja OAuth credentials verified for '.strtoupper((string) ($result['environment'] ?? 'unknown')).'. No STK payment was initiated.');
     }
 
     private function renderModuleFieldSetup(string $module, string $title, string $subtitle): View
@@ -2042,7 +2068,10 @@ class PropertySettingsStoreWebController extends Controller
 
         return property_view('property.agent.settings.branding', [
             'companyName' => PropertyWorkspaceBranding::getForSettings('company_name', ''),
+            'companyTagline' => PropertyWorkspaceBranding::getForSettings('company_tagline', ''),
             'companyLogoUrl' => PropertyWorkspaceBranding::getForSettings('company_logo_url', ''),
+            'officialStampUrl' => PropertyWorkspaceBranding::getForSettings('official_stamp_url', ''),
+            'footerNote' => PropertyWorkspaceBranding::getForSettings('footer_note', ''),
             'siteFaviconUrl' => PropertyWorkspaceBranding::getForSettings('site_favicon_url', ''),
             'contactEmailPrimary' => PropertyWorkspaceBranding::getForSettings('contact_email_primary', ''),
             'contactEmailSupport' => PropertyWorkspaceBranding::getForSettings('contact_email_support', ''),
@@ -2054,6 +2083,11 @@ class PropertySettingsStoreWebController extends Controller
             'contactEarbNo' => PropertyWorkspaceBranding::getForSettings('contact_earb_no', ''),
             'contactBoraqsNo' => PropertyWorkspaceBranding::getForSettings('contact_boraqs_no', ''),
             'contactMapEmbedUrl' => PropertyWorkspaceBranding::getForSettings('contact_map_embed_url', ''),
+            'socialFacebook' => PropertyWorkspaceBranding::getForSettings('social_facebook', ''),
+            'socialInstagram' => PropertyWorkspaceBranding::getForSettings('social_instagram', ''),
+            'socialLinkedin' => PropertyWorkspaceBranding::getForSettings('social_linkedin', ''),
+            'socialX' => PropertyWorkspaceBranding::getForSettings('social_x', ''),
+            'socialTiktok' => PropertyWorkspaceBranding::getForSettings('social_tiktok', ''),
             'publicWebsiteDomain' => PropertyWorkspaceBranding::getForSettings('public_website_domain', ''),
             'publicWorkspaceSlug' => $publicWorkspaceSlug,
             'customDomainVerificationToken' => PropertyWorkspaceBranding::getForSettings('custom_domain_verification_token', ''),
@@ -2080,9 +2114,17 @@ class PropertySettingsStoreWebController extends Controller
         $data = $request->validate([
             'company_name' => ['nullable', 'string', 'max:255'],
             'company_logo_url' => ['nullable', 'string', 'max:2048'],
-            'company_logo' => ['nullable', 'image', 'max:102400'],
+            'company_logo' => ['nullable', 'image', 'max:5120'],
+            'official_stamp' => ['nullable', 'image', 'mimes:png', 'max:2048'],
             'site_favicon_url' => ['nullable', 'string', 'max:2048'],
-            'site_favicon' => ['nullable', 'image', 'max:102400'],
+            'site_favicon' => ['nullable', 'image', 'max:512'],
+            'company_tagline' => ['nullable', 'string', 'max:180'],
+            'footer_note' => ['nullable', 'string', 'max:1000'],
+            'social_facebook' => ['nullable', 'url', 'max:2048'],
+            'social_instagram' => ['nullable', 'url', 'max:2048'],
+            'social_linkedin' => ['nullable', 'url', 'max:2048'],
+            'social_x' => ['nullable', 'url', 'max:2048'],
+            'social_tiktok' => ['nullable', 'url', 'max:2048'],
             'contact_email_primary' => ['nullable', 'email', 'max:255'],
             'contact_email_support' => ['nullable', 'email', 'max:255'],
             'contact_phone' => ['nullable', 'string', 'max:64'],
@@ -2099,6 +2141,7 @@ class PropertySettingsStoreWebController extends Controller
             'brand_palette' => ['nullable', Rule::in(PropertyBrandPalette::OPTIONS)],
             'remove_logo' => ['nullable', 'in:0,1'],
             'remove_favicon' => ['nullable', 'in:0,1'],
+            'remove_stamp' => ['nullable', 'in:0,1'],
         ]);
 
         $editorId = PropertyWorkspaceBranding::settingsEditorAgentUserId($request->user());
@@ -2141,6 +2184,11 @@ class PropertySettingsStoreWebController extends Controller
         }
 
         PropertyWorkspaceBranding::setForSettings('company_name', $data['company_name'] ?? '', $request->user());
+        PropertyWorkspaceBranding::setForSettings('company_tagline', $data['company_tagline'] ?? '', $request->user());
+        PropertyWorkspaceBranding::setForSettings('footer_note', $data['footer_note'] ?? '', $request->user());
+        foreach (['facebook', 'instagram', 'linkedin', 'x', 'tiktok'] as $network) {
+            PropertyWorkspaceBranding::setForSettings('social_'.$network, $data['social_'.$network] ?? '', $request->user());
+        }
         PropertyWorkspaceBranding::setForSettings('contact_email_primary', $data['contact_email_primary'] ?? '', $request->user());
         PropertyWorkspaceBranding::setForSettings('contact_email_support', $data['contact_email_support'] ?? '', $request->user());
         PropertyWorkspaceBranding::setForSettings('contact_phone', $data['contact_phone'] ?? '', $request->user());
@@ -2166,11 +2214,7 @@ class PropertySettingsStoreWebController extends Controller
 
         if (($data['remove_logo'] ?? '0') === '1') {
             PropertyWorkspaceBranding::setForSettings('company_logo_url', '', $request->user());
-
-            return back()->with('success', __('Branding settings saved.'));
-        }
-
-        if ($request->hasFile('company_logo')) {
+        } elseif ($request->hasFile('company_logo')) {
             $path = $request->file('company_logo')->store('property/branding', 'public');
             PropertyWorkspaceBranding::setForSettings('company_logo_url', Storage::url($path), $request->user());
         } elseif (array_key_exists('company_logo_url', $data)) {
@@ -2184,6 +2228,13 @@ class PropertySettingsStoreWebController extends Controller
             PropertyWorkspaceBranding::setForSettings('site_favicon_url', Storage::url($path), $request->user());
         } elseif (array_key_exists('site_favicon_url', $data)) {
             PropertyWorkspaceBranding::setForSettings('site_favicon_url', $data['site_favicon_url'] ?? '', $request->user());
+        }
+
+        if (($data['remove_stamp'] ?? '0') === '1') {
+            PropertyWorkspaceBranding::setForSettings('official_stamp_url', '', $request->user());
+        } elseif ($request->hasFile('official_stamp')) {
+            $path = $request->file('official_stamp')->store('property/branding', 'public');
+            PropertyWorkspaceBranding::setForSettings('official_stamp_url', Storage::url($path), $request->user());
         }
 
         $this->logSettingsActivity('branding', 'Branding settings updated', [

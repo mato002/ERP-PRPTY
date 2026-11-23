@@ -470,7 +470,7 @@ final class PropertyWorkspaceTabs
             'payments' => ['payments', 'bank', 'bank_api', 'etims', 'register_imports', 'forwarder'],
             'billing' => ['commission', 'deposits', 'expenses', 'rules', 'invoice_types'],
             'workspace' => ['branding', 'region', 'sms', 'email'],
-            'system' => ['system_setup', 'catalogs'],
+            'system' => ['onboarding', 'system_setup', 'catalogs'],
             'audit' => ['activity'],
         ];
         $tabs = self::filterTabsForUser(self::settingsDetailCatalog(), $user);
@@ -559,6 +559,15 @@ final class PropertyWorkspaceTabs
                 'requires_any_pm_permission' => ['settings.manage'],
                 'hub_title' => 'API tokens',
                 'hub_description' => 'Create and revoke workspace API credentials.',
+            ],
+            [
+                'key' => 'onboarding',
+                'label' => 'Agency onboarding & go-live',
+                'route' => 'property.settings.onboarding',
+                'active' => ['property.settings.onboarding', 'property.settings.onboarding.*'],
+                'requires_any_pm_permission' => ['settings.manage'],
+                'hub_title' => 'Agency onboarding & go-live',
+                'hub_description' => 'Track cutover control totals, privacy profile, and operational readiness before the first rent cycle.',
             ],
             [
                 'key' => 'catalogs',

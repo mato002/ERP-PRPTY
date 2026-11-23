@@ -170,8 +170,9 @@
             </div>
             <div class="footer-note">
                 <div class="terms">
-                    This document confirms receipt of payment. Keep it for your records and future account reconciliation.
+                    {{ trim((string) ($doc['footer_note'] ?? '')) ?: 'This document confirms receipt of payment. Keep it for your records and future account reconciliation.' }}
                 </div>
+                @if (!empty($doc['official_stamp_embed']) || !empty($doc['official_stamp_url']))<img src="{{ $doc['official_stamp_embed'] ?: $doc['official_stamp_url'] }}" alt="Official stamp or signature" style="max-height:56px; max-width:120px; object-fit:contain">@endif
                 <div class="city" aria-hidden="true">
                     <span></span><span></span><span></span><span></span>
                 </div>

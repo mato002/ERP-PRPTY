@@ -28,6 +28,7 @@ use App\Http\Controllers\Property\Agent\PropertyBankApiConnectionController;
 use App\Http\Controllers\Property\Agent\PropertyEtimsSettingsController;
 use App\Http\Controllers\Property\Agent\PropertyConfigurationCatalogController;
 use App\Http\Controllers\Property\Agent\PropertyEmailGatewaySettingsController;
+use App\Http\Controllers\Property\Agent\AgencyOnboardingController;
 use App\Http\Controllers\Property\Agent\PropertyEtimsSubmissionController;
 use App\Http\Controllers\Property\Agent\PropertyAmenityController;
 use App\Http\Controllers\Property\Agent\PropertyCommunicationsWebController;
@@ -125,7 +126,7 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::post('/revenue/invoices/{invoice}/reopen', [PmInvoiceController::class, 'reopen'])->middleware('property.permission:invoices.manage')->name('revenue.invoices.reopen');
     Route::post('/revenue/invoices/{invoice}/record-payment', [PmInvoiceController::class, 'recordPayment'])->middleware('property.permission:payments.record')->name('revenue.invoices.record_payment');
     Route::get('/revenue/invoices/{invoice}/pdf', [PmInvoiceController::class, 'downloadPdf'])->name('revenue.invoices.pdf');
-    Route::get('/revenue/invoices/{invoice}/print', [PmInvoiceController::class, 'printable'])->name('revenue.invoices.print');
+    Route::get('/revenue/invoices/{invoice}/print', [PmInvoiceController::class, 'printable'])->middleware('property.permission:invoices.manage')->name('revenue.invoices.print');
     Route::post('/revenue/invoices/{invoice}/send', [PmInvoiceController::class, 'sendToTenant'])->middleware('property.permission:communications.manage')->name('revenue.invoices.send');
     Route::post('/revenue/invoices/{invoice}/credit-note', [PmInvoiceController::class, 'createCreditNote'])->middleware('property.permission:financial.adjustments.manage')->name('revenue.invoices.credit_note');
     Route::get('/revenue/invoices/lease/{lease}/info', [PmInvoiceController::class, 'leaseInfo'])->name('invoices.lease_info');
@@ -296,6 +297,7 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::post('/leases/bulk', [PmLeaseWebController::class, 'bulk'])->middleware('property.permission:leases.manage')->name('leases.bulk');
     Route::get('/leases/{lease}', [PmLeaseWebController::class, 'show'])->name('leases.show');
     Route::get('/leases/{lease}/agreement.pdf', [PmLeaseWebController::class, 'downloadAgreementPdf'])->name('leases.agreement.pdf');
+    Route::get('/leases/{lease}/agreement/preview', [PmLeaseWebController::class, 'previewAgreement'])->name('leases.agreement.preview');
     Route::post('/leases/{lease}/documents', [PmLeaseWebController::class, 'storeDocument'])->middleware('property.permission:leases.manage')->name('leases.documents.store');
     Route::get('/leases/{lease}/documents/{document}', [PmLeaseWebController::class, 'downloadDocument'])->middleware('property.permission:leases.manage')->name('leases.documents.download');
     Route::get('/leases/{lease}/rent-terms', [PmLeaseWebController::class, 'rentTerms'])->name('leases.rent_terms');
@@ -318,6 +320,8 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::post('/tenants/movements/{movement}/status', [PropertyTenantsOpsWebController::class, 'updateMovementStatus'])->middleware('property.permission:tenants.manage')->name('tenants.movements.status');
     Route::get('/tenants/notices', [PropertyTenantsOpsWebController::class, 'notices'])->name('tenants.notices');
     Route::get('/tenants/notices/{notice}/pdf', [PropertyTenantsOpsWebController::class, 'downloadNoticePdf'])->middleware('property.permission:leases.manage')->name('tenants.notices.pdf');
+    Route::get('/tenants/notices/{notice}/preview', [PropertyTenantsOpsWebController::class, 'previewNotice'])->middleware('property.permission:leases.manage')->name('tenants.notices.preview');
+    Route::patch('/tenants/notices/{notice}', [PropertyTenantsOpsWebController::class, 'updateNoticeDocument'])->middleware('property.permission:tenants.manage')->name('tenants.notices.update');
     Route::get('/tenants/notices/export', [PropertyTenantsOpsWebController::class, 'noticesExport'])->middleware('property.permission:reports.export')->name('tenants.notices.export');
     Route::post('/tenants/notices', [PropertyTenantsOpsWebController::class, 'storeNotice'])->middleware('property.permission:tenants.manage')->name('tenants.notices.store');
     Route::post('/tenants/notices/bulk', [PropertyTenantsOpsWebController::class, 'noticesBulk'])->middleware('property.permission:tenants.manage')->name('tenants.notices.bulk');
@@ -771,6 +775,7 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::post('/settings/commission/property/{property}/override', [PropertySettingsStoreWebController::class, 'storePropertyCommission'])->whereNumber('property')->middleware('property.permission:settings.manage')->name('settings.commission.property.store');
     Route::get('/settings/payments', [PropertySettingsStoreWebController::class, 'payments'])->name('settings.payments');
     Route::post('/settings/payments', [PropertySettingsStoreWebController::class, 'storePayments'])->middleware('property.permission:settings.manage')->name('settings.payments.store');
+    Route::post('/settings/payments/test', [PropertySettingsStoreWebController::class, 'testMpesaGateway'])->middleware(['property.permission:settings.manage', 'throttle:3,1'])->name('settings.payments.test');
     Route::get('/settings/register-imports', [PropertyBulkRegisterImportController::class, 'index'])->middleware('property.permission:settings.manage')->name('settings.register_imports');
     Route::get('/settings/register-imports/templates/{type}', [PropertyBulkRegisterImportController::class, 'template'])->middleware('property.permission:settings.manage')->name('settings.register_imports.template');
     Route::post('/settings/register-imports', [PropertyBulkRegisterImportController::class, 'store'])->middleware('property.permission:settings.manage')->name('settings.register_imports.store');
@@ -791,8 +796,13 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::post('/settings/branding/domain/verify', [PropertySettingsStoreWebController::class, 'verifyCustomDomain'])->middleware(['property.permission:settings.manage', 'throttle:5,1'])->name('settings.branding.domain.verify');
     Route::get('/settings/sms', [PropertySettingsStoreWebController::class, 'smsSettings'])->name('settings.sms');
     Route::post('/settings/sms', [PropertySettingsStoreWebController::class, 'storeSmsSettings'])->middleware('property.permission:settings.manage')->name('settings.sms.store');
+    Route::post('/settings/sms/test', [PropertySettingsStoreWebController::class, 'testSmsGateway'])->middleware(['property.permission:settings.manage', 'throttle:3,1'])->name('settings.sms.test');
     Route::get('/settings/email', [PropertyEmailGatewaySettingsController::class, 'index'])->middleware('property.permission:settings.manage')->name('settings.email');
     Route::post('/settings/email', [PropertyEmailGatewaySettingsController::class, 'store'])->middleware('property.permission:settings.manage')->name('settings.email.store');
+    Route::post('/settings/email/test', [PropertyEmailGatewaySettingsController::class, 'test'])->middleware(['property.permission:settings.manage', 'throttle:3,1'])->name('settings.email.test');
+    Route::get('/settings/onboarding', [AgencyOnboardingController::class, 'index'])->middleware('property.permission:settings.manage')->name('settings.onboarding');
+    Route::post('/settings/onboarding', [AgencyOnboardingController::class, 'store'])->middleware('property.permission:settings.manage')->name('settings.onboarding.store');
+    Route::get('/settings/onboarding/cutover-document', [AgencyOnboardingController::class, 'downloadEvidence'])->middleware('property.permission:settings.manage')->name('settings.onboarding.evidence');
 
     // Per-agent SMS forwarder token. Self-service: each agent sees and
     // manages only their own tokens. No permission gate beyond being a

@@ -7,10 +7,22 @@
         subtitle="Set company identity, favicon, public website domain, and contact details."
     >
         @include('property.agent.settings.partials.subnav', ['active' => 'property.settings.branding'])
+        @unless ($isSuperAdmin)
+            <div class="mb-4 flex flex-wrap gap-2">
+                <a href="{{ route('property.settings.api_tokens') }}" class="inline-flex rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800">Manage API access</a>
+                <a href="{{ route('property.settings.region') }}" class="inline-flex rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800">Country and region</a>
+            </div>
+        @endunless
 
         @if ($isSuperAdmin && ! empty($brandingEditorAgentUserId ?? null))
             <p class="mb-4 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-100">
                 {{ __('You are editing the branding used on the login page and agent workspace for this deployment.') }}
+                <a href="{{ route('superadmin.agent_branding') }}" class="mt-1 block font-semibold underline">{{ __('To set branding for a specific agent without impersonating, use Super Admin → Agent branding.') }}</a>
+            </p>
+        @elseif ($isSuperAdmin)
+            <p class="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
+                {{ __('This screen edits platform/login branding only.') }}
+                <a href="{{ route('superadmin.agent_branding') }}" class="mt-1 block font-semibold underline">{{ __('Select an agent under Super Admin → Agent branding to set their workspace logo and details.') }}</a>
             </p>
         @endif
         <div class="grid gap-6 lg:grid-cols-2">
@@ -23,19 +35,47 @@
                     @error('company_name')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                 </div>
 
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Company tagline / slogan</label>
+                    <input type="text" name="company_tagline" maxlength="180" value="{{ old('company_tagline', $companyTagline ?? '') }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="Trusted property managers in Nakuru" />
+                    <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Used on public pages and branded sign-in screens.</p>
+                    @error('company_tagline')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                </div>
+
                 @include('property.agent.settings.partials.brand_palette_field')
 
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Public website domain</label>
-                    <input type="text" name="public_website_domain" value="{{ old('public_website_domain', $publicWebsiteDomain ?? '') }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="e.g. clientproperties.co.ke" />
-                    <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">When visitors open this domain, they see this workspace’s name, logo, favicon, and contact details. Leave blank if you use env mapping or a single-tenant deployment.</p>
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Portal color theme</label>
+                    <select name="portal_color_theme" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
+                        <option value="light" @selected(old('portal_color_theme', $portalColorTheme ?? 'light') === 'light')>Light (default)</option>
+                        <option value="dark" @selected(old('portal_color_theme', $portalColorTheme ?? 'light') === 'dark')>Dark</option>
+                    </select>
+                    <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Controls the property portal appearance for this workspace. This does not follow each user&apos;s browser theme.</p>
+                    @error('portal_color_theme')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Default public website address</label>
+                    <input type="text" name="public_workspace_slug" value="{{ old('public_workspace_slug', $publicWorkspaceSlug ?? '') }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="e.g. agency-name" pattern="[a-zA-Z0-9]+(-[a-zA-Z0-9]+)*" maxlength="48" />
+                    @if (($publicBaseDomain ?? '') !== '')
+                        <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Your standard website will use <span class="font-semibold text-slate-700 dark:text-slate-200">{{ old('public_workspace_slug', $publicWorkspaceSlug ?: 'your-agency') }}.{{ $publicBaseDomain }}</span>. Wildcard DNS and HTTPS must be configured for the platform host.</p>
+                    @else
+                        <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Choose the subdomain visitors will use for your standard public website.</p>
+                    @endif
+                    @error('public_workspace_slug')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                </div>
+
+                <div class="rounded-xl border border-slate-200 dark:border-slate-700 p-4">
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Custom client subdomain <span class="font-normal">(premium add-on)</span></label>
+                    <input type="text" name="public_website_domain" value="{{ old('public_website_domain', $publicWebsiteDomain ?? '') }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="portal.youragency.co.ke" autocomplete="off" />
+                    <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">Use a subdomain such as <span class="font-medium">portal.youragency.co.ke</span>. Root domains are not accepted. Available on Professional and Enterprise plans, plus a separate setup fee.</p>
                     @error('public_website_domain')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                 </div>
 
                 <div>
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Upload logo</label>
                     <input type="file" name="company_logo" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" class="mt-1 block w-full text-sm text-slate-600 dark:text-slate-300 file:mr-2 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 dark:file:bg-slate-800" />
-                    <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Recommended: square or wide PNG/JPG, max 100MB.</p>
+                    <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Recommended: optimized PNG/JPG/WebP, maximum 5MB.</p>
                     @error('company_logo')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                 </div>
 
@@ -54,7 +94,7 @@
                 <div class="pt-2 border-t border-slate-200 dark:border-slate-700">
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Upload favicon</label>
                     <input type="file" name="site_favicon" accept="image/png,image/x-icon,image/vnd.microsoft.icon,image/svg+xml" class="mt-1 block w-full text-sm text-slate-600 dark:text-slate-300 file:mr-2 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 dark:file:bg-slate-800" />
-                    <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Best size: 32x32 or 48x48 icon. Max 100MB.</p>
+                    <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Best size: 32×32 or 48×48 icon. Maximum 512KB.</p>
                     @error('site_favicon')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                 </div>
 
@@ -62,6 +102,15 @@
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Favicon URL (optional)</label>
                     <input type="text" name="site_favicon_url" value="{{ old('site_favicon_url', $siteFaviconUrl) }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="https://example.com/favicon.ico or /storage/property/branding/favicon.png" />
                     @error('site_favicon_url')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                </div>
+
+                <div class="rounded-xl border border-slate-200 dark:border-slate-700 p-4 space-y-2">
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Official stamp / signature (PNG)</label>
+                    <input type="file" name="official_stamp" accept="image/png" class="mt-1 block w-full text-sm text-slate-600 dark:text-slate-300 file:mr-2 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 dark:file:bg-slate-800" />
+                    <p class="text-xs text-slate-500 dark:text-slate-400">Transparent PNG, maximum 2MB. Available to branded PDF documents.</p>
+                    @if (!empty($officialStampUrl))<img src="{{ $officialStampUrl }}" alt="Current official stamp" class="h-16 max-w-48 object-contain border rounded bg-white p-1">@endif
+                    <label class="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200"><input type="checkbox" name="remove_stamp" value="1" /> Remove current stamp</label>
+                    @error('official_stamp')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                 </div>
 
                 <label class="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
@@ -127,12 +176,35 @@
                     </div>
                 </div>
 
-                <button type="submit" class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">Save branding</button>
+                <div class="pt-3 border-t border-slate-200 dark:border-slate-700 space-y-3">
+                    <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Document footer & social links</h3>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Document footer note / payment instructions</label>
+                        <textarea name="footer_note" rows="3" maxlength="1000" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="Payment instructions, accepted channels, or a short standard note">{{ old('footer_note', $footerNote ?? '') }}</textarea>
+                        <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Printed on branded invoices, receipts, and owner statements where supported.</p>
+                        @error('footer_note')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                    </div>
+                    <div class="grid gap-3 sm:grid-cols-2">
+                        @php $socialValues = ['facebook' => $socialFacebook ?? '', 'instagram' => $socialInstagram ?? '', 'linkedin' => $socialLinkedin ?? '', 'x' => $socialX ?? '', 'tiktok' => $socialTiktok ?? '']; @endphp
+                        @foreach (['facebook' => 'Facebook', 'instagram' => 'Instagram', 'linkedin' => 'LinkedIn', 'x' => 'X', 'tiktok' => 'TikTok'] as $network => $label)
+                            <div>
+                                <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">{{ $label }} URL</label>
+                                <input type="url" name="social_{{ $network }}" value="{{ old('social_'.$network, $socialValues[$network]) }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="https://" />
+                                @error('social_'.$network)<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+
+                <div class="sticky bottom-0 z-20 -mx-5 -mb-5 mt-4 flex items-center justify-between gap-3 border-t border-slate-200 bg-white/95 px-5 py-3 backdrop-blur dark:border-slate-700 dark:bg-gray-900/95">
+                    <span class="text-xs text-slate-500 dark:text-slate-400">Changes take effect after saving.</span>
+                    <button type="submit" class="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow hover:bg-blue-700">Save branding</button>
+                </div>
             </form>
 
             <div class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-5 shadow-sm">
-                <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Current preview</h2>
-                <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">This is how your branding is loaded by payroll payslip templates.</p>
+                <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Public website preview</h2>
+                <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">This is how your branding appears on invoices, receipts, tenant portals, and public listings.</p>
 
                 <div class="mt-4 rounded-xl border border-slate-200 dark:border-slate-700 p-4">
                     <p class="text-sm font-semibold text-slate-900 dark:text-white">{{ $companyName !== '' ? $companyName : 'Company name not set' }}</p>
@@ -149,6 +221,57 @@
                     @endif
                 </div>
             </div>
+
+            @if (trim((string) ($publicWebsiteDomain ?? '')) !== '')
+                <div class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-5 shadow-sm lg:col-start-2">
+                    <div class="flex flex-wrap items-start justify-between gap-2">
+                        <div>
+                            <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Custom domain connection</h2>
+                            <p class="mt-1 text-xs text-slate-600 dark:text-slate-300">{{ $publicWebsiteDomain }}</p>
+                        </div>
+                        @if (trim((string) ($customDomainVerifiedAt ?? '')) !== '')
+                            @if ($customDomainEligible ?? false)
+                                <span class="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200">DNS verified</span>
+                            @elseif (! ($customDomainPlanEligible ?? false))
+                                <span class="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">Plan upgrade required</span>
+                            @else
+                                <span class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700 dark:bg-slate-700 dark:text-slate-200">Add-on inactive</span>
+                            @endif
+                        @elseif (trim((string) ($customDomainVerificationToken ?? '')) !== '')
+                            <span class="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">Awaiting DNS verification</span>
+                        @else
+                            <span class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700 dark:bg-slate-700 dark:text-slate-200">Existing mapping</span>
+                        @endif
+                    </div>
+
+                    <dl class="mt-4 space-y-3 text-xs">
+                        <div>
+                            <dt class="font-semibold text-slate-700 dark:text-slate-200">CNAME record</dt>
+                            <dd class="mt-1 break-all text-slate-600 dark:text-slate-300"><code>{{ $publicWebsiteDomain }}</code> → <code>{{ $customDomainCnameTarget ?: 'Set PROPERTY_CUSTOM_DOMAIN_CNAME_TARGET on the server' }}</code></dd>
+                        </div>
+                        @if (trim((string) ($customDomainVerificationToken ?? '')) !== '')
+                            <div>
+                                <dt class="font-semibold text-slate-700 dark:text-slate-200">Ownership TXT record</dt>
+                                <dd class="mt-1 break-all text-slate-600 dark:text-slate-300"><code>_property-verification.{{ $publicWebsiteDomain }}</code> = <code>{{ $customDomainVerificationToken }}</code></dd>
+                            </div>
+                        @endif
+                    </dl>
+
+                    @if (trim((string) ($customDomainVerificationToken ?? '')) !== '')
+                        <form method="post" action="{{ route('property.settings.branding.domain.verify') }}" class="mt-4">
+                            @csrf
+                            <button type="submit" @disabled(!($customDomainEligible ?? false)) class="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50">Check DNS records</button>
+                            @if (! ($customDomainPlanEligible ?? false))
+                                <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">Upgrade to Professional or Enterprise, then contact the platform team to purchase and activate the custom-domain setup add-on.</p>
+                            @elseif (! ($customDomainAddonEnabled ?? false))
+                                <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">The platform team must activate the custom-domain add-on after setup payment.</p>
+                            @elseif (trim((string) ($customDomainVerifiedAt ?? '')) !== '')
+                                <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">DNS ownership is confirmed. HTTPS still needs to be enabled at the hosting edge.</p>
+                            @endif
+                        </form>
+                    @endif
+                </div>
+            @endif
         </div>
 
         <div class="mt-6">

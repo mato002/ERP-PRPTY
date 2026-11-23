@@ -209,12 +209,28 @@
                             <div class="mt-3 grid gap-3 lg:grid-cols-2">
                                 <div class="rounded-lg bg-slate-50 p-3 text-xs text-slate-700 space-y-1">
                                     <p><span class="font-semibold">Type:</span> {{ str_replace('_',' ', (string) $notice->notice_type) }}</p>
-                                    <p><a href="{{ route('property.tenants.notices.pdf', ['notice' => $notice->id], absolute: false) }}" target="_blank" class="font-semibold text-indigo-700 hover:underline">Print / download notice PDF</a></p>
+                                    <p class="flex flex-wrap gap-x-3"><a href="{{ route('property.tenants.notices.preview', ['notice' => $notice->id], absolute: false) }}" target="_blank" rel="noopener" class="font-semibold text-teal-700 hover:underline">Preview notice</a><a href="{{ route('property.tenants.notices.pdf', ['notice' => $notice->id], absolute: false) }}" target="_blank" rel="noopener" class="font-semibold text-indigo-700 hover:underline">Print / download notice PDF</a></p>
                                     <p><span class="font-semibold">Created by:</span> {{ $notice->createdBy?->name ?? 'System' }}</p>
                                     <p><span class="font-semibold">Served by:</span> {{ $notice->servedBy?->name ?? '—' }}</p>
                                     <p><span class="font-semibold">Served at:</span> {{ optional($notice->served_at)->format('Y-m-d H:i') ?? '—' }}</p>
                                     <p><span class="font-semibold">Message ID:</span> {{ $notice->message_id ?? '—' }}</p>
                                     <p><span class="font-semibold">Delivery proof ID:</span> {{ $notice->delivery_proof_id ?? '—' }}</p>
+                                    @if (in_array((string) $notice->status, ['draft', 'pending_approval'], true))
+                                        <details class="mt-3 rounded-lg border border-teal-200 bg-white p-3">
+                                            <summary class="cursor-pointer font-semibold text-teal-800">Edit notice wording and dates</summary>
+                                            <form method="POST" action="{{ route('property.tenants.notices.update', ['notice' => $notice->id], absolute: false) }}" class="mt-3 space-y-2">
+                                                @csrf @method('PATCH')
+                                                <label class="block text-[11px] font-medium">Notice wording<textarea name="notes" rows="4" maxlength="5000" class="mt-1 w-full rounded border border-slate-300 p-2 text-xs">{{ $notice->notes }}</textarea></label>
+                                                <div class="grid grid-cols-2 gap-2">
+                                                    <label class="block text-[11px] font-medium">Response by<input type="date" name="due_on" value="{{ optional($notice->due_on)->format('Y-m-d') }}" class="mt-1 w-full rounded border border-slate-300 p-2 text-xs"></label>
+                                                    <label class="block text-[11px] font-medium">Effective date<input type="date" name="effective_date" value="{{ optional($notice->effective_date)->format('Y-m-d') }}" class="mt-1 w-full rounded border border-slate-300 p-2 text-xs"></label>
+                                                    <label class="block text-[11px] font-medium">Expiry date<input type="date" name="expiry_date" value="{{ optional($notice->expiry_date)->format('Y-m-d') }}" class="mt-1 w-full rounded border border-slate-300 p-2 text-xs"></label>
+                                                    <label class="block text-[11px] font-medium">Notice period (days)<input type="number" min="0" max="3650" name="notice_period_days" value="{{ $notice->notice_period_days }}" class="mt-1 w-full rounded border border-slate-300 p-2 text-xs"></label>
+                                                </div>
+                                                <button type="submit" class="rounded bg-teal-700 px-3 py-2 text-xs font-semibold text-white">Save document details</button>
+                                            </form>
+                                        </details>
+                                    @endif
                                     <p><span class="font-semibold">Proof file:</span>
                                         @if(!empty($notice->proof_attachment))
                                             <a href="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($notice->proof_attachment) }}" target="_blank" rel="noopener" class="text-indigo-700 hover:underline">Open proof</a>

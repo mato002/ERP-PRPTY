@@ -431,6 +431,14 @@ final class PropertyTakeonBalanceService
      */
     private function resolveLandlordId(Property $property, array $record): int
     {
+        if (! empty($record['landlord_email'])) {
+            $landlord = User::query()->where('property_portal_role', 'landlord')
+                ->whereRaw('LOWER(email)=?', [strtolower(trim((string) $record['landlord_email']))])->first();
+            if ($landlord && DB::table('property_landlord')->where('property_id', $property->id)->where('user_id', $landlord->id)->exists()) {
+                return (int) $landlord->id;
+            }
+            throw new InvalidArgumentException('landlord_email does not match a landlord linked to this property.');
+        }
         if (! empty($record['landlord_id'])) {
             $landlordId = (int) $record['landlord_id'];
             $linked = DB::table('property_landlord')
@@ -467,6 +475,7 @@ final class PropertyTakeonBalanceService
                 'amount', 'balance', 'take_on_balance', 'takeon_balance' => 'balance',
                 'date', 'balance_date', 'take_on_date', 'takeon_date' => 'balance_date',
                 'landlord', 'landlord_id', 'owner_id' => 'landlord_id',
+                'landlord_email', 'owner_email', 'email' => 'landlord_email',
                 'note', 'notes', 'remark', 'remarks' => 'notes',
                 default => $key,
             };

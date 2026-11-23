@@ -14,6 +14,7 @@
             onclick="window.print()"
             class="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
         >Print / Save PDF</button>
+        @if (auth()->user()?->hasPmPermission('settings.manage'))<a href="{{ route('property.settings.branding') }}" class="inline-flex items-center gap-2 rounded-xl border border-teal-200 px-3 py-2 text-sm font-medium text-teal-700 hover:bg-teal-50">Adjust document branding</a>@endif
         <a
             href="{{ route('property.tenants.show', $tenant, false) }}"
             data-turbo-frame="property-main"

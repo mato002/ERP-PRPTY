@@ -39,6 +39,44 @@ class PropertyTenantsOpsWebController extends Controller
         ]);
     }
 
+    public function previewNotice(PmTenantNotice $notice, \App\Services\Property\PropertyLegalDocumentPdfService $documents)
+    {
+        return response($documents->tenantNoticeHtml($notice), 200, [
+            'Content-Type' => 'text/html; charset=UTF-8',
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    public function updateNoticeDocument(Request $request, PmTenantNotice $notice): RedirectResponse
+    {
+        if (! in_array((string) $notice->status, ['draft', 'pending_approval'], true)) {
+            return back()->withErrors(['notice' => 'Only draft or pending-approval notices can be edited. Reopen the notice through the approval workflow first.']);
+        }
+
+        $data = $request->validate([
+            'notes' => ['nullable', 'string', 'max:5000'],
+            'due_on' => ['nullable', 'date'],
+            'effective_date' => ['nullable', 'date'],
+            'expiry_date' => ['nullable', 'date', 'after_or_equal:effective_date'],
+            'notice_period_days' => ['nullable', 'integer', 'min:0', 'max:3650'],
+        ]);
+        $before = $notice->only(array_keys($data));
+        $notice->fill($data)->save();
+
+        $this->logNoticeEvent(
+            $notice,
+            'document_updated',
+            (string) $notice->status,
+            (string) $notice->status,
+            (int) $request->user()->id,
+            'Draft notice document details updated.',
+            ['before' => $before, 'after' => $notice->only(array_keys($data))]
+        );
+
+        return back()->with('success', 'Notice details updated. Preview it before submitting for approval.');
+    }
+
     private function isLegalNoticeType(string $noticeType): bool
     {
         $normalized = strtolower(trim($noticeType));
@@ -502,7 +540,7 @@ class PropertyTenantsOpsWebController extends Controller
 
     public function notices(Request $request): View
     {
-        $noticeTemplate = PropertyPortalSetting::getValue('template_notice_text', '');
+        $noticeTemplate = PropertyPortalSetting::getWorkspaceValue('template_notice_text', '');
         $workflowAutoReminders = PropertyPortalSetting::isRentReminderAutomationEnabled();
         $reminderLeadDays = max(0, (int) PropertyPortalSetting::getValue('workflow_reminder_lead_days', '3'));
         $filters = $request->only(['q', 'notice_type', 'status', 'tenant_id', 'unit_id', 'from', 'to', 'sort', 'dir', 'event_type', 'risk']);
@@ -716,7 +754,7 @@ class PropertyTenantsOpsWebController extends Controller
             'expiry_date' => $data['expiry_date'] ?? null,
             'notes' => ($data['notes'] ?? '') !== ''
                 ? $data['notes']
-                : PropertyPortalSetting::getValue('template_notice_text', ''),
+                : PropertyPortalSetting::getWorkspaceValue('template_notice_text', ''),
             'created_by_user_id' => $request->user()->id,
         ]);
         $this->logNoticeEvent(

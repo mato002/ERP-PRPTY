@@ -321,7 +321,7 @@ SQL;
             PropertyDashboardCache::leasesFormContextKey(),
             300,
             fn (): array => [
-                'leaseTemplate' => (string) PropertyPortalSetting::getValue('template_lease_text', ''),
+                'leaseTemplate' => (string) PropertyPortalSetting::getWorkspaceValue('template_lease_text', ''),
                 'leaseFields' => $this->leaseFieldConfig(),
                 'openingArrearsTypeOptions' => $this->openingArrearsTypeOptions(),
             ]
@@ -1796,7 +1796,7 @@ SQL;
                 'status' => $data['status'],
                 'terms_summary' => ($data['terms_summary'] ?? '') !== ''
                     ? $data['terms_summary']
-                    : PropertyPortalSetting::getValue('template_lease_text', null),
+                    : PropertyPortalSetting::getWorkspaceValue('template_lease_text', null),
             ];
             $this->applyRentDueDayToPayload($payload, $data);
             if (Schema::hasColumn('pm_leases', 'penalty_grace_days')) {
@@ -2142,6 +2142,15 @@ SQL;
         ]);
     }
 
+    public function previewAgreement(PmLease $lease, \App\Services\Property\PropertyLegalDocumentPdfService $documents): Response
+    {
+        return response($documents->leaseAgreementHtml($lease), 200, [
+            'Content-Type' => 'text/html; charset=UTF-8',
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
     public function storeDocument(Request $request, PmLease $lease): RedirectResponse
     {
         $data = $request->validate([
@@ -2424,7 +2433,7 @@ SQL;
                 ->values(),
             'utilityChargeTemplatesByProperty' => $utilityChargeTemplatesByProperty,
             'depositDefinitionsByProperty' => $this->depositDefinitionsByProperty(),
-            'leaseTemplate' => PropertyPortalSetting::getValue('template_lease_text', ''),
+            'leaseTemplate' => PropertyPortalSetting::getWorkspaceValue('template_lease_text', ''),
             'openingArrearsTypeOptions' => $this->openingArrearsTypeOptions(),
         ], $this->propertyFormModalViewData($request)));
     }
@@ -2515,7 +2524,7 @@ SQL;
                 'status' => $data['status'],
                 'terms_summary' => ($data['terms_summary'] ?? '') !== ''
                     ? $data['terms_summary']
-                    : PropertyPortalSetting::getValue('template_lease_text', null),
+                    : PropertyPortalSetting::getWorkspaceValue('template_lease_text', null),
             ];
             $this->applyRentDueDayToPayload($payload, $data);
             if (Schema::hasColumn('pm_leases', 'penalty_grace_days')) {

@@ -16,5 +16,9 @@
             \App\Services\Property\PropertyMoney::kes($amount),
         ];
     })->all()"
-/>
+>
+    <x-slot name="actions">
+        @include('property.agent.partials.export_dropdown', ['csvUrl' => route('property.accounting.reports.aged_payables', array_merge(request()->query(), ['export' => 'csv'])), 'xlsUrl' => route('property.accounting.reports.aged_payables', array_merge(request()->query(), ['export' => 'xls'])), 'pdfUrl' => route('property.accounting.reports.aged_payables', array_merge(request()->query(), ['export' => 'pdf']))])
+    </x-slot>
+</x-property.workspace>
 

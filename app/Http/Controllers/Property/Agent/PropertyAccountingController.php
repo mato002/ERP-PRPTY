@@ -1402,7 +1402,7 @@ class PropertyAccountingController extends Controller
         }
 
         $export = strtolower(trim((string) $request->query('export', '')));
-        if (in_array($export, TabularExport::TABLE_FORMATS, true)) {
+        if (in_array($export, TabularExport::REVENUE_FORMATS, true)) {
             $runs = (clone $runsQuery)->orderByDesc('period_year')->orderByDesc('period_month')->orderByDesc('id')->limit(2000)->get();
 
             return TabularExport::stream(
@@ -2776,7 +2776,7 @@ class PropertyAccountingController extends Controller
         ];
 
         $export = strtolower(trim((string) $request->query('export', '')));
-        if (in_array($export, TabularExport::TABLE_FORMATS, true)) {
+        if (in_array($export, TabularExport::REVENUE_FORMATS, true)) {
             $exportBatches = (clone $batchQuery)->orderByDesc('date')->orderByDesc('id')->limit(5000)->get();
             $exportIds = $exportBatches->pluck('id')->all();
             $exportTotals = collect();
@@ -2978,7 +2978,7 @@ class PropertyAccountingController extends Controller
             ->orderBy('name');
 
         $export = strtolower(trim((string) $request->query('export', '')));
-        if (in_array($export, TabularExport::TABLE_FORMATS, true)) {
+        if (in_array($export, TabularExport::REVENUE_FORMATS, true)) {
             @set_time_limit(180);
             $exportTenants = (clone $tenantQuery)->limit(3000)->get();
             $statementTotals = $formulas->tenantStatementTotalsMap($exportTenants->modelKeys());
@@ -3048,7 +3048,7 @@ class PropertyAccountingController extends Controller
             ->orderByDesc('amount_due');
 
         $export = strtolower(trim((string) $request->query('export', '')));
-        if (in_array($export, TabularExport::TABLE_FORMATS, true)) {
+        if (in_array($export, TabularExport::REVENUE_FORMATS, true)) {
             $commissionPct = (float) PropertyPortalSetting::getValue('commission_default_percent', '10');
             $exportRows = (clone $query)->limit(5000)->get();
 
@@ -4612,7 +4612,7 @@ class PropertyAccountingController extends Controller
         ]);
     }
 
-    public function balanceSheet(Request $request): View
+    public function balanceSheet(Request $request): View|StreamedResponse
     {
         $asAt = $request->date('as_at')?->toDateString() ?? now()->toDateString();
         $entries = PmAccountingEntry::query()->whereDate('entry_date', '<=', $asAt)->get();
@@ -4626,10 +4626,20 @@ class PropertyAccountingController extends Controller
         $currentEarnings = $income - $expenses;
         $equity += $currentEarnings;
 
+        $format = TabularExport::requestedFormat($request->query('export'), $request->query('format'));
+        if (in_array(strtolower((string) $request->query('export', $request->query('format', ''))), TabularExport::REVENUE_FORMATS, true)) {
+            return TabularExport::stream('balance-sheet-as-at-'.$asAt, ['Section', 'Amount (KES)'], static function () use ($assets, $liabilities, $equity, $currentEarnings): iterable {
+                yield ['Assets', (string) $assets];
+                yield ['Liabilities', (string) $liabilities];
+                yield ['Equity', (string) $equity];
+                yield ['Current earnings included in equity', (string) $currentEarnings];
+            }, $format);
+        }
+
         return property_view('property.agent.accounting.reports.balance_sheet', compact('asAt', 'assets', 'liabilities', 'equity', 'currentEarnings'));
     }
 
-    public function agedReceivables(Request $request): View
+    public function agedReceivables(Request $request): View|StreamedResponse
     {
         $balanceSnapshot = app(FinanceBalanceSnapshotService::class);
         $rows = $balanceSnapshot
@@ -4641,10 +4651,33 @@ class PropertyAccountingController extends Controller
                 return ['invoice' => $inv, 'balance' => $balance, 'days' => $days];
             });
 
+        $export = strtolower((string) $request->query('export', $request->query('format', '')));
+        if (in_array($export, TabularExport::REVENUE_FORMATS, true)) {
+            return TabularExport::stream('aged-receivables', ['Tenant', 'Property', 'Invoice', 'Due date', 'Days overdue', '0-30', '31-60', '61-90', '90+', 'Balance (KES)'], static function () use ($rows): iterable {
+                foreach ($rows as $row) {
+                    $invoice = $row['invoice'];
+                    $balance = (float) $row['balance'];
+                    $days = (int) $row['days'];
+                    yield [
+                        (string) ($invoice->tenant?->name ?? ''),
+                        (string) ($invoice->unit?->property?->name ?? ''),
+                        (string) ($invoice->invoice_number ?? $invoice->id),
+                        $invoice->due_date?->format('Y-m-d') ?? '',
+                        (string) $days,
+                        (string) ($days <= 30 ? $balance : 0),
+                        (string) ($days > 30 && $days <= 60 ? $balance : 0),
+                        (string) ($days > 60 && $days <= 90 ? $balance : 0),
+                        (string) ($days > 90 ? $balance : 0),
+                        (string) $balance,
+                    ];
+                }
+            }, $export);
+        }
+
         return property_view('property.agent.accounting.reports.aged_receivables', ['rows' => $rows]);
     }
 
-    public function agedPayables(Request $request): View
+    public function agedPayables(Request $request): View|StreamedResponse
     {
         if (Schema::hasTable('pm_ezen_bills') && PmEzenBill::query()->exists()) {
             $rows = PmEzenBill::query()
@@ -4652,7 +4685,7 @@ class PropertyAccountingController extends Controller
                 ->orderByDesc('bill_date')
                 ->get();
 
-            return property_view('property.agent.accounting.reports.aged_payables', ['rows' => $rows]);
+            return $this->agedPayablesResponse($request, $rows);
         }
 
         $agentId = AgentWorkspaceScope::currentAgentUserId();
@@ -4664,6 +4697,26 @@ class PropertyAccountingController extends Controller
                 ->get()
             : collect();
 
+        return $this->agedPayablesResponse($request, $rows);
+    }
+
+    private function agedPayablesResponse(Request $request, $rows): View|StreamedResponse
+    {
+        $export = strtolower((string) $request->query('export', $request->query('format', '')));
+        if (in_array($export, TabularExport::REVENUE_FORMATS, true)) {
+            return TabularExport::stream('aged-payables', ['Supplier', 'Invoice date', 'Status', 'Days outstanding', 'Amount (KES)'], static function () use ($rows): iterable {
+                foreach ($rows as $row) {
+                    $date = $row->invoice_date ?? $row->bill_date ?? null;
+                    yield [
+                        (string) ($row->supplier_name ?? $row->vendor_name ?? ''),
+                        $date ? Carbon::parse($date)->toDateString() : '',
+                        (string) ($row->status ?? $row->payment_status ?? ''),
+                        $date ? (string) max(0, Carbon::parse($date)->startOfDay()->diffInDays(now()->startOfDay(), false)) : '',
+                        (string) ($row->amount ?? $row->total_amount ?? 0),
+                    ];
+                }
+            }, $export);
+        }
         return property_view('property.agent.accounting.reports.aged_payables', ['rows' => $rows]);
     }
 
@@ -4677,7 +4730,7 @@ class PropertyAccountingController extends Controller
 
         $rows = $mri->build($year, AgentWorkspaceScope::workspaceOwnerIds());
         $export = strtolower(trim((string) $request->query('export', '')));
-        if (in_array($export, TabularExport::TABLE_FORMATS, true)) {
+        if (in_array($export, TabularExport::REVENUE_FORMATS, true)) {
             return TabularExport::stream(
                 'mri-rental-income-'.$year,
                 ['Month', 'Landlord', 'Landlord KRA PIN', 'Property', 'Property type', 'Gross rent received (KES)', 'Annual gross residential rent in workspace (KES)', 'Indicative MRI at 7.5% (KES)', 'Eligibility note'],
@@ -4712,17 +4765,33 @@ class PropertyAccountingController extends Controller
         ]);
     }
 
-    public function depositLiabilityReport(Request $request): View
+    public function depositLiabilityReport(Request $request): View|StreamedResponse
     {
         $agentId = AgentWorkspaceScope::currentAgentUserId();
         $rows = Schema::hasTable('pm_tenant_deposits')
             ? DB::table('pm_tenant_deposits as d')
                 ->leftJoin('pm_tenants as t', 't.id', '=', 'd.tenant_id')
-                ->selectRaw('t.name as tenant_name, d.amount, d.status')
+                ->selectRaw('d.id, t.name as tenant_name, d.amount, d.status')
                 ->when($agentId !== null, fn ($q) => $q->where('d.agent_user_id', $agentId))
                 ->orderByDesc('d.id')
                 ->get()
             : collect();
+
+        $export = strtolower((string) $request->query('export', $request->query('format', '')));
+        if (in_array($export, TabularExport::REVENUE_FORMATS, true)) {
+            return TabularExport::stream('tenant-deposit-liability', ['Tenant', 'Deposit held (KES)', 'Used (KES)', 'Refunded (KES)', 'Remaining liability (KES)', 'Status'], static function () use ($rows, $agentId): iterable {
+                $depositIds = $rows->pluck('id')->filter()->all();
+                $refunds = Schema::hasTable('pm_tenant_deposit_refunds')
+                    ? DB::table('pm_tenant_deposit_refunds')->whereIn('pm_tenant_deposit_id', $depositIds)->when($agentId !== null, fn ($q) => $q->where('agent_user_id', $agentId))->selectRaw('pm_tenant_deposit_id, SUM(amount) as total')->groupBy('pm_tenant_deposit_id')->pluck('total', 'pm_tenant_deposit_id')
+                    : collect();
+                foreach ($rows as $deposit) {
+                    $held = (float) $deposit->amount;
+                    $refunded = (float) ($refunds[$deposit->id] ?? 0);
+                    $used = strtolower((string) $deposit->status) === 'used' ? $held : 0.0;
+                    yield [(string) ($deposit->tenant_name ?? ''), (string) $held, (string) $used, (string) $refunded, (string) max(0, $held - $used - $refunded), (string) $deposit->status];
+                }
+            }, $export);
+        }
 
         return property_view('property.agent.accounting.reports.deposit_liability', ['rows' => $rows]);
     }

@@ -26,6 +26,7 @@
                 <p class="mt-1 text-sm font-semibold text-slate-900 dark:text-white">{{ ($trustAccountLabel ?? '') !== '' ? $trustAccountLabel : 'Not set' }}</p>
             </div>
         </div>
+        <form method="post" action="{{ route('property.settings.payments.test') }}" class="mb-5 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-gray-800/80">@csrf<p class="text-sm">Test Daraja credentials with an OAuth request. This does not send an STK prompt or move money.</p><button class="mt-3 rounded-lg border px-4 py-2 text-sm font-semibold">Test M-Pesa connection</button>@error('mpesa_test')<p class="mt-2 text-sm text-red-600">{{ $message }}</p>@enderror</form>
         <div class="grid gap-6 lg:grid-cols-2 w-full min-w-0">
             <form method="post" action="{{ route('property.settings.payments.store') }}" class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-4 sm:p-6 shadow-sm space-y-4 min-w-0">
                 @csrf

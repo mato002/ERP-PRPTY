@@ -155,7 +155,7 @@ class RevenueController extends Controller
         });
 
         $export = strtolower((string) $request->query('export', ''));
-        if (in_array($export, ['csv', 'xls', 'pdf', 'word'], true)) {
+        if (in_array($export, TabularExport::REVENUE_FORMATS, true)) {
             return TabularExport::stream(
                 'rent-roll-'.$month.'-'.now()->format('Ymd_His'),
                 ['Unit', 'Tenant', 'Period', 'Rent due', 'Other charges', 'Collected', 'Balance', 'Status'],
@@ -273,7 +273,7 @@ class RevenueController extends Controller
 
         $rows = $rows->values();
         $export = strtolower((string) $request->query('export', ''));
-        if (in_array($export, ['csv', 'xls', 'pdf', 'word'], true)) {
+        if (in_array($export, TabularExport::REVENUE_FORMATS, true)) {
             return TabularExport::stream(
                 'uninvoiced-leases-'.$month.'-'.now()->format('Ymd_His'),
                 ['Tenant', 'Property', 'Unit', 'Lease rent (unit share)', 'Invoiced', 'To bill', 'Due date', 'Status', 'Lease'],
@@ -772,7 +772,7 @@ class RevenueController extends Controller
         }
 
         $export = strtolower((string) $request->query('export', ''));
-        if (in_array($export, ['csv', 'xls', 'pdf', 'word'], true)) {
+        if (in_array($export, TabularExport::REVENUE_FORMATS, true)) {
             $exportRows = $this->hydrateArrearsTenantRows($aggregated, $tableQuery);
 
             return TabularExport::stream(
@@ -1113,7 +1113,7 @@ class RevenueController extends Controller
         }
 
         $export = strtolower((string) $request->query('export', ''));
-        if (in_array($export, ['csv', 'xls', 'pdf', 'word'], true)) {
+        if (in_array($export, TabularExport::REVENUE_FORMATS, true)) {
             $exportInvoices = $invoices;
 
             return TabularExport::stream(
@@ -1756,7 +1756,7 @@ class RevenueController extends Controller
         $query->orderBy($sortBy, $dir)->orderByDesc('id');
 
         $export = strtolower((string) $request->query('export', ''));
-        if (in_array($export, ['csv', 'xls', 'pdf', 'word'], true)) {
+        if (in_array($export, TabularExport::REVENUE_FORMATS, true)) {
             $exportRows = (clone $query)->limit(5000)->get();
 
             return TabularExport::stream(
@@ -2019,7 +2019,7 @@ class RevenueController extends Controller
         $query->orderByDesc('id');
 
         $export = strtolower((string) $request->query('export', ''));
-        if (in_array($export, ['csv', 'xls', 'pdf', 'word'], true)) {
+        if (in_array($export, TabularExport::REVENUE_FORMATS, true)) {
             $items = (clone $query)->limit(5000)->get();
 
             return TabularExport::stream(
@@ -2156,7 +2156,7 @@ class RevenueController extends Controller
         $query->orderBy($sortBy, $dir)->orderByDesc('id');
 
         $export = strtolower((string) $request->query('export', ''));
-        if (in_array($export, ['csv', 'xls', 'pdf', 'word'], true)) {
+        if (in_array($export, TabularExport::REVENUE_FORMATS, true)) {
             $items = (clone $query)->limit(5000)->get();
 
             return TabularExport::stream(

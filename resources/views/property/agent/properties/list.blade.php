@@ -1,15 +1,4 @@
 @php
-    $propertyFormHasErrors = $errors->has('name')
-        || $errors->has('code')
-        || $errors->has('city')
-        || $errors->has('commission_percent')
-        || $errors->has('rent_due_day')
-        || $errors->has('field_officer_id')
-        || $errors->has('landlord_user_id')
-        || $errors->has('collection_paybill_number')
-        || $errors->has('collection_bank_account_id')
-        || $errors->has('address_line')
-        || $errors->has('charge_templates');
     $linkLandlordFormHasErrors = $errors->has('property_id')
         || $errors->has('user_id')
         || $errors->has('ownership_percent');
@@ -17,6 +6,9 @@
         || session()->has('property_register_import_stats')
         || (is_array(session('property_register_import_errors')) && count(session('property_register_import_errors')) > 0)
         || (is_array(session('property_register_import_warnings')) && count(session('property_register_import_warnings')) > 0);
+    // Property details are composed from several reusable form sections. Open
+    // the modal for any property validation error, not just its basic fields.
+    $propertyFormHasErrors = $errors->any() && ! $linkLandlordFormHasErrors && ! $registerImportFormHasErrors;
 @endphp
 <x-property.workspace
     :legacy-toolbar="false"
@@ -169,12 +161,8 @@
                     </div>
                     <div>
                         <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">City</label>
-                        <select name="city" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
-                            <option value="">Select…</option>
-                            @foreach (config('kenya.cities', []) as $city)
-                                <option value="{{ $city }}" @selected(old('city') === $city)>{{ $city }}</option>
-                            @endforeach
-                        </select>
+                        <input type="text" name="city" list="kenya-cities-property-create" value="{{ old('city') }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="Town / city" />
+                        <datalist id="kenya-cities-property-create">@foreach (config('kenya.cities', []) as $city)<option value="{{ $city }}">@endforeach</datalist>
                         @error('city')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                     </div>
                 </div>

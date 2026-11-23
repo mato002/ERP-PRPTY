@@ -15,5 +15,9 @@
             \App\Services\Property\PropertyMoney::kes($bal),
         ];
     })->all()"
-/>
+>
+    <x-slot name="actions">
+        @include('property.agent.partials.export_dropdown', ['csvUrl' => route('property.accounting.reports.deposit_liability', array_merge(request()->query(), ['export' => 'csv'])), 'xlsUrl' => route('property.accounting.reports.deposit_liability', array_merge(request()->query(), ['export' => 'xls'])), 'pdfUrl' => route('property.accounting.reports.deposit_liability', array_merge(request()->query(), ['export' => 'pdf']))])
+    </x-slot>
+</x-property.workspace>
 

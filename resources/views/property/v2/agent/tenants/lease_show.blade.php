@@ -31,6 +31,7 @@
     :columns="[]"
 >
     <x-slot name="actions">
+        <a href="{{ route('property.leases.agreement.preview', $lease, false) }}" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 rounded-lg border border-teal-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-teal-700 hover:bg-teal-50">Preview agreement</a>
         <a href="{{ route('property.leases.agreement.pdf', $lease, false) }}" target="_blank" class="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-50">Print tenancy agreement</a>
         @include('property.agent.partials.hub_quick_actions', ['actions' => $quickActions ?? []])
         @if ($isTerminated)
