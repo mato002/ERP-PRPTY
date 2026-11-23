@@ -72,6 +72,18 @@
             @endif
         </div>
 
+        <div class="sm:col-span-2 rounded-xl border border-slate-200 bg-slate-50 p-4">
+            <x-input-label for="ui_font_family" value="System font" class="text-slate-700 text-xs font-semibold uppercase tracking-wide" />
+            <p class="mt-1 text-sm text-slate-600">Choose the font used across your signed-in system screens. This preference only affects your account.</p>
+            <select id="ui_font_family" name="ui_font_family" class="mt-3 block w-full rounded-xl border-slate-200 bg-white text-slate-900 focus:border-[#4d8d82] focus:ring-[#4d8d82]">
+                <option value="roboto_condensed" @selected(old('ui_font_family', $user->ui_font_family ?? 'roboto_condensed') === 'roboto_condensed')>Roboto Condensed (current)</option>
+                <option value="inter" @selected(old('ui_font_family', $user->ui_font_family ?? 'roboto_condensed') === 'inter')>Inter</option>
+                <option value="open_sans" @selected(old('ui_font_family', $user->ui_font_family ?? 'roboto_condensed') === 'open_sans')>Open Sans</option>
+                <option value="system" @selected(old('ui_font_family', $user->ui_font_family ?? 'roboto_condensed') === 'system')>System default</option>
+            </select>
+            <x-input-error class="mt-2" :messages="$errors->get('ui_font_family')" />
+        </div>
+
         <div class="flex items-center gap-4 sm:col-span-2">
             <x-primary-button class="rounded-full border-transparent bg-[#4d8d82] hover:bg-[#3f7a70] focus:bg-[#3f7a70] active:bg-[#386f66] focus:ring-[#4d8d82]">{{ __('Save') }}</x-primary-button>
         </div>

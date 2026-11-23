@@ -426,6 +426,30 @@
             const noBedroomTypes = new Set(['single_room', 'bedsitter', 'studio']);
             let bedroomOptionsByType = @json($bedroomOptionsByType ?? []);
             const metaModal = document.getElementById('unit_meta_modal');
+            // The Add units dialog is teleported to <body>. Portal its child
+            // dialog too, otherwise the page's stacking context can paint it
+            // underneath the teleported parent regardless of its z-index.
+            let metaModalPlaceholder = null;
+            const portalMetaModal = () => {
+                if (!metaModal || metaModal.parentElement === document.body) return;
+                metaModalPlaceholder = document.createComment('unit-meta-modal-position');
+                metaModal.parentElement.insertBefore(metaModalPlaceholder, metaModal);
+                document.body.appendChild(metaModal);
+                document.addEventListener('turbo:before-cache', restoreMetaModal, { once: true });
+                document.addEventListener('turbo:before-render', restoreMetaModal, { once: true });
+            };
+            const restoreMetaModal = () => {
+                if (!metaModal) return;
+                metaModal.classList.add('hidden');
+                metaModal.classList.remove('flex');
+                if (metaModalPlaceholder?.isConnected) {
+                    metaModalPlaceholder.parentElement.insertBefore(metaModal, metaModalPlaceholder);
+                    metaModalPlaceholder.remove();
+                } else {
+                    metaModal.remove();
+                }
+            };
+            portalMetaModal();
             const metaModalError = document.getElementById('unit_meta_modal_error');
             const metaSaveBtn = document.getElementById('unit_meta_save_btn');
             const metaClearBtn = document.getElementById('unit_meta_clear_btn');
@@ -565,6 +589,7 @@
 
             const openMetaModal = () => {
                 if (!metaModal) return;
+                portalMetaModal();
                 const typeMode = metaMode === 'type';
                 if (metaTitle) {
                     metaTitle.textContent = typeMode ? 'Add unit type' : 'Add bedroom count';
@@ -591,6 +616,8 @@
                         });
                     });
                 }
+                const parentZ = Number(window.PropertyModalManager?.topModalZIndex?.() || 7010);
+                metaModal.style.zIndex = String(Math.max(7130, parentZ + 30));
                 metaModal.classList.remove('hidden');
                 metaModal.classList.add('flex');
                 if (metaModalError) {

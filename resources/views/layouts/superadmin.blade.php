@@ -3,7 +3,7 @@
     $displayName = strtolower($companyName) === 'laravel' ? 'Property Management System' : $companyName;
 @endphp
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="superadmin-document">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="superadmin-document" data-system-font="{{ auth()->user()?->ui_font_family ?? 'roboto_condensed' }}">
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -12,7 +12,7 @@
         <title>{{ $title ?? ('Super Admin — '.$displayName) }}</title>
 
         <link rel="preconnect" href="https://fonts.bunny.net">
-        <link href="https://fonts.bunny.net/css?family=roboto-condensed:400,500,600,700&display=swap" rel="stylesheet" />
+        <link href="https://fonts.bunny.net/css?family=roboto-condensed:400,500,600,700&family=inter:400,500,600,700&family=open-sans:400,500,600,700&display=swap" rel="stylesheet" />
         @vite(['resources/css/app.css', 'resources/js/app.js'])
         <style>
             @media (min-width: 1024px) {

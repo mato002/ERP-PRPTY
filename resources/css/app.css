@@ -25,11 +25,12 @@
 }
 
 @layer base {
-  /* Shared interface typography, based on the clear condensed sans-serif in the reference. */
-  html,
-  body {
-    font-family: 'Roboto Condensed', 'Arial Narrow', Arial, sans-serif !important;
-  }
+  /* Per-user typography preference for the signed-in application. */
+  html { --system-ui-font: 'Roboto Condensed', 'Arial Narrow', Arial, sans-serif; }
+  html[data-system-font='inter'] { --system-ui-font: 'Inter', Arial, sans-serif; }
+  html[data-system-font='open_sans'] { --system-ui-font: 'Open Sans', Arial, sans-serif; }
+  html[data-system-font='system'] { --system-ui-font: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+  body { font-family: var(--system-ui-font) !important; }
 
   button,
   input,

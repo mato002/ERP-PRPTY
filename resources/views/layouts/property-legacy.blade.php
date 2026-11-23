@@ -4,7 +4,7 @@
 
     $propertyPortalThemeClass = PropertyPortalTheme::htmlClass();
 @endphp
-<html lang="en-GB" class="h-full {{ $propertyPortalThemeClass }}" {!! \App\Support\Property\PropertyBrandPalette::htmlRootAttributes('portal') !!}>
+<html lang="en-GB" class="h-full {{ $propertyPortalThemeClass }}" data-system-font="{{ auth()->user()?->ui_font_family ?? 'roboto_condensed' }}" {!! \App\Support\Property\PropertyBrandPalette::htmlRootAttributes('portal') !!}>
     <head>
         @include('layouts.partials.property-portal-theme')
         @php
@@ -20,7 +20,7 @@
 
         <!-- Fonts -->
         <link rel="preconnect" href="https://fonts.bunny.net">
-        <link href="https://fonts.bunny.net/css?family=roboto-condensed:400,500,600,700&display=swap" rel="stylesheet" />
+        <link href="https://fonts.bunny.net/css?family=roboto-condensed:400,500,600,700&family=inter:400,500,600,700&family=open-sans:400,500,600,700&display=swap" rel="stylesheet" />
 
         <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
 
