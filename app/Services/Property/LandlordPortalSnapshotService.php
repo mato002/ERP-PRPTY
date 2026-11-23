@@ -7,6 +7,7 @@ use App\Models\PmLandlordLedgerEntry;
 use App\Models\PmLandlordRemittanceRequest;
 use App\Models\PmLease;
 use App\Models\PmPayment;
+use App\Models\PropertyUnit;
 use App\Models\PropertyPortalSetting;
 use App\Support\Property\PropertyUnitOccupancyStats;
 use App\Models\User;

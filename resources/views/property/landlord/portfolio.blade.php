@@ -2,7 +2,7 @@
     <x-slot name="header">Your property portfolio</x-slot>
 
     <x-property.page title="Your property portfolio" subtitle="A clear view of rent, occupancy and property activity managed on your behalf.">
-        <section class="relative isolate overflow-hidden rounded-2xl sm:rounded-3xl bg-gradient-to-br from-[#073b35] via-emerald-800 to-teal-700 px-5 py-6 text-white shadow-xl shadow-emerald-950/15 sm:px-8 sm:py-8">
+        <section class="relative isolate overflow-hidden rounded-2xl sm:rounded-3xl px-5 py-6 text-white shadow-xl shadow-emerald-950/15 sm:px-8 sm:py-8" style="background: linear-gradient(135deg, #073b35 0%, #08795e 55%, #0f766e 100%);">
             <div aria-hidden="true" class="absolute -right-16 -top-24 -z-10 h-72 w-72 rounded-full border-[36px] border-white/5"></div>
             <div aria-hidden="true" class="absolute bottom-0 right-1/4 -z-10 h-32 w-32 rounded-full bg-teal-300/10 blur-2xl"></div>
             <div class="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
@@ -23,7 +23,7 @@
                     <a href="{{ route('property.landlord.properties') }}" data-turbo-frame="property-main" class="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-emerald-900 shadow-sm transition hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-emerald-800">
                         View properties <span aria-hidden="true">→</span>
                     </a>
-                    <a href="{{ route('property.landlord.settings.index', ['section' => 'contact']) }}#contact" data-turbo-frame="property-main" class="inline-flex min-h-11 items-center rounded-xl border border-white/30 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/20">Contact agency</a>
+                    <a href="{{ route('property.landlord.settings.index', ['section' => 'contact']) }}#contact" data-turbo-frame="property-main" class="inline-flex min-h-11 items-center rounded-xl border border-white/50 px-4 py-2.5 text-sm font-semibold text-white transition hover:border-white" style="background-color: rgba(255,255,255,.14);">Contact agency</a>
                 </div>
             </div>
         </section>
