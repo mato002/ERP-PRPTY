@@ -23,7 +23,7 @@
                     <a href="{{ route('property.landlord.properties') }}" data-turbo-frame="property-main" class="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-emerald-900 shadow-sm transition hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-emerald-800">
                         View properties <span aria-hidden="true">→</span>
                     </a>
-                    <a href="{{ route('property.landlord.settings.index') }}#contact" data-turbo-frame="property-main" class="inline-flex min-h-11 items-center rounded-xl border border-white/30 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/20">Contact agency</a>
+                    <a href="{{ route('property.landlord.settings.index', ['section' => 'contact']) }}#contact" data-turbo-frame="property-main" class="inline-flex min-h-11 items-center rounded-xl border border-white/30 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/20">Contact agency</a>
                 </div>
             </div>
         </section>

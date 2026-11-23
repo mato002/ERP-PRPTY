@@ -1,7 +1,7 @@
 <x-property-layout>
     <x-slot name="header">Earnings &amp; wallet</x-slot>
 
-    <x-property.page title="Earnings &amp; wallet" subtitle="Follow your landlord balance and remittance instructions in one place.">
+    <x-property.page title="Earnings overview" subtitle="Follow your landlord balance and remittance instructions in one place.">
         @include('property.landlord.earnings._nav', ['active' => 'overview'])
 
         <x-property.landlord.kpi-grid>

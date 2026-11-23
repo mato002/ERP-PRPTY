@@ -1,7 +1,7 @@
 <x-property-layout>
     <x-slot name="header">Notifications</x-slot>
 
-    <x-property.page title="Notifications" subtitle="Recent updates about rent, maintenance and your properties.">
+    <x-property.page title="Activity &amp; notifications" subtitle="Recent updates about rent, maintenance and your properties.">
         <div class="flex flex-wrap items-center justify-end gap-2">
             <a href="{{ route('property.landlord.announcements') }}" data-turbo-frame="property-main" class="inline-flex min-h-10 items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-800">Agency announcements <span aria-hidden="true">→</span></a>
             <a href="{{ route('property.landlord.settings.index', ['section' => 'alerts']) }}" data-turbo-frame="property-main" class="inline-flex min-h-10 items-center rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-emerald-400 hover:bg-emerald-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-emerald-950/30">Alert preferences</a>

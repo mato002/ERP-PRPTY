@@ -1,7 +1,7 @@
 <x-property-layout>
     <x-slot name="header">Document center</x-slot>
 
-    <x-property.page title="Document center" subtitle="Open recent invoices and maintenance records. Download reports from the Reports section.">
+    <x-property.page title="Recent documents" subtitle="Open invoices and maintenance records. Download financial reports from the Reports section.">
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-2">
             <div class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/70 p-4">
