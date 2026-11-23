@@ -31,8 +31,8 @@ final class PropertyEntityHub
         ['key' => 'credit', 'label' => 'Credit'],
         ['key' => 'deposits', 'label' => 'Deposits'],
         ['key' => 'notices', 'label' => 'Notices'],
-        ['key' => 'utilities', 'label' => 'Utilities'],
-        ['key' => 'utility_charges', 'label' => 'Utility charges'],
+        ['key' => 'utilities', 'label' => 'Meter readings'],
+        ['key' => 'utility_charges', 'label' => 'Other charges'],
         ['key' => 'maintenance', 'label' => 'Maintenance'],
         ['key' => 'statement', 'label' => 'Statement'],
     ];

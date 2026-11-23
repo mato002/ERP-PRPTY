@@ -3369,3 +3369,73 @@ html:not(.dark) #property-main .property-erp-table tbody td {
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+/* Complete the dark workspace canvas and list surfaces. */
+:is(html.dark, body.dark) #property-workspace-main {
+  background-color: #0f172a;
+}
+
+:is(html.dark body, body.dark)[data-property-nav-mode='workspace'] .property-workspace-tabs,
+:is(html.dark body, body.dark)[data-property-nav-mode='hybrid'] .property-workspace-tabs {
+  background-color: rgb(15 23 42 / 0.94) !important;
+}
+
+/* The brand palette's light table defaults must not override dark mode. */
+:is(html.dark, body.dark) #property-main:has(#property-main-route[data-route-name='property.properties.list']) .property-erp-table thead th {
+  color: #cbd5e1 !important;
+  background-color: #1e293b !important;
+  border-color: #475569 !important;
+}
+
+:is(html.dark, body.dark) #property-main:has(#property-main-route[data-route-name='property.properties.list']) .property-erp-table tbody > tr > td {
+  color: #e2e8f0 !important;
+  background-color: #0f172a !important;
+  border-color: #334155 !important;
+}
+
+:is(html.dark, body.dark) #property-main:has(#property-main-route[data-route-name='property.properties.list']) .property-erp-table tbody > tr:nth-child(even) > td {
+  background-color: #1e293b !important;
+}
+
+:is(html.dark, body.dark) #property-main:has(#property-main-route[data-route-name='property.properties.list']) .property-erp-table tbody > tr:hover > td {
+  background-color: #334155 !important;
+}
+
+:is(html.dark, body.dark) #property-main:has(#property-main-route[data-route-name='property.properties.list']) .property-erp-table tbody > tr > td.sticky {
+  background-color: #0f172a !important;
+}
+
+:is(html.dark, body.dark) #property-main:has(#property-main-route[data-route-name='property.properties.list']) .property-erp-table tbody > tr:nth-child(even) > td.sticky {
+  background-color: #1e293b !important;
+}
+
+:is(html.dark, body.dark) #property-main:has(#property-main-route[data-route-name='property.properties.list']) .property-erp-table tbody > tr:hover > td.sticky {
+  background-color: #334155 !important;
+}
+
+:is(html.dark, body.dark) #property-main:has(#property-main-route[data-route-name='property.properties.list']) .property-erp-table tbody details > summary {
+  color: #e2e8f0 !important;
+  border-color: #475569 !important;
+  background-color: #1e293b !important;
+}
+
+:is(html.dark, body.dark) #property-main:has(#property-main-route[data-route-name='property.properties.list']) .property-erp-table tbody details > div {
+  color: #e2e8f0 !important;
+  border-color: #475569 !important;
+  background-color: #1e293b !important;
+}
+
+:is(html.dark, body.dark) #property-main:has(#property-main-route[data-route-name='property.properties.list']) .property-erp-table tbody details > div a,
+:is(html.dark, body.dark) #property-main:has(#property-main-route[data-route-name='property.properties.list']) .property-erp-table tbody details > div button {
+  color: #e2e8f0 !important;
+}
+
+:is(html.dark, body.dark) #property-main:has(#property-main-route[data-route-name='property.properties.list']) .property-export-select > summary {
+  color: #e2e8f0 !important;
+  border-color: #475569 !important;
+  background-color: #1e293b !important;
+}
+
+:is(html.dark, body.dark) #property-main:has(#property-main-route[data-route-name='property.properties.list']) [data-workspace-above] > * {
+  color: #cbd5e1;
+}

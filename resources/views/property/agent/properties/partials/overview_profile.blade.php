@@ -17,7 +17,7 @@
                 <p class="mt-1 text-lg font-bold text-slate-900">{{ $property->name }}</p>
             </div>
             <div class="rounded-xl bg-slate-50 px-3 py-2 text-sm">
-                <span class="text-slate-500">Active leases</span>
+                <span class="text-slate-500">Units with active leases</span>
                 <strong class="ml-2 text-slate-900">{{ (int) ($activeLeasesCount ?? 0) }}</strong>
                 <span class="ml-1 text-slate-600">· {{ \App\Services\Property\PropertyMoney::kes((float) ($activeLeaseRent ?? 0)) }}/month</span>
             </div>
@@ -42,6 +42,12 @@
                     </div>
                 @endif
             </dl>
+        @endif
+        @if ((int) ($occupiedUnitsWithoutActiveLease ?? 0) > 0)
+            <div class="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                {{ (int) ($occupiedUnitsWithoutActiveLease ?? 0) }} of {{ (int) ($occupiedUnits ?? 0) }} units marked occupied have no active lease linked.
+                <a href="{{ route('property.properties.show', ['property' => $property->id, 'tab' => 'occupancy'], false) }}" data-turbo-frame="property-main" class="ml-1 font-semibold underline underline-offset-2">Review occupancy</a>
+            </div>
         @endif
     </section>
     <div class="profile-beside-cards__aside auto-fit-cards">

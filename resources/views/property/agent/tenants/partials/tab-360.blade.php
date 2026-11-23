@@ -44,8 +44,10 @@
     </div>
 
     <nav aria-label="Tenant records" class="flex flex-wrap gap-2 border-t border-slate-100 px-4 py-3 sm:px-5">
-        @foreach ([['leases', 'Leases'], ['invoices', 'Invoices'], ['payments', 'Payments'], ['credit', 'Credit'], ['deposits', 'Deposits'], ['utilities', 'Utilities'], ['maintenance', 'Maintenance'], ['statement', 'Statement']] as [$tab, $label])
-            <a href="{{ route('property.tenants.show', ['tenant' => $tenant->id, 'tab' => $tab], false) }}" data-turbo-frame="property-main" class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700">{{ $label }} <span aria-hidden="true">→</span></a>
+        @foreach ([['leases', 'Leases'], ['invoices', 'Invoices'], ['payments', 'Payments'], ['credit', 'Credit'], ['deposits', 'Deposits'], ['utilities', 'Meter readings'], ['maintenance', 'Maintenance'], ['statement', 'Statement']] as [$tab, $label])
+            @if ($tab !== 'credit' || (float) ($creditBalance ?? 0) > 0.009)
+                <a href="{{ route('property.tenants.show', ['tenant' => $tenant->id, 'tab' => $tab], false) }}" data-turbo-frame="property-main" class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700">{{ $label }} <span aria-hidden="true">→</span></a>
+            @endif
         @endforeach
     </nav>
 </section>

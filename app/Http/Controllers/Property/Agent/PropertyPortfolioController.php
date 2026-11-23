@@ -616,6 +616,9 @@ class PropertyPortfolioController extends Controller
 
         $totalUnits = (int) $units->count();
         $occupiedUnits = (int) $units->where('status', PropertyUnit::STATUS_OCCUPIED)->count();
+        $occupiedUnitsWithoutActiveLease = (int) $units
+            ->filter(fn (PropertyUnit $unit): bool => $unit->status === PropertyUnit::STATUS_OCCUPIED && $unit->leases->isEmpty())
+            ->count();
         $vacantUnits = (int) $units->where('status', PropertyUnit::STATUS_VACANT)->count();
         $noticeUnits = (int) $units->where('status', PropertyUnit::STATUS_NOTICE)->count();
         $rentRoll = (float) $units->sum(fn (PropertyUnit $u) => (float) $u->rent_amount);
@@ -1167,15 +1170,13 @@ class PropertyPortfolioController extends Controller
             'unitTypes' => $this->propertyUnitTypeOptions(),
             'bedroomOptionsByType' => $this->propertyBedroomOptionsByType(),
             'stats' => [
-                ['label' => 'Units', 'value' => (string) $totalUnits, 'hint' => 'Total doors'],
-                ['label' => 'Occupied', 'value' => (string) $occupiedUnits, 'hint' => 'Current'],
-                ['label' => 'Vacant / Notice', 'value' => $vacantUnits.' / '.$noticeUnits, 'hint' => 'Current'],
-                ['label' => 'Rent roll', 'value' => PropertyMoney::kes($rentRoll), 'hint' => 'Listed unit rents'],
-                ['label' => 'Invoiced ('.$periodLabel.')', 'value' => PropertyMoney::kes($invoiced), 'hint' => 'Issued invoices'],
-                ['label' => 'Collections ('.$periodLabel.')', 'value' => PropertyMoney::kes($collected), 'hint' => 'Completed payment allocations'],
-                ['label' => 'Tenant arrears', 'value' => PropertyMoney::kes($arrears), 'hint' => 'Billable open invoice balances'],
-                ['label' => 'Your earnings', 'value' => PropertyMoney::kes($agentEarning), 'hint' => 'At '.number_format($propertyCommissionPct, 2).'%'],
+                ['label' => 'Units / occupied', 'value' => $totalUnits.' / '.$occupiedUnits],
+                ['label' => 'All unit rent roll', 'value' => PropertyMoney::kes($rentRoll)],
+                ['label' => 'Collections ('.$periodLabel.')', 'value' => PropertyMoney::kes($collected)],
+                ['label' => 'Tenant arrears', 'value' => PropertyMoney::kes($arrears)],
             ],
+            'occupiedUnits' => $occupiedUnits,
+            'occupiedUnitsWithoutActiveLease' => $occupiedUnitsWithoutActiveLease,
             'activeLeasesCount' => $activeLeasesCount,
             'activeLeaseRent' => $activeLeaseRent,
             'recentCollections' => $recentCollections,

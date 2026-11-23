@@ -8,7 +8,7 @@
     empty-title="No landlord links"
     empty-hint="Link a landlord to a property to manage the ownership share and payment schedule here."
 >
-    <x-slot name="pageModalsAttributes" x-data="{!! \\Illuminate\\Support\\Js::from(['showLinkLandlord' => $errors->hasAny(['property_id', 'user_id', 'ownership_percent'])]) !!}"></x-slot>
+    <x-slot name="pageModalsAttributes" x-data="{!! \Illuminate\Support\Js::from(['showLinkLandlord' => $errors->hasAny(['property_id', 'user_id', 'ownership_percent'])]) !!}"></x-slot>
     <x-slot name="actions">
         <button type="button" data-property-modal-open="showLinkLandlord" @click="showLinkLandlord = true" class="inline-flex items-center justify-center gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800 hover:bg-emerald-100">
             <i class="fa-solid fa-link" aria-hidden="true"></i>

@@ -6,7 +6,7 @@
     <a href="{{ route('property.tenants.statement', ['tenant' => $tenant->id], false) }}" data-turbo-frame="property-main" class="block border-t border-slate-100 px-3 py-2.5 text-xs text-emerald-700 hover:bg-emerald-50 dark:border-slate-700 dark:text-emerald-300 dark:hover:bg-emerald-950/40">Tenant statement</a>
     <a href="{{ route('property.tenants.leases', ['pm_tenant_id' => $tenant->id], false) }}" data-turbo-frame="property-main" class="block px-3 py-2.5 text-xs text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700/50">Leases</a>
     @if ($hasTenantManagePermission || auth()->user()?->hasPmPermission('leases.manage'))
-        <a href="{{ route('property.leases.create_form', ['pm_tenant_id' => $tenant->id], false) }}" data-turbo-frame="property-main" class="block px-3 py-2.5 text-xs text-blue-700 hover:bg-blue-50 dark:text-blue-300 dark:hover:bg-blue-950/40">Create lease</a>
+        <a href="{{ route('property.tenants.leases', ['pm_tenant_id' => $tenant->id, 'open_create' => 1], false) }}" data-turbo-frame="property-main" class="block border-t border-slate-100 px-3 py-2.5 text-xs text-blue-700 hover:bg-blue-50 dark:border-slate-700 dark:text-blue-300 dark:hover:bg-blue-950/40">Create lease</a>
     @endif
     <a href="{{ route('property.revenue.invoices', ['tenant_id' => $tenant->id], false) }}" data-turbo-frame="property-main" class="block px-3 py-2.5 text-xs text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700/50">Invoices</a>
     <a href="{{ route('property.revenue.payments', ['tenant_id' => $tenant->id], false) }}" data-turbo-frame="property-main" class="block px-3 py-2.5 text-xs text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700/50">Payments</a>
