@@ -293,6 +293,10 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::get('/leases/form/tenants', [PmLeaseWebController::class, 'formTenants'])->middleware('property.permission:leases.manage')->name('leases.form_tenants');
     Route::get('/leases/form/vacant-units', [PmLeaseWebController::class, 'formVacantUnits'])->middleware('property.permission:leases.manage')->name('leases.form_vacant_units');
     Route::get('/leases/form/property-rules', [PmLeaseWebController::class, 'formPropertyRules'])->middleware('property.permission:leases.manage')->name('leases.form_property_rules');
+    // Preserve the former lease-list URL for bookmarks and older links. Lease
+    // creation remains POST-only at /leases; the list lives under /tenants/leases.
+    Route::get('/leases', fn (\Illuminate\Http\Request $request) => redirect()->route('property.tenants.leases', $request->query()))
+        ->name('leases.index');
     Route::post('/leases', [PmLeaseWebController::class, 'store'])->middleware('property.permission:leases.manage')->name('leases.store');
     Route::post('/leases/bulk', [PmLeaseWebController::class, 'bulk'])->middleware('property.permission:leases.manage')->name('leases.bulk');
     Route::get('/leases/{lease}', [PmLeaseWebController::class, 'show'])->name('leases.show');

@@ -4,6 +4,8 @@
 
 @php
     $chartOccupancyPayload = $chartOccupancy ?? [];
+    $chartCommissionByPropertyPayload = $chartCommissionByProperty ?? ['labels' => [], 'values' => []];
+    $chartCommissionSplitPayload = $chartCommissionSplit ?? ['labels' => [], 'values' => []];
 @endphp
 
 <div
@@ -15,8 +17,8 @@
     data-payments='@json($chartPayments)'
     data-rent-charges='@json($chartRentCharges ?? [])'
     data-rent-collections='@json($chartRentCollections ?? [])'
-    data-commission-by-property='@json($chartCommissionByProperty ?? ['labels' => [], 'values' => []])'
-    data-commission-split='@json($chartCommissionSplit ?? ['labels' => [], 'values' => []])'
+    data-commission-by-property='@json($chartCommissionByPropertyPayload)'
+    data-commission-split='@json($chartCommissionSplitPayload)'
     data-occupancy='@json($chartOccupancyPayload)'
     data-collection-rate='@json($chartCollectionRate ?? [])'
 ></div>

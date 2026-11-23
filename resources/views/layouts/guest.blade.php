@@ -8,7 +8,8 @@
             $faviconHref = $siteFaviconUrl !== '' ? $siteFaviconUrl : asset('favicon.ico');
             $faviconVersioned = $faviconHref.'?v='.rawurlencode(substr(md5($faviconHref), 0, 12));
             $resolvedTitle = str_replace(config('app.name'), $companyName, $title);
-            $heroImage = 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=1800&q=85';
+            $heroImage = \App\Support\Property\PlatformWebsiteContent::get('hero_image')
+                ?: 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1800&q=85';
             $heroTitle = $heroTitle ?? __('A clearer view of your property operations.');
             $heroSubtitle = $heroSubtitle ?? __('Manage your portfolio, tenants, collections and reports from one secure workspace.');
         @endphp
@@ -43,7 +44,7 @@
                         </nav>
                     </div>
                 </section>
-                <aside class="auth-visual" style="background-image:url('{{ $heroImage }}')" aria-label="Modern property architecture" role="img">
+                <aside class="auth-visual" style="background-image:url('{{ $heroImage }}')" aria-label="Residential property" role="img">
                     <div class="auth-visual-copy"><span class="eyebrow">{{ $heroCardLabel ?? \App\Support\Property\PlatformWebsiteContent::brandNameForCurrentSite() }}</span><h2>{{ $heroTitle }}</h2><p>{{ $heroSubtitle }}</p></div>
                 </aside>
             </div>
