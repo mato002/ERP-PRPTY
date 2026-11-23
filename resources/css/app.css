@@ -29,6 +29,11 @@
   html { --system-ui-font: 'Roboto Condensed', 'Arial Narrow', Arial, sans-serif; }
   html[data-system-font='inter'] { --system-ui-font: 'Inter', Arial, sans-serif; }
   html[data-system-font='open_sans'] { --system-ui-font: 'Open Sans', Arial, sans-serif; }
+  html[data-system-font='plus_jakarta_sans'] { --system-ui-font: 'Plus Jakarta Sans', Arial, sans-serif; }
+  html[data-system-font='ibm_plex_sans'] { --system-ui-font: 'IBM Plex Sans', Arial, sans-serif; }
+  html[data-system-font='dm_sans'] { --system-ui-font: 'DM Sans', Arial, sans-serif; }
+  html[data-system-font='lato'] { --system-ui-font: 'Lato', Arial, sans-serif; }
+  html[data-system-font='jetbrains_mono'] { --system-ui-font: 'JetBrains Mono', 'SFMono-Regular', Consolas, monospace; }
   html[data-system-font='system'] { --system-ui-font: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
   body { font-family: var(--system-ui-font) !important; }
 

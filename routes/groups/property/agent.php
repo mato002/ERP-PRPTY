@@ -328,15 +328,15 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::post('/tenants/notices/{notice}/status', [PropertyTenantsOpsWebController::class, 'updateNoticeStatus'])->middleware('property.permission:tenants.manage')->name('tenants.notices.status');
     Route::get('/tenants', fn () => PropertyWorkspaceTabs::redirectToDefaultEntry('tenants'))->name('tenants.index');
     Route::middleware('property.permission:reports.export')->group(function () {
-    Route::get('/reports', fn () => redirect()->route('property.reports.tenant'))->name('reports.center');
+    Route::get('/reports', fn () => redirect()->route('property.reports.tenant.statements'))->name('reports.center');
     Route::get('/exports', [ReportExportController::class, 'index'])->middleware('property.permission:reports.export')->name('exports.index');
     Route::post('/exports', [ReportExportController::class, 'queue'])->middleware(['property.permission:reports.export', 'throttle:10,1'])->name('exports.queue');
     Route::get('/exports/{export}/download', [ReportExportController::class, 'download'])->whereNumber('export')->middleware('property.permission:reports.export')->name('exports.download');
-    Route::view('/reports/tenant', 'property.agent.reports.tenant.index')->name('reports.tenant');
-    Route::view('/reports/landlord', 'property.agent.reports.landlord.index')->name('reports.landlord');
-    Route::view('/reports/expense', 'property.agent.reports.expense.index')->name('reports.expense');
-    Route::view('/reports/maintenance', 'property.agent.reports.maintenance.index')->name('reports.maintenance');
-    Route::view('/reports/financial', 'property.agent.reports.financial.index')->name('reports.financial');
+    Route::get('/reports/tenant', fn () => redirect()->route('property.reports.tenant.statements'))->name('reports.tenant');
+    Route::get('/reports/landlord', fn () => redirect()->route('property.reports.landlord.statements'))->name('reports.landlord');
+    Route::get('/reports/expense', fn () => redirect()->route('property.reports.expense.income_expenses_summary'))->name('reports.expense');
+    Route::get('/reports/maintenance', fn () => redirect()->route('property.reports.maintenance.history'))->name('reports.maintenance');
+    Route::get('/reports/financial', fn () => redirect()->route('property.reports.financial.profit_loss_summary'))->name('reports.financial');
     Route::get('/reports/tenant/statements', [PropertyReportsController::class, 'tenantStatements'])->name('reports.tenant.statements');
     Route::get('/reports/tenant/rent-penalties', [PropertyReportsController::class, 'reportPage'])->defaults('reportKey', 'tenant_rent_penalties')->name('reports.tenant.rent_penalties');
     Route::get('/reports/tenant/de-allocation', [PropertyReportsController::class, 'reportPage'])->defaults('reportKey', 'tenant_de_allocation')->name('reports.tenant.de_allocation');

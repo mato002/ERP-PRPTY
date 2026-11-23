@@ -366,7 +366,7 @@
                 [
                     'label' => 'Tenant reports',
                     'sublabel' => 'Profiles, lease activity, and movements',
-                    'route' => 'property.reports.tenant',
+                    'route' => 'property.reports.tenant.statements',
                     'active' => [
                         'property.reports.tenant',
                     ],
@@ -375,7 +375,7 @@
                 [
                     'label' => 'Landlord reports',
                     'sublabel' => 'Ownership, collections, and payouts context',
-                    'route' => 'property.reports.landlord',
+                    'route' => 'property.reports.landlord.statements',
                     'active' => [
                         'property.reports.landlord',
                     ],
@@ -384,7 +384,7 @@
                 [
                     'label' => 'Expense reports',
                     'sublabel' => 'Income vs expenses and spend tracking',
-                    'route' => 'property.reports.expense',
+                    'route' => 'property.reports.expense.income_expenses_summary',
                     'active' => [
                         'property.reports.expense',
                     ],
@@ -393,7 +393,7 @@
                 [
                     'label' => 'Maintenance reports',
                     'sublabel' => 'History, costs, and issue frequency',
-                    'route' => 'property.reports.maintenance',
+                    'route' => 'property.reports.maintenance.history',
                     'active' => [
                         'property.reports.maintenance',
                     ],
@@ -402,7 +402,7 @@
                 [
                     'label' => 'Financial reports',
                     'sublabel' => 'Cash flow, commissions, balances, statements',
-                    'route' => 'property.reports.financial',
+                    'route' => 'property.reports.financial.profit_loss_summary',
                     'active' => [
                         'property.reports.financial',
                     ],

@@ -370,12 +370,11 @@ final class PropertyWorkspaceTabs
                 ['key' => 'commission', 'label' => 'Earnings & commission', 'route' => 'property.financials.commission', 'active' => ['property.financials.commission']],
             ],
             'reports' => [
-                ['key' => 'center', 'label' => 'Center', 'route' => 'property.reports.center', 'active' => ['property.reports.center']],
-                ['key' => 'tenant', 'label' => 'Tenant', 'route' => 'property.reports.tenant', 'active' => ['property.reports.tenant', 'property.reports.tenant.*']],
-                ['key' => 'landlord', 'label' => 'Landlord', 'route' => 'property.reports.landlord', 'active' => ['property.reports.landlord', 'property.reports.landlord.*']],
-                ['key' => 'expense', 'label' => 'Expense', 'route' => 'property.reports.expense', 'active' => ['property.reports.expense', 'property.reports.expense.*']],
-                ['key' => 'maintenance', 'label' => 'Maintenance', 'route' => 'property.reports.maintenance', 'active' => ['property.reports.maintenance', 'property.reports.maintenance.*']],
-                ['key' => 'financial', 'label' => 'Financial', 'route' => 'property.reports.financial', 'active' => ['property.reports.financial', 'property.reports.financial.*']],
+                ['key' => 'tenant', 'label' => 'Tenant', 'route' => 'property.reports.tenant.statements', 'active' => ['property.reports.tenant', 'property.reports.tenant.*']],
+                ['key' => 'landlord', 'label' => 'Landlord', 'route' => 'property.reports.landlord.statements', 'active' => ['property.reports.landlord', 'property.reports.landlord.*']],
+                ['key' => 'expense', 'label' => 'Expense', 'route' => 'property.reports.expense.income_expenses_summary', 'active' => ['property.reports.expense', 'property.reports.expense.*']],
+                ['key' => 'maintenance', 'label' => 'Maintenance', 'route' => 'property.reports.maintenance.history', 'active' => ['property.reports.maintenance', 'property.reports.maintenance.*']],
+                ['key' => 'financial', 'label' => 'Financial', 'route' => 'property.reports.financial.profit_loss_summary', 'active' => ['property.reports.financial', 'property.reports.financial.*']],
                 ['key' => 'analytics', 'label' => 'Analytics', 'route' => 'property.performance.index', 'active' => ['property.performance.*']],
             ],
             'analytics' => [

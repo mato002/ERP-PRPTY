@@ -13,7 +13,7 @@
 
         <!-- Fonts -->
         <link rel="preconnect" href="https://fonts.bunny.net">
-        <link href="https://fonts.bunny.net/css?family=roboto-condensed:400,500,600,700&family=inter:400,500,600,700&family=open-sans:400,500,600,700&display=swap" rel="stylesheet" />
+        <link href="https://fonts.bunny.net/css?family=roboto-condensed:400,500,600,700&family=inter:400,500,600,700&family=open-sans:400,500,600,700&family=plus-jakarta-sans:400,500,600,700&family=ibm-plex-sans:400,500,600,700&family=dm-sans:400,500,600,700&family=lato:400,700&family=jetbrains-mono:400,500,600,700&display=swap" rel="stylesheet" />
 
         <!-- Scripts -->
         @vite(['resources/css/app.css', 'resources/js/app.js'])

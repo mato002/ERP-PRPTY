@@ -79,6 +79,11 @@
                 <option value="roboto_condensed" @selected(old('ui_font_family', $user->ui_font_family ?? 'roboto_condensed') === 'roboto_condensed')>Roboto Condensed (current)</option>
                 <option value="inter" @selected(old('ui_font_family', $user->ui_font_family ?? 'roboto_condensed') === 'inter')>Inter</option>
                 <option value="open_sans" @selected(old('ui_font_family', $user->ui_font_family ?? 'roboto_condensed') === 'open_sans')>Open Sans</option>
+                <option value="plus_jakarta_sans" @selected(old('ui_font_family', $user->ui_font_family ?? 'roboto_condensed') === 'plus_jakarta_sans')>Plus Jakarta Sans</option>
+                <option value="ibm_plex_sans" @selected(old('ui_font_family', $user->ui_font_family ?? 'roboto_condensed') === 'ibm_plex_sans')>IBM Plex Sans — accounting &amp; ledgers</option>
+                <option value="dm_sans" @selected(old('ui_font_family', $user->ui_font_family ?? 'roboto_condensed') === 'dm_sans')>DM Sans</option>
+                <option value="lato" @selected(old('ui_font_family', $user->ui_font_family ?? 'roboto_condensed') === 'lato')>Lato</option>
+                <option value="jetbrains_mono" @selected(old('ui_font_family', $user->ui_font_family ?? 'roboto_condensed') === 'jetbrains_mono')>JetBrains Mono — monospaced</option>
                 <option value="system" @selected(old('ui_font_family', $user->ui_font_family ?? 'roboto_condensed') === 'system')>System default</option>
             </select>
             <x-input-error class="mt-2" :messages="$errors->get('ui_font_family')" />

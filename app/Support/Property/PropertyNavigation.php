@@ -409,7 +409,7 @@ final class PropertyNavigation
                 'label' => 'Insights',
                 'sublabel' => 'Reports and portfolio trends',
                 'icon' => 'fa-file-lines',
-                'route' => 'property.reports.center',
+                'route' => 'property.reports.tenant.statements',
                 'sidebar' => true,
                 'active' => [
                     'property.reports.*',
@@ -417,9 +417,8 @@ final class PropertyNavigation
                     'property.performance.*',
                 ],
                 'flyout' => [
-                    ['label' => 'Report center', 'route' => 'property.reports.center', 'active' => ['property.reports.center']],
-                    ['label' => 'Tenant reports', 'route' => 'property.reports.tenant', 'active' => ['property.reports.tenant', 'property.reports.tenant.*']],
-                    ['label' => 'Landlord reports', 'route' => 'property.reports.landlord', 'active' => ['property.reports.landlord', 'property.reports.landlord.*']],
+                    ['label' => 'Tenant reports', 'route' => 'property.reports.tenant.statements', 'active' => ['property.reports.tenant', 'property.reports.tenant.*']],
+                    ['label' => 'Landlord reports', 'route' => 'property.reports.landlord.statements', 'active' => ['property.reports.landlord', 'property.reports.landlord.*']],
                     ['label' => 'Analytics hub', 'route' => 'property.performance.index', 'active' => ['property.performance.index']],
                     ['label' => 'Arrears trends', 'route' => 'property.performance.arrears_trends', 'active' => ['property.performance.arrears_trends']],
                     ['label' => 'Collection rate', 'route' => 'property.performance.collection_rate', 'active' => ['property.performance.collection_rate']],
