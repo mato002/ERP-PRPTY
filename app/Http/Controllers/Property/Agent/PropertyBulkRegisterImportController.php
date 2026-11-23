@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Property\Agent;
 
 use App\Http\Controllers\Controller;
+use App\Services\Property\AgencyCutoverCsvImportService;
 use App\Services\Property\PropertyBulkRegisterImportService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -11,7 +12,7 @@ use Illuminate\View\View;
 
 class PropertyBulkRegisterImportController extends Controller
 {
-    public function template(string $type, \App\Services\Property\PropertyRegisterImportService $registers, \App\Services\Property\AgencyCutoverCsvImportService $cutover)
+    public function template(string $type, \App\Services\Property\PropertyRegisterImportService $registers, AgencyCutoverCsvImportService $cutover)
     {
         $csv = match ($type) {
             'properties_units' => $registers->templateCsv(),

@@ -3303,3 +3303,42 @@ html[data-pwa-context='portal'] [data-mobile-record-list] article[class*='proper
   background-color: #ffffff !important;
   border-color: #e2e8f0 !important;
 }
+
+/* Property workspace light-mode readability defaults. Keep dark mode tokens intact. */
+html:not(.dark) #property-main .property-erp-page,
+html:not(.dark) #property-main .property-erp-page td,
+html:not(.dark) #property-main .property-erp-page p,
+html:not(.dark) #property-main .property-erp-page input,
+html:not(.dark) #property-main .property-erp-page select,
+html:not(.dark) #property-main .property-erp-page textarea {
+  color: #111827;
+  font-size: 14px;
+}
+
+html:not(.dark) #property-main .property-erp-page .property-erp-header p,
+html:not(.dark) #property-main .property-erp-page label,
+html:not(.dark) #property-main .property-erp-page .text-slate-400,
+html:not(.dark) #property-main .property-erp-page .text-slate-500,
+html:not(.dark) #property-main .property-erp-page .text-slate-600 {
+  color: #374151 !important;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+html:not(.dark) #property-main .property-erp-page input::placeholder,
+html:not(.dark) #property-main .property-erp-page textarea::placeholder {
+  color: #6b7280 !important;
+  opacity: 1;
+}
+
+html:not(.dark) #property-main .property-erp-table thead th {
+  color: #1f2937 !important;
+  background-color: #f1f5f9 !important;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+html:not(.dark) #property-main .property-erp-table tbody td {
+  color: #111827;
+  font-size: 14px;
+}

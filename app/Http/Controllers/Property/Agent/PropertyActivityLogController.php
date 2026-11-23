@@ -69,11 +69,36 @@ class PropertyActivityLogController extends Controller
             $sourceBadge = '<span class="inline-flex rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-slate-700">'
                 .e((string) ($row['source_label'] ?? 'Activity')).'</span>';
 
-            $summaryCell = e((string) ($row['summary'] ?? ''));
-            if (! empty($row['detail_preview'])) {
-                $summaryCell = '<div><p class="text-slate-800">'.e((string) $row['summary']).'</p>'
-                    .'<p class="mt-0.5 text-[11px] text-slate-500">'.e((string) $row['detail_preview']).'</p></div>';
+            $summaryCell = '<div class="activity-log-summary"><p class="font-medium text-slate-900">'.e((string) ($row['summary'] ?? '')).'</p>';
+            $metadata = [];
+            $payload = is_array($row['payload'] ?? null) ? $row['payload'] : [];
+            foreach (['ip' => 'IP', 'portal_role' => 'Portal', 'role' => 'Portal'] as $key => $label) {
+                $rawValue = $payload[$key] ?? '';
+                $value = is_scalar($rawValue) ? trim((string) $rawValue) : '';
+                if ($value !== '' && ! isset($metadata[$label])) {
+                    $metadata[$label] = $value;
+                }
             }
+            if (! isset($metadata['Portal']) && trim((string) ($row['role_label'] ?? '')) !== '') {
+                $metadata['Portal'] = trim((string) $row['role_label']);
+            }
+            if ($metadata !== []) {
+                $summaryCell .= '<div class="mt-1 flex flex-wrap gap-1.5">';
+                foreach ($metadata as $label => $value) {
+                    $summaryCell .= '<span class="inline-flex rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs text-slate-700">'.e($label.': '.$value).'</span>';
+                }
+                $summaryCell .= '</div>';
+            }
+            if ($payload !== []) {
+                $rawJson = json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                $userAgent = trim((string) ($payload['user_agent'] ?? $payload['userAgent'] ?? ''));
+                $summaryCell .= '<details class="mt-1.5 text-xs" data-row-ignore-click><summary class="cursor-pointer font-medium text-blue-700 hover:underline">View details</summary>';
+                if ($userAgent !== '') {
+                    $summaryCell .= '<p class="mt-1 break-all text-slate-700"><span class="font-semibold">User-Agent:</span> '.e($userAgent).'</p>';
+                }
+                $summaryCell .= '<pre class="mt-1 max-h-48 overflow-auto whitespace-pre-wrap break-words rounded bg-slate-50 p-2 text-xs text-slate-700">'.e($rawJson ?: '{}').'</pre></details>';
+            }
+            $summaryCell .= '</div>';
 
             $entityCell = '—';
             if (! empty($row['url'])) {

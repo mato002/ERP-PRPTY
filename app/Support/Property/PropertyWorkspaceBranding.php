@@ -13,6 +13,7 @@ final class PropertyWorkspaceBranding
     public const KEYS = [
         'company_name',
         'company_tagline',
+        'document_header_note',
         'company_logo_url',
         'official_stamp_url',
         'site_favicon_url',
@@ -150,6 +151,20 @@ final class PropertyWorkspaceBranding
         }
 
         if (($user->is_super_admin ?? false) === true) {
+            if (request()->has('branding_agent_id')) {
+                $selectedAgentId = (int) request()->input('branding_agent_id', 0);
+                if ($selectedAgentId <= 0) {
+                    return null;
+                }
+
+                $selectedAgentId = (int) User::query()
+                    ->whereKey($selectedAgentId)
+                    ->where('property_portal_role', 'agent')
+                    ->value('id');
+
+                return $selectedAgentId > 0 ? $selectedAgentId : null;
+            }
+
             return self::loginBrandingAgentUserId();
         }
 

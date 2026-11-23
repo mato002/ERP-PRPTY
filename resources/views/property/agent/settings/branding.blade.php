@@ -14,16 +14,24 @@
             </div>
         @endunless
 
-        @if ($isSuperAdmin && ! empty($brandingEditorAgentUserId ?? null))
-            <p class="mb-4 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-100">
-                {{ __('You are editing the branding used on the login page and agent workspace for this deployment.') }}
-                <a href="{{ route('superadmin.agent_branding') }}" class="mt-1 block font-semibold underline">{{ __('To set branding for a specific agent without impersonating, use Super Admin → Agent branding.') }}</a>
-            </p>
-        @elseif ($isSuperAdmin)
-            <p class="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
-                {{ __('This screen edits platform/login branding only.') }}
-                <a href="{{ route('superadmin.agent_branding') }}" class="mt-1 block font-semibold underline">{{ __('Select an agent under Super Admin → Agent branding to set their workspace logo and details.') }}</a>
-            </p>
+        @if ($isSuperAdmin)
+            <form method="get" action="{{ route('property.settings.branding') }}" class="mb-4 flex flex-wrap items-end gap-3 rounded-xl border border-blue-200 bg-blue-50 p-4 dark:border-blue-800 dark:bg-blue-950/40">
+                <div class="min-w-[240px] flex-1">
+                    <label for="branding_agent_id" class="block text-xs font-semibold text-blue-950 dark:text-blue-100">Edit agency branding</label>
+                    <select id="branding_agent_id" name="branding_agent_id" class="mt-1 w-full rounded-lg border border-blue-200 bg-white px-3 py-2 text-sm text-slate-800 dark:border-blue-700 dark:bg-gray-900 dark:text-slate-100">
+                        <option value="">Platform / login branding</option>
+                        @foreach (($brandingAgents ?? collect()) as $brandingOption)
+                            <option value="{{ $brandingOption->id }}" @selected((int) ($brandingEditorAgentUserId ?? 0) === (int) $brandingOption->id)>{{ $brandingOption->name }} — {{ $brandingOption->email }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <button type="submit" class="rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800">Load branding</button>
+                @if (! empty($brandingEditorAgentUserId ?? null))
+                    <p class="w-full text-xs text-blue-900 dark:text-blue-100">Editing the selected agency’s workspace branding. Changes are saved to that agency.</p>
+                @else
+                    <p class="w-full text-xs text-blue-900 dark:text-blue-100">Select an agency to edit its branding here, or leave platform/login branding selected.</p>
+                @endif
+            </form>
         @endif
         <div class="space-y-4">
         @include('property.agent.settings.branding.form')
@@ -66,6 +74,9 @@
                     @if (trim((string) ($customDomainVerificationToken ?? '')) !== '')
                         <form method="post" action="{{ route('property.settings.branding.domain.verify') }}" class="mt-4">
                             @csrf
+                            @if ($isSuperAdmin)
+                                <input type="hidden" name="branding_agent_id" value="{{ $brandingEditorAgentUserId ?? '' }}" />
+                            @endif
                             <button type="submit" @disabled(!($customDomainEligible ?? false)) class="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50">Check DNS records</button>
                             @if (! ($customDomainPlanEligible ?? false))
                                 <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">Upgrade to Professional or Enterprise, then contact the platform team to purchase and activate the custom-domain setup add-on.</p>

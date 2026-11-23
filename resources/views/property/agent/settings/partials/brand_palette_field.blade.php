@@ -4,7 +4,9 @@
 @endphp
 <div>
     <p class="block text-xs font-medium text-slate-600 dark:text-slate-400">{{ $paletteFieldTitle ?? 'Brand color palette' }}</p>
-    <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ $paletteFieldDescription ?? 'Public website, portal chrome, and print letterheads follow this palette. Switch here when a client logo uses different colors.' }}</p>
+    @unless ($compactBrandPalette ?? false)
+        <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ $paletteFieldDescription ?? 'Used on the public website, portal, and documents.' }}</p>
+    @endunless
     @if ($compactBrandPalette ?? false)
         <label class="mt-2 block">
             <span class="sr-only">Choose a brand color palette</span>

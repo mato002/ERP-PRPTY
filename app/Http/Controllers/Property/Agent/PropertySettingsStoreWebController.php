@@ -2056,6 +2056,16 @@ class PropertySettingsStoreWebController extends Controller
 
     public function branding(): View
     {
+        $brandingAgents = collect();
+        if ((auth()->user()->is_super_admin ?? false) === true) {
+            $staffIds = \App\Models\Concerns\AgentWorkspaceScope::staffUserIds();
+            $brandingAgents = User::query()
+                ->where('property_portal_role', 'agent')
+                ->when($staffIds !== [], fn ($query) => $query->whereNotIn('id', $staffIds))
+                ->orderBy('name')
+                ->get(['id', 'name', 'email']);
+        }
+
         $brandingEditorId = PropertyWorkspaceBranding::settingsEditorAgentUserId();
         $brandingAgent = $brandingEditorId ? User::query()->find($brandingEditorId) : null;
         $publicWorkspaceSlug = PropertyWorkspaceBranding::getForSettings('public_workspace_slug', '');
@@ -2101,6 +2111,7 @@ class PropertySettingsStoreWebController extends Controller
             'portalColorTheme' => PropertyPortalTheme::normalize(PropertyWorkspaceBranding::getForSettings('portal_color_theme', PropertyPortalTheme::LIGHT)),
             'brandPalette' => PropertyBrandPalette::normalize(PropertyWorkspaceBranding::getForSettings('brand_palette', PropertyBrandPalette::DEFAULT)),
             'brandingEditorAgentUserId' => PropertyWorkspaceBranding::settingsEditorAgentUserId(),
+            'brandingAgents' => $brandingAgents,
         ]);
     }
 
