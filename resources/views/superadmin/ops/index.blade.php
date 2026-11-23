@@ -14,7 +14,7 @@
             href="{{ route('superadmin.ops.index', ['tab' => 'landlord-scope']) }}"
             class="inline-flex rounded-xl px-4 py-2 text-sm font-bold transition {{ $tab === 'landlord-scope' ? 'bg-emerald-600 text-white' : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50' }}"
         >
-            Landlord scope
+            Landlord assignments
         </a>
         <a
             href="{{ route('superadmin.ops.index', ['tab' => 'commands']) }}"
@@ -94,15 +94,15 @@
         <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
             <div class="xl:col-span-1 space-y-6">
                 <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                    <h2 class="text-sm font-black uppercase tracking-wide text-slate-500">Agents</h2>
+                        <h2 class="text-sm font-black uppercase tracking-wide text-slate-500">Choose an agent</h2>
                     <form method="get" action="{{ route('superadmin.ops.index') }}" class="mt-3 space-y-3">
                         <input type="hidden" name="tab" value="landlord-scope">
-                        <label class="block text-xs font-semibold text-slate-600">View landlords for agent</label>
+                        <label class="block text-xs font-semibold text-slate-600">See which landlords this agent can access</label>
                         <select name="agent_id" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" onchange="this.form.submit()">
                             <option value="">Select agent…</option>
                             @foreach ($agents as $agent)
                                 <option value="{{ $agent->id }}" @selected($selectedAgentId === (int) $agent->id)>
-                                    #{{ $agent->id }} — {{ $agent->name }}
+                                    {{ $agent->name }}
                                 </option>
                             @endforeach
                         </select>
@@ -110,13 +110,13 @@
                 </div>
 
                 <div class="rounded-2xl border border-amber-200 bg-amber-50/70 p-5 shadow-sm">
-                    <h2 class="text-sm font-black uppercase tracking-wide text-amber-800">Admin-only landlords</h2>
-                    <p class="mt-1 text-xs text-amber-900/80">Not visible to any agent until assigned or linked to a property.</p>
+                    <h2 class="text-sm font-black uppercase tracking-wide text-amber-800">Landlords not assigned to an agent</h2>
+                    <p class="mt-1 text-xs text-amber-900/80">These landlords are only visible to you until assigned or linked to a property.</p>
                     <p class="mt-2 text-2xl font-black text-amber-950">{{ $orphans->count() }}</p>
                 </div>
 
                 <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                    <h2 class="text-sm font-black uppercase tracking-wide text-slate-500">Inspect landlord</h2>
+                    <h2 class="text-sm font-black uppercase tracking-wide text-slate-500">Find a landlord</h2>
                     <form method="get" action="{{ route('superadmin.ops.index') }}" class="mt-3 flex gap-2">
                         <input type="hidden" name="tab" value="landlord-scope">
                         @if ($selectedAgentId > 0)
@@ -125,7 +125,7 @@
                         <select
                             name="inspect_landlord_id"
                             required
-                            aria-label="Select landlord to inspect"
+                            aria-label="Select a landlord"
                             class="min-w-0 flex-1 rounded-xl border border-slate-200 px-3 py-2 text-sm"
                         >
                             <option value="">Select a landlord…</option>
@@ -135,7 +135,7 @@
                                 </option>
                             @endforeach
                         </select>
-                        <button type="submit" class="rounded-xl bg-slate-800 px-4 py-2 text-sm font-bold text-white hover:bg-slate-900">Inspect</button>
+                        <button type="submit" class="rounded-xl bg-slate-800 px-4 py-2 text-sm font-bold text-white hover:bg-slate-900">View details</button>
                     </form>
                 </div>
             </div>
@@ -145,20 +145,20 @@
                     <div class="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-5 shadow-sm">
                         <div class="flex flex-wrap items-start justify-between gap-3">
                             <div>
-                                <h2 class="text-lg font-black text-slate-900">#{{ $inspectLandlord->id }} — {{ $inspectLandlord->name }}</h2>
+                                <h2 class="text-lg font-black text-slate-900">{{ $inspectLandlord->name }}</h2>
                                 <p class="text-sm text-slate-600">{{ $inspectLandlord->email ?: $inspectLandlord->phone ?: 'No contact' }}</p>
                             </div>
                         </div>
 
                         @if ($inspectReasons === [])
-                            <p class="mt-4 text-sm font-semibold text-emerald-800">Super-admin only — no agent visibility paths.</p>
+                            <p class="mt-4 text-sm font-semibold text-emerald-800">This landlord is currently visible only to you.</p>
                         @else
                             <div class="mt-4 overflow-x-auto">
                                 <table class="min-w-full text-sm">
                                     <thead>
                                         <tr class="text-left text-xs uppercase tracking-wide text-slate-500">
-                                            <th class="py-2 pr-4">Reason</th>
-                                            <th class="py-2">Detail</th>
+                                            <th class="py-2 pr-4">Connection</th>
+                                            <th class="py-2">Details</th>
                                         </tr>
                                     </thead>
                                     <tbody class="divide-y divide-indigo-100">
@@ -177,29 +177,29 @@
                             <form method="post" action="{{ route('superadmin.ops.landlord_scope.assign') }}" class="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
                                 @csrf
                                 <input type="hidden" name="landlord_id" value="{{ $inspectLandlord->id }}">
-                                <p class="text-xs font-bold uppercase tracking-wide text-slate-500">Assign to agent</p>
+                                <p class="text-xs font-bold uppercase tracking-wide text-slate-500">Assign landlord to an agent</p>
                                 <select name="agent_id" required class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
                                     <option value="">Select agent…</option>
                                     @foreach ($agents as $agent)
-                                        <option value="{{ $agent->id }}">#{{ $agent->id }} — {{ $agent->name }}</option>
+                                        <option value="{{ $agent->id }}">{{ $agent->name }}</option>
                                     @endforeach
                                 </select>
-                                <button type="submit" class="w-full rounded-lg bg-emerald-600 px-3 py-2 text-sm font-bold text-white hover:bg-emerald-700">Assign</button>
+                                <button type="submit" class="w-full rounded-lg bg-emerald-600 px-3 py-2 text-sm font-bold text-white hover:bg-emerald-700">Save assignment</button>
                             </form>
 
                             <form method="post" action="{{ route('superadmin.ops.landlord_scope.release') }}" class="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
                                 @csrf
                                 <input type="hidden" name="landlord_id" value="{{ $inspectLandlord->id }}">
-                                <p class="text-xs font-bold uppercase tracking-wide text-slate-500">Remove from agent</p>
+                                <p class="text-xs font-bold uppercase tracking-wide text-slate-500">Remove agent access</p>
                                 <select name="from_agent_id" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm">
-                                    <option value="">All agents (admin-only)</option>
+                                    <option value="">All agents (only you can access)</option>
                                     @foreach ($agents as $agent)
-                                        <option value="{{ $agent->id }}">Only agent #{{ $agent->id }} — {{ $agent->name }}</option>
+                                        <option value="{{ $agent->id }}">{{ $agent->name }} only</option>
                                     @endforeach
                                 </select>
                                 <label class="flex items-center gap-2 text-xs text-slate-600">
                                     <input type="checkbox" name="keep_property_links" value="1" class="rounded border-slate-300">
-                                    Keep property links
+                                    Keep access through linked properties
                                 </label>
                                 <button type="submit" class="w-full rounded-lg bg-rose-600 px-3 py-2 text-sm font-bold text-white hover:bg-rose-700">Release</button>
                             </form>
@@ -210,31 +210,29 @@
                 @if ($selectedAgentId > 0)
                     <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                         <h2 class="text-lg font-black text-slate-900">
-                            Landlords for agent #{{ $selectedAgentId }}
+                            Landlords this agent can access
                             @if ($selectedAgent)
                                 <span class="font-semibold text-slate-500">({{ $selectedAgent->name }})</span>
                             @endif
                         </h2>
-                        <p class="text-sm text-slate-500 mt-1">{{ $agentLandlords->count() }} visible in agent workspace</p>
+                        <p class="text-sm text-slate-500 mt-1">{{ $agentLandlords->count() }} landlord account(s)</p>
 
                         @if ($agentLandlords->isEmpty())
-                            <p class="mt-4 text-sm text-slate-600">No landlords scoped to this agent.</p>
+                            <p class="mt-4 text-sm text-slate-600">No landlords are currently linked to this agent.</p>
                         @else
                             <div class="mt-4 overflow-x-auto">
                                 <table class="min-w-full text-sm">
                                     <thead>
                                         <tr class="text-left text-xs uppercase tracking-wide text-slate-500 border-b border-slate-100">
-                                            <th class="py-2 pr-3">ID</th>
                                             <th class="py-2 pr-3">Name</th>
                                             <th class="py-2 pr-3">Contact</th>
-                                            <th class="py-2 pr-3">Visible because</th>
-                                            <th class="py-2">Actions</th>
+                                            <th class="py-2 pr-3">Why this agent has access</th>
+                                            <th class="py-2">Action</th>
                                         </tr>
                                     </thead>
                                     <tbody class="divide-y divide-slate-100">
                                         @foreach ($agentLandlords as $landlord)
                                             <tr>
-                                                <td class="py-3 pr-3 font-mono text-xs">{{ $landlord->id }}</td>
                                                 <td class="py-3 pr-3 font-semibold text-slate-900">{{ $landlord->name }}</td>
                                                 <td class="py-3 pr-3 text-slate-600">{{ $landlord->email ?: $landlord->phone ?: '—' }}</td>
                                                 <td class="py-3 pr-3 text-xs text-slate-600">{{ $landlordScope->summarizeLandlordAgentLinks((int) $landlord->id, $selectedAgentId) }}</td>
@@ -243,7 +241,7 @@
                                                         href="{{ route('superadmin.ops.index', ['tab' => 'landlord-scope', 'agent_id' => $selectedAgentId, 'inspect_landlord_id' => $landlord->id]) }}"
                                                         class="text-xs font-bold text-emerald-700 hover:underline"
                                                     >
-                                                        Inspect
+                                                        View details
                                                     </a>
                                                 </td>
                                             </tr>
@@ -256,27 +254,25 @@
                 @endif
 
                 <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                    <h2 class="text-lg font-black text-slate-900">Unscoped landlords</h2>
-                    <p class="text-sm text-slate-500 mt-1">Visible to super admin only until assigned.</p>
+                    <h2 class="text-lg font-black text-slate-900">Landlords not assigned to an agent</h2>
+                    <p class="text-sm text-slate-500 mt-1">Only you can access these accounts until you assign them or link them to a property.</p>
 
                     @if ($orphans->isEmpty())
-                        <p class="mt-4 text-sm text-slate-600">None — every landlord is scoped to an agent or property.</p>
+                        <p class="mt-4 text-sm text-slate-600">There are no unassigned landlords.</p>
                     @else
                         <div class="mt-4 overflow-x-auto">
                             <table class="min-w-full text-sm">
                                 <thead>
                                     <tr class="text-left text-xs uppercase tracking-wide text-slate-500 border-b border-slate-100">
-                                        <th class="py-2 pr-3">ID</th>
                                         <th class="py-2 pr-3">Name</th>
                                         <th class="py-2 pr-3">Contact</th>
-                                        <th class="py-2 pr-3">Created</th>
-                                        <th class="py-2">Actions</th>
+                                        <th class="py-2 pr-3">Added</th>
+                                        <th class="py-2">Action</th>
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-slate-100">
                                     @foreach ($orphans as $landlord)
                                         <tr>
-                                            <td class="py-3 pr-3 font-mono text-xs">{{ $landlord->id }}</td>
                                             <td class="py-3 pr-3 font-semibold text-slate-900">{{ $landlord->name }}</td>
                                             <td class="py-3 pr-3 text-slate-600">{{ $landlord->email ?: $landlord->phone ?: '—' }}</td>
                                             <td class="py-3 pr-3 text-xs text-slate-500">{{ $landlord->created_at }}</td>
@@ -285,7 +281,7 @@
                                                     href="{{ route('superadmin.ops.index', ['tab' => 'landlord-scope', 'inspect_landlord_id' => $landlord->id]) }}"
                                                     class="text-xs font-bold text-emerald-700 hover:underline"
                                                 >
-                                                    Inspect / assign
+                                                    View and assign
                                                 </a>
                                             </td>
                                         </tr>

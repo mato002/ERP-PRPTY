@@ -64,8 +64,8 @@ final class OpsLandlordScopeService
             if ($agentUserId > 0) {
                 $agent = DB::table('users')->where('id', $agentUserId)->first();
                 $reasons[] = [
-                    'reason' => 'users.agent_user_id',
-                    'detail' => '#'.$agentUserId.' '.($agent->name ?? 'unknown'),
+                    'reason' => 'Assigned agent',
+                    'detail' => $agent->name ?? 'Agent account not found',
                 ];
             }
         }
@@ -80,8 +80,8 @@ final class OpsLandlordScopeService
 
             foreach ($actions as $action) {
                 $reasons[] = [
-                    'reason' => 'pm_portal_actions',
-                    'detail' => 'row #'.$action->id.' agent #'.$action->user_id.' '.$action->agent_name.' @ '.$action->created_at,
+                    'reason' => 'Originally added by',
+                    'detail' => $action->agent_name.' on '.date('j M Y, g:i a', strtotime((string) $action->created_at)),
                 ];
             }
         }
@@ -95,10 +95,10 @@ final class OpsLandlordScopeService
 
             foreach ($links as $link) {
                 $reasons[] = [
-                    'reason' => 'property_landlord',
-                    'detail' => 'property #'.$link->property_id.' '.$link->property_name
-                        .' (agent #'.($link->agent_user_id ?? '?').' '.($link->agent_name ?? 'unassigned')
-                        .', '.$link->ownership_percent.'%)',
+                    'reason' => 'Linked property',
+                    'detail' => $link->property_name
+                        .' — managed by '.($link->agent_name ?? 'an unassigned agent')
+                        .' ('.$link->ownership_percent.'% ownership)',
                 ];
             }
         }
@@ -113,7 +113,7 @@ final class OpsLandlordScopeService
         if (Schema::hasColumn('users', 'agent_user_id')) {
             $ownerId = (int) (DB::table('users')->where('id', $landlordId)->value('agent_user_id') ?? 0);
             if ($ownerId === $agentId) {
-                $parts[] = 'stamped owner';
+                $parts[] = 'Assigned directly to this agent';
             }
         }
 
@@ -125,7 +125,7 @@ final class OpsLandlordScopeService
                 ->where('context->landlord_user_id', $landlordId)
                 ->exists();
             if ($audited) {
-                $parts[] = 'onboard audit';
+                $parts[] = 'Added by this agent';
             }
         }
 
@@ -137,11 +137,11 @@ final class OpsLandlordScopeService
                 ->pluck('p.name')
                 ->all();
             if ($properties !== []) {
-                $parts[] = 'property: '.implode(', ', $properties);
+                $parts[] = 'Linked to '.implode(', ', $properties);
             }
         }
 
-        return $parts !== [] ? implode(' · ', $parts) : 'matched by scope';
+        return $parts !== [] ? implode(' · ', $parts) : 'Available to this agent';
     }
 
     public function assignLandlordToAgent(int $landlordId, int $agentId): User
