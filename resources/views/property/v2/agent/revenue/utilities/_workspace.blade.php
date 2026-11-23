@@ -3,10 +3,17 @@
     if (! in_array($utilityActiveTab, ['readings', 'billing', 'standing', 'charges'], true)) {
         $utilityActiveTab = 'readings';
     }
+    $waterReadingErrors = collect($errors->keys());
+    $singleWaterReadingHasErrors = old('reading_form') === 'single'
+        || (old('reading_form') !== 'bulk' && $waterReadingErrors->contains(static fn ($key) => in_array($key, ['property_id', 'property_unit_id', 'billing_month', 'previous_reading', 'current_reading', 'rate_per_unit', 'fixed_charge'], true)));
+    $bulkWaterReadingHasErrors = old('reading_form') === 'bulk'
+        || (old('reading_form') !== 'single' && $waterReadingErrors->contains(static fn ($key) => $key === 'current_readings' || str_starts_with($key, 'current_readings.') || str_starts_with($key, 'previous_readings.')));
 @endphp
 <div
             x-data="{
                 activeTab: @js($utilityActiveTab),
+                showWaterReadingForm: @js($singleWaterReadingHasErrors),
+                showBulkWaterReadingForm: @js($bulkWaterReadingHasErrors),
                 penaltyModalOpen: false,
                 penaltyLoading: false,
                 penaltyRows: [],
@@ -254,136 +261,89 @@
         >
             @if ($utilityActiveTab === 'readings')
             <div class="space-y-4">
-        <div class="property-compact-panel rounded-xl sm:rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 shadow-sm space-y-3 md:space-y-4">
-            <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Water meter reading</h3>
-            <div>
-                <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Property (water-enabled)</label>
-                <select x-model.number="selectedWaterPropertyId" @change="syncUnitSelection('reading')" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
-                    <option value="">Select property...</option>
-                    <template x-for="property in waterProperties" :key="'water-property-' + property.id">
-                        <option :value="property.id" x-text="property.name"></option>
-                    </template>
-                </select>
-                @error('property_id')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
-            </div>
-            <div class="grid gap-4 lg:grid-cols-2 items-start">
-            <form method="post" action="{{ route('property.revenue.utilities.water_readings.store') }}" class="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-                @csrf
-                <div>
-                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Unit</label>
-                    <select name="property_unit_id" x-model.number="selectedReadingUnitId" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
-                        <option value="">Select unit...</option>
-                        <template x-for="unit in filteredWaterUnits()" :key="'reading-unit-' + unit.id">
-                            <option :value="unit.id" :disabled="isReadingRecorded(unit.id)" x-text="isReadingRecorded(unit.id) ? `${unit.label} (already recorded)` : unit.label"></option>
-                        </template>
-                    </select>
-                </div>
-                <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                    <div><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Month</label><input type="month" x-model="selectedWaterMonth" name="billing_month" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" /></div>
-                    <div>
-                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Previous reading</label>
-                        <input type="number" step="0.001" min="0" name="previous_reading" x-ref="singlePreviousReadingInput" value="{{ old('previous_reading') }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
-                        @error('previous_reading')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                <div class="flex flex-wrap items-end justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-gray-800/80">
+                    <div class="min-w-[16rem] flex-1">
+                        <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500">Property</label>
+                        <select x-model.number="selectedWaterPropertyId" @change="syncUnitSelection('reading')" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-gray-900">
+                            <option value="">Select property...</option>
+                            <template x-for="property in waterProperties" :key="'water-property-' + property.id">
+                                <option :value="property.id" x-text="property.name"></option>
+                            </template>
+                        </select>
+                        @error('property_id')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
                     </div>
-                    <div><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Current reading</label><input type="number" step="0.001" min="0" name="current_reading" value="{{ old('current_reading') }}" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" /></div>
-                    <div><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Rate / unit</label><input x-ref="singleRatePerUnit" type="number" step="0.01" min="0" name="rate_per_unit" value="{{ old('rate_per_unit') }}" required :readonly="hasSelectedWaterTemplate()" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white read-only:bg-slate-100 dark:bg-gray-900 text-sm px-3 py-2" /></div>
-                </div>
-                <div>
-                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Fixed charge</label>
-                    <input x-ref="singleFixedCharge" type="number" step="0.01" min="0" name="fixed_charge" :disabled="selectedWaterTemplateMode() === 'rate_only'" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white disabled:bg-slate-100 dark:bg-gray-900 text-sm px-3 py-2" />
-                </div>
-                <button type="submit" :disabled="!hasSelectedWaterProperty()" class="rounded-xl bg-cyan-600 px-4 py-2 text-sm font-medium text-white hover:bg-cyan-700 disabled:cursor-not-allowed disabled:bg-slate-400">Save reading</button>
-            </form>
-                <form
-                    method="post"
-                    action="{{ route('property.revenue.utilities.water_readings.bulk') }}"
-                    class="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
-                >
-                    @csrf
-                    <h4 class="text-sm font-semibold text-slate-900 dark:text-white">Bulk water readings</h4>
-                <input type="hidden" name="property_id" :value="selectedWaterPropertyId || ''" />
-                <div class="grid gap-3 sm:grid-cols-3">
-                    <div>
-                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Month</label>
-                        <input type="month" name="billing_month" x-model="selectedWaterMonth" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
-                    </div>
-                    <div>
-                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Rate / unit</label>
-                            <input x-ref="bulkRatePerUnit" type="number" name="rate_per_unit" value="{{ old('rate_per_unit') }}" step="0.01" min="0" required :readonly="hasSelectedWaterTemplate()" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white read-only:bg-slate-100 dark:bg-gray-900 text-sm px-3 py-2" />
-                    </div>
-                    <div>
-                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Fixed charge</label>
-                        <input x-ref="bulkFixedCharge" type="number" name="fixed_charge" value="{{ old('fixed_charge') }}" step="0.01" min="0" :disabled="selectedWaterTemplateMode() === 'rate_only'" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white disabled:bg-slate-100 dark:bg-gray-900 text-sm px-3 py-2" />
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" @click="showWaterReadingForm = true" class="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-cyan-700 px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-800">
+                            <i class="fa-solid fa-gauge" aria-hidden="true"></i> Record reading
+                        </button>
+                        <button type="button" @click="showBulkWaterReadingForm = true" class="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-800">
+                            <i class="fa-solid fa-list-check" aria-hidden="true"></i> Bulk readings
+                        </button>
                     </div>
                 </div>
-                @error('current_readings')<p class="text-xs text-red-600">{{ $message }}</p>@enderror
 
-                <div class="flex flex-wrap items-center gap-2">
-                    <input type="search" x-model="bulkFilter" placeholder="Filter units…" class="flex-1 min-w-[140px] rounded-lg border border-slate-200 text-sm px-3 py-2 min-h-[44px]" />
-                    <span class="text-xs font-semibold text-teal-800 tabular-nums" x-text="`${bulkFilledCount} filled`"></span>
-                </div>
-                <div x-ref="bulkReadingsRoot" class="utility-bulk-grid" x-init="$nextTick(() => updateBulkFilledCount())">
-                    @foreach ($waterUnitOptions as $unit)
-                        <div
-                            x-show="Number(selectedWaterPropertyId) === {{ (int) $unit['property_id'] }} && bulkRowVisible(@js($unit['label']))"
-                            x-cloak
-                            class="utility-bulk-card"
-                            :class="{ 'is-recorded': isReadingRecorded({{ (int) $unit['id'] }}) }"
-                        >
-                            <p class="text-sm font-semibold text-slate-900">{{ $unit['label'] }}</p>
-                            <label class="block text-[10px] font-semibold uppercase text-slate-500">Previous</label>
-                            <input type="number" step="0.001" min="0" name="previous_readings[{{ (int) $unit['id'] }}]" data-water-bulk-prev="{{ (int) $unit['id'] }}" x-model="bulkPrevious['{{ (int) $unit['id'] }}']" value="{{ old('previous_readings.'.(int) $unit['id']) }}" class="w-full rounded-lg border border-slate-200 text-sm px-2 py-2 min-h-[44px]" />
-                            <label class="block text-[10px] font-semibold uppercase text-slate-500 mt-1">Current</label>
-                            <input type="number" step="0.001" min="0" name="current_readings[{{ (int) $unit['id'] }}]" data-bulk-current value="{{ old('current_readings.'.(int) $unit['id']) }}" @input="updateBulkFilledCount()" class="w-full rounded-lg border border-slate-200 text-sm px-2 py-2 min-h-[44px]" placeholder="Reading" />
+                <x-property.modal show="showWaterReadingForm" close="showWaterReadingForm = false" name="utility-water-reading-single" title="Record water meter reading" max-width="3xl">
+                    <form method="post" action="{{ route('property.revenue.utilities.water_readings.store') }}" class="space-y-4">
+                        @csrf
+                        <input type="hidden" name="reading_form" value="single" />
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Unit <span class="text-rose-600">*</span></label>
+                            <select name="property_unit_id" x-model.number="selectedReadingUnitId" required class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-gray-900">
+                                <option value="">Select unit...</option>
+                                <template x-for="unit in filteredWaterUnits()" :key="'reading-unit-' + unit.id">
+                                    <option :value="unit.id" :disabled="isReadingRecorded(unit.id)" x-text="isReadingRecorded(unit.id) ? `${unit.label} (already recorded)` : unit.label"></option>
+                                </template>
+                            </select>
+                            @error('property_unit_id')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
                         </div>
-                    @endforeach
-                </div>
-                <div class="utility-bulk-table-wrap">
-                    <table class="min-w-full border-collapse text-sm [&_th]:border [&_th]:border-slate-200 [&_td]:border [&_td]:border-slate-200">
-                        <thead class="bg-slate-50 dark:bg-slate-900/60 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                            <tr>
-                                <th class="px-3 py-2">Unit</th>
-                                <th class="px-3 py-2">Previous</th>
-                                <th class="px-3 py-2">Current reading</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($waterUnitOptions as $unit)
-                                <tr x-show="Number(selectedWaterPropertyId) === {{ (int) $unit['property_id'] }}" x-cloak>
-                                    <td class="px-3 py-2 text-slate-700 dark:text-slate-200">{{ $unit['label'] }}</td>
-                                    <td class="px-3 py-2">
-                                        <input
-                                            type="number"
-                                            step="0.001"
-                                            min="0"
-                                            name="previous_readings[{{ (int) $unit['id'] }}]"
-                                            data-water-bulk-prev="{{ (int) $unit['id'] }}"
-                                            x-model="bulkPrevious['{{ (int) $unit['id'] }}']"
-                                            value="{{ old('previous_readings.'.(int) $unit['id']) }}"
-                                            class="w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2"
-                                        />
-                                        @error('previous_readings.'.(int) $unit['id'])<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
-                                    </td>
-                                    <td class="px-3 py-2">
-                                        <input
-                                            type="number"
-                                            step="0.001"
-                                            min="0"
-                                            name="current_readings[{{ (int) $unit['id'] }}]" data-bulk-current @input="updateBulkFilledCount()"
-                                            value="{{ old('current_readings.'.(int) $unit['id']) }}"
-                                            class="w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2"
-                                        />
-                                        @error('current_readings.'.(int) $unit['id'])<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
-                                    </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-                <button type="submit" :disabled="!hasSelectedWaterProperty()" class="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-400 min-h-[44px]">Save bulk readings</button>
-                </form>
-            </div>
-        </div>
+                        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Month <span class="text-rose-600">*</span><input type="month" x-model="selectedWaterMonth" name="billing_month" required class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-gray-900" />@error('billing_month')<span class="mt-1 block text-xs text-rose-600">{{ $message }}</span>@enderror</label>
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Previous reading<input type="number" step="0.001" min="0" name="previous_reading" x-ref="singlePreviousReadingInput" value="{{ old('previous_reading') }}" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-gray-900" />@error('previous_reading')<span class="mt-1 block text-xs text-rose-600">{{ $message }}</span>@enderror</label>
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Current reading <span class="text-rose-600">*</span><input type="number" step="0.001" min="0" name="current_reading" value="{{ old('current_reading') }}" required class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-gray-900" />@error('current_reading')<span class="mt-1 block text-xs text-rose-600">{{ $message }}</span>@enderror</label>
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Rate / unit <span class="text-rose-600">*</span><input x-ref="singleRatePerUnit" type="number" step="0.01" min="0" name="rate_per_unit" value="{{ old('rate_per_unit') }}" required :readonly="hasSelectedWaterTemplate()" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm read-only:bg-slate-100 dark:border-slate-600 dark:bg-gray-900" />@error('rate_per_unit')<span class="mt-1 block text-xs text-rose-600">{{ $message }}</span>@enderror</label>
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Fixed charge<input x-ref="singleFixedCharge" type="number" step="0.01" min="0" name="fixed_charge" :disabled="selectedWaterTemplateMode() === 'rate_only'" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm disabled:bg-slate-100 dark:border-slate-600 dark:bg-gray-900" />@error('fixed_charge')<span class="mt-1 block text-xs text-rose-600">{{ $message }}</span>@enderror</label>
+                        </div>
+                        <div class="flex justify-end border-t border-slate-100 pt-3 dark:border-slate-700">
+                            <button type="submit" :disabled="!hasSelectedWaterProperty()" class="min-h-[44px] rounded-lg bg-cyan-700 px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-800 disabled:cursor-not-allowed disabled:bg-slate-400">Save reading</button>
+                        </div>
+                    </form>
+                </x-property.modal>
+
+                <x-property.modal show="showBulkWaterReadingForm" close="showBulkWaterReadingForm = false" name="utility-water-reading-bulk" title="Record bulk water readings" max-width="4xl">
+                    <form method="post" action="{{ route('property.revenue.utilities.water_readings.bulk') }}" class="space-y-4">
+                        @csrf
+                        <input type="hidden" name="reading_form" value="bulk" />
+                        <input type="hidden" name="property_id" :value="selectedWaterPropertyId || ''" />
+                        <div class="grid gap-3 sm:grid-cols-3">
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Month <span class="text-rose-600">*</span><input type="month" name="billing_month" x-model="selectedWaterMonth" required class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-gray-900" /></label>
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Rate / unit <span class="text-rose-600">*</span><input x-ref="bulkRatePerUnit" type="number" name="rate_per_unit" value="{{ old('rate_per_unit') }}" step="0.01" min="0" required :readonly="hasSelectedWaterTemplate()" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm read-only:bg-slate-100 dark:border-slate-600 dark:bg-gray-900" />@error('rate_per_unit')<span class="mt-1 block text-xs text-rose-600">{{ $message }}</span>@enderror</label>
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Fixed charge<input x-ref="bulkFixedCharge" type="number" name="fixed_charge" value="{{ old('fixed_charge') }}" step="0.01" min="0" :disabled="selectedWaterTemplateMode() === 'rate_only'" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm disabled:bg-slate-100 dark:border-slate-600 dark:bg-gray-900" /></label>
+                        </div>
+                        @error('current_readings')<p class="text-sm text-rose-600">{{ $message }}</p>@enderror
+                        @error('property_id')<p class="text-sm text-rose-600">{{ $message }}</p>@enderror
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <input type="search" x-model="bulkFilter" placeholder="Filter units..." class="min-h-[44px] min-w-[12rem] flex-1 rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-slate-600 dark:bg-gray-900" />
+                            <span class="text-xs font-semibold tabular-nums text-teal-800" x-text="`${bulkFilledCount} filled`"></span>
+                        </div>
+                        <div x-ref="bulkReadingsRoot" x-init="$nextTick(() => updateBulkFilledCount())" class="max-h-[48vh] overflow-auto rounded-xl border border-slate-200 dark:border-slate-700">
+                            <table class="w-full min-w-[600px] border-collapse text-sm [&_th]:border-b [&_th]:border-slate-200 [&_td]:border-b [&_td]:border-slate-100 dark:[&_th]:border-slate-700 dark:[&_td]:border-slate-700">
+                                <thead class="sticky top-0 z-10 bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:bg-slate-800 dark:text-slate-300"><tr><th class="px-3 py-2">Unit</th><th class="px-3 py-2">Previous</th><th class="px-3 py-2">Current reading</th></tr></thead>
+                                <tbody>
+                                    @foreach ($waterUnitOptions as $unit)
+                                        <tr x-show="Number(selectedWaterPropertyId) === {{ (int) $unit['property_id'] }} && bulkRowVisible(@js($unit['label']))" x-cloak :class="{ 'bg-emerald-50/60 dark:bg-emerald-900/10': isReadingRecorded({{ (int) $unit['id'] }}) }">
+                                            <td class="px-3 py-2 font-medium text-slate-700 dark:text-slate-200">{{ $unit['label'] }}</td>
+                                            <td class="px-3 py-2"><input type="number" step="0.001" min="0" name="previous_readings[{{ (int) $unit['id'] }}]" data-water-bulk-prev="{{ (int) $unit['id'] }}" x-model="bulkPrevious['{{ (int) $unit['id'] }}']" value="{{ old('previous_readings.'.(int) $unit['id']) }}" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-slate-600 dark:bg-gray-900" />@error('previous_readings.'.(int) $unit['id'])<span class="mt-1 block text-xs text-rose-600">{{ $message }}</span>@enderror</td>
+                                            <td class="px-3 py-2"><input type="number" step="0.001" min="0" name="current_readings[{{ (int) $unit['id'] }}]" data-bulk-current value="{{ old('current_readings.'.(int) $unit['id']) }}" @input="updateBulkFilledCount()" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-slate-600 dark:bg-gray-900" placeholder="Reading" />@error('current_readings.'.(int) $unit['id'])<span class="mt-1 block text-xs text-rose-600">{{ $message }}</span>@enderror</td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="flex justify-end border-t border-slate-100 pt-3 dark:border-slate-700">
+                            <button type="submit" :disabled="!hasSelectedWaterProperty()" class="min-h-[44px] rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-800 disabled:cursor-not-allowed disabled:bg-slate-400">Save bulk readings</button>
+                        </div>
+                    </form>
+                </x-property.modal>
                 @include('property.agent.revenue.utilities._readings_list')
             </div>
             @endif
