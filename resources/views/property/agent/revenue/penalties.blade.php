@@ -52,12 +52,11 @@ $penaltyModalState = [
             name="penalty-rule-create"
             title="Penalty rule"
             max-width="3xl"
-            :teleport="false"
         >
         <form
             method="post"
             :action="editingPenaltyRuleId ? @js(route('property.revenue.penalties.update', ['penalty_rule' => '__RULE__'])).replace('__RULE__', editingPenaltyRuleId) : @js(route('property.revenue.penalties.store'))"
-            class="space-y-3"
+            class="space-y-4"
         >
             @csrf
             <input type="hidden" name="_method" value="PUT" :disabled="!editingPenaltyRuleId" />
