@@ -28,7 +28,8 @@
         </div>
         <div>
             <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">KRA PIN</label>
-            <input type="text" name="kra_pin" value="{{ old('kra_pin', $profile?->kra_pin) }}" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
+            <input type="text" name="kra_pin" value="{{ old('kra_pin', $profile?->kra_pin) }}" maxlength="11" autocapitalize="characters" placeholder="A001234567Z" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
+            <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">11 characters: A or P, 9 digits, then a letter.</p>
             @error('kra_pin')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
         </div>
         <div>

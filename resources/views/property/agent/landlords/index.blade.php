@@ -63,10 +63,10 @@
                 action="{{ route('property.landlords.onboard') }}"
                 enctype="multipart/form-data"
                 class="space-y-3 w-full min-w-0"
+                id="landlord-onboard-form"
             >
                 @csrf
-                <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Onboard landlord</h3>
-                <p class="text-xs text-slate-500 dark:text-slate-400">Provide at least one of email or phone. A temporary password is generated automatically and sent by email and/or SMS when available.</p>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Provide at least one unique email address or phone number. Kenyan phone numbers are saved in a standard format. A temporary password is sent by email and/or SMS when available.</p>
                 <div class="grid gap-3 sm:grid-cols-2">
                     <div class="sm:col-span-2">
                         <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Full name</label>
@@ -80,7 +80,7 @@
                     </div>
                     <div>
                         <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Phone <span class="font-normal text-slate-400">(optional if email provided)</span></label>
-                        <input type="text" name="phone" value="{{ old('phone') }}" @required($landlordRequired('phone', false)) placeholder="e.g. 0712345678" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
+                        <input type="tel" name="phone" value="{{ old('phone') }}" @required($landlordRequired('phone', false)) placeholder="e.g. 0712345678" inputmode="tel" autocomplete="tel" class="mt-1 w-full min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
                         @error('phone')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                     </div>
                 </div>
@@ -123,8 +123,12 @@
                 </div>
                 @include('property.agent.properties.partials.agreed_pay_fields')
                 @include('property.agent.settings.system_setup.partials.record_custom_fields', ['module' => 'landlord'])
-                <button type="submit" class="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700">Create landlord account</button>
             </form>
+            <x-slot name="footer">
+                <div class="flex justify-end">
+                    <button type="submit" form="landlord-onboard-form" class="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700">Create landlord account</button>
+                </div>
+            </x-slot>
             </x-property.modal>
     </x-slot>
 

@@ -127,6 +127,10 @@ class LandlordPortalOnboardingService
             $payload[$key] = $value !== '' ? $value : null;
         }
 
+        if (Schema::hasColumn('pm_landlord_portal_profiles', 'agent_user_id')) {
+            $payload['agent_user_id'] = $landlord->agent_user_id;
+        }
+
         if ($payload !== []) {
             $profile->update($payload);
         }

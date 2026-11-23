@@ -1034,7 +1034,10 @@ document.addEventListener('click', async (event) => {
             throw new Error(`Request failed (${response.status})`);
         }
         const html = await response.text();
-        const parsed = new DOMParser().parseFromString(html, 'text/html');
+        // A standalone <tr> is invalid in a document context and some browsers
+        // discard it during parsing. Give the returned row its table context
+        // before locating the month fragment.
+        const parsed = new DOMParser().parseFromString(`<table><tbody>${html}</tbody></table>`, 'text/html');
         const fragment = parsed.querySelector(`[data-property-statement-month-fragment="${CSS.escape(month)}"]`);
         if (!(fragment instanceof HTMLTableRowElement)) {
             throw new Error('The month detail response was incomplete.');

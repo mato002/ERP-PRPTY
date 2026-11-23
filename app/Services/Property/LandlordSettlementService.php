@@ -6,6 +6,7 @@ use App\Models\PmEzenPaymentVoucher;
 use App\Models\PmFinanceAuditLog;
 use App\Models\PmInvoice;
 use App\Models\PmLandlordLedgerEntry;
+use App\Models\PmLandlordCommissionInvoice;
 use App\Models\PmLandlordPayout;
 use App\Models\PmLandlordPayoutItem;
 use App\Models\PmLease;

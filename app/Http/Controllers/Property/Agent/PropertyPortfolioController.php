@@ -3367,6 +3367,7 @@ class PropertyPortfolioController extends Controller
         $this->ensureLandlordVisibleForActor($request->user(), $landlord);
 
         $landlordFields = $this->landlordFieldConfig();
+        $this->normalizeLandlordProfileIdentifiers($request);
         $normalizer = app(PhoneNumberNormalizer::class);
 
         $emailRaw = trim((string) $request->input('email', ''));
@@ -3392,7 +3393,7 @@ class PropertyPortfolioController extends Controller
                 'max:32',
                 Rule::unique('users', 'phone')->ignore($landlord->id),
             ],
-            ...$this->landlordProfileFieldRules($landlordFields),
+            ...$this->landlordProfileFieldRules($landlordFields, (int) $landlord->id, (int) ($landlord->agent_user_id ?? 0) ?: null),
         ]);
 
         $payoutProfile = PmLandlordPortalProfile::forUser($landlord);
@@ -3578,6 +3579,8 @@ class PropertyPortfolioController extends Controller
     {
         $landlordFields = $this->landlordFieldConfig();
         $onboarding = app(LandlordPortalOnboardingService::class);
+        $agentUserId = LandlordWorkspaceScope::creatingAgentUserId($request->user());
+        $this->normalizeLandlordProfileIdentifiers($request);
         $data = $onboarding->validateOnboardPayload(
             $request,
             $landlordFields,
@@ -3587,11 +3590,10 @@ class PropertyPortfolioController extends Controller
         $extra = $request->validate(array_merge([
             'property_id' => ['nullable', 'exists:properties,id'],
             'ownership_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
-        ], $this->agreedPayScheduleRules(), $this->landlordProfileFieldRules($landlordFields), $this->landlordDocumentUploadRules(false)));
+        ], $this->agreedPayScheduleRules(), $this->landlordProfileFieldRules($landlordFields, null, $agentUserId), $this->landlordDocumentUploadRules(false)));
         $this->assertPayoutDetailsDirectorOnly($request, $extra);
 
         $plainPassword = $data['password'];
-        $agentUserId = LandlordWorkspaceScope::creatingAgentUserId($request->user());
         $landlord = $onboarding->createLandlordUser($data, $agentUserId);
         $onboarding->syncLandlordProfile($landlord, $extra);
         $this->auditInitialPayoutDetails($request, $landlord, $extra);
@@ -3656,17 +3658,18 @@ class PropertyPortfolioController extends Controller
     {
         $landlordFields = $this->landlordFieldConfig();
         $onboarding = app(LandlordPortalOnboardingService::class);
+        $agentUserId = LandlordWorkspaceScope::creatingAgentUserId($request->user());
+        $this->normalizeLandlordProfileIdentifiers($request);
         $data = $onboarding->validateOnboardPayload(
             $request,
             $landlordFields,
             fn (string $field) => $this->isFieldRequired($landlordFields, $field),
         );
 
-        $profile = $request->validate($this->landlordProfileFieldRules($landlordFields));
+        $profile = $request->validate($this->landlordProfileFieldRules($landlordFields, null, $agentUserId));
         $this->assertPayoutDetailsDirectorOnly($request, $profile);
 
         $plainPassword = $data['password'];
-        $agentUserId = LandlordWorkspaceScope::creatingAgentUserId($request->user());
         $landlord = $onboarding->createLandlordUser($data, $agentUserId);
         $onboarding->syncLandlordProfile($landlord, $profile);
         $this->auditInitialPayoutDetails($request, $landlord, $profile);
@@ -5592,14 +5595,23 @@ class PropertyPortfolioController extends Controller
      * @param  array<string,array{enabled:bool,required:bool}>  $landlordFields
      * @return array<string, mixed>
      */
-    private function landlordProfileFieldRules(array $landlordFields): array
+    private function landlordProfileFieldRules(array $landlordFields, ?int $landlordUserId = null, ?int $agentUserId = null): array
     {
+        $profileId = $landlordUserId
+            ? PmLandlordPortalProfile::query()->where('user_id', $landlordUserId)->value('id')
+            : null;
+        $legacyCodeUnique = Rule::unique('pm_landlord_portal_profiles', 'legacy_landlord_code')->ignore($profileId);
+        $legacyCodeUnique->where(fn ($query) => $agentUserId !== null
+            ? $query->where('agent_user_id', $agentUserId)
+            : $query->whereNull('agent_user_id'));
+
         return [
             'legacy_landlord_code' => [
                 Rule::requiredIf($this->isFieldRequired($landlordFields, 'legacy_landlord_code')),
                 'nullable',
                 'string',
-                'max:64',
+                'max:16',
+                $legacyCodeUnique,
             ],
             'landlord_type' => ['nullable', 'in:individual,corporation,organization,institution,government'],
             'id_number' => [
@@ -5607,12 +5619,15 @@ class PropertyPortfolioController extends Controller
                 'nullable',
                 'string',
                 'max:64',
+                Rule::unique('pm_landlord_portal_profiles', 'id_number')->ignore($profileId),
             ],
             'kra_pin' => [
                 Rule::requiredIf($this->isFieldRequired($landlordFields, 'kra_pin')),
                 'nullable',
                 'string',
                 'max:32',
+                'regex:/^[AP][0-9]{9}[A-Z]$/',
+                Rule::unique('pm_landlord_portal_profiles', 'kra_pin')->ignore($profileId),
             ],
             'address_line' => [
                 Rule::requiredIf($this->isFieldRequired($landlordFields, 'address_line')),
@@ -5627,6 +5642,19 @@ class PropertyPortfolioController extends Controller
             'bank_account' => ['nullable', 'string', 'max:64'],
             'mpesa_phone' => ['nullable', 'string', 'max:32'],
         ];
+    }
+
+    private function normalizeLandlordProfileIdentifiers(Request $request): void
+    {
+        $legacyCode = strtoupper(trim((string) $request->input('legacy_landlord_code', '')));
+        $idNumber = strtoupper((string) preg_replace('/[\\s-]+/u', '', trim((string) $request->input('id_number', ''))));
+        $kraPin = strtoupper((string) preg_replace('/\\s+/u', '', trim((string) $request->input('kra_pin', ''))));
+
+        $request->merge([
+            'legacy_landlord_code' => $legacyCode !== '' ? $legacyCode : null,
+            'id_number' => $idNumber !== '' ? $idNumber : null,
+            'kra_pin' => $kraPin !== '' ? $kraPin : null,
+        ]);
     }
 
     /**

@@ -129,27 +129,27 @@
 
     <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 sm:gap-3 mt-4">
         <div class="rounded-xl bg-slate-50 dark:bg-slate-900/50 p-3">
-            <p class="text-[11px] uppercase tracking-wide text-slate-500">Properties</p>
-            <p class="text-base font-semibold tabular-nums">{{ $totals['properties'] ?? 0 }}</p>
+            <p class="text-[11px] uppercase tracking-wide text-slate-500 dark:text-slate-400">Properties</p>
+            <p class="text-base font-semibold tabular-nums text-slate-900 dark:text-slate-100">{{ $totals['properties'] ?? 0 }}</p>
         </div>
         <div class="rounded-xl bg-slate-50 dark:bg-slate-900/50 p-3">
-            <p class="text-[11px] uppercase tracking-wide text-slate-500">Ownership %</p>
-            <p class="text-base font-semibold tabular-nums">{{ number_format((float) ($totals['ownership_sum'] ?? 0), 2) }}%</p>
+            <p class="text-[11px] uppercase tracking-wide text-slate-500 dark:text-slate-400">Ownership %</p>
+            <p class="text-base font-semibold tabular-nums text-slate-900 dark:text-slate-100">{{ number_format((float) ($totals['ownership_sum'] ?? 0), 2) }}%</p>
         </div>
         <div class="rounded-xl bg-slate-50 dark:bg-slate-900/50 p-3">
-            <p class="text-[11px] uppercase tracking-wide text-slate-500">Owner share</p>
-            <p class="text-sm sm:text-base font-semibold tabular-nums">{{ \App\Services\Property\PropertyMoney::kes((float) ($shareToDate['owner_share'] ?? 0)) }}</p>
+            <p class="text-[11px] uppercase tracking-wide text-slate-500 dark:text-slate-400">Owner share</p>
+            <p class="text-sm sm:text-base font-semibold tabular-nums text-slate-900 dark:text-slate-100">{{ \App\Services\Property\PropertyMoney::kes((float) ($shareToDate['owner_share'] ?? 0)) }}</p>
         </div>
         <div class="rounded-xl bg-slate-50 dark:bg-slate-900/50 p-3">
-            <p class="text-[11px] uppercase tracking-wide text-slate-500">Still to pay</p>
-            <p class="text-sm sm:text-base font-semibold tabular-nums">{{ \App\Services\Property\PropertyMoney::kes((float) (($shareToDate['pending_share'] ?? 0) > 0.009 ? $shareToDate['pending_share'] : ($totals['pending_share'] ?? 0))) }}</p>
+            <p class="text-[11px] uppercase tracking-wide text-slate-500 dark:text-slate-400">Still to pay</p>
+            <p class="text-sm sm:text-base font-semibold tabular-nums text-slate-900 dark:text-slate-100">{{ \App\Services\Property\PropertyMoney::kes((float) (($shareToDate['pending_share'] ?? 0) > 0.009 ? $shareToDate['pending_share'] : ($totals['pending_share'] ?? 0))) }}</p>
         </div>
         <div class="rounded-xl bg-slate-50 dark:bg-slate-900/50 p-3 col-span-2 sm:col-span-1">
-            <p class="text-[11px] uppercase tracking-wide text-slate-500">Your earnings</p>
-            <p class="text-sm sm:text-base font-semibold tabular-nums">{{ \App\Services\Property\PropertyMoney::kes((float) ($shareToDate['agent_earning'] ?? 0)) }}</p>
+            <p class="text-[11px] uppercase tracking-wide text-slate-500 dark:text-slate-400">Your earnings</p>
+            <p class="text-sm sm:text-base font-semibold tabular-nums text-slate-900 dark:text-slate-100">{{ \App\Services\Property\PropertyMoney::kes((float) ($shareToDate['agent_earning'] ?? 0)) }}</p>
         </div>
     </div>
-    <p class="mt-3 text-xs text-slate-500">Totals {{ $toDateLabel }}. Monthly figures are in the tables below. Generated {{ now()->format('Y-m-d H:i') }}</p>
+    <p class="mt-3 text-xs text-slate-500 dark:text-slate-400">Totals {{ $toDateLabel }}. Monthly figures are in the tables below. Generated {{ now()->format('Y-m-d H:i') }}</p>
 </div>
 
 <div class="property-erp-panel rounded-xl sm:rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 shadow-sm w-full min-w-0 overflow-visible mt-4">
@@ -207,7 +207,7 @@
                             ]);
                         @endphp
                         <tr @class([
-                            'border-t border-slate-100 dark:border-slate-700/80',
+                            'border-t border-slate-100 dark:border-slate-700/80 bg-white dark:bg-slate-800',
                             'bg-teal-50/70 dark:bg-teal-900/20' => $isOpen,
                             'hover:bg-slate-50/80 dark:hover:bg-slate-800/40' => ! $isOpen,
                         ])>
@@ -232,10 +232,10 @@
                             <td class="px-3 sm:px-4 py-2.5 sm:py-3 text-slate-700 dark:text-slate-200 tabular-nums">{{ (int) ($row['active_properties'] ?? 0) }}</td>
                             <td class="px-3 sm:px-4 py-2.5 sm:py-3 text-slate-700 dark:text-slate-200 align-top">
                                 <div class="flex flex-col gap-1 text-xs font-semibold">
-                                    <a href="{{ $printDetailUrl }}" target="_blank" rel="noopener" data-turbo="false" class="text-teal-700 hover:underline">Print full</a>
-                                    <a href="{{ $printSummaryUrl }}" target="_blank" rel="noopener" data-turbo="false" class="text-slate-700 hover:underline">Print summary</a>
-                                    <a href="{{ $exportDetailUrl }}" data-turbo="false" class="text-slate-600 hover:underline">CSV full</a>
-                                    <a href="{{ $exportSummaryUrl }}" data-turbo="false" class="text-slate-600 hover:underline">CSV summary</a>
+                                    <a href="{{ $printDetailUrl }}" target="_blank" rel="noopener" data-turbo="false" class="text-teal-700 dark:text-teal-300 hover:underline">Print full</a>
+                                    <a href="{{ $printSummaryUrl }}" target="_blank" rel="noopener" data-turbo="false" class="text-slate-700 dark:text-slate-200 hover:underline">Print summary</a>
+                                    <a href="{{ $exportDetailUrl }}" data-turbo="false" class="text-slate-600 dark:text-slate-300 hover:underline">CSV full</a>
+                                    <a href="{{ $exportSummaryUrl }}" data-turbo="false" class="text-slate-600 dark:text-slate-300 hover:underline">CSV summary</a>
                                 </div>
                             </td>
                         </tr>

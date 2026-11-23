@@ -32,6 +32,7 @@ class PmLandlordPortalProfile extends Model
 
     protected $fillable = [
         'user_id',
+        'agent_user_id',
         'legacy_landlord_code',
         'landlord_type',
         'id_number',
