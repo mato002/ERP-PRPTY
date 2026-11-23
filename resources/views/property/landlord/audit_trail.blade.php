@@ -1,7 +1,7 @@
 <x-property-layout>
     <x-slot name="header">Audit trail</x-slot>
 
-    <x-property.page title="Audit trail">
+    <x-property.page title="Account activity" subtitle="Review important actions recorded for your landlord account.">
         <p class="mb-3 text-sm"><a href="{{ route('property.landlord.settings.index') }}" data-turbo-frame="property-main" class="text-emerald-700 hover:underline">← Account</a></p>
         <x-property.landlord.kpi-grid cols="3" class="mb-4">
             @foreach (($stats ?? []) as $s)

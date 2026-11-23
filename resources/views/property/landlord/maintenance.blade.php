@@ -1,9 +1,8 @@
 <x-property-layout>
     <x-slot name="header">Maintenance</x-slot>
 
-    <x-property.page title="Maintenance">
+    <x-property.page title="Maintenance &amp; approvals" subtitle="Review repair work, approve quotes and track maintenance spending.">
         <div x-data="{ showThresholdForm: @js($errors->has('approval_threshold')), showRequestForm: @js($errors->hasAny(['property_unit_id', 'category', 'description', 'urgency'])) }" class="space-y-4">
-        <button type="button" @click="showThresholdForm = true" class="rounded-lg border px-3 py-2 text-sm">Edit approval threshold</button>
         <x-property.modal show="showThresholdForm" close="showThresholdForm = false" name="landlord-maintenance-threshold" title="Approval threshold" max-width="md">
         <form method="post" action="{{ route('property.landlord.maintenance.threshold.store') }}" class="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/70 p-4 flex flex-wrap items-end gap-3" data-swal-confirm="Save this approval threshold setting?">
             @csrf
@@ -20,7 +19,6 @@
         </x-property.modal>
 
         @if (($units ?? collect())->isNotEmpty())
-            <button type="button" @click="showRequestForm = true" class="rounded-lg bg-emerald-600 px-4 py-2 text-sm text-white">New maintenance request</button>
             <x-property.modal show="showRequestForm" close="showRequestForm = false" name="landlord-maintenance-request" title="New maintenance request" max-width="2xl">
             <form method="post" action="{{ route('property.landlord.maintenance.requests.store') }}" class="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/70 p-4 space-y-3 mb-4">
                 @csrf
@@ -54,6 +52,13 @@
                 <x-property.landlord.kpi-card :label="$s['label']" :value="$s['value']" />
             @endforeach
         </x-property.landlord.kpi-grid>
+
+        <div class="flex flex-wrap items-center justify-end gap-2">
+            @if (($units ?? collect())->isNotEmpty())
+                <button type="button" @click="showRequestForm = true" class="inline-flex min-h-11 items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-800">Log maintenance request <span aria-hidden="true">+</span></button>
+            @endif
+            <button type="button" @click="showThresholdForm = true" class="inline-flex min-h-11 items-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-emerald-400 hover:bg-emerald-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-emerald-950/30">Approval settings</button>
+        </div>
 
         <div class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/70 p-4 sm:p-6">
             <div class="flex items-center justify-between gap-3 mb-4">

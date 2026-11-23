@@ -1,7 +1,7 @@
 <x-property-layout>
     <x-slot name="header">Owner statement</x-slot>
 
-    <x-property.page title="Owner statement">
+    <x-property.page title="Owner statement" subtitle="Review your share of rent, management fees and pending arrears for a selected period.">
         <form method="get" class="rounded-xl border border-slate-200 dark:border-slate-700 p-4 flex flex-wrap items-end gap-3 mb-4">
             <div>
                 <label class="block text-xs text-slate-500 mb-1">Month</label>

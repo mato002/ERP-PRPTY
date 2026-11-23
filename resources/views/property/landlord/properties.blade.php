@@ -1,7 +1,7 @@
 <x-property-layout>
     <x-slot name="header">Properties</x-slot>
 
-    <x-property.page title="Properties">
+    <x-property.page title="Properties" subtitle="Review property performance, ownership and vacant units across your portfolio.">
         @php $activeView = $activeView ?? 'list'; @endphp
 
         <div class="property-workspace-tabs print-hide w-full min-w-0 mb-3">

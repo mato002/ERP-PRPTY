@@ -1,7 +1,8 @@
 <x-property-layout>
     <x-slot name="header">Remittance status</x-slot>
 
-    <x-property.page title="Remittance instructions">
+    <x-property.page title="Remittance status" subtitle="Review payment instructions and confirmations from your agency.">
+        @include('property.landlord.earnings._nav', ['active' => 'status'])
         <x-property.landlord.kpi-grid cols="3" class="mb-4">
             <x-property.landlord.kpi-card label="Ledger balance" :value="$ledgerBalance" />
             <x-property.landlord.kpi-card label="Pending instructions" :value="$pendingTotal" />

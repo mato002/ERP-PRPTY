@@ -1,10 +1,14 @@
 <x-property-layout>
     <x-slot name="header">Account</x-slot>
 
-    <x-property.page title="Account">
-        <div class="flex flex-wrap gap-2 mb-4 print-hide">
-            <a href="{{ route('property.landlord.audit_trail') }}" data-turbo-frame="property-main" class="rounded-xl border border-slate-200 dark:border-slate-600 px-3 py-2 text-sm hover:bg-slate-50 dark:hover:bg-slate-800">Audit trail</a>
-            <a href="{{ route('property.landlord.notifications') }}" data-turbo-frame="property-main" class="rounded-xl border border-slate-200 dark:border-slate-600 px-3 py-2 text-sm hover:bg-slate-50 dark:hover:bg-slate-800">Notification inbox</a>
+    <x-property.page title="Account &amp; preferences" subtitle="Manage your contact details, payment destination, alerts and sign-in security.">
+        <div class="flex flex-wrap items-center justify-between gap-3 print-hide">
+            <nav class="flex min-w-0 gap-1 overflow-x-auto rounded-2xl border border-emerald-100 bg-white p-1.5 shadow-sm dark:border-emerald-900/50 dark:bg-slate-900/70" aria-label="Account sections">
+                @foreach ([['profile', 'Contact & tax'], ['payout', 'Payout preferences'], ['alerts', 'Alerts'], ['password', 'Password'], ['contact', 'Contact agency']] as [$sectionId, $sectionLabel])
+                    <a href="#{{ $sectionId }}" class="inline-flex min-h-9 shrink-0 items-center rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-emerald-50 hover:text-emerald-900 dark:text-slate-300 dark:hover:bg-emerald-950/40">{{ $sectionLabel }}</a>
+                @endforeach
+            </nav>
+            <a href="{{ route('property.landlord.audit_trail') }}" data-turbo-frame="property-main" class="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:border-emerald-400 hover:bg-emerald-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-emerald-950/30">Account activity <span aria-hidden="true">→</span></a>
         </div>
 
         <form id="profile" method="post" action="{{ route('property.landlord.settings.store') }}" class="rounded-2xl border border-slate-200 dark:border-slate-700 p-4 sm:p-6 space-y-4 mb-6 scroll-mt-4">

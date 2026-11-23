@@ -1,7 +1,7 @@
 <x-property-layout>
     <x-slot name="header">Maintenance job #{{ $job->id }}</x-slot>
 
-    <x-property.page title="Job #{{ $job->id }}">
+    <x-property.page title="Maintenance job #{{ $job->id }}" subtitle="Review the repair details, vendor quote and approval status.">
         <div class="grid grid-cols-2 gap-2 sm:gap-4 md:grid-cols-2 mb-6">
             <div class="rounded-xl border p-4 space-y-2 text-sm">
                 <p><span class="text-slate-500">Property:</span> {{ $job->request?->unit?->property?->name ?? '—' }} / {{ $job->request?->unit?->label ?? '—' }}</p>

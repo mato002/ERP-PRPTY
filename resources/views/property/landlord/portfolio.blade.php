@@ -1,61 +1,69 @@
 <x-property-layout>
-    <x-slot name="header">Portfolio overview</x-slot>
+    <x-slot name="header">Your property portfolio</x-slot>
 
-    <x-property.page title="Portfolio overview">
-        <div class="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4 xl:gap-4 w-full min-w-0">
-            <div class="rounded-xl sm:rounded-2xl border border-emerald-200/70 dark:border-emerald-900/50 bg-gradient-to-br from-white to-emerald-50/50 dark:from-gray-900 dark:to-emerald-950/20 p-3 sm:p-4 xl:p-6 shadow-sm min-w-0">
-                <p class="text-[10px] sm:text-xs font-medium uppercase tracking-wide text-emerald-800/80 dark:text-emerald-300/80 leading-snug">Billed (due) this month</p>
-                <p class="mt-1.5 sm:mt-2 text-lg sm:text-2xl xl:text-3xl font-semibold text-slate-900 dark:text-white tabular-nums break-words">{{ $incomeMonth }}</p>
+    <x-property.page title="Your property portfolio" subtitle="A clear view of rent, occupancy and property activity managed on your behalf.">
+        <section class="relative isolate overflow-hidden rounded-2xl sm:rounded-3xl bg-gradient-to-br from-[#073b35] via-emerald-800 to-teal-700 px-5 py-6 text-white shadow-xl shadow-emerald-950/15 sm:px-8 sm:py-8">
+            <div aria-hidden="true" class="absolute -right-16 -top-24 -z-10 h-72 w-72 rounded-full border-[36px] border-white/5"></div>
+            <div aria-hidden="true" class="absolute bottom-0 right-1/4 -z-10 h-32 w-32 rounded-full bg-teal-300/10 blur-2xl"></div>
+            <div class="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
+                <div class="max-w-2xl">
+                    <p class="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-100/80">Landlord portfolio</p>
+                    <h2 class="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">Your properties, at a glance</h2>
+                    <p class="mt-2 max-w-xl text-sm leading-6 text-emerald-50/85">Track what was billed, what came in, and where your portfolio needs attention.</p>
+                </div>
+                <div class="flex flex-wrap items-end gap-3">
+                    <div class="rounded-2xl border border-white/15 bg-white/10 px-4 py-3 backdrop-blur-sm">
+                        <p class="text-[11px] font-semibold uppercase tracking-wider text-emerald-100/75">Properties</p>
+                        <p class="mt-1 text-2xl font-semibold tabular-nums">{{ $propertyCount }}</p>
+                    </div>
+                    <div class="rounded-2xl border border-white/15 bg-white/10 px-4 py-3 backdrop-blur-sm">
+                        <p class="text-[11px] font-semibold uppercase tracking-wider text-emerald-100/75">Rental units</p>
+                        <p class="mt-1 text-2xl font-semibold tabular-nums">{{ $totalUnitsCount }}</p>
+                    </div>
+                    <a href="{{ route('property.landlord.properties') }}" data-turbo-frame="property-main" class="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-emerald-900 shadow-sm transition hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-emerald-800">
+                        View properties <span aria-hidden="true">→</span>
+                    </a>
+                    <a href="{{ route('property.landlord.settings.index') }}#contact" data-turbo-frame="property-main" class="inline-flex min-h-11 items-center rounded-xl border border-white/30 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/20">Contact agency</a>
+                </div>
             </div>
-            <div class="rounded-xl sm:rounded-2xl border border-emerald-200/70 dark:border-emerald-900/50 bg-white dark:bg-gray-800/80 p-3 sm:p-4 xl:p-6 shadow-sm min-w-0">
-                <p class="text-[10px] sm:text-xs font-medium uppercase tracking-wide text-slate-500 leading-snug">Income received this month</p>
-                <p class="mt-1.5 sm:mt-2 text-lg sm:text-2xl xl:text-3xl font-semibold text-slate-900 dark:text-white tabular-nums break-words">{{ $incomeCollectedMonth }}</p>
-                <p class="text-[10px] sm:text-xs text-slate-500 dark:text-slate-400 mt-1 tabular-nums">Collection: {{ $collectionRateDisplay }}</p>
+        </section>
+
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5 sm:gap-4 w-full min-w-0">
+            <div class="group relative overflow-hidden rounded-2xl border border-emerald-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:border-emerald-900/60 dark:bg-gray-800/90 sm:p-5">
+                <div class="absolute inset-y-0 left-0 w-1 bg-emerald-500"></div>
+                <div class="flex items-start justify-between gap-3"><p class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Billed this month</p><span class="grid h-9 w-9 place-items-center rounded-xl bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300"><i class="fa-solid fa-file-invoice-dollar" aria-hidden="true"></i></span></div>
+                <p class="mt-4 text-2xl font-semibold tracking-tight text-slate-950 dark:text-white tabular-nums break-words">{{ $incomeMonth }}</p>
+                <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Rent due across your portfolio</p>
             </div>
-            <div class="rounded-xl sm:rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-3 sm:p-4 xl:p-6 shadow-sm min-w-0">
-                <p class="text-[10px] sm:text-xs font-medium uppercase tracking-wide text-slate-500 leading-snug">Occupancy rate</p>
-                <p class="mt-1.5 sm:mt-2 text-lg sm:text-2xl xl:text-3xl font-semibold text-slate-900 dark:text-white">{{ $occupancyDisplay }}</p>
-                <p class="text-[10px] sm:text-xs text-slate-500 dark:text-slate-400 mt-1 tabular-nums leading-snug">{{ $occupiedUnitsCount }}/{{ $totalUnitsCount }} units · {{ $propertyCount }} {{ Str::plural('property', $propertyCount) }}</p>
+            <div class="group relative overflow-hidden rounded-2xl border border-sky-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:border-sky-900/60 dark:bg-gray-800/90 sm:p-5">
+                <div class="absolute inset-y-0 left-0 w-1 bg-sky-500"></div>
+                <div class="flex items-start justify-between gap-3"><p class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Collected this month</p><span class="grid h-9 w-9 place-items-center rounded-xl bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-300"><i class="fa-solid fa-money-bill-transfer" aria-hidden="true"></i></span></div>
+                <p class="mt-4 text-2xl font-semibold tracking-tight text-slate-950 dark:text-white tabular-nums break-words">{{ $incomeCollectedMonth }}</p>
+                <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Collection rate: <span class="font-semibold text-sky-800 dark:text-sky-300">{{ $collectionRateDisplay }}</span></p>
             </div>
-            <div class="rounded-xl sm:rounded-2xl border border-amber-200/70 dark:border-amber-900/40 bg-amber-50/40 dark:bg-amber-950/15 p-3 sm:p-4 xl:p-6 shadow-sm min-w-0">
-                <p class="text-[10px] sm:text-xs font-medium uppercase tracking-wide text-amber-900/80 dark:text-amber-200/90 leading-snug">Arrears (income impact)</p>
-                <p class="mt-1.5 sm:mt-2 text-lg sm:text-2xl xl:text-3xl font-semibold text-slate-900 dark:text-white tabular-nums break-words">{{ $arrearsImpact }}</p>
-                <a href="{{ route('property.landlord.reports.index', ['panel' => 'arrears']) }}" data-turbo-frame="property-main" class="text-[10px] sm:text-xs text-emerald-700 dark:text-emerald-400 mt-1 inline-block hover:underline">View arrears report</a>
+            <div class="group relative overflow-hidden rounded-2xl border border-indigo-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:border-indigo-900/60 dark:bg-gray-800/90 sm:p-5">
+                <div class="absolute inset-y-0 left-0 w-1 bg-indigo-500"></div>
+                <div class="flex items-start justify-between gap-3"><p class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Occupancy</p><span class="grid h-9 w-9 place-items-center rounded-xl bg-indigo-100 text-indigo-800 dark:bg-indigo-900/50 dark:text-indigo-300"><i class="fa-solid fa-building-user" aria-hidden="true"></i></span></div>
+                <p class="mt-4 text-2xl font-semibold tracking-tight text-slate-950 dark:text-white">{{ $occupancyDisplay }}</p>
+                <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ $occupiedUnitsCount }} of {{ $totalUnitsCount }} units occupied</p>
             </div>
-            <div class="rounded-xl sm:rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-3 sm:p-4 xl:p-6 shadow-sm min-w-0 col-span-2 xl:col-span-1">
-                <p class="text-[10px] sm:text-xs font-medium uppercase tracking-wide text-slate-500 leading-snug">Net earnings</p>
-                <p class="mt-1.5 sm:mt-2 text-lg sm:text-2xl xl:text-3xl font-semibold text-slate-900 dark:text-white tabular-nums break-words">{{ $netEarnings }}</p>
+            <div class="group relative overflow-hidden rounded-2xl border border-amber-200 bg-amber-50/70 p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:border-amber-900/60 dark:bg-amber-950/20 sm:p-5">
+                <div class="absolute inset-y-0 left-0 w-1 bg-amber-500"></div>
+                <div class="flex items-start justify-between gap-3"><p class="text-xs font-semibold uppercase tracking-wide text-amber-900/75 dark:text-amber-200/80">Outstanding arrears</p><span class="grid h-9 w-9 place-items-center rounded-xl bg-amber-100 text-amber-900 dark:bg-amber-900/50 dark:text-amber-200"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i></span></div>
+                <p class="mt-4 text-2xl font-semibold tracking-tight text-slate-950 dark:text-white tabular-nums break-words">{{ $arrearsImpact }}</p>
+                <a href="{{ route('property.landlord.reports.index', ['panel' => 'arrears']) }}" data-turbo-frame="property-main" class="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-amber-900 underline decoration-amber-500/50 underline-offset-2 hover:text-amber-700 dark:text-amber-200 dark:hover:text-amber-100">Review arrears <span aria-hidden="true">→</span></a>
+            </div>
+            <div class="group relative overflow-hidden rounded-2xl border border-violet-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:border-violet-900/60 dark:bg-gray-800/90 sm:p-5">
+                <div class="absolute inset-y-0 left-0 w-1 bg-violet-500"></div>
+                <div class="flex items-start justify-between gap-3"><p class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Net earnings</p><span class="grid h-9 w-9 place-items-center rounded-xl bg-violet-100 text-violet-800 dark:bg-violet-900/50 dark:text-violet-300"><i class="fa-solid fa-wallet" aria-hidden="true"></i></span></div>
+                <p class="mt-4 text-2xl font-semibold tracking-tight text-slate-950 dark:text-white tabular-nums break-words">{{ $netEarnings }}</p>
                 @if (! empty($availableBalance))
-                    <p class="text-[10px] sm:text-xs text-slate-500 dark:text-slate-400 mt-1">Available: {{ $availableBalance }}</p>
+                    <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Available to request: <span class="font-semibold text-violet-800 dark:text-violet-300">{{ $availableBalance }}</span></p>
+                @else
+                    <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">After expenses and deductions</p>
                 @endif
             </div>
         </div>
-
-        <section class="rounded-xl sm:rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/70 p-4 sm:p-5 shadow-sm">
-            <div class="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                    <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Managing company and agent</h2>
-                    <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">See which agency manages each part of your portfolio.</p>
-                </div>
-                <a href="{{ route('property.landlord.settings.index') }}#contact" data-turbo-frame="property-main" class="text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline">Contact agency</a>
-            </div>
-            <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                @foreach (($managedWorkspaces ?? []) as $workspace)
-                    <div class="min-w-0 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/40 p-3">
-                        <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Company</p>
-                        <p class="mt-0.5 break-words text-sm font-semibold text-slate-900 dark:text-white">{{ $workspace['company'] }}</p>
-                        <p class="mt-2 text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Managing agent</p>
-                        <p class="mt-0.5 break-words text-sm text-slate-800 dark:text-slate-200">{{ $workspace['agent'] }}</p>
-                        <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">{{ $workspace['property_count'] }} {{ Str::plural('property', $workspace['property_count']) }} · {{ $workspace['unit_count'] }} {{ Str::plural('unit', $workspace['unit_count']) }}</p>
-                        @if ($workspace['property_names'] !== [])
-                            <p class="mt-1 break-words text-xs text-slate-600 dark:text-slate-300">{{ implode(' · ', $workspace['property_names']) }}</p>
-                        @else
-                            <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">No properties linked yet.</p>
-                        @endif
-                    </div>
-                @endforeach
-            </div>
-        </section>
 
         <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-4">
             <div class="rounded-xl sm:rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/60 p-4 sm:p-6">
@@ -91,21 +99,6 @@
                     <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Property performance breakdown</h2>
                     <a href="{{ route('property.landlord.reports.index', ['panel' => 'owner_statement']) }}" data-turbo-frame="property-main" class="text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline shrink-0">Owner statement</a>
                 </div>
-                @if (!empty($occPerProperty ?? []))
-                    <div class="mt-3">
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                            @foreach ($occPerProperty as $o)
-                                <div class="flex items-center gap-3">
-                                    <div class="w-32 truncate text-xs text-slate-600 dark:text-slate-300">{{ $o['name'] }}</div>
-                                    <div class="flex-1 h-2 rounded-full bg-slate-100 dark:bg-slate-900/50 overflow-hidden">
-                                        <div class="h-full bg-emerald-500" style="width: {{ max(0, min(100, (int) $o['rate'])) }}%"></div>
-                                    </div>
-                                    <div class="w-10 text-right text-xs tabular-nums text-slate-600 dark:text-slate-300">{{ (int) $o['rate'] }}%</div>
-                                </div>
-                            @endforeach
-                        </div>
-                    </div>
-                @endif
                 <div class="mt-4 overflow-x-auto">
                     <table class="min-w-full table-auto text-sm">
                         <thead class="text-left text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700">
@@ -145,7 +138,7 @@
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-4">
-            <div class="rounded-xl sm:rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/60 p-4 sm:p-6 xl:col-span-2">
+            <div class="rounded-xl sm:rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/60 p-4 sm:p-6 xl:col-span-3">
                 <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Recent invoice activity</h2>
                 <div class="mt-4 overflow-x-auto">
                     <table class="min-w-full table-auto text-sm">
@@ -177,22 +170,10 @@
                 </div>
             </div>
 
-            <div class="rounded-xl sm:rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/60 p-4 sm:p-6">
-                <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Quick links</h2>
-                @if (($digestCount ?? 0) > 0)
-                    <a href="{{ route('property.landlord.notifications') }}" class="mt-3 inline-block text-sm font-medium text-emerald-700 dark:text-emerald-400 hover:underline">{{ $digestCount }} active {{ Str::plural('notification', $digestCount) }}</a>
-                @endif
-                <div class="mt-4 flex flex-wrap gap-2">
-                    <a href="{{ route('property.landlord.earnings.index') }}" class="inline-flex rounded-xl bg-emerald-600 text-white px-4 py-2 text-sm font-medium hover:bg-emerald-700 transition-colors">Earnings &amp; wallet</a>
-                    <a href="{{ route('property.landlord.properties') }}" class="inline-flex rounded-xl border border-slate-200 dark:border-slate-600 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/60 transition-colors">Properties</a>
-                    <a href="{{ route('property.landlord.reports.index') }}" class="inline-flex rounded-xl border border-slate-200 dark:border-slate-600 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/60 transition-colors">Reports</a>
-                    <a href="{{ route('property.landlord.maintenance') }}" class="inline-flex rounded-xl border border-slate-200 dark:border-slate-600 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/60 transition-colors">Maintenance</a>
-                </div>
-            </div>
         </div>
 
         <div class="mt-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
-            <div class="rounded-xl sm:rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/60 p-4 sm:p-6 lg:col-span-2">
+            <div class="rounded-xl sm:rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/60 p-4 sm:p-6 lg:col-span-3">
                 <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Billed vs Collected (last 6 months)</h2>
                 @php
                     $chartMonthsSafe = $chartMonths ?? [];
@@ -227,19 +208,6 @@
                 @else
                     <p class="mt-3 text-sm text-slate-500 dark:text-slate-400">No data.</p>
                 @endif
-            </div>
-            <div class="rounded-xl sm:rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/60 p-4 sm:p-6">
-                <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Quick ratios</h2>
-                <div class="mt-4 space-y-3 text-sm">
-                    <div class="flex items-center justify-between">
-                        <span class="text-slate-500 dark:text-slate-400">Collection rate</span>
-                        <span class="font-semibold text-slate-900 dark:text-white">{{ $collectionRateDisplay }}</span>
-                    </div>
-                    <div class="flex items-center justify-between">
-                        <span class="text-slate-500 dark:text-slate-400">Occupancy</span>
-                        <span class="font-semibold text-slate-900 dark:text-white">{{ $occupancyDisplay }}</span>
-                    </div>
-                </div>
             </div>
         </div>
     </x-property.page>

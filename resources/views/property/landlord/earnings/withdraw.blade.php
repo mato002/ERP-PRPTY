@@ -1,13 +1,14 @@
 <x-property-layout>
     <x-slot name="header">Request remittance</x-slot>
 
-    <x-property.page title="Request remittance">
+    <x-property.page title="Request a remittance" subtitle="Send your agency a payment instruction for available funds.">
+        @include('property.landlord.earnings._nav', ['active' => 'request'])
         <x-property.landlord.kpi-grid cols="2">
             <x-property.landlord.kpi-card label="Ledger balance" :value="$ledgerBalance" emphasis />
             <x-property.landlord.kpi-card label="Available for new instruction" :value="$available" />
         </x-property.landlord.kpi-grid>
 
-        <p class="text-sm text-slate-600 dark:text-slate-400">Submit an instruction for your agency to remit funds manually. No payment is initiated from this system.</p>
+        <p class="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-950 dark:border-sky-900/60 dark:bg-sky-950/30 dark:text-sky-100">Your agency processes this instruction manually. No payment is initiated by the portal.</p>
 
         <form method="post" action="{{ route('property.landlord.earnings.withdraw.store') }}" class="w-full min-w-0 space-y-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-4 sm:p-6 shadow-sm" data-swal-confirm="Submit this remittance instruction?">
             @csrf

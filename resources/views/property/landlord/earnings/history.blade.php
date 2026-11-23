@@ -1,5 +1,6 @@
 <x-property.workspace
     title="Transaction history"
+    subtitle="Review landlord ledger movements and export the filtered history."
     back-route="property.landlord.earnings.index"
     :stats="$stats"
     :columns="$columns"
@@ -7,6 +8,9 @@
     empty-title="No ledger movements"
     empty-hint=""
 >
+    <x-slot name="above">
+        @include('property.landlord.earnings._nav', ['active' => 'history'])
+    </x-slot>
     <x-slot name="actions">
         <a
             href="{{ route('property.landlord.earnings.history.export') }}"

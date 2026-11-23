@@ -1,7 +1,8 @@
 <x-property-layout>
     <x-slot name="header">Payout settings</x-slot>
 
-    <x-property.page title="Payout settings">
+    <x-property.page title="Payout preferences" subtitle="Keep your preferred bank or M-Pesa destination up to date.">
+        @include('property.landlord.earnings._nav', ['active' => 'payout'])
         <form method="post" action="{{ route('property.landlord.earnings.settings.store') }}" class="w-full space-y-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-4 sm:p-6 shadow-sm" data-swal-confirm="Save payout settings changes?">
             @csrf
             <div class="grid grid-cols-2 gap-3 sm:gap-4">

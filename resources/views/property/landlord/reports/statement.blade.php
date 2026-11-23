@@ -1,7 +1,7 @@
 <x-property-layout>
     <x-slot name="header">Monthly statement</x-slot>
 
-    <x-property.page title="Monthly statement">
+    <x-property.page title="Monthly statement" subtitle="Download a period statement for your linked properties and units.">
         <form method="get" id="statement-filters" class="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/70 p-3 sm:p-4 grid grid-cols-2 sm:flex sm:flex-wrap items-end gap-2 sm:gap-3 w-full min-w-0">
             <div class="col-span-2 sm:col-span-1 min-w-0">
                 <label class="block text-xs font-medium text-slate-500 mb-1">Statement month</label>

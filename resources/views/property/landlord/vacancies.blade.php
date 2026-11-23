@@ -1,7 +1,7 @@
 <x-property-layout>
     <x-slot name="header">Vacant units</x-slot>
 
-    <x-property.page title="Vacant units">
+    <x-property.page title="Vacant &amp; notice units" subtitle="See which homes are ready to let or approaching a tenant move-out.">
         <div class="rounded-2xl border border-slate-200 dark:border-slate-700 overflow-hidden">
             <table class="min-w-full text-sm">
                 <thead class="bg-slate-50 text-left text-xs uppercase text-slate-500">
