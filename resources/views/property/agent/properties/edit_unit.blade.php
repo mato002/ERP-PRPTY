@@ -110,7 +110,7 @@
         }));
     </script>
 
-    <div id="unit_meta_modal" class="fixed inset-0 z-[7130] hidden items-center justify-center bg-slate-950/55 p-4" role="dialog" aria-modal="true" aria-labelledby="unit_meta_modal_title">
+    <div id="unit_meta_modal" data-property-submodal class="fixed inset-0 z-[7130] hidden items-center justify-center bg-slate-950/55 p-4" role="dialog" aria-modal="true" aria-labelledby="unit_meta_modal_title">
         <div class="absolute inset-0 bg-slate-900/40" aria-hidden="true"></div>
         <div class="relative w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-5 shadow-xl">
             <div class="flex items-center justify-between">
@@ -353,6 +353,10 @@
                 if (modalBedroomsUnitType) modalBedroomsUnitType.value = '';
                 if (modalBedroomsValue) modalBedroomsValue.value = '';
             };
+            if (metaModal && metaModal.dataset.submodalCloseBound !== '1') {
+                metaModal.dataset.submodalCloseBound = '1';
+                metaModal.addEventListener('property-submodal:request-close', closeMetaModal);
+            }
 
             const syncBedrooms = () => {
                 const requiresNoBedroom = noBedroomTypes.has(unitType.value);

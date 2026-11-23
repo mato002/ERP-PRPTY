@@ -13,21 +13,15 @@ return new class extends Migration
         }
 
         // MySQL does not permit AUTO_INCREMENT columns in generated expressions.
-        // The canonical schema defines pm_lease_id as a nullable FK, but some
-        // existing installations have drifted and expose it as AUTO_INCREMENT.
-        // In that case, use the invoice's tenant as the stable billing owner key.
+        // Some deployed schemas have drifted and expose pm_lease_id as
+        // AUTO_INCREMENT; use the tenant FK consistently for MySQL so this
+        // migration is safe across both canonical and drifted installations.
         $leaseColumn = 'pm_lease_id';
         if (DB::getDriverName() === 'mysql') {
-            $leaseDefinition = DB::selectOne(
-                'SELECT EXTRA FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?',
-                ['pm_invoices', 'pm_lease_id']
-            );
-            if (str_contains(strtolower((string) ($leaseDefinition->EXTRA ?? '')), 'auto_increment')) {
-                if (! Schema::hasColumn('pm_invoices', 'pm_tenant_id')) {
-                    throw new RuntimeException('Cannot safely create monthly rent uniqueness: pm_lease_id is AUTO_INCREMENT and pm_tenant_id is unavailable.');
-                }
-                $leaseColumn = 'pm_tenant_id';
+            if (! Schema::hasColumn('pm_invoices', 'pm_tenant_id')) {
+                throw new RuntimeException('Cannot safely create monthly rent uniqueness: pm_tenant_id is unavailable for the MySQL generated key.');
             }
+            $leaseColumn = 'pm_tenant_id';
         }
 
         $duplicates = DB::table('pm_invoices')

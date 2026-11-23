@@ -482,9 +482,23 @@ function bindEscapeHandler() {
     document.addEventListener(
         'keydown',
         (event) => {
-            if (event.key !== 'Escape' || !modalStack.length) {
+            if (event.key !== 'Escape') {
                 return;
             }
+
+            const submodal = [...document.querySelectorAll('[data-property-submodal]')].reverse().find((el) => {
+                if (!(el instanceof HTMLElement)) return false;
+                const style = window.getComputedStyle(el);
+                return !el.classList.contains('hidden') && style.display !== 'none' && style.visibility !== 'hidden';
+            });
+            if (submodal) {
+                submodal.dispatchEvent(new CustomEvent('property-submodal:request-close', { bubbles: true }));
+                event.stopImmediatePropagation();
+                event.preventDefault();
+                return;
+            }
+
+            if (!modalStack.length) return;
 
             const top = modalStack[modalStack.length - 1];
             if (top?.closeOnEscape !== true) {
@@ -524,6 +538,7 @@ function isFloatingPropertyOverlayTarget(target) {
         || target.closest('[data-property-dropdown-menu]')
         || target.closest('[data-property-dropdown-bridge]')
         || target.closest('[data-property-dropdown-root]')
+        || target.closest('[data-property-submodal]')
         || target.closest('[data-property-searchable-root]')
         || target.closest('[data-property-floating-menu]')
     );
