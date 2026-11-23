@@ -194,7 +194,11 @@
 </div>
 
 @if (($propertiesForForm ?? collect())->isNotEmpty())
-    @php($selectedPropertyIds = collect(old('property_ids', $employeeModel?->assignedProperties?->pluck('id')->all() ?? []))->map(fn ($id) => (int) $id)->all())
+    @php
+        $selectedPropertyIds = collect(old('property_ids', $employeeModel?->assignedProperties?->pluck('id')->all() ?? []))
+            ->map(fn ($id) => (int) $id)
+            ->all();
+    @endphp
     <fieldset class="rounded-xl border border-slate-200 dark:border-slate-700 p-4">
         <legend class="px-1 text-sm font-semibold text-slate-900 dark:text-white">Assigned properties</legend>
         <input type="hidden" name="property_ids_present" value="1" />
@@ -287,6 +291,8 @@
             @if ($propertyRoles->isEmpty())
                 <p class="mt-2 text-xs text-amber-700 dark:text-amber-300">No property roles are configured yet. You can save this employee without assigning a role.</p>
             @endif
-            @error('role_ids')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+            <?php if ($errors->has('role_ids')): ?>
+                <p class="text-xs text-red-600 mt-1">{{ $errors->first('role_ids') }}</p>
+            <?php endif; ?>
         </fieldset>
 </div>

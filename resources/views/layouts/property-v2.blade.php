@@ -92,9 +92,6 @@
                     min-width: {{ $propertySidebarExpanded }};
                     max-width: {{ $propertySidebarExpanded }};
                 }
-                html[data-pwa-context='portal'] #property-mobile-search-overlay {
-                    display: none !important;
-                }
             }
 
             [x-cloak] { display: none !important; }

@@ -97,12 +97,6 @@
             html[data-pwa-context='portal'] #property-shell-header > .property-topbar {
                 margin: 0 !important;
             }
-            @media (min-width: 1024px) {
-                html[data-pwa-context='portal'] #property-mobile-search-overlay {
-                    display: none !important;
-                }
-            }
-
             [x-cloak] { display: none !important; }
             .custom-scrollbar::-webkit-scrollbar {
                 width: 6px;
