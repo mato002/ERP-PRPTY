@@ -209,7 +209,7 @@ class PropertyAmenityController extends Controller
             'category' => ['enabled' => true, 'required' => false],
             'property_id' => ['enabled' => true, 'required' => true],
         ];
-        $raw = PropertyPortalSetting::getValue('system_setup_amenity_fields_json', '');
+        $raw = PropertyPortalSetting::getWorkspaceValue('system_setup_amenity_fields_json', '');
         if (! is_string($raw) || trim($raw) === '') {
             return $defaults;
         }

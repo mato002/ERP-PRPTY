@@ -44,7 +44,9 @@ class PropertySettingsStoreWebController extends Controller
             'system_setup_workflows_count',
             'system_setup_templates_count',
         ]);
-        $settings = PropertyPortalSetting::getGlobalValues($settingKeys);
+        $settings = collect($settingKeys)->mapWithKeys(fn (string $key) => [
+            $key => PropertyPortalSetting::getWorkspaceValue($key, '0'),
+        ])->all();
         $fieldCounts = [];
         $configuredModuleKeys = collect($fieldModules)
             ->pluck('key')
@@ -119,9 +121,9 @@ class PropertySettingsStoreWebController extends Controller
     public function systemSetupForms(): View
     {
         return property_view('property.agent.settings.system_setup.forms', [
-            'tenantMoveInEnabled' => PropertyPortalSetting::getValue('form_tenant_move_in_enabled', '1') === '1',
-            'maintenanceEnabled' => PropertyPortalSetting::getValue('form_maintenance_enabled', '1') === '1',
-            'customFields' => PropertyPortalSetting::getValue('form_custom_fields_json', ''),
+            'tenantMoveInEnabled' => PropertyPortalSetting::getWorkspaceValue('form_tenant_move_in_enabled', '1') === '1',
+            'maintenanceEnabled' => PropertyPortalSetting::getWorkspaceValue('form_maintenance_enabled', '1') === '1',
+            'customFields' => PropertyPortalSetting::getWorkspaceValue('form_custom_fields_json', ''),
         ]);
     }
 
@@ -133,10 +135,10 @@ class PropertySettingsStoreWebController extends Controller
             'form_custom_fields_json' => ['nullable', 'string', 'max:10000'],
         ]);
 
-        PropertyPortalSetting::setValue('form_tenant_move_in_enabled', (string) ($data['tenant_move_in_enabled'] ?? '0'));
-        PropertyPortalSetting::setValue('form_maintenance_enabled', (string) ($data['maintenance_enabled'] ?? '0'));
-        PropertyPortalSetting::setValue('form_custom_fields_json', $data['form_custom_fields_json'] ?? '');
-        PropertyPortalSetting::setValue('system_setup_forms_count', '2');
+        PropertyPortalSetting::setWorkspaceValue('form_tenant_move_in_enabled', (string) ($data['tenant_move_in_enabled'] ?? '0'));
+        PropertyPortalSetting::setWorkspaceValue('form_maintenance_enabled', (string) ($data['maintenance_enabled'] ?? '0'));
+        PropertyPortalSetting::setWorkspaceValue('form_custom_fields_json', $data['form_custom_fields_json'] ?? '');
+        PropertyPortalSetting::setWorkspaceValue('system_setup_forms_count', '2');
 
         return back()->with('success', __('Form setup saved.'));
     }
@@ -152,11 +154,11 @@ class PropertySettingsStoreWebController extends Controller
     {
         $fields = $this->validateDynamicFields($request);
 
-        PropertyPortalSetting::setValue(
+        PropertyPortalSetting::setWorkspaceValue(
             'system_setup_property_onboarding_fields_json',
             json_encode($fields, JSON_UNESCAPED_UNICODE)
         );
-        PropertyPortalSetting::setValue('system_setup_forms_count', (string) max(2, count($fields)));
+        PropertyPortalSetting::setWorkspaceValue('system_setup_forms_count', (string) max(2, count($fields)));
 
         return back()->with('success', __('Property onboarding fields updated.'));
     }
@@ -172,11 +174,11 @@ class PropertySettingsStoreWebController extends Controller
     {
         $fields = $this->validateDynamicFields($request);
 
-        PropertyPortalSetting::setValue(
+        PropertyPortalSetting::setWorkspaceValue(
             'system_setup_unit_fields_json',
             json_encode($fields, JSON_UNESCAPED_UNICODE)
         );
-        PropertyPortalSetting::setValue('system_setup_forms_count', (string) max(2, count($fields)));
+        PropertyPortalSetting::setWorkspaceValue('system_setup_forms_count', (string) max(2, count($fields)));
 
         return back()->with('success', __('Unit fields updated.'));
     }
@@ -609,7 +611,7 @@ class PropertySettingsStoreWebController extends Controller
 
     private function configuredFields(string $module): array
     {
-        $raw = PropertyPortalSetting::getValue($this->systemSetupModuleSettingKey($module), '');
+        $raw = PropertyPortalSetting::getWorkspaceValue($this->systemSetupModuleSettingKey($module), '');
 
         return $this->configuredFieldsFromRaw($module, $raw);
     }
@@ -1143,11 +1145,11 @@ class PropertySettingsStoreWebController extends Controller
     {
         $fields = $this->validateDynamicFields($request);
         $settingKey = 'system_setup_'.$module.'_fields_json';
-        PropertyPortalSetting::setValue(
+        PropertyPortalSetting::setWorkspaceValue(
             $settingKey,
             json_encode($fields, JSON_UNESCAPED_UNICODE)
         );
-        PropertyPortalSetting::setValue('system_setup_forms_count', (string) max((int) PropertyPortalSetting::getValue('system_setup_forms_count', '2'), count($fields)));
+        PropertyPortalSetting::setWorkspaceValue('system_setup_forms_count', (string) max((int) PropertyPortalSetting::getWorkspaceValue('system_setup_forms_count', '2'), count($fields)));
 
         $this->logSettingsActivity('system_setup.'.$module, ucfirst(str_replace('_', ' ', $module)).' fields updated', [
             'module' => $module,

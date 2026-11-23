@@ -62,7 +62,7 @@ class PmMaintenanceWebController extends Controller
 
     public function requests(Request $request): View
     {
-        $maintenanceEnabled = PropertyPortalSetting::getValue('form_maintenance_enabled', '1') === '1';
+        $maintenanceEnabled = PropertyPortalSetting::getWorkspaceValue('form_maintenance_enabled', '1') === '1';
         $workflowAutoAssignTickets = PropertyPortalSetting::getValue('workflow_auto_assign_tickets', '0') === '1';
         $filters = $request->only(['q', 'status', 'urgency', 'unit_id', 'from', 'to', 'sort', 'dir', 'per_page']);
         $requestQuery = $this->requestsQuery($filters);
@@ -203,15 +203,18 @@ class PmMaintenanceWebController extends Controller
         }
 
         $units = $query->limit($limit)->get(['id', 'label']);
-        $selectedUnitId = max(0, (int) $request->query('selected_unit_id', 0));
-        if ($selectedUnitId > 0 && ! $units->contains('id', $selectedUnitId)) {
-            $selectedUnit = PropertyUnit::query()
+        $selectedUnitIds = collect((array) $request->query('selected_unit_ids', []))
+            ->map(fn ($id) => (int) $id)
+            ->filter()
+            ->unique()
+            ->take(100)
+            ->all();
+        if ($selectedUnitIds !== []) {
+            $selectedUnits = PropertyUnit::query()
                 ->where('property_id', $propertyId)
-                ->whereKey($selectedUnitId)
-                ->first(['id', 'label']);
-            if ($selectedUnit) {
-                $units->prepend($selectedUnit);
-            }
+                ->whereIn('id', $selectedUnitIds)
+                ->get(['id', 'label']);
+            $units = $selectedUnits->concat($units)->unique('id')->values();
         }
 
         return response()->json([
@@ -253,15 +256,17 @@ class PmMaintenanceWebController extends Controller
 
     public function storeRequest(Request $request): RedirectResponse
     {
-        if (PropertyPortalSetting::getValue('form_maintenance_enabled', '1') !== '1') {
+        if (PropertyPortalSetting::getWorkspaceValue('form_maintenance_enabled', '1') !== '1') {
             return back()->with('error', __('Maintenance request form is disabled in System setup.'));
         }
         $workflowAutoAssignTickets = PropertyPortalSetting::getValue('workflow_auto_assign_tickets', '0') === '1';
 
         $data = $request->validate([
             'property_id' => ['required', 'exists:properties,id'],
-            'property_unit_id' => [
-                'nullable',
+            'property_unit_ids' => ['nullable', 'array', 'max:100'],
+            'property_unit_ids.*' => [
+                'integer',
+                'distinct',
                 Rule::exists('property_units', 'id')->where(fn ($q) => $q->where('property_id', (int) $request->input('property_id'))),
             ],
             'category' => ['required', 'string', Rule::in(array_keys(app(\App\Services\Property\PropertyWorkspaceCatalogService::class)->activeMaintenanceCategories()))],
@@ -270,11 +275,16 @@ class PmMaintenanceWebController extends Controller
         ]);
         $this->prepareMaintenanceAttachments($request);
 
-        $unitId = (int) ($data['property_unit_id'] ?? 0);
-        if ($unitId <= 0 && ! \Illuminate\Support\Facades\Schema::hasColumn('pm_maintenance_requests', 'property_id')) {
-            return back()->withErrors(['property_unit_id' => 'Choose a unit, or run the latest migrations before logging a whole-property request.'])->withInput();
+        $unitIds = collect($data['property_unit_ids'] ?? [])->map(fn ($id) => (int) $id)->filter()->unique()->values();
+        $unitId = (int) $unitIds->first();
+        if ($unitIds->count() > 1 && ! Schema::hasTable('pm_maintenance_request_units')) {
+            return back()->withErrors(['property_unit_ids' => 'Run the latest migrations to link one maintenance request to multiple units.'])->withInput();
         }
-        $pmTenantId = $unitId > 0 ? $this->resolveTenantIdForMaintenanceUnit($unitId) : null;
+        if ($unitId <= 0 && ! \Illuminate\Support\Facades\Schema::hasColumn('pm_maintenance_requests', 'property_id')) {
+            return back()->withErrors(['property_unit_ids' => 'Choose at least one unit, or run the latest migrations before logging a whole-property request.'])->withInput();
+        }
+        $tenantIds = $unitIds->map(fn (int $id) => $this->resolveTenantIdForMaintenanceUnit($id))->filter()->unique()->values();
+        $pmTenantId = $tenantIds->count() === 1 ? (int) $tenantIds->first() : null;
 
         $property = Property::query()->findOrFail((int) $data['property_id']);
         app(\App\Services\Property\PropertyManagementGuardService::class)->assertCanCreateMaintenance($property);
@@ -294,6 +304,9 @@ class PmMaintenanceWebController extends Controller
         }
 
         $ticket = PmMaintenanceRequest::query()->create($attributes);
+        if (Schema::hasTable('pm_maintenance_request_units')) {
+            $ticket->units()->sync($unitIds->all());
+        }
         $this->storeMaintenanceAttachments($request, $ticket);
         $routedTo = app(PropertyHrWorkflowService::class)->routeMaintenanceRequest($ticket);
 
@@ -525,6 +538,9 @@ class PmMaintenanceWebController extends Controller
             unset($data['property_id']);
         }
         $requestItem->update($data);
+        if (Schema::hasTable('pm_maintenance_request_units')) {
+            $requestItem->units()->sync($unitId > 0 ? [$unitId] : []);
+        }
         $this->storeMaintenanceAttachments($request, $requestItem);
         $requestItem->refresh();
         $newStatus = (string) ($data['status'] ?? $oldStatus);
@@ -1004,6 +1020,9 @@ class PmMaintenanceWebController extends Controller
     private function requestsQuery(array $filters): Builder
     {
         $with = ['unit.property', 'reportedBy', 'jobs.vendor'];
+        if (Schema::hasTable('pm_maintenance_request_units')) {
+            $with[] = 'units';
+        }
         if (\Illuminate\Support\Facades\Schema::hasColumn('pm_maintenance_requests', 'property_id')) {
             $with[] = 'property';
         }
@@ -1020,7 +1039,11 @@ class PmMaintenanceWebController extends Controller
                     ->orWhereHas('unit', function (Builder $u) use ($search) {
                         $u->where('label', 'like', '%'.$search.'%')
                             ->orWhereHas('property', fn (Builder $p) => $p->where('name', 'like', '%'.$search.'%'));
-                    })
+                    });
+                if (Schema::hasTable('pm_maintenance_request_units')) {
+                    $b->orWhereHas('units', fn (Builder $u) => $u->where('label', 'like', '%'.$search.'%'));
+                }
+                $b
                     ->orWhereHas('property', fn (Builder $p) => $p->where('name', 'like', '%'.$search.'%'));
             });
         }
@@ -1041,7 +1064,12 @@ class PmMaintenanceWebController extends Controller
 
         $unitId = (int) ($filters['unit_id'] ?? 0);
         if ($unitId > 0) {
-            $q->where('property_unit_id', $unitId);
+            $q->where(function (Builder $query) use ($unitId): void {
+                $query->where('property_unit_id', $unitId);
+                if (Schema::hasTable('pm_maintenance_request_units')) {
+                    $query->orWhereHas('units', fn (Builder $units) => $units->whereKey($unitId));
+                }
+            });
         }
 
         $from = trim((string) ($filters['from'] ?? ''));

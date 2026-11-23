@@ -1889,7 +1889,7 @@ SQL;
             'deposit_amount' => ['enabled' => true, 'required' => false],
             'status' => ['enabled' => true, 'required' => true],
         ];
-        $raw = PropertyPortalSetting::getValue('system_setup_lease_fields_json', '');
+        $raw = PropertyPortalSetting::getWorkspaceValue('system_setup_lease_fields_json', '');
         if (! is_string($raw) || trim($raw) === '') {
             return $defaults;
         }

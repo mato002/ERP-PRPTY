@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use App\Models\Concerns\AgentWorkspaceScope;
 use Illuminate\Support\Facades\Schema;
@@ -88,6 +89,16 @@ class PmMaintenanceRequest extends Model
         return $this->belongsTo(PropertyUnit::class, 'property_unit_id');
     }
 
+    public function units(): BelongsToMany
+    {
+        return $this->belongsToMany(
+            PropertyUnit::class,
+            'pm_maintenance_request_units',
+            'pm_maintenance_request_id',
+            'property_unit_id',
+        )->withTimestamps();
+    }
+
     public function tenant(): BelongsTo
     {
         return $this->belongsTo(PmTenant::class, 'pm_tenant_id');
@@ -100,7 +111,19 @@ class PmMaintenanceRequest extends Model
             $propertyName = $this->property?->name;
         }
         $propertyName = $propertyName ?: ($this->unit?->property?->name ?? 'Property');
-        $unit = $this->unit?->label;
+        $unitLabels = collect();
+        if (Schema::hasTable('pm_maintenance_request_units')) {
+            $this->loadMissing('units');
+            $unitLabels = $this->units->pluck('label')->filter()->unique()->values();
+        }
+        if ($unitLabels->isEmpty() && $this->unit?->label) {
+            $unitLabels->push($this->unit->label);
+        }
+        $unit = match ($unitLabels->count()) {
+            0 => null,
+            1 => $unitLabels->first(),
+            default => $unitLabels->implode(', '),
+        };
 
         return $unit ? $propertyName.'/'.$unit : $propertyName.' / Whole property';
     }

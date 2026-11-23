@@ -2228,7 +2228,7 @@ class PmTenantDirectoryController extends Controller
             'emergency_contact' => ['enabled' => true, 'required' => false],
             'account_number' => ['enabled' => true, 'required' => false],
         ];
-        $raw = PropertyPortalSetting::getValue('system_setup_tenant_fields_json', '');
+        $raw = PropertyPortalSetting::getWorkspaceValue('system_setup_tenant_fields_json', '');
         if (! is_string($raw) || trim($raw) === '') {
             return $defaults;
         }

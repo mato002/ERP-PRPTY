@@ -193,7 +193,7 @@
                     method="get"
                     action="{{ route('property.search') }}"
                     data-turbo-frame="property-main"
-                    class="hidden lg:flex items-center flex-1 min-w-0 basis-0 max-w-xs xl:max-w-sm 2xl:max-w-md mx-1 xl:mx-2"
+                    class="hidden"
                 >
                     <label class="sr-only" for="property-global-search">Search</label>
                     <div class="relative w-full z-[150]" id="property-global-search-wrap">
@@ -225,7 +225,7 @@
                     <button
                         type="button"
                         id="property-mobile-search-open"
-                        class="lg:hidden inline-flex h-10 w-10 items-center justify-center rounded-lg text-white/90 hover:bg-white/15 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+                        class="inline-flex h-10 w-10 items-center justify-center rounded-lg text-white/90 hover:bg-white/15 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
                         aria-label="Open search"
                     >
                         <i class="fa-solid fa-magnifying-glass text-lg" aria-hidden="true"></i>
@@ -442,13 +442,17 @@
     {{-- Mobile search overlay --}}
     <div
         id="property-mobile-search-overlay"
-        class="fixed inset-0 z-[7000] lg:hidden hidden"
+        class="fixed inset-0 z-[99999] hidden flex items-center justify-center p-4 sm:p-6"
         role="dialog"
         aria-modal="true"
         aria-label="Search"
     >
-        <div id="property-mobile-search-backdrop" class="absolute inset-0 bg-slate-950/60 backdrop-blur-[1px]"></div>
-        <div class="relative mx-3 mt-3 sm:mx-4 sm:mt-4 rounded-2xl border border-white/20 bg-emerald-700 p-3 shadow-2xl">
+        <div id="property-mobile-search-backdrop" class="absolute inset-0 bg-slate-950/65 backdrop-blur-sm"></div>
+        <section class="relative w-full max-w-2xl rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl sm:p-6 dark:border-slate-700 dark:bg-slate-900" aria-labelledby="property-search-dialog-title">
+            <div class="mb-4 flex items-start justify-between gap-4">
+                <div><h2 id="property-search-dialog-title" class="text-lg font-semibold text-slate-900 dark:text-white">Search your workspace</h2><p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Find tenants, landlords, properties, units, invoices, and payments.</p></div>
+                <button type="button" id="property-mobile-search-close" class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800" aria-label="Close search"><i class="fa-solid fa-xmark text-lg" aria-hidden="true"></i></button>
+            </div>
             <div class="flex items-center gap-2">
                 <form
                     id="property-mobile-search-form"
@@ -462,22 +466,14 @@
                         id="property-mobile-search-input"
                         name="q"
                         value="{{ request('q') }}"
-                        placeholder="Search tenants, units, invoices…"
+                        placeholder="Search tenants, landlords, properties, units…"
                         autocomplete="off"
-                        class="w-full rounded-xl bg-white text-slate-900 placeholder:text-slate-500 border border-white/70 px-4 py-3 text-sm font-medium shadow-inner focus:outline-none focus:ring-2 focus:ring-white/40"
+                        class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base text-slate-900 placeholder:text-slate-500 shadow-sm focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-100 dark:border-slate-600 dark:bg-slate-950 dark:text-white dark:focus:ring-emerald-900"
                     />
                 </form>
-                <button
-                    type="button"
-                    id="property-mobile-search-close"
-                    class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white/90 hover:bg-white/15"
-                    aria-label="Close search"
-                >
-                    <i class="fa-solid fa-xmark text-lg" aria-hidden="true"></i>
-                </button>
             </div>
-            <div id="property-mobile-search-suggest" class="hidden mt-2 max-h-[60vh] overflow-y-auto rounded-xl border border-slate-200 bg-white text-slate-800 shadow-xl"></div>
-        </div>
+            <div id="property-mobile-search-suggest" class="hidden mt-3 max-h-[60vh] overflow-y-auto rounded-xl border border-slate-200 bg-white text-slate-800 shadow-xl dark:border-slate-700"></div>
+        </section>
     </div>
 @endif
 

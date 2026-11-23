@@ -200,7 +200,7 @@ class PropertyTenantsOpsWebController extends Controller
     {
         $this->backfillMovementsFromLeases();
 
-        $tenantMoveInEnabled = PropertyPortalSetting::getValue('form_tenant_move_in_enabled', '1') === '1';
+        $tenantMoveInEnabled = PropertyPortalSetting::getWorkspaceValue('form_tenant_move_in_enabled', '1') === '1';
         $filters = $request->only(['q', 'movement_type', 'status', 'unit_id', 'property_id', 'from', 'to', 'sort', 'dir', 'preset']);
         $preset = trim((string) ($filters['preset'] ?? ''));
         if ($preset === 'planned') {
@@ -429,7 +429,7 @@ class PropertyTenantsOpsWebController extends Controller
 
         if (
             $data['movement_type'] === 'move_in'
-            && PropertyPortalSetting::getValue('form_tenant_move_in_enabled', '1') !== '1'
+            && PropertyPortalSetting::getWorkspaceValue('form_tenant_move_in_enabled', '1') !== '1'
         ) {
             return back()->with('error', __('Move-in form is disabled in System setup.'));
         }

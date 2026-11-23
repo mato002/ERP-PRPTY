@@ -1,5 +1,5 @@
 @php
-    $showRequestFormByDefault = $errors->hasAny(['property_id', 'property_unit_id', 'category', 'urgency', 'description']);
+    $showRequestFormByDefault = $errors->hasAny(['property_id', 'property_unit_id', 'property_unit_ids', 'category', 'urgency', 'description']);
 @endphp
 <x-property.workspace
     :legacy-toolbar="false"
@@ -124,13 +124,30 @@
                 class="space-y-3"
                 x-data="{
                     propertyId: @js((string) old('property_id')),
-                    unitId: @js((string) old('property_unit_id')),
+                    selectedUnitIds: @js(array_values(array_unique(array_filter(array_map('intval', (array) old('property_unit_ids', old('property_unit_id') ? [old('property_unit_id')] : []))))),
+                    selectedUnits: [],
                     unitSearch: '',
                     units: [],
                     loadingUnits: false,
                     unitsUrl: @js($unitOptionsUrl),
-                    async loadUnits(resetSelection = true) {
-                        if (resetSelection) this.unitId = '';
+                    isSelected(unitId) {
+                        return this.selectedUnitIds.includes(Number(unitId));
+                    },
+                    toggleUnit(unit) {
+                        const id = Number(unit.id);
+                        if (this.isSelected(id)) {
+                            this.selectedUnitIds = this.selectedUnitIds.filter(selectedId => selectedId !== id);
+                            this.selectedUnits = this.selectedUnits.filter(selected => Number(selected.id) !== id);
+                        } else {
+                            this.selectedUnitIds.push(id);
+                            this.selectedUnits.push({ id, label: unit.label });
+                        }
+                    },
+                    async loadUnits(resetSelection = false) {
+                        if (resetSelection) {
+                            this.selectedUnitIds = [];
+                            this.selectedUnits = [];
+                        }
                         this.units = [];
                         if (!this.propertyId) return;
                         this.loadingUnits = true;
@@ -139,9 +156,15 @@
                             url.searchParams.set('property_id', this.propertyId);
                             url.searchParams.set('q', this.unitSearch.trim());
                             url.searchParams.set('limit', '250');
-                            if (this.unitId) url.searchParams.set('selected_unit_id', this.unitId);
+                            this.selectedUnitIds.forEach(id => url.searchParams.append('selected_unit_ids[]', id));
                             const response = await fetch(url.toString(), { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
-                            if (response.ok) this.units = (await response.json()).units || [];
+                            if (response.ok) {
+                                this.units = (await response.json()).units || [];
+                                this.selectedUnits = this.selectedUnitIds.map(id => {
+                                    const match = this.units.find(unit => Number(unit.id) === Number(id));
+                                    return match ? { id: Number(match.id), label: match.label } : this.selectedUnits.find(selected => Number(selected.id) === Number(id));
+                                }).filter(Boolean);
+                            }
                         } finally {
                             this.loadingUnits = false;
                         }
@@ -156,7 +179,7 @@
                     <select
                         name="property_id"
                         x-model="propertyId"
-                        @change="unitSearch = ''; loadUnits()"
+                        @change="unitSearch = ''; loadUnits(true)"
                         required
                         class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2"
                     >
@@ -168,7 +191,7 @@
                     @error('property_id')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                 </div>
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Unit</label>
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Units <span class="font-normal text-slate-400">(optional, select all rooms covered)</span></label>
                     <input
                         type="search"
                         x-model="unitSearch"
@@ -177,21 +200,27 @@
                         placeholder="Search unit label…"
                         class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2 disabled:bg-slate-100"
                     />
-                    <select
-                        name="property_unit_id"
-                        x-model="unitId"
-                        :disabled="!propertyId"
-                        class="mt-2 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2 disabled:bg-slate-100 disabled:text-slate-500"
-                    >
-                        <option value="">Whole property (all units)</option>
+                    <div class="mt-2 max-h-48 overflow-y-auto rounded-lg border border-slate-200 bg-white p-2 dark:border-slate-600 dark:bg-gray-900" role="group" aria-label="Select affected units">
+                        <p x-show="!loadingUnits && units.length === 0" class="px-2 py-2 text-sm text-slate-500">No matching units. Leave none selected for a whole-property request.</p>
                         <template x-for="unit in units" :key="unit.id">
-                            <option :value="unit.id" x-text="unit.label"></option>
+                            <label class="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm hover:bg-slate-50 dark:hover:bg-slate-800">
+                                <input type="checkbox" :checked="isSelected(unit.id)" @change="toggleUnit(unit)" :disabled="!propertyId" class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" />
+                                <span x-text="unit.label"></span>
+                            </label>
                         </template>
-                    </select>
+                    </div>
+                    <template x-for="unitId in selectedUnitIds" :key="unitId">
+                        <input type="hidden" name="property_unit_ids[]" :value="unitId" />
+                    </template>
+                    <div x-show="selectedUnits.length" class="mt-2 flex flex-wrap gap-1">
+                        <template x-for="unit in selectedUnits" :key="unit.id">
+                            <span class="rounded-full bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-800" x-text="unit.label"></span>
+                        </template>
+                    </div>
                     <p x-show="loadingUnits" class="mt-1 text-xs text-slate-500">Loading units…</p>
                     <p x-show="!loadingUnits && units.length === 250" class="mt-1 text-xs text-slate-500">Showing the first 250 matches. Refine the search to find another unit.</p>
-                    <p class="mt-1 text-xs text-slate-500">Leave this as whole property when the job covers every unit.</p>
-                    @error('property_unit_id')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                    <p class="mt-1 text-xs text-slate-500">Select multiple rooms for one shared request. Leave none selected when the job covers the whole property.</p>
+                    @error('property_unit_ids')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Category</label>

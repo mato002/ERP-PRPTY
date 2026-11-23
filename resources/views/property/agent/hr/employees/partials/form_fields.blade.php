@@ -254,7 +254,13 @@
             @if (! $isEdit && ($linkableAgentAccount ?? null))
                 <label class="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-200">
                     <input type="checkbox" name="link_agent_account" value="1" @checked(old('link_agent_account')) class="mt-1 rounded border-slate-300" />
-                    <span>Link the selected company’s existing agent account to this employee profile</span>
+                    <span>
+                        @if (($linkableAgentAccount->is_super_admin ?? false) === true)
+                            Link my existing super admin login to this employee profile
+                        @else
+                            Link the selected company’s existing agent account to this employee profile
+                        @endif
+                    </span>
                 </label>
                 @error('link_agent_account')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
             @endif

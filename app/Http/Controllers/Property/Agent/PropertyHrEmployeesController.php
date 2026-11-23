@@ -227,10 +227,12 @@ class PropertyHrEmployeesController extends Controller
         return property_view('property.agent.hr.employees.create', array_merge([
             'agents' => $this->agentOptionsForForm($request),
             'defaultAgentUserId' => $defaultAgentUserId,
-            'linkableAgentAccount' => User::query()
-                ->whereKey($defaultAgentUserId)
-                ->where('property_portal_role', 'agent')
-                ->first(['id', 'name', 'email']),
+            'linkableAgentAccount' => ($request->user()->is_super_admin ?? false)
+                ? $request->user()
+                : User::query()
+                    ->whereKey($defaultAgentUserId)
+                    ->where('property_portal_role', 'agent')
+                    ->first(['id', 'name', 'email']),
             'suggestedEmployeeNumber' => $this->hr->generateNextEmployeeNumber(),
             'defaultJobTitle' => (string) $request->query('job_title', ''),
             'defaultIsFieldOfficer' => $request->boolean('field_officer') || $request->query('job_title') === PropertyHrEmployeeService::FIELD_OFFICER_JOB_TITLE,
@@ -250,9 +252,13 @@ class PropertyHrEmployeesController extends Controller
         DB::transaction(function () use ($validated, $agentUserId, $request, &$provision, &$createdEmployee): void {
             if ($validated['linked_user_id'] !== null) {
                 $linkedAccount = User::query()->whereKey($validated['linked_user_id'])->lockForUpdate()->first();
+                $isAllowedSuperAdminLink = (bool) ($request->user()->is_super_admin ?? false)
+                    && (int) $linkedAccount?->id === (int) $request->user()->id;
+                $isAllowedAgentLink = $linkedAccount
+                    && (int) $linkedAccount->id === $agentUserId
+                    && (string) $linkedAccount->property_portal_role === 'agent';
                 if (! $linkedAccount
-                    || (int) $linkedAccount->id !== $agentUserId
-                    || (string) $linkedAccount->property_portal_role !== 'agent'
+                    || (! $isAllowedSuperAdminLink && ! $isAllowedAgentLink)
                     || Employee::withoutGlobalScopes()->where('user_id', $linkedAccount->id)->exists()) {
                     throw \Illuminate\Validation\ValidationException::withMessages([
                         'link_agent_account' => 'The selected agent login is no longer available to link.',
@@ -393,6 +399,12 @@ class PropertyHrEmployeesController extends Controller
         // their own. Send them to the directory instead of treating them as
         // self-service staff with a missing profile.
         if (! $employee && $this->canViewHrDirectory($request)) {
+            if (($request->user()->is_super_admin ?? false) === true) {
+                return redirect()
+                    ->route('property.hr.employees.create')
+                    ->with('status', 'Create your HR profile: select the company workspace and link your existing super admin login.');
+            }
+
             return redirect()
                 ->route('property.hr.employees.index')
                 ->with('status', 'Your account is not linked to an employee profile.');
@@ -897,24 +909,27 @@ class PropertyHrEmployeesController extends Controller
         $linkAgentAccount = $request->boolean('link_agent_account');
         $linkedUserId = null;
         if ($linkAgentAccount) {
-            $agentAccount = User::query()
-                ->whereKey($agentUserId)
-                ->where('property_portal_role', 'agent')
-                ->first();
+            $actor = $request->user();
+            $linkedAccount = ($actor->is_super_admin ?? false) === true
+                ? $actor
+                : User::query()
+                    ->whereKey($agentUserId)
+                    ->where('property_portal_role', 'agent')
+                    ->first();
 
-            if (! $agentAccount) {
+            if (! $linkedAccount) {
                 throw \Illuminate\Validation\ValidationException::withMessages([
-                    'link_agent_account' => 'The selected company does not have an agent login to link.',
+                    'link_agent_account' => 'There is no eligible existing login to link for this company.',
                 ]);
             }
-            if ($employee && (int) $employee->user_id !== (int) $agentAccount->id) {
+            if ($employee && (int) $employee->user_id !== (int) $linkedAccount->id) {
                 throw \Illuminate\Validation\ValidationException::withMessages([
                     'link_agent_account' => 'An existing employee record cannot be linked to a different account here.',
                 ]);
             }
-            if (Employee::withoutGlobalScopes()->where('user_id', $agentAccount->id)->when($employee, fn ($q) => $q->where('id', '!=', $employee->id))->exists()) {
+            if (Employee::withoutGlobalScopes()->where('user_id', $linkedAccount->id)->when($employee, fn ($q) => $q->where('id', '!=', $employee->id))->exists()) {
                 throw \Illuminate\Validation\ValidationException::withMessages([
-                    'link_agent_account' => 'This agent login is already linked to another employee record.',
+                    'link_agent_account' => 'This login is already linked to another employee record.',
                 ]);
             }
             if ($provisionLogin) {
@@ -923,8 +938,8 @@ class PropertyHrEmployeesController extends Controller
                 ]);
             }
 
-            $validated['email'] = $agentAccount->email;
-            $linkedUserId = (int) $agentAccount->id;
+            $validated['email'] = $linkedAccount->email;
+            $linkedUserId = (int) $linkedAccount->id;
         }
         $roleIds = array_values(array_unique(array_filter(array_map('intval', (array) ($validated['role_ids'] ?? [])))));
         $isFieldOfficer = $this->hr->rolesIncludeFieldOfficer($roleIds)

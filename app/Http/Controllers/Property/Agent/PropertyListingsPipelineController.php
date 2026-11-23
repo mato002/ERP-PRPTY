@@ -612,7 +612,7 @@ class PropertyListingsPipelineController extends Controller
      */
     private function configuredFieldMap(string $settingKey, array $defaults): array
     {
-        $raw = PropertyPortalSetting::getValue($settingKey, '');
+        $raw = PropertyPortalSetting::getWorkspaceValue($settingKey, '');
         if (! is_string($raw) || trim($raw) === '') {
             return $defaults;
         }

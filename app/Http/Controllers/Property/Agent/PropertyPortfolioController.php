@@ -566,6 +566,40 @@ class PropertyPortfolioController extends Controller
 
         $property->load(['landlords' => fn ($q) => $q->orderBy('name')]);
 
+        // Serve the expandable month row before loading the full property
+        // statement workspace. The fragment only needs one period and should
+        // not run the page's invoice, collection, and yearly summary queries.
+        if ($request->query('statement_fragment') === 'month') {
+            $statementMonth = trim((string) $request->query('month', ''));
+            $statementScope = strtolower(trim((string) $request->query('statement_scope', 'property')));
+            if (! in_array($statementScope, ['property', 'landlord'], true)) {
+                $statementScope = 'property';
+            }
+            $requestedLandlordId = (int) $request->query('landlord_id', 0);
+            $selectedLandlord = $requestedLandlordId > 0
+                ? $property->landlords->firstWhere('id', $requestedLandlordId)
+                : null;
+            $landlordId = $statementScope === 'landlord' ? (int) ($selectedLandlord?->id ?? 0) : 0;
+
+            if (preg_match('/^\\d{4}-\\d{2}$/', $statementMonth) === 1
+                && checkdate((int) substr($statementMonth, 5, 2), 1, (int) substr($statementMonth, 0, 4))
+                && ($statementScope === 'property' || $landlordId > 0)) {
+                $monthStart = Carbon::createFromFormat('Y-m', $statementMonth)->startOfMonth();
+
+                return response()->view('property.agent.properties.partials.statement_month_fragment', [
+                    'month' => $statementMonth,
+                    'settlement' => app(LandlordSettlementService::class)->buildPropertyPeriodStatement(
+                        (int) $property->id,
+                        $monthStart,
+                        $monthStart->copy()->endOfMonth(),
+                        $landlordId > 0 ? $landlordId : null,
+                    ),
+                ]);
+            }
+
+            abort(404);
+        }
+
         $units = PropertyUnit::query()
             ->where('property_id', $property->id)
             ->with([
@@ -930,22 +964,6 @@ class PropertyPortfolioController extends Controller
             $propertyStatement['landlord_id'] = $landlordId > 0 ? $landlordId : null;
             $propertyStatement['landlord_name'] = $selectedLandlord?->name;
             $propertyStatement['unit_grid_loaded'] = $request->boolean('show_unit_grid');
-            if ($request->query('statement_fragment') === 'month'
-                && $openMonth !== ''
-                && ($statementScope === 'property' || $landlordId > 0)) {
-                $monthStart = Carbon::createFromFormat('Y-m', $openMonth)->startOfMonth();
-
-                return response()->view('property.agent.properties.partials.statement_month_fragment', [
-                    'month' => $openMonth,
-                    'settlement' => app(LandlordSettlementService::class)->buildPropertyPeriodStatement(
-                        (int) $property->id,
-                        $monthStart,
-                        $monthStart->copy()->endOfMonth(),
-                        $landlordId > 0 ? $landlordId : null,
-                    ),
-                ]);
-            }
-
             if ($units->isNotEmpty() && ($statementScope === 'property' || $landlordId > 0)) {
                 $propertyStatement = app(LandlordSettlementService::class)->buildPropertyStatementHub(
                     (int) $property->id,
@@ -5532,7 +5550,7 @@ class PropertyPortfolioController extends Controller
     private function configuredFieldMap(string $settingKey, array $defaults, array $alwaysOn = []): array
     {
         $map = $defaults;
-        $raw = PropertyPortalSetting::getValue($settingKey, '');
+        $raw = PropertyPortalSetting::getWorkspaceValue($settingKey, '');
         if (is_string($raw) && trim($raw) !== '') {
             $decoded = json_decode($raw, true);
             if (is_array($decoded)) {
