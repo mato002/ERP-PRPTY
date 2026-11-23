@@ -433,8 +433,19 @@ class PropertyPortfolioController extends Controller
             ->orderBy('users.name')
             ->get();
 
+        $linkablePropertiesQuery = Property::query()->orderBy('name');
+        if ($actor && $this->isAgentActor($actor)) {
+            $linkablePropertiesQuery->whereIn('agent_user_id', AgentWorkspaceScope::workspaceOwnerIds() ?: [(int) $actor->id]);
+        }
+        $linkableProperties = $linkablePropertiesQuery
+            ->whereDoesntHave('landlords')
+            ->get(['id', 'name']);
+        $landlordUsers = $this->landlordUsersQueryForActor($actor)->orderBy('name')->get(['id', 'name', 'email', 'phone']);
+
         return view('property.agent.properties.landlord_links', [
             'landlordLinks' => $landlordLinks,
+            'linkableProperties' => $linkableProperties,
+            'landlordUsers' => $landlordUsers,
             'stats' => [
                 ['label' => 'Landlord links', 'value' => (string) $landlordLinks->count(), 'hint' => 'Property ownership records'],
                 ['label' => 'Properties', 'value' => (string) $landlordLinks->pluck('property_id')->unique()->count(), 'hint' => 'With linked landlords'],
@@ -929,6 +940,13 @@ class PropertyPortfolioController extends Controller
                     'landlord_name' => $selectedLandlord?->name,
                     'unit_grid_loaded' => $request->boolean('show_unit_grid'),
                 ];
+            }
+
+            if ($request->query('statement_fragment') === 'month' && $openMonth !== '') {
+                return response()->view('property.agent.properties.partials.statement_month_fragment', [
+                    'month' => $openMonth,
+                    'settlement' => $propertyStatement['month_settlement'] ?? null,
+                ]);
             }
 
             $printScope = strtolower((string) $request->query('print_scope', ''));
@@ -6032,6 +6050,11 @@ class PropertyPortfolioController extends Controller
 
         $property = Property::query()->findOrFail($data['property_id']);
         if ($property->landlords()->exists()) {
+            if ($request->input('return_to') === 'landlord_links') {
+                return redirect()->route('property.landlords.index', ['manage_links' => '1'])
+                    ->withErrors(['property_id' => __('This property is already linked to a landlord.')])
+                    ->withInput();
+            }
             return redirect()
                 ->route('property.properties.list')
                 ->withErrors(['property_id' => __('This property is already linked to a landlord.')])
@@ -6041,6 +6064,11 @@ class PropertyPortfolioController extends Controller
             ->whereKey((int) $data['user_id'])
             ->exists();
         if (! $landlordAllowed) {
+            if ($request->input('return_to') === 'landlord_links') {
+                return redirect()->route('property.landlords.index', ['manage_links' => '1'])
+                    ->withErrors(['user_id' => __('You can only link landlord accounts in your workspace.')])
+                    ->withInput();
+            }
             return redirect()
                 ->route('property.properties.edit', $property->id)
                 ->withErrors(['user_id' => __('You can only link landlord accounts in your workspace.')])
@@ -6050,6 +6078,11 @@ class PropertyPortfolioController extends Controller
 
         $currentSum = (float) $property->landlords()->sum('property_landlord.ownership_percent');
         if ($currentSum + $pct > 100.0001) {
+            if ($request->input('return_to') === 'landlord_links') {
+                return redirect()->route('property.landlords.index', ['manage_links' => '1'])
+                    ->withErrors(['ownership_percent' => __('Total ownership for this property would exceed 100%.')])
+                    ->withInput();
+            }
             return redirect()
                 ->route('property.properties.edit', $property->id)
                 ->withErrors(['ownership_percent' => __('Total ownership for this property would exceed 100%.')])
@@ -6067,6 +6100,11 @@ class PropertyPortfolioController extends Controller
             'payload' => ['property_id' => (int) $property->id, 'ownership_percent' => $pct],
             'summary' => 'Landlord linked to property '.$property->name.' (#'.$property->id.') at '.number_format($pct, 2).'%.',
         ]);
+
+        if ($request->input('return_to') === 'landlord_links') {
+            return redirect()->route('property.landlords.index', ['manage_links' => '1'])
+                ->with('success', 'Landlord linked to property.');
+        }
 
         $hubPropertyRedirect = \App\Support\Property\PropertyHubRedirect::toShow(
             $request,

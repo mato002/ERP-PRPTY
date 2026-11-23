@@ -157,17 +157,16 @@
     </div>
 
     @if (is_array($yearSettlement))
-        <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-            <div class="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                    <h3 class="text-sm font-semibold text-slate-900">{{ $statementScope === 'landlord' ? 'Yearly property unit activity' : 'Yearly unit statement' }}</h3>
-                    <p class="mt-0.5 text-xs text-slate-500">Each unit on its own row for FY {{ $fy }} — opening B/F, year invoiced, year received.</p>
-                </div>
-            </div>
+        <details class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <summary class="cursor-pointer list-none text-sm font-semibold text-slate-900">
+                <span class="mr-2 inline-flex h-6 w-6 items-center justify-center rounded-md border border-slate-300 text-slate-700" aria-hidden="true">+</span>
+                {{ $statementScope === 'landlord' ? 'Yearly property unit activity' : 'Yearly unit statement' }} · FY {{ $fy }}
+                <span class="mt-1 block pl-8 text-xs font-normal text-slate-600">Opening B/F, year invoiced, year received · expand to view unit details</span>
+            </summary>
             <div class="mt-3">
                 @include('property.agent.landlords.partials.month-statement-detail', ['settlement' => $yearSettlement])
             </div>
-        </div>
+        </details>
     @endif
 
     <div class="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
@@ -192,26 +191,27 @@
                             $toggleUrl = $isOpen
                                 ? route('property.properties.show', $baseQuery, false)
                                 : route('property.properties.show', $baseQuery + ['month' => $ym], false);
+                            $monthDetailUrl = route('property.properties.show', $baseQuery + ['month' => $ym, 'statement_fragment' => 'month'], false);
                         @endphp
-                        <tr @class([
+                        <tr data-statement-month-summary="{{ $ym }}" @class([
                             'border-t border-slate-100',
                             'bg-teal-50/70' => $isOpen,
                             'hover:bg-slate-50/70' => ! $isOpen,
                         ])>
                             <td class="px-3 py-2">
                                 <div class="flex items-center gap-2">
-                                    <a href="{{ $toggleUrl }}" data-turbo-frame="property-main" class="inline-flex h-7 w-7 items-center justify-center rounded-md border border-slate-300 bg-white text-sm font-bold text-slate-700 hover:bg-slate-50" aria-expanded="{{ $isOpen ? 'true' : 'false' }}">{{ $isOpen ? '−' : '+' }}</a>
+                                    <a href="{{ $toggleUrl }}" data-property-statement-month-toggle data-month="{{ $ym }}" data-month-detail-url="{{ $monthDetailUrl }}" class="inline-flex h-7 w-7 items-center justify-center rounded-md border border-slate-300 bg-white text-sm font-bold text-slate-700 hover:bg-slate-50" aria-expanded="{{ $isOpen ? 'true' : 'false' }}">{{ $isOpen ? '−' : '+' }}</a>
                                     <span @class(['font-semibold text-teal-900' => $isOpen])>{{ $row['month_label'] ?? $ym }}</span>
                                 </div>
                             </td>
                             <td class="px-3 py-2 text-right tabular-nums">{{ $kes((float) ($row['billed'] ?? 0)) }}</td>
                             <td class="px-3 py-2 text-right tabular-nums">{{ $kes((float) ($row['received'] ?? 0)) }}</td>
                             <td class="px-3 py-2 text-xs">
-                                <a href="{{ $toggleUrl }}" data-turbo-frame="property-main" class="font-semibold text-indigo-700 hover:underline">{{ $isOpen ? 'Hide units' : 'Unit breakdown' }}</a>
+                                <a href="{{ $toggleUrl }}" data-property-statement-month-toggle data-month="{{ $ym }}" data-month-detail-url="{{ $monthDetailUrl }}" class="font-semibold text-indigo-700 hover:underline" aria-expanded="{{ $isOpen ? 'true' : 'false' }}">{{ $isOpen ? 'Hide units' : 'Unit breakdown' }}</a>
                             </td>
                         </tr>
                         @if ($isOpen)
-                            <tr class="bg-slate-50/80">
+                            <tr data-statement-month-detail="{{ $ym }}" class="bg-slate-50/80">
                                 <td colspan="4" class="px-3 py-4">
                                     @if (is_array($monthSettlement))
                                         @include('property.agent.landlords.partials.month-statement-detail', ['settlement' => $monthSettlement])

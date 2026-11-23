@@ -8,11 +8,49 @@
     empty-title="No landlord links"
     empty-hint="Link a landlord to a property to manage the ownership share and payment schedule here."
 >
+    <x-slot name="pageModalsAttributes" x-data="{!! \\Illuminate\\Support\\Js::from(['showLinkLandlord' => $errors->hasAny(['property_id', 'user_id', 'ownership_percent'])]) !!}"></x-slot>
     <x-slot name="actions">
-        <a href="{{ route('property.properties.list', absolute: false) }}" data-turbo-frame="property-main" class="inline-flex items-center justify-center gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800 hover:bg-emerald-100">
+        <button type="button" data-property-modal-open="showLinkLandlord" @click="showLinkLandlord = true" class="inline-flex items-center justify-center gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800 hover:bg-emerald-100">
             <i class="fa-solid fa-link" aria-hidden="true"></i>
             <span>Link a landlord</span>
-        </a>
+        </button>
+    </x-slot>
+
+    <x-slot name="modals">
+        <x-property.modal show="showLinkLandlord" close="showLinkLandlord = false" name="landlord-links-create" title="Link landlord to property" max-width="2xl">
+            <form method="post" action="{{ route('property.properties.landlords.attach') }}" data-turbo-frame="property-main" data-turbo="false" class="space-y-4">
+                @csrf
+                <input type="hidden" name="return_to" value="landlord_links" />
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Property</label>
+                    <select name="property_id" required data-property-searchable="true" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-gray-900">
+                        <option value="">Select a property…</option>
+                        @foreach ($linkableProperties as $property)
+                            <option value="{{ $property->id }}" @selected((string) old('property_id') === (string) $property->id)>{{ $property->name }}</option>
+                        @endforeach
+                    </select>
+                    @error('property_id')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+                    @if ($linkableProperties->isEmpty())<p class="mt-1 text-xs text-amber-700">No unlinked properties are available. A property can only be linked to one landlord at this time.</p>@endif
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Landlord</label>
+                    <select name="user_id" required data-property-searchable="true" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-gray-900">
+                        <option value="">Select a landlord…</option>
+                        @foreach ($landlordUsers as $landlord)
+                            <option value="{{ $landlord->id }}" @selected((string) old('user_id') === (string) $landlord->id)>{{ $landlord->name }}{{ $landlord->email ? ' — '.$landlord->email : '' }}</option>
+                        @endforeach
+                    </select>
+                    @error('user_id')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Ownership percentage</label>
+                    <input type="number" name="ownership_percent" value="{{ old('ownership_percent', 100) }}" min="0" max="100" step="0.01" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-gray-900" />
+                    @error('ownership_percent')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+                </div>
+                @include('property.agent.properties.partials.agreed_pay_fields', ['compact' => false])
+                <button type="submit" @disabled($linkableProperties->isEmpty() || $landlordUsers->isEmpty()) class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">Link landlord</button>
+            </form>
+        </x-property.modal>
     </x-slot>
 
     <div class="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-4 shadow-sm space-y-3">
@@ -20,7 +58,7 @@
         @if ($landlordLinks->isEmpty())
             <div class="rounded-lg border border-dashed border-slate-300 dark:border-slate-600 px-4 py-10 text-center">
                 <p class="text-sm font-medium text-slate-700 dark:text-slate-200">No landlord links yet</p>
-                <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Link a landlord from the Properties page to see it here.</p>
+                <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Use “Link a landlord” above to attach a landlord to an unlinked property.</p>
             </div>
         @else
             <div class="max-h-[70vh] overflow-auto">

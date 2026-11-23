@@ -2,6 +2,18 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Keep field names easy to scan on dense property and finance forms. */
+label.block.text-xs.font-medium {
+  color: #1e293b;
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.25rem;
+}
+
+.dark label.block.text-xs.font-medium {
+  color: #f1f5f9;
+}
+
 @layer components {
   .property-field-required {
     color: #dc2626;
