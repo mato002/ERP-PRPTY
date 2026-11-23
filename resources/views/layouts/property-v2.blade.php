@@ -402,9 +402,6 @@
                     document.body.style.removeProperty('width');
                     document.body.style.removeProperty('padding-right');
                     document.documentElement.classList.remove('property-modal-scroll-lock');
-                    document.documentElement.scrollTop = 0;
-                    document.body.scrollTop = 0;
-                    window.scrollTo(0, 0);
                 }
                 resetPortalShellPosition();
                 document.addEventListener('DOMContentLoaded', resetPortalShellPosition);

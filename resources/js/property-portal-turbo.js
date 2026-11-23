@@ -1235,9 +1235,6 @@ document.addEventListener('turbo:before-visit', (event) => {
 
 document.addEventListener('turbo:load', () => {
     recoverPropertyScrollState('turbo:load');
-    document.documentElement.scrollTop = 0;
-    document.body.scrollTop = 0;
-    window.scrollTo(0, 0);
     wirePropertyFrameNavigation();
     bootPropertyPortalShellGuards();
     const frame = document.getElementById(PROPERTY_MAIN_FRAME_ID);
@@ -1279,9 +1276,6 @@ document.addEventListener('turbo:before-fetch-response', (event) => {
 
 document.addEventListener('DOMContentLoaded', () => {
     recoverPropertyScrollState('dom:ready');
-    document.documentElement.scrollTop = 0;
-    document.body.scrollTop = 0;
-    window.scrollTo(0, 0);
     wirePropertyFrameNavigation();
     bootPropertyPortalShellGuards();
     const frame = getPropertyMainFrame();
