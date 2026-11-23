@@ -1108,27 +1108,6 @@ return array (
   ),
   12 => 
   array (
-    'heading' => 'AI advisor',
-    'icon' => 'fa-robot',
-    'kicker' => 'Also in floating button',
-    'items' => 
-    array (
-      0 => 
-      array (
-        'label' => 'Ask AI advisor',
-        'sublabel' => 'Help & insights',
-        'route' => 'property.advisor',
-        'active' => 
-        array (
-          0 => 'property.advisor',
-          1 => 'property.advisor.ask',
-        ),
-        'badge' => NULL,
-      ),
-    ),
-  ),
-  13 => 
-  array (
     'heading' => 'Settings',
     'icon' => 'fa-gear',
     'kicker' => NULL,

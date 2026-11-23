@@ -721,14 +721,6 @@ final class PropertyNavigation
             ];
         }
 
-        $nav[] = [
-            'label' => 'AI advisor',
-            'icon' => 'fa-robot',
-            'route' => 'property.advisor',
-            'patterns' => ['property.advisor', 'property.advisor.*'],
-            'tone' => 'violet',
-        ];
-
         return $nav;
     }
 
@@ -740,7 +732,7 @@ final class PropertyNavigation
             }
         }
 
-        return self::routeIsActive($routeName, ['property.advisor', 'property.advisor.*']);
+        return false;
     }
 
     private static function routeNameMatches(string $current, string $pattern): bool

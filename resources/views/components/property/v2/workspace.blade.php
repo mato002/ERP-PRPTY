@@ -363,7 +363,10 @@
                                 <thead class="bg-slate-50 dark:bg-slate-900/60 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700">
                                     <tr>
                                         @foreach ($columns as $col)
-                                            <th class="px-2 sm:px-4 py-2 sm:py-3 whitespace-nowrap">{{ $col }}</th>
+                                            <th @class([
+                                                'px-2 sm:px-4 py-2 sm:py-3 whitespace-nowrap',
+                                                'sticky right-0 z-20 bg-slate-50 dark:bg-slate-900 shadow-[-8px_0_12px_-10px_rgba(15,23,42,0.45)]' => mb_strtolower(trim((string) $col)) === 'actions',
+                                            ])>{{ $col }}</th>
                                         @endforeach
                                     </tr>
                                 </thead>
@@ -410,9 +413,11 @@
                                                         $containsDropdown = str_contains(strtolower($cellHtml), '<details');
                                                         $isPhoneCol = \App\Support\Property\PhoneLink::isPhoneColumn($columns[$cellIndex] ?? '');
                                                     @endphp
-                                                    <td
-                                                        class="px-2 sm:px-4 py-2 sm:py-3 text-slate-700 dark:text-slate-200 align-top text-xs sm:text-sm {{ $containsDropdown ? 'whitespace-normal overflow-visible' : 'whitespace-normal break-words min-w-[5rem]' }}"
-                                                    >
+                                                    <td @class([
+                                                        'px-2 sm:px-4 py-2 sm:py-3 text-slate-700 dark:text-slate-200 align-top text-xs sm:text-sm',
+                                                        $containsDropdown ? 'whitespace-normal overflow-visible' : 'whitespace-normal break-words min-w-[5rem]',
+                                                        'sticky right-0 z-10 bg-white dark:bg-gray-800 shadow-[-8px_0_12px_-10px_rgba(15,23,42,0.45)]' => mb_strtolower(trim((string) ($columns[$cellIndex] ?? ''))) === 'actions',
+                                                    ])>
                                                         @if ($isPhoneCol)
                                                             {!! \App\Support\Property\PhoneLink::html($cell) !!}
                                                         @elseif ($cell instanceof \Illuminate\Support\HtmlString)

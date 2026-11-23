@@ -137,7 +137,6 @@
         'Maintenance',
         'Communications',
         'Insights',
-        'AI advisor',
         'Settings',
     ];
     $sectionOrderMap = array_flip($preferredSectionOrder);

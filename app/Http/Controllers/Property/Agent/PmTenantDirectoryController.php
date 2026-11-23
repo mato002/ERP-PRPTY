@@ -503,6 +503,14 @@ class PmTenantDirectoryController extends Controller
                 '</label>'
             );
 
+            $actions = new HtmlString(
+                '<div class="flex min-w-max items-center gap-1.5" data-row-ignore-click>'.
+                '<a href="'.e(route('property.tenants.show', $t)).'" class="inline-flex min-h-8 items-center rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-indigo-700" aria-label="View '.e($t->name).'">View</a>'.
+                '<a href="'.e(route('property.tenants.statement', $t)).'" class="inline-flex min-h-8 items-center rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-indigo-700" aria-label="Open statement for '.e($t->name).'">Statement</a>'.
+                '<a href="'.e(route('property.tenants.edit', $t)).'" class="inline-flex min-h-8 items-center rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-indigo-700" aria-label="Edit '.e($t->name).'">Edit</a>'.
+                '</div>'
+            );
+
             return [
                 $selectTenant,
                 new HtmlString('<a href="'.route('property.tenants.show', $t).'" class="font-medium text-slate-800 hover:text-indigo-700 hover:underline">'.$t->name.'</a>'),
@@ -520,6 +528,7 @@ class PmTenantDirectoryController extends Controller
                 (string) $t->leases_count,
                 TenantProfileStatus::badge($t),
                 ucfirst($t->risk_level),
+                $actions,
             ];
         })->all();
 
@@ -551,7 +560,7 @@ class PmTenantDirectoryController extends Controller
             'properties' => $cascade->properties(),
             'units' => $cascade->unitsForProperty($propertyId, 250, $unitId),
             'tenantPager' => $tenants,
-            'columns' => ['Select', 'Tenant', 'Ac/No', 'Phone', 'Email', 'Unit', 'A/c balance', 'Rent', 'Charges', 'Lease start', 'Lease end', 'Leases', 'Status', 'Risk'],
+            'columns' => ['Select', 'Tenant', 'Ac/No', 'Phone', 'Email', 'Unit', 'A/c balance', 'Rent', 'Charges', 'Lease start', 'Lease end', 'Leases', 'Status', 'Risk', 'Actions'],
             'tableRows' => $rows,
             'tableRowFilters' => $rowFilters,
         ];

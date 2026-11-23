@@ -156,6 +156,6 @@
         aria-label="Open property assistant"
     >
         <i class="fa-solid" :class="open ? 'fa-xmark' : 'fa-wand-magic-sparkles'" aria-hidden="true"></i>
-        <span x-text="open ? 'Close' : 'Ask AI'"></span>
+        <span x-text="open ? 'Close' : 'Help desk'"></span>
     </button>
 </div>

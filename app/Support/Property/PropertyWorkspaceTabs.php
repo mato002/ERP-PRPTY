@@ -292,7 +292,7 @@ final class PropertyWorkspaceTabs
                 ['key' => 'performance', 'label' => 'Performance', 'route' => 'property.properties.performance', 'active' => ['property.properties.performance']],
             ],
             'tenants' => [
-                ['key' => 'directory', 'label' => 'Directory', 'route' => 'property.tenants.directory', 'active' => ['property.tenants.directory', 'property.tenants.directory.*', 'property.tenants.store', 'property.tenants.store_json', 'property.tenants.update', 'property.tenants.destroy']],
+                ['key' => 'directory', 'label' => 'Tenants', 'route' => 'property.tenants.directory', 'active' => ['property.tenants.directory', 'property.tenants.directory.*', 'property.tenants.store', 'property.tenants.store_json', 'property.tenants.update', 'property.tenants.destroy']],
                 ['key' => 'leases', 'label' => 'Leases', 'route' => 'property.tenants.leases', 'active' => ['property.tenants.leases', 'property.leases.*'], 'query_exclude' => ['tab' => 'expiry']],
                 ['key' => 'notices', 'label' => 'Notices', 'route' => 'property.tenants.notices', 'active' => ['property.tenants.notices', 'property.tenants.notices.*']],
                 ['key' => 'movements', 'label' => 'Move-ins/out', 'route' => 'property.tenants.movements', 'active' => ['property.tenants.movements', 'property.tenants.movements.*']],

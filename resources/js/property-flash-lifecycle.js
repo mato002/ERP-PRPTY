@@ -123,13 +123,20 @@ function bindPropertyFlashLifecycle() {
 
     document.addEventListener('turbo:submit-start', (event) => {
         const form = event.target;
-        if (!(form instanceof HTMLFormElement) || form.id !== 'lease-form-wrapper') {
+        if (!(form instanceof HTMLFormElement)) {
             return;
         }
-        if (!form.closest(`#${PROPERTY_MAIN_FRAME_ID}`)) {
-            return;
+
+        // Remember modal ownership before Turbo replaces the frame. Some modal
+        // forms are teleported to <body>, so the form can be detached from its
+        // original view by the time turbo:submit-end fires.
+        if (form.closest('[data-property-modal]')) {
+            form.dataset.propertyModalSubmit = '1';
         }
-        window.clearLeaseCreateFormPersistedOpen?.();
+
+        if (form.id === 'lease-form-wrapper' && form.closest(`#${PROPERTY_MAIN_FRAME_ID}`)) {
+            window.clearLeaseCreateFormPersistedOpen?.();
+        }
     });
 
     document.addEventListener('turbo:submit-end', (event) => {
@@ -138,8 +145,21 @@ function bindPropertyFlashLifecycle() {
         }
 
         const form = event.detail?.formSubmission?.formElement;
-        if (!(form instanceof HTMLFormElement) || !formSubmitsIntoPropertyMain(form)) {
+        if (!(form instanceof HTMLFormElement)) {
             return;
+        }
+
+        const wasModalSubmit = form.dataset.propertyModalSubmit === '1';
+        delete form.dataset.propertyModalSubmit;
+        if (!wasModalSubmit && !formSubmitsIntoPropertyMain(form)) {
+            return;
+        }
+
+        if (wasModalSubmit) {
+            // Close the owning dialog and any nested submodal only after the
+            // server confirms the save. This applies consistently to every
+            // Turbo-submitted modal form, not just leases.
+            window.PropertyModalManager?.closeAll?.('form-save-success');
         }
 
         resetPropertyFlashDedupe('turbo:submit-end');
@@ -151,31 +171,29 @@ function bindPropertyFlashLifecycle() {
                 return;
             }
 
+            const hasFlash = Boolean(frame.querySelector('[data-swal-flash]'));
+            if (hasFlash) {
+                schedulePropertyFlash(frame, 'turbo:submit-end', { force: true });
+            }
+
             if (form.id === 'lease-form-wrapper') {
                 window.clearLeaseCreateFormPersistedOpen?.();
-                if (frame.querySelector('[data-swal-flash]')) {
-                    schedulePropertyFlash(frame, 'turbo:submit-end', { force: true });
-                }
+            }
+
+            // Some modal endpoints return a successful response without a
+            // session flash. Give those saves the same visible confirmation.
+            if (wasModalSubmit && !hasFlash) {
                 window.setTimeout(() => {
-                    if (document.querySelector('.swal2-popup.swal2-show')) {
-                        return;
-                    }
+                    if (document.querySelector('.swal2-popup.swal2-show')) return;
                     if (typeof window.Swal?.fire === 'function') {
                         window.Swal.fire({
                             icon: 'success',
-                            title: 'Success',
-                            text: 'Lease saved.',
+                            title: 'Saved successfully',
                             timer: 2400,
                             showConfirmButton: false,
                         });
                     }
                 }, 120);
-                return;
-            }
-
-            const hasFlash = Boolean(frame.querySelector('[data-swal-flash]'));
-            if (hasFlash) {
-                schedulePropertyFlash(frame, 'turbo:submit-end', { force: true });
             }
         });
     });

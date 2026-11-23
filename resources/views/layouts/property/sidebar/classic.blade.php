@@ -730,20 +730,6 @@
             ],
         ],
         [
-            'heading' => 'AI advisor',
-            'icon' => 'fa-robot',
-            'kicker' => 'Also in floating button',
-            'items' => [
-                [
-                    'label' => 'Ask AI advisor',
-                    'sublabel' => 'Help & insights',
-                    'route' => 'property.advisor',
-                    'active' => ['property.advisor', 'property.advisor.ask'],
-                    'badge' => null,
-                ],
-            ],
-        ],
-        [
             'heading' => 'Settings',
             'icon' => 'fa-gear',
             'kicker' => null,
@@ -880,7 +866,6 @@
         'Maintenance',
         'Communications',
         'Insights',
-        'AI advisor',
         'Settings',
     ];
     $sectionOrderMap = array_flip($preferredSectionOrder);
