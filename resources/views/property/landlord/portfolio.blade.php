@@ -31,6 +31,32 @@
             </div>
         </div>
 
+        <section class="rounded-xl sm:rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/70 p-4 sm:p-5 shadow-sm">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                    <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Managing company and agent</h2>
+                    <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">See which agency manages each part of your portfolio.</p>
+                </div>
+                <a href="{{ route('property.landlord.settings.index') }}#contact" data-turbo-frame="property-main" class="text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline">Contact agency</a>
+            </div>
+            <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                @foreach (($managedWorkspaces ?? []) as $workspace)
+                    <div class="min-w-0 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/40 p-3">
+                        <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Company</p>
+                        <p class="mt-0.5 break-words text-sm font-semibold text-slate-900 dark:text-white">{{ $workspace['company'] }}</p>
+                        <p class="mt-2 text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Managing agent</p>
+                        <p class="mt-0.5 break-words text-sm text-slate-800 dark:text-slate-200">{{ $workspace['agent'] }}</p>
+                        <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">{{ $workspace['property_count'] }} {{ Str::plural('property', $workspace['property_count']) }} · {{ $workspace['unit_count'] }} {{ Str::plural('unit', $workspace['unit_count']) }}</p>
+                        @if ($workspace['property_names'] !== [])
+                            <p class="mt-1 break-words text-xs text-slate-600 dark:text-slate-300">{{ implode(' · ', $workspace['property_names']) }}</p>
+                        @else
+                            <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">No properties linked yet.</p>
+                        @endif
+                    </div>
+                @endforeach
+            </div>
+        </section>
+
         <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-4">
             <div class="rounded-xl sm:rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/60 p-4 sm:p-6">
                 <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Operational health</h2>
@@ -85,6 +111,7 @@
                         <thead class="text-left text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700">
                             <tr>
                                 <th class="py-2 pr-3 whitespace-normal break-words">Property</th>
+                                <th class="py-2 pr-3 whitespace-normal break-words">Managing company / agent</th>
                                 <th class="py-2 pr-3 whitespace-normal break-words">Ownership</th>
                                 <th class="py-2 pr-3 whitespace-normal break-words">Units</th>
                                 <th class="py-2 pr-3 whitespace-normal break-words">Occupancy</th>
@@ -96,6 +123,10 @@
                             @forelse ($propertyBreakdown as $p)
                                 <tr class="border-b border-slate-100 dark:border-slate-700/70">
                                     <td class="py-2 pr-3 font-medium text-slate-900 dark:text-white">{{ $p['name'] }}</td>
+                                    <td class="py-2 pr-3">
+                                        <div class="text-xs font-medium text-slate-800 dark:text-slate-200">{{ $p['company'] }}</div>
+                                        <div class="text-xs text-slate-500 dark:text-slate-400">Agent: {{ $p['agent'] }}</div>
+                                    </td>
                                     <td class="py-2 pr-3 tabular-nums">{{ number_format((float) ($p['ownership'] ?? 100), 1) }}%</td>
                                     <td class="py-2 pr-3">{{ $p['units'] }}</td>
                                     <td class="py-2 pr-3">{{ $p['occupancy'] !== null ? $p['occupancy'].'%' : '—' }}</td>
@@ -104,7 +135,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="6" class="py-3 text-slate-500 dark:text-slate-400">No properties linked yet.</td>
+                                    <td colspan="7" class="py-3 text-slate-500 dark:text-slate-400">No properties linked yet.</td>
                                 </tr>
                             @endforelse
                         </tbody>

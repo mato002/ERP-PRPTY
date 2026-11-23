@@ -6,6 +6,19 @@
     empty-title="No units"
     empty-hint=""
 >
+    @if ($management)
+        <div class="mb-4 grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-2 dark:border-slate-700 dark:bg-gray-800/70">
+            <div>
+                <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Managing company</p>
+                <p class="mt-1 break-words text-sm font-semibold text-slate-900 dark:text-white">{{ $management['company'] }}</p>
+            </div>
+            <div>
+                <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Managing agent</p>
+                <p class="mt-1 break-words text-sm text-slate-800 dark:text-slate-200">{{ $management['agent'] }}</p>
+            </div>
+        </div>
+    @endif
+
     <x-slot name="actions">
         <a
             href="{{ route('property.landlord.reports.income', ['property_id' => $property->id]) }}"

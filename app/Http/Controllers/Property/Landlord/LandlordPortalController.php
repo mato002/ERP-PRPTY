@@ -21,6 +21,7 @@ use App\Services\Property\LandlordPortalRemittanceService;
 use App\Services\Property\LandlordPortalSnapshotService;
 use App\Services\Property\PropertyChartSeries;
 use App\Services\Property\PropertyMoney;
+use App\Support\Property\PropertyWorkspaceBranding;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -36,6 +37,8 @@ class LandlordPortalController extends Controller
     {
         $user = $request->user();
         $properties = $user->landlordProperties()->withCount('units')->get();
+        $managedWorkspaces = $this->managedWorkspaceBreakdown($user, $properties);
+        $workspaceByAgentId = collect($managedWorkspaces)->keyBy('agent_user_id');
         $propertyIds = $properties->pluck('id');
         $unitStats = PropertyUnit::query()
             ->whereIn('property_id', $propertyIds)
@@ -132,16 +135,20 @@ class LandlordPortalController extends Controller
                 ->get()
             : collect();
 
-        $propertyBreakdown = $properties->map(function ($property) use ($unitStats, $arrearsByProperty, $billedByProperty) {
+        $propertyBreakdown = $properties->map(function ($property) use ($unitStats, $arrearsByProperty, $billedByProperty, $workspaceByAgentId, $user) {
             $stats = $unitStats->get($property->id);
             $unitCount = (int) ($stats->total_units ?? 0);
             $occupiedCount = (int) ($stats->occupied_units ?? 0);
             $pOcc = $unitCount > 0 ? round(($occupiedCount / $unitCount) * 100, 1) : null;
 
             $ownershipPct = (float) ($property->pivot->ownership_percent ?? 100);
+            $agentUserId = (int) ($property->agent_user_id ?: ($user->agent_user_id ?? 0));
+            $workspace = $workspaceByAgentId->get($agentUserId);
 
             return [
                 'name' => $property->name,
+                'company' => $workspace['company'] ?? 'Agency not linked',
+                'agent' => $workspace['agent'] ?? 'Not assigned',
                 'ownership' => $ownershipPct,
                 'units' => $unitCount,
                 'occupancy' => $pOcc,
@@ -240,6 +247,7 @@ class LandlordPortalController extends Controller
             'netEarnings' => PropertyMoney::kes(LandlordLedger::balance($user)),
             'propertyCount' => $properties->count(),
             'totalUnitsCount' => $totalU,
+            'managedWorkspaces' => $managedWorkspaces,
             'propertyBreakdown' => $propertyBreakdown,
             'recentInvoices' => $recentInvoices,
             'digestCount' => count($digest),
@@ -487,11 +495,15 @@ class LandlordPortalController extends Controller
     {
         $user = $request->user();
         $properties = $user->landlordProperties()->withCount('units')->orderBy('name')->get();
+        $managedWorkspaces = $this->managedWorkspaceBreakdown($user, $properties);
+        $workspaceByAgentId = collect($managedWorkspaces)->keyBy('agent_user_id');
 
         return $this->streamCsv('landlord-properties-summary.csv', [
-            'Property', 'Code', 'City', 'Units',
+            'Property', 'Managing company', 'Managing agent', 'Code', 'City', 'Units',
         ], $properties->map(fn ($p) => [
             $p->name,
+            $workspaceByAgentId->get((int) ($p->agent_user_id ?: ($user->agent_user_id ?? 0)))['company'] ?? 'Agency not linked',
+            $workspaceByAgentId->get((int) ($p->agent_user_id ?: ($user->agent_user_id ?? 0)))['agent'] ?? 'Not assigned',
             $p->code ?? '',
             $p->city ?? '',
             (string) $p->units_count,
@@ -555,6 +567,7 @@ class LandlordPortalController extends Controller
 
         return property_view('property.landlord.property_show', [
             'property' => $property,
+            'management' => $this->managedWorkspaceBreakdown($request->user(), collect([$property]))[0] ?? null,
             'columns' => ['Unit', 'Summary', 'Rent', 'Actions'],
             'tableRows' => $rows,
         ]);
@@ -582,7 +595,9 @@ class LandlordPortalController extends Controller
         }
 
         $properties = $user->landlordProperties()->with('units')->withCount('units')->orderBy('name')->get();
-        $rows = $properties->map(function ($p) {
+        $managedWorkspaces = $this->managedWorkspaceBreakdown($user, $properties);
+        $workspaceByAgentId = collect($managedWorkspaces)->keyBy('agent_user_id');
+        $rows = $properties->map(function ($p) use ($user, $workspaceByAgentId) {
             $units = $p->units;
             $occ = $units->where('status', PropertyUnit::STATUS_OCCUPIED)->count();
             $vac = $units->where('status', PropertyUnit::STATUS_VACANT)->count();
@@ -619,6 +634,12 @@ class LandlordPortalController extends Controller
                 '<div class="font-medium text-slate-800"><a href="'.route('property.landlord.properties.show', $p).'" data-turbo-frame="property-main" class="hover:underline">'.e((string) $p->name).'</a></div>'.
                 '<div class="text-xs text-slate-500">'.e(collect([$p->code, $p->city])->filter()->implode(' • ') ?: '—').'</div>'
             );
+            $agentUserId = (int) ($p->agent_user_id ?: ($user->agent_user_id ?? 0));
+            $workspace = $workspaceByAgentId->get($agentUserId);
+            $management = new HtmlString(
+                '<div class="font-medium text-slate-800">'.e((string) ($workspace['company'] ?? 'Agency not linked')).'</div>'.
+                '<div class="text-xs text-slate-500">Agent: '.e((string) ($workspace['agent'] ?? 'Not assigned')).'</div>'
+            );
             $unitSummary = new HtmlString($unitLines);
             $actionLinks = new HtmlString(
                 '<div class="flex flex-wrap gap-2">'.
@@ -630,6 +651,7 @@ class LandlordPortalController extends Controller
 
             return [
                 $propertyMeta,
+                $management,
                 (string) $units->count(),
                 (string) $occ,
                 (string) $vac,
@@ -648,9 +670,72 @@ class LandlordPortalController extends Controller
                 ['label' => 'Occupied', 'value' => (string) $properties->sum(fn ($p) => $p->units->where('status', PropertyUnit::STATUS_OCCUPIED)->count()), 'hint' => ''],
                 ['label' => 'Vacant/Notice', 'value' => (string) $properties->sum(fn ($p) => $p->units->whereIn('status', [PropertyUnit::STATUS_VACANT, PropertyUnit::STATUS_NOTICE])->count()), 'hint' => ''],
             ],
-            'columns' => ['Property', 'Units', 'Occupied', 'Vacant', 'Notice', 'Gross rent', 'Units under property', 'Actions'],
+            'columns' => ['Property', 'Managing company / agent', 'Units', 'Occupied', 'Vacant', 'Notice', 'Gross rent', 'Units under property', 'Actions'],
             'tableRows' => $rows,
         ]);
+    }
+
+    /**
+     * @param  Collection<int, Property>  $properties
+     * @return list<array{agent_user_id:int,company:string,agent:string,property_names:list<string>,property_count:int,unit_count:int}>
+     */
+    private function managedWorkspaceBreakdown(User $landlord, Collection $properties): array
+    {
+        $fallbackAgentId = (int) ($landlord->agent_user_id ?? 0);
+        $groups = $properties->groupBy(function (Property $property) use ($fallbackAgentId): int {
+            return (int) ($property->agent_user_id ?: $fallbackAgentId);
+        });
+
+        if ($fallbackAgentId > 0 && ! $groups->has($fallbackAgentId)) {
+            $groups->put($fallbackAgentId, collect());
+        }
+
+        $historicalAgentIds = Schema::hasTable('pm_portal_actions')
+            ? PmPortalAction::query()
+                ->where('portal_role', 'agent')
+                ->where('action_key', 'landlord_onboarded')
+                ->where('context->landlord_user_id', (int) $landlord->id)
+                ->distinct()
+                ->pluck('user_id')
+                ->map(fn ($id): int => (int) $id)
+                ->filter(fn (int $id): bool => $id > 0)
+            : collect();
+        foreach ($historicalAgentIds as $agentId) {
+            if (! $groups->has($agentId)) {
+                $groups->put($agentId, collect());
+            }
+        }
+
+        if ($groups->isEmpty()) {
+            $groups->put(0, collect());
+        }
+
+        $agentIds = $groups->keys()->map(fn ($id): int => (int) $id)->filter(fn (int $id): bool => $id > 0)->values();
+        $agents = $agentIds->isNotEmpty()
+            ? User::query()
+                ->whereIn('id', $agentIds)
+                ->where('property_portal_role', 'agent')
+                ->get(['id', 'name'])
+                ->keyBy('id')
+            : collect();
+
+        return $groups->map(function (Collection $workspaceProperties, $agentId) use ($agents): array {
+            $agentUserId = (int) $agentId;
+            $agent = $agentUserId > 0 ? $agents->get($agentUserId) : null;
+            $agentName = trim((string) ($agent?->name ?? ''));
+            $companyName = $agent
+                ? trim((string) PropertyWorkspaceBranding::getForAgent('company_name', $agentUserId, $agentName))
+                : '';
+
+            return [
+                'agent_user_id' => $agentUserId,
+                'company' => $companyName !== '' ? $companyName : ($agentName !== '' ? $agentName : 'Agency not linked'),
+                'agent' => $agentName !== '' ? $agentName : 'Not assigned',
+                'property_names' => $workspaceProperties->pluck('name')->map(fn ($name): string => (string) $name)->values()->all(),
+                'property_count' => $workspaceProperties->count(),
+                'unit_count' => (int) $workspaceProperties->sum(fn (Property $property): int => (int) ($property->units_count ?? 0)),
+            ];
+        })->values()->all();
     }
 
     public function notifications(Request $request): View
