@@ -32,7 +32,7 @@
             $propertyNavMode = ($propertyPortal ?? 'agent') === 'agent'
                 ? PropertyNavMode::current()
                 : PropertyNavMode::CLASSIC;
-            $propertyNavPlacement = ($propertyPortal ?? 'agent') === 'agent'
+            $propertyNavPlacement = in_array(($propertyPortal ?? 'agent'), ['agent', 'landlord'], true)
                 ? PropertyNavPlacement::current()
                 : PropertyNavPlacement::BOTH;
             $propertySidebarExpanded = match ($propertyNavMode) {

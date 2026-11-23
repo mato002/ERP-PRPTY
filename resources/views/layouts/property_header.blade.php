@@ -7,7 +7,7 @@
     $companyName = \App\Models\PropertyPortalSetting::getValue('company_name', '');
     $portalRole = $propertyPortal ?? 'agent';
     $agentNavMode = $portalRole === 'agent' ? PropertyNavMode::current() : PropertyNavMode::CLASSIC;
-    $agentNavPlacement = $portalRole === 'agent' ? \App\Support\Property\PropertyNavPlacement::current() : 'both';
+    $agentNavPlacement = in_array($portalRole, ['agent', 'landlord'], true) ? \App\Support\Property\PropertyNavPlacement::current() : 'both';
     $homeRoute = match ($portalRole) {
         'landlord' => 'property.landlord.portfolio',
         'tenant' => 'property.tenant.home',
@@ -406,8 +406,8 @@
         </div>
 
         {{-- Quick shortcuts — horizontal scroll on mobile --}}
-        @if ($portalRole !== 'agent' || $agentNavPlacement !== 'sidebar')
-        <div class="relative z-[20] border-t border-white/15 bg-emerald-800/40 backdrop-blur-sm @if($portalRole === 'agent' && $agentNavMode === PropertyNavMode::CLASSIC) property-header-quick-classic @elseif($portalRole === 'agent') property-header-quick-workspace @endif @if($portalRole === 'agent') property-main-module-nav @endif">
+        @if (($portalRole === 'agent' || $portalRole === 'landlord') ? $agentNavPlacement !== 'sidebar' : true)
+        <div @class(['relative z-[20] border-t border-white/15 bg-emerald-800/40 backdrop-blur-sm', 'property-header-quick-classic' => $portalRole === 'agent' && $agentNavMode === PropertyNavMode::CLASSIC, 'property-header-quick-workspace' => $portalRole === 'agent' && $agentNavMode !== PropertyNavMode::CLASSIC, 'property-main-module-nav' => $portalRole === 'agent', 'property-landlord-module-nav' => $portalRole === 'landlord'])>
             <nav class="property-header-quick flex items-center gap-1 px-3 py-1.5 sm:px-4 sm:py-2 overflow-x-auto custom-scrollbar snap-x snap-mandatory" aria-label="Quick shortcuts">
                 @foreach ($quickLinks as $link)
                     @php $active = $linkActive($link['patterns']); @endphp

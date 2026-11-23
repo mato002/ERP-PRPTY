@@ -604,32 +604,6 @@ class LandlordPortalController extends Controller
             $gross = (float) $units->sum(fn ($u) => (float) $u->rent_amount);
             $notice = $units->where('status', PropertyUnit::STATUS_NOTICE)->count();
 
-            $unitLines = $units
-                ->sortBy('label')
-                ->take(6)
-                ->map(function (PropertyUnit $u): string {
-                    $status = strtolower((string) $u->status);
-                    $badgeClass = match ($status) {
-                        PropertyUnit::STATUS_OCCUPIED => 'bg-emerald-50 text-emerald-700 ring-emerald-200',
-                        PropertyUnit::STATUS_NOTICE => 'bg-amber-50 text-amber-700 ring-amber-200',
-                        default => 'bg-slate-100 text-slate-700 ring-slate-200',
-                    };
-                    $rent = PropertyMoney::kes((float) ($u->rent_amount ?? 0));
-
-                    return '<div class="mb-1 flex items-center justify-between gap-2">'.
-                        '<span class="truncate text-xs font-medium text-slate-700">'.e('Unit '.$u->label).'</span>'.
-                        '<span class="inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 '.$badgeClass.'">'.e(ucfirst($status ?: 'unknown')).'</span>'.
-                        '<span class="text-[11px] text-slate-500">'.$rent.'</span>'.
-                        '</div>';
-                })
-                ->implode('');
-            if ($units->count() > 6) {
-                $unitLines .= '<div class="text-xs text-slate-500">+'.($units->count() - 6).' more unit(s)</div>';
-            }
-            if ($unitLines === '') {
-                $unitLines = '<span class="text-xs text-slate-500">No units linked</span>';
-            }
-
             $propertyMeta = new HtmlString(
                 '<div class="font-medium text-slate-800"><a href="'.route('property.landlord.properties.show', $p).'" data-turbo-frame="property-main" class="hover:underline">'.e((string) $p->name).'</a></div>'.
                 '<div class="text-xs text-slate-500">'.e(collect([$p->code, $p->city])->filter()->implode(' • ') ?: '—').'</div>'
@@ -640,9 +614,9 @@ class LandlordPortalController extends Controller
                 '<div class="font-medium text-slate-800">'.e((string) ($workspace['company'] ?? 'Agency not linked')).'</div>'.
                 '<div class="text-xs text-slate-500">Agent: '.e((string) ($workspace['agent'] ?? 'Not assigned')).'</div>'
             );
-            $unitSummary = new HtmlString($unitLines);
             $actionLinks = new HtmlString(
                 '<div class="flex flex-wrap gap-2">'.
+                    '<a href="'.route('property.landlord.properties.show', $p).'" data-turbo-frame="property-main" class="inline-flex rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">View property</a>'.
                     '<a href="'.route('property.landlord.reports.index', ['panel' => 'income', 'property_id' => $p->id]).'" data-turbo-frame="property-main" class="inline-flex rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">Income</a>'.
                     '<a href="'.route('property.landlord.reports.index', ['panel' => 'statement', 'property_id' => $p->id]).'" data-turbo-frame="property-main" class="inline-flex rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">Ledger</a>'.
                     '<a href="'.route('property.landlord.maintenance', ['property_id' => $p->id]).'" data-turbo-frame="property-main" class="inline-flex rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">Maintenance</a>'.
@@ -657,7 +631,6 @@ class LandlordPortalController extends Controller
                 (string) $vac,
                 (string) $notice,
                 PropertyMoney::kes($gross),
-                $unitSummary,
                 $actionLinks,
             ];
         })->all();
@@ -670,7 +643,7 @@ class LandlordPortalController extends Controller
                 ['label' => 'Occupied', 'value' => (string) $properties->sum(fn ($p) => $p->units->where('status', PropertyUnit::STATUS_OCCUPIED)->count()), 'hint' => ''],
                 ['label' => 'Vacant/Notice', 'value' => (string) $properties->sum(fn ($p) => $p->units->whereIn('status', [PropertyUnit::STATUS_VACANT, PropertyUnit::STATUS_NOTICE])->count()), 'hint' => ''],
             ],
-            'columns' => ['Property', 'Managing company / agent', 'Units', 'Occupied', 'Vacant', 'Notice', 'Gross rent', 'Units under property', 'Actions'],
+            'columns' => ['Property', 'Managing company / agent', 'Units', 'Occupied', 'Vacant', 'Notice', 'Gross rent', 'Actions'],
             'tableRows' => $rows,
         ]);
     }

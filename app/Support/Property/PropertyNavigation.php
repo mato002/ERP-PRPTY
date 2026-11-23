@@ -551,6 +551,12 @@ final class PropertyNavigation
 
     public static function workspaceHref(array $workspace): string
     {
+        // The People & HR sidebar item should always return managers to the
+        // employee directory, not to a create form or another last-used tab.
+        if (($workspace['key'] ?? null) === 'hr') {
+            return route('property.hr.employees.index', [], false);
+        }
+
         $route = (string) ($workspace['route'] ?? '');
 
         if ($route !== '' && PropertyWorkspaceTabs::isHubShellRoute($route)) {

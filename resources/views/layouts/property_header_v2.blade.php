@@ -7,7 +7,7 @@
     $companyName = \App\Models\PropertyPortalSetting::getValue('company_name', '');
     $portalRole = $propertyPortal ?? 'agent';
     $agentNavMode = $portalRole === 'agent' ? PropertyNavMode::current() : PropertyNavMode::CLASSIC;
-    $agentNavPlacement = $portalRole === 'agent' ? \App\Support\Property\PropertyNavPlacement::current() : 'both';
+    $agentNavPlacement = in_array($portalRole, ['agent', 'landlord'], true) ? \App\Support\Property\PropertyNavPlacement::current() : 'both';
     $homeRoute = match ($portalRole) {
         'landlord' => 'property.landlord.portfolio',
         'tenant' => 'property.tenant.home',
@@ -416,9 +416,9 @@
                     @endforeach
                 </nav>
             </div>
-        @elseif ($portalRole !== 'agent')
+        @elseif ($portalRole === 'tenant' || ($portalRole === 'landlord' && $agentNavPlacement !== 'sidebar'))
             {{-- Landlord / tenant: compact portal nav on md+ only (no mobile horizontal scroll) --}}
-            <div class="relative z-[20] hidden md:block border-t border-white/15 bg-emerald-800/40 backdrop-blur-sm">
+            <div @class(['property-landlord-module-nav' => $portalRole === 'landlord', 'relative z-[20] hidden md:block border-t border-white/15 bg-emerald-800/40 backdrop-blur-sm'])>
                 <nav class="property-header-workspaces flex flex-wrap items-center gap-1 px-4 py-2" aria-label="Portal sections">
                     @foreach ($quickLinks as $link)
                         @php $active = $linkActive($link['patterns']); @endphp
