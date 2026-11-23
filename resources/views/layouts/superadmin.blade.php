@@ -564,9 +564,18 @@
                 @include('layouts.partials.open-tasks', ['openTasksScope' => 'superadmin', 'openTasksFrame' => ''])
 
                 {{-- Content --}}
-                <main class="flex-1 min-w-0 min-h-0 overflow-y-auto overflow-x-hidden overscroll-x-contain px-4 sm:px-5 lg:px-6 py-3 bg-[#F1F5F9]">
-                    <div id="superadmin-frame-loading" class="mb-4 hidden items-center gap-2 rounded-xl border border-indigo-100 bg-white px-4 py-3 text-sm font-semibold text-indigo-800 shadow-sm" role="status" aria-live="polite">
-                        <span class="h-2 w-2 animate-pulse rounded-full bg-indigo-600"></span> Loading page…
+                <main class="relative flex-1 min-w-0 min-h-0 overflow-y-auto overflow-x-hidden overscroll-x-contain px-4 sm:px-5 lg:px-6 py-3 bg-[#F1F5F9]">
+                    <div id="superadmin-frame-loading" class="absolute inset-0 z-40 hidden items-center justify-center bg-slate-900/15 p-4 backdrop-blur-[2px]" role="status" aria-live="polite" aria-atomic="true">
+                        <div class="flex items-center gap-3 rounded-xl border border-slate-200 bg-white/95 px-5 py-4 shadow-xl">
+                            <svg class="h-6 w-6 shrink-0 animate-spin text-emerald-700" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" aria-hidden="true">
+                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                            </svg>
+                            <span class="grid gap-0.5 text-left">
+                                <strong class="text-sm font-semibold text-slate-900">Loading workspace</strong>
+                                <span class="text-xs text-slate-500">Please wait while this view loads.</span>
+                            </span>
+                        </div>
                     </div>
                     <turbo-frame id="superadmin-main" class="block min-h-full">
                         <x-swal-flash />
