@@ -248,28 +248,28 @@
 @endphp
 <div class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/40 p-4 space-y-3">
         <h4 class="text-sm font-semibold text-slate-900 dark:text-white">Property portal login</h4>
-        @if ($employeeModel?->user_id)
+        <?php if ($employeeModel?->user_id): ?>
             <p class="text-sm text-emerald-700 dark:text-emerald-300">Linked login: {{ $employeeModel->user?->email ?? $employeeModel->email }}</p>
-        @else
-            @if (! $isEdit && ($linkableAgentAccount ?? null))
+        <?php else: ?>
+            <?php if (! $isEdit && ($linkableAgentAccount ?? null)): ?>
                 <label class="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-200">
                     <input type="checkbox" name="link_agent_account" value="1" @checked(old('link_agent_account')) class="mt-1 rounded border-slate-300" />
                     <span>
-                        @if (($linkableAgentAccount->is_super_admin ?? false) === true)
+                        <?php if (($linkableAgentAccount->is_super_admin ?? false) === true): ?>
                             Link my existing super admin login to this employee profile
-                        @else
+                        <?php else: ?>
                             Link the selected company’s existing agent account to this employee profile
-                        @endif
+                        <?php endif; ?>
                     </span>
                 </label>
                 @error('link_agent_account')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
-            @endif
+            <?php endif; ?>
             <label class="inline-flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
                 <input type="checkbox" name="provision_login" value="1" @checked(old('provision_login')) class="rounded border-slate-300" />
                 Create property portal login and email credentials (requires work email)
             </label>
             @error('provision_login')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
-        @endif
+        <?php endif; ?>
         <fieldset>
             <legend class="block text-xs font-medium text-slate-600 dark:text-slate-400">Property role</legend>
             <div class="mt-1 max-h-52 overflow-y-auto rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900">
