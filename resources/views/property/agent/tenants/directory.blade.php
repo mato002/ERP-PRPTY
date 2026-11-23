@@ -35,49 +35,6 @@
         </button>
     </x-slot>
 
-    <x-slot name="table_actions">
-        <div hidden class="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-gray-900/60" data-tenant-action-toolbar>
-            <span class="mr-1 text-sm font-semibold text-slate-700 dark:text-slate-200" data-tenant-action-label>No tenant selected</span>
-            <div class="flex-wrap items-center gap-2" data-tenant-action-buttons hidden>
-                <a href="#" data-tenant-action-link="view" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:bg-gray-800 dark:text-slate-100">View</a>
-                <a href="#" data-tenant-action-link="edit" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:bg-gray-800 dark:text-slate-100">Edit</a>
-                <a href="#" data-tenant-action-link="leases" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:bg-gray-800 dark:text-slate-100">Leases</a>
-                <a href="#" data-tenant-action-link="notices" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:bg-gray-800 dark:text-slate-100">Notices</a>
-                <form method="post" action="#" data-tenant-action-delete-form onsubmit="return confirm(this.dataset.confirmMessage || 'Delete this tenant?')">
-                    @csrf
-                    @method('DELETE')
-                    <button type="submit" class="rounded-lg border border-rose-200 bg-white px-3 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-50 dark:border-rose-800 dark:bg-gray-800">Delete</button>
-                </form>
-            </div>
-        </div>
-        <script>
-            (() => {
-                if (window.__tenantDirectoryActionToolbarReady) return;
-                window.__tenantDirectoryActionToolbarReady = true;
-                document.addEventListener('change', (event) => {
-                    const selected = event.target.closest('[data-tenant-action-select]');
-                    if (!selected) return;
-                    const toolbar = document.querySelector('[data-tenant-action-toolbar]');
-                    if (!toolbar) return;
-                    const buttons = toolbar.querySelector('[data-tenant-action-buttons]');
-                    const label = toolbar.querySelector('[data-tenant-action-label]');
-                    toolbar.hidden = !selected.checked;
-                    if (!selected.checked) return;
-                    buttons.hidden = false;
-                    buttons.classList.add('flex');
-                    label.textContent = `Actions for ${selected.getAttribute('aria-label').replace(/^Select | for actions$/g, '')}`;
-                    toolbar.querySelector('[data-tenant-action-link="view"]').href = selected.dataset.viewUrl;
-                    toolbar.querySelector('[data-tenant-action-link="edit"]').href = selected.dataset.editUrl;
-                    toolbar.querySelector('[data-tenant-action-link="leases"]').href = selected.dataset.leasesUrl;
-                    toolbar.querySelector('[data-tenant-action-link="notices"]').href = selected.dataset.noticesUrl;
-                    const deleteForm = toolbar.querySelector('[data-tenant-action-delete-form]');
-                    deleteForm.action = selected.dataset.deleteUrl;
-                    deleteForm.dataset.confirmMessage = selected.dataset.deleteConfirm;
-                });
-            })();
-        </script>
-    </x-slot>
-
     @php
         $tenantCfg = $tenantFields ?? [];
         $tenantRequired = fn (string $k, bool $d = false) => (bool) (($tenantCfg[$k]['required'] ?? $d) && ($tenantCfg[$k]['enabled'] ?? true));

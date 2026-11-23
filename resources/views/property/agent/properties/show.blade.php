@@ -50,6 +50,8 @@
         ])
     </x-slot>
 
+    @include('property.agent.settings.system_setup.partials.record_custom_fields_display', ['module' => 'property_onboarding', 'record' => $property])
+
     @if ($property->isManagementReadOnly())
         <div class="mb-4 rounded-xl border border-slate-300 bg-slate-100 px-4 py-3 text-sm text-slate-800">
             <span class="font-semibold">{{ $managementStatusLabel ?? $property->managementStatusLabel() }}</span>

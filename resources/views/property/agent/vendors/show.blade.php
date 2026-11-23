@@ -170,5 +170,7 @@
             @endif
         </div>
     </x-slot>
+
+    @include('property.agent.settings.system_setup.partials.record_custom_fields_display', ['module' => 'vendor', 'record' => $vendor])
 </x-property.workspace>
 

@@ -45,7 +45,9 @@ class PropertySettingsStoreWebController extends Controller
             'system_setup_templates_count',
         ]);
         $settings = collect($settingKeys)->mapWithKeys(fn (string $key) => [
-            $key => PropertyPortalSetting::getWorkspaceValue($key, '0'),
+            $key => in_array($key, ['system_setup_workflows_count', 'system_setup_templates_count'], true)
+                ? PropertyPortalSetting::getGlobalValue($key, '0')
+                : PropertyPortalSetting::getWorkspaceValue($key, '0'),
         ])->all();
         $fieldCounts = [];
         $configuredModuleKeys = collect($fieldModules)
@@ -737,6 +739,10 @@ class PropertySettingsStoreWebController extends Controller
             $key = $keyInput !== '' ? Str::snake($keyInput) : Str::snake($label);
             $key = preg_replace('/[^a-z0-9_]/', '', (string) $key) ?? '';
             $type = trim((string) ($row['type'] ?? 'text'));
+            $isCustom = (string) ($row['custom'] ?? '0') === '1';
+            if ($isCustom && ! str_starts_with($key, 'custom_')) {
+                $key = 'custom_'.$key;
+            }
 
             if ($label === '' || $key === '') {
                 continue;
@@ -750,7 +756,7 @@ class PropertySettingsStoreWebController extends Controller
                 'enabled' => (string) ($row['enabled'] ?? '1') === '1',
                 'help_text' => trim((string) ($row['help_text'] ?? '')),
                 'options' => trim((string) ($row['options'] ?? '')),
-                'custom' => (string) ($row['custom'] ?? '0') === '1',
+                'custom' => $isCustom,
             ];
         }
 

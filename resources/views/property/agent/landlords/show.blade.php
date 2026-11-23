@@ -125,6 +125,8 @@
         </div>
     </x-slot>
 
+    @include('property.agent.settings.system_setup.partials.record_custom_fields_display', ['module' => 'landlord', 'record' => $landlord])
+
     <x-property.entity-hub
         entity="landlord"
         route-name="property.landlords.show"

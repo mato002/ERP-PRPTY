@@ -32,7 +32,7 @@
                     @elseif ($customField['type'] === 'checkbox')
                         <input type="hidden" name="{{ $fieldName }}" value="0" />
                         <label class="mt-2 inline-flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-200">
-                            <input id="custom-field-{{ $module }}-{{ $customField['key'] }}" type="checkbox" name="{{ $fieldName }}" value="1" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" @checked((string) $fieldValue === '1') />
+                            <input id="custom-field-{{ $module }}-{{ $customField['key'] }}" type="checkbox" name="{{ $fieldName }}" value="1" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" @required($customField['required']) @checked(filter_var($fieldValue, FILTER_VALIDATE_BOOLEAN)) />
                             <span>{{ $customField['label'] }}</span>
                         </label>
                     @else

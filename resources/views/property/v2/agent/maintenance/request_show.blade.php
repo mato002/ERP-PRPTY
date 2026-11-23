@@ -27,6 +27,7 @@
         @endif
     </x-slot>
 
+    @include('property.agent.settings.system_setup.partials.record_custom_fields_display', ['module' => 'maintenance', 'record' => $requestItem])
     <div class="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-4 shadow-sm">
         <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Request details</h2>
         <dl class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">

@@ -455,14 +455,13 @@ class PmTenantDirectoryController extends Controller
 
         $statementLedger = app(TenantStatementLedgerService::class);
         $rowFilters = [];
-        $rows = $tenants->getCollection()->map(function (PmTenant $t) use ($statementLedger, &$rowFilters) {
+        $rows = $tenants->getCollection()->map(function (PmTenant $t) use ($statementLedger, &$rowFilters, $request) {
             $displayLease = $t->leases->firstWhere('status', PmLease::STATUS_ACTIVE)
                 ?? $t->leases->first();
             $activeUnit = $displayLease?->units->first();
             $unitLabel = $activeUnit
                 ? trim(($activeUnit->property->name ?? '').' / '.$activeUnit->label, ' /')
                 : '—';
-            $deleteConfirm = e("Delete {$t->name} and all related records? This cannot be undone.");
             // Statement closing already includes every receipt. Do not subtract
             // the leftover-credit wallet again — that turns a settled deposit
             // payment into a fake CR extra on the directory.
@@ -488,31 +487,13 @@ class PmTenantDirectoryController extends Controller
                 (int) $t->overdue_invoices_count > 0 ? 'balance:'.TenantDirectoryBalanceFilter::OVERDUE : '',
             ]);
 
-            $selectTenant = new HtmlString(
-                '<label class="inline-flex items-center justify-center" data-row-ignore-click>'.
-                '<input type="radio" name="tenant_action_target" value="'.(int) $t->id.'"'.
-                ' data-tenant-action-select'.
-                ' data-view-url="'.e(route('property.tenants.show', $t)).'"'.
-                ' data-edit-url="'.e(route('property.tenants.edit', $t)).'"'.
-                ' data-leases-url="'.e(route('property.tenants.leases')).'"'.
-                ' data-notices-url="'.e(route('property.tenants.notices')).'"'.
-                ' data-delete-url="'.e(route('property.tenants.destroy', $t)).'"'.
-                ' data-delete-confirm="'.$deleteConfirm.'"'.
-                ' class="h-4 w-4 border-slate-300 text-indigo-600 focus:ring-indigo-500"'.
-                ' aria-label="Select '.e($t->name).' for actions">'.
-                '</label>'
-            );
-
-            $actions = new HtmlString(
-                '<div class="flex min-w-max items-center gap-1.5" data-row-ignore-click>'.
-                '<a href="'.e(route('property.tenants.show', $t)).'" class="inline-flex min-h-8 items-center rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-indigo-700" aria-label="View '.e($t->name).'">View</a>'.
-                '<a href="'.e(route('property.tenants.statement', $t)).'" class="inline-flex min-h-8 items-center rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-indigo-700" aria-label="Open statement for '.e($t->name).'">Statement</a>'.
-                '<a href="'.e(route('property.tenants.edit', $t)).'" class="inline-flex min-h-8 items-center rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-indigo-700" aria-label="Edit '.e($t->name).'">Edit</a>'.
-                '</div>'
-            );
+            $actions = new HtmlString(view('property.agent.tenants.partials.directory_row_actions', [
+                'tenant' => $t,
+                'hasTenantManagePermission' => (bool) ($request->user()?->is_super_admin ?? false)
+                    || (bool) $request->user()?->hasPmPermission('tenants.manage'),
+            ])->render());
 
             return [
-                $selectTenant,
                 new HtmlString('<a href="'.route('property.tenants.show', $t).'" class="font-medium text-slate-800 hover:text-indigo-700 hover:underline">'.$t->name.'</a>'),
                 $t->account_number ?? '—',
                 PhoneLink::html($t->phone),
@@ -560,7 +541,7 @@ class PmTenantDirectoryController extends Controller
             'properties' => $cascade->properties(),
             'units' => $cascade->unitsForProperty($propertyId, 250, $unitId),
             'tenantPager' => $tenants,
-            'columns' => ['Select', 'Tenant', 'Ac/No', 'Phone', 'Email', 'Unit', 'A/c balance', 'Rent', 'Charges', 'Lease start', 'Lease end', 'Leases', 'Status', 'Risk', 'Actions'],
+            'columns' => ['Tenant', 'Ac/No', 'Phone', 'Email', 'Unit', 'A/c balance', 'Rent', 'Charges', 'Lease start', 'Lease end', 'Leases', 'Status', 'Risk', 'Actions'],
             'tableRows' => $rows,
             'tableRowFilters' => $rowFilters,
         ];

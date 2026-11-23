@@ -8,6 +8,7 @@
     ]"
     :columns="[]"
 >
+    @include('property.agent.settings.system_setup.partials.record_custom_fields_display', ['module' => 'rental_application', 'record' => $application])
     <div class="grid gap-4 lg:grid-cols-3">
         <div class="lg:col-span-2 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-5 shadow-sm space-y-3">
             <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Applicant</h3>

@@ -126,5 +126,6 @@
         </x-property.modal>
     </x-slot>
 
+    @include('property.agent.settings.system_setup.partials.record_custom_fields_display', ['module' => 'tenant', 'record' => $tenant])
     @include('property.agent.tenants.partials.hub')
 </x-property.workspace>

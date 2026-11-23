@@ -63,12 +63,6 @@
                     'font-semibold text-slate-900 dark:text-slate-100 tracking-tight leading-tight',
                     $compactList ? 'text-base sm:text-lg' : 'text-lg sm:text-xl',
                 ])>{{ $title }}</h1>
-                @if ($subtitle)
-                    <p @class([
-                        'text-slate-600 dark:text-slate-400 leading-snug max-w-3xl',
-                        $compactList ? 'text-xs mt-0.5' : 'text-sm mt-1',
-                    ])>{{ $subtitle }}</p>
-                @endif
             </div>
             @isset($actions)
                 @if (! $actions->isEmpty())

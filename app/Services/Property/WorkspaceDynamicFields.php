@@ -13,14 +13,10 @@ use Illuminate\Validation\Rule;
 
 class WorkspaceDynamicFields
 {
-    /** @return list<array{key:string,label:string,type:string,required:bool,enabled:bool,help_text:string,options:string}> */
+    /** @return list<array{key:string,label:string,type:string,required:bool,enabled:bool,help_text:string,options:string,custom:bool}> */
     public function definitions(string $module): array
     {
         $raw = PropertyPortalSetting::getWorkspaceValue('system_setup_'.$module.'_fields_json', '');
-        if (! filled($raw)) {
-            // Read older global configuration until an agency saves its own copy.
-            $raw = PropertyPortalSetting::getGlobalValue('system_setup_'.$module.'_fields_json', '');
-        }
         $rows = json_decode((string) $raw, true);
         if (! is_array($rows)) {
             return [];
@@ -37,14 +33,14 @@ class WorkspaceDynamicFields
                 'enabled' => ! array_key_exists('enabled', $row) || (bool) $row['enabled'],
                 'help_text' => trim((string) ($row['help_text'] ?? '')),
                 'options' => trim((string) ($row['options'] ?? '')),
+                'custom' => (bool) ($row['custom'] ?? false),
             ])->values()->all();
     }
 
-    /** @return list<array{key:string,label:string,type:string,required:bool,enabled:bool,help_text:string,options:string}> */
+    /** @return list<array{key:string,label:string,type:string,required:bool,enabled:bool,help_text:string,options:string,custom:bool}> */
     public function customDefinitions(string $module): array
     {
-        return array_values(array_filter($this->definitions($module), fn (array $field) => $field['enabled']
-            && (bool) (($this->rawField($module, $field['key'])['custom'] ?? false))));
+        return array_values(array_filter($this->definitions($module), fn (array $field) => $field['enabled'] && $field['custom']));
     }
 
     /** @return array<string, array<int, string|\Illuminate\Validation\Rules\In>> */
@@ -58,7 +54,7 @@ class WorkspaceDynamicFields
         $keys = $definitions->pluck('key')->all();
         $rules = ['custom_fields' => ['sometimes', 'array:'.implode(',', $keys)]];
         foreach ($definitions as $field) {
-            $fieldRules = [$field['required'] ? 'required' : 'nullable'];
+            $fieldRules = [$field['required'] && $field['type'] === 'checkbox' ? 'accepted' : ($field['required'] ? 'required' : 'nullable')];
             $fieldRules[] = match ($field['type']) {
                 'number' => 'numeric',
                 'date' => 'date',
@@ -69,7 +65,7 @@ class WorkspaceDynamicFields
             };
             $fieldRules[] = match ($field['type']) {
                 'textarea' => 'max:4000',
-                'number' => 'numeric',
+                'number' => 'max:999999999999',
                 default => 'max:1000',
             };
             $rules['custom_fields.'.$field['key']] = $fieldRules;
@@ -121,7 +117,7 @@ class WorkspaceDynamicFields
         }
 
         foreach ($this->definitions($module) as $field) {
-            if (! $field['enabled'] || ! array_key_exists($field['key'], $values)) {
+            if (! $field['enabled'] || ! $field['custom'] || ! array_key_exists($field['key'], $values)) {
                 continue;
             }
             PropertyWorkspaceCustomFieldValue::query()->updateOrCreate([
@@ -142,26 +138,11 @@ class WorkspaceDynamicFields
     {
         $ownerIds = AgentWorkspaceScope::workspaceOwnerIds();
         $candidate = (int) ($record->agent_user_id ?? 0);
-        if ($candidate > 0 && ($ownerIds === [] || in_array($candidate, $ownerIds, true))) {
-            return $candidate;
+        if ($candidate > 0) {
+            return $ownerIds === [] || in_array($candidate, $ownerIds, true) ? $candidate : 0;
         }
 
         return (int) ($ownerIds[0] ?? Auth::id() ?? 0);
     }
 
-    /** @return array<string, mixed> */
-    private function rawField(string $module, string $key): array
-    {
-        $raw = PropertyPortalSetting::getWorkspaceValue('system_setup_'.$module.'_fields_json', '');
-        if (! filled($raw)) {
-            $raw = PropertyPortalSetting::getGlobalValue('system_setup_'.$module.'_fields_json', '');
-        }
-        foreach ((array) json_decode((string) $raw, true) as $row) {
-            if (is_array($row) && (string) ($row['key'] ?? '') === $key) {
-                return $row;
-            }
-        }
-
-        return [];
-    }
 }

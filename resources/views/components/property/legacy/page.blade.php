@@ -42,9 +42,6 @@
         <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-start sm:gap-x-4">
             <div class="min-w-0 sm:flex-1">
                 <h1 class="text-2xl sm:text-[1.65rem] font-semibold text-slate-900 dark:text-slate-100 tracking-tight leading-tight">{{ $title }}</h1>
-                @if ($subtitle)
-                    <p class="text-sm text-slate-600 dark:text-slate-400 mt-2 leading-relaxed max-w-3xl">{{ $subtitle }}</p>
-                @endif
             </div>
             @isset($actions)
                 @if (! $actions->isEmpty())

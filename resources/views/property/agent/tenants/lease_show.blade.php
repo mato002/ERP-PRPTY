@@ -46,6 +46,8 @@
         @endif
     </x-slot>
 
+    @include('property.agent.settings.system_setup.partials.record_custom_fields_display', ['module' => 'lease', 'record' => $lease])
+
     <x-property.entity-hub
         entity="lease"
         route-name="property.leases.show"

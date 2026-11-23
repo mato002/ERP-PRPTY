@@ -27,6 +27,7 @@
     subtitle="Full invoice lifecycle — payments, document, audit, credit notes."
     back-route="property.revenue.invoices"
 >
+    @include('property.agent.settings.system_setup.partials.record_custom_fields_display', ['module' => 'invoice', 'record' => $invoice])
     <div class="grid gap-4 lg:grid-cols-3">
         {{-- LEFT COLUMN: invoice document --}}
         <div class="lg:col-span-2 space-y-4">

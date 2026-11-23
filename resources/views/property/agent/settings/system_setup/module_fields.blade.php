@@ -60,13 +60,14 @@
                             <tr class="border-t border-slate-100 dark:border-slate-700/80">
                                 <td class="px-3 py-2 align-top">
                                     <input type="hidden" :name="`fields[${index}][custom]`" :value="row.custom ? '1' : '0'" />
-                                    <input :name="`fields[${index}][key]`" x-model="row.key" type="text" class="w-full min-w-0 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 px-2 py-1.5 text-sm" placeholder="e.g. email" />
+                                    <input :name="`fields[${index}][key]`" x-model="row.key" type="text" class="w-full min-w-0 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 px-2 py-1.5 text-sm" placeholder="e.g. email" :readonly="!row.custom" />
                                 </td>
                                 <td class="px-3 py-2 align-top">
-                                    <input :name="`fields[${index}][label]`" x-model="row.label" type="text" class="w-full min-w-0 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 px-2 py-1.5 text-sm" placeholder="Email" />
+                                    <input :name="`fields[${index}][label]`" x-model="row.label" type="text" class="w-full min-w-0 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 px-2 py-1.5 text-sm" placeholder="Email" :readonly="!row.custom" />
                                 </td>
                                 <td class="px-3 py-2 align-top">
-                                    <select :name="`fields[${index}][type]`" x-model="row.type" class="w-full min-w-0 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 px-2 py-1.5 text-sm">
+                                    <input x-show="!row.custom" :disabled="row.custom" type="hidden" :name="`fields[${index}][type]`" :value="row.type" />
+                                    <select x-show="row.custom" :disabled="!row.custom" :name="`fields[${index}][type]`" x-model="row.type" class="w-full min-w-0 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 px-2 py-1.5 text-sm">
                                         <option value="text">Text</option>
                                         <option value="textarea">Textarea</option>
                                         <option value="number">Number</option>
@@ -90,13 +91,14 @@
                                     </label>
                                 </td>
                                 <td class="px-3 py-2 align-top">
-                                    <input :name="`fields[${index}][help_text]`" x-model="row.help_text" type="text" class="w-full min-w-0 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 px-2 py-1.5 text-sm" placeholder="Helper text under field" />
+                                    <input :name="`fields[${index}][help_text]`" x-model="row.help_text" type="text" class="w-full min-w-0 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 px-2 py-1.5 text-sm" placeholder="Helper text under field" :readonly="!row.custom" />
                                 </td>
                                 <td class="px-3 py-2 align-top">
-                                    <input :name="`fields[${index}][options]`" x-model="row.options" type="text" class="w-full min-w-0 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 px-2 py-1.5 text-sm" placeholder="Comma-separated options" />
+                                    <input :name="`fields[${index}][options]`" x-model="row.options" type="text" class="w-full min-w-0 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 px-2 py-1.5 text-sm" placeholder="Comma-separated options" :readonly="!row.custom" />
                                 </td>
                                 <td class="px-3 py-2 align-top">
-                                    <button type="button" @click="confirmRemoveRow(index)" class="rounded border border-rose-300 px-2 py-1 text-xs text-rose-700 hover:bg-rose-50">Remove</button>
+                                    <span x-show="!row.custom" class="text-xs text-slate-400">Built-in</span>
+                                    <button x-show="row.custom" type="button" @click="confirmRemoveRow(index)" class="rounded border border-rose-300 px-2 py-1 text-xs text-rose-700 hover:bg-rose-50">Remove</button>
                                 </td>
                             </tr>
                         </template>
@@ -109,6 +111,7 @@
             @enderror
 
             <div class="flex flex-wrap items-center gap-2">
+                <p class="w-full text-xs text-slate-500 dark:text-slate-400">Built-in fields support visibility and required settings. Add field to create a fully configurable field stored with its record.</p>
                 <button type="button" @click="addRow()" class="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/50">+ Add field</button>
                 <button type="submit" class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">Save {{ strtolower($title) }}</button>
             </div>
