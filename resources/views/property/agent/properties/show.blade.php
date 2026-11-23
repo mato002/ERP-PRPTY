@@ -69,7 +69,7 @@
     @endif
 
     <x-slot name="above">
-        <div class="grid gap-2 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:items-stretch">
+        <div class="grid gap-2 lg:grid-cols-1">
             <form method="get" action="{{ route('property.properties.show', ['property' => $property->id]) }}" data-turbo-frame="property-main" class="flex flex-wrap items-end gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 px-2.5 py-2 shadow-sm w-full min-w-0">
                 <input type="hidden" name="tab" value="{{ $activeTab }}" />
                 <div class="w-[10.5rem] min-w-[10.5rem]">
@@ -127,9 +127,9 @@
             </form>
 
             @if (count($hubSummaryStats) > 0)
-                <div class="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 px-2.5 py-2 shadow-sm min-w-0">
+                <div class="min-w-0 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 px-2.5 py-2 shadow-sm">
                     <x-property.collapsible-stats storage-key="property.hub.propertySummaryVisible">
-                        <x-property.responsive.stat-card-grid :stats="$hubSummaryStats" class="grid-cols-2 gap-2 min-[1536px]:grid-cols-4" dense />
+                        <x-property.responsive.stat-card-grid :stats="$hubSummaryStats" class="grid-cols-2 gap-2 xl:grid-cols-4" dense />
                     </x-property.collapsible-stats>
                 </div>
             @endif

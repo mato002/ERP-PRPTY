@@ -20,6 +20,7 @@
         </div>
     </div>
 
+    <x-property.collapsible-stats :storage-key="'property.hub.tenantSummaryVisible.'.$tenant->id" class="border-b border-slate-100">
     <div class="grid gap-px bg-slate-100 sm:grid-cols-2 xl:grid-cols-4">
         <div class="bg-white px-4 py-4 sm:px-5">
             <p class="text-xs font-medium uppercase tracking-wide text-slate-500">Occupancy</p>
@@ -42,6 +43,7 @@
             <p class="mt-1 text-xs text-slate-500">Expected {{ \App\Services\Property\PropertyMoney::kes((float) ($depositSnapshot['expected'] ?? 0)) }}</p>
         </div>
     </div>
+    </x-property.collapsible-stats>
 
     <nav aria-label="Tenant records" class="flex flex-wrap gap-2 border-t border-slate-100 px-4 py-3 sm:px-5">
         @foreach ([['leases', 'Leases'], ['invoices', 'Invoices'], ['payments', 'Payments'], ['credit', 'Credit'], ['deposits', 'Deposits'], ['utilities', 'Meter readings'], ['maintenance', 'Maintenance'], ['statement', 'Statement']] as [$tab, $label])
