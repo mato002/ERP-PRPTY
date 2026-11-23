@@ -1085,7 +1085,6 @@ final class PropertyWorkspaceTabs
             [
                 'label' => 'Tenant',
                 'tabs' => [
-                    ['key' => 'hub', 'label' => 'All reports', 'route' => 'property.reports.tenant', 'active' => ['property.reports.tenant']],
                     ['key' => 'statements', 'label' => 'Statements', 'route' => 'property.reports.tenant.statements', 'active' => ['property.reports.tenant.statements']],
                     ['key' => 'rent_penalties', 'label' => 'Rent penalties', 'route' => 'property.reports.tenant.rent_penalties', 'active' => ['property.reports.tenant.rent_penalties']],
                     ['key' => 'de_allocation', 'label' => 'De-allocation', 'route' => 'property.reports.tenant.de_allocation', 'active' => ['property.reports.tenant.de_allocation']],
@@ -1098,7 +1097,6 @@ final class PropertyWorkspaceTabs
             [
                 'label' => 'Landlord',
                 'tabs' => [
-                    ['key' => 'hub', 'label' => 'All reports', 'route' => 'property.reports.landlord', 'active' => ['property.reports.landlord']],
                     ['key' => 'statements', 'label' => 'Statements', 'route' => 'property.reports.landlord.statements', 'active' => ['property.reports.landlord.statements', 'property.reports.landlord.statements.*']],
                     ['key' => 'detailed_statement', 'label' => 'Detailed statement', 'route' => 'property.reports.landlord.detailed_statement', 'active' => ['property.reports.landlord.detailed_statement']],
                     ['key' => 'balance_summary', 'label' => 'Balance summary', 'route' => 'property.reports.landlord.balance_summary', 'active' => ['property.reports.landlord.balance_summary']],
@@ -1110,7 +1108,6 @@ final class PropertyWorkspaceTabs
             [
                 'label' => 'Expense',
                 'tabs' => [
-                    ['key' => 'hub', 'label' => 'All reports', 'route' => 'property.reports.expense', 'active' => ['property.reports.expense']],
                     ['key' => 'income_expenses_summary', 'label' => 'Income & expenses', 'route' => 'property.reports.expense.income_expenses_summary', 'active' => ['property.reports.expense.income_expenses_summary']],
                     ['key' => 'maintenance_expense', 'label' => 'Maintenance expense', 'route' => 'property.reports.expense.maintenance_expense', 'active' => ['property.reports.expense.maintenance_expense']],
                     ['key' => 'utility_billing', 'label' => 'Utility billing', 'route' => 'property.reports.expense.utility_billing', 'active' => ['property.reports.expense.utility_billing']],
@@ -1122,7 +1119,6 @@ final class PropertyWorkspaceTabs
             [
                 'label' => 'Maintenance',
                 'tabs' => [
-                    ['key' => 'hub', 'label' => 'All reports', 'route' => 'property.reports.maintenance', 'active' => ['property.reports.maintenance']],
                     ['key' => 'history', 'label' => 'History', 'route' => 'property.reports.maintenance.history', 'active' => ['property.reports.maintenance.history']],
                     ['key' => 'cost', 'label' => 'Cost', 'route' => 'property.reports.maintenance.cost', 'active' => ['property.reports.maintenance.cost']],
                     ['key' => 'frequency', 'label' => 'Issue frequency', 'route' => 'property.reports.maintenance.frequency', 'active' => ['property.reports.maintenance.frequency']],
@@ -1134,7 +1130,6 @@ final class PropertyWorkspaceTabs
             [
                 'label' => 'Financial',
                 'tabs' => [
-                    ['key' => 'hub', 'label' => 'All reports', 'route' => 'property.reports.financial', 'active' => ['property.reports.financial']],
                     ['key' => 'profit_loss_summary', 'label' => 'P&L summary', 'route' => 'property.reports.financial.profit_loss_summary', 'active' => ['property.reports.financial.profit_loss_summary']],
                     ['key' => 'profit_loss_comparison', 'label' => 'P&L comparison', 'route' => 'property.reports.financial.profit_loss_comparison', 'active' => ['property.reports.financial.profit_loss_comparison']],
                     ['key' => 'profit_loss_department', 'label' => 'P&L by department', 'route' => 'property.reports.financial.profit_loss_department', 'active' => ['property.reports.financial.profit_loss_department']],

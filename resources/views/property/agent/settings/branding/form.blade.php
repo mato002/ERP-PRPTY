@@ -1,14 +1,24 @@
-<div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(320px,0.9fr)]">
+@php
+    $brandingInitialTab = $errors->hasAny(['document_header_note', 'official_stamp', 'footer_note']) ? 'documents'
+        : ($errors->hasAny(['contact_reg_no', 'contact_kra_pin', 'contact_earb_no', 'contact_boraqs_no']) ? 'regulatory'
+        : ($errors->hasAny(['public_workspace_slug', 'public_website_domain', 'contact_email_primary', 'contact_email_support', 'contact_phone', 'contact_whatsapp', 'contact_address', 'contact_map_embed_url', 'social_facebook', 'social_instagram', 'social_linkedin', 'social_x', 'social_tiktok']) ? 'website' : 'identity'));
+@endphp
+<div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(320px,0.9fr)]" x-data="{ activeTab: '{{ $brandingInitialTab }}' }" x-cloak>
     <form method="post" action="{{ route('property.settings.branding.store') }}" enctype="multipart/form-data" class="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-gray-800/80">
         @csrf
         @if ($isSuperAdmin)
             <input type="hidden" name="branding_agent_id" value="{{ $brandingEditorAgentUserId ?? '' }}" />
         @endif
 
-        <details open class="group border-b border-slate-200 pb-4 dark:border-slate-700">
-            <summary class="flex cursor-pointer list-none items-center justify-between gap-3 py-2 text-sm font-semibold text-slate-900 dark:text-white">
-                <span>Identity &amp; visual theme</span><span aria-hidden="true" class="text-lg text-slate-400 transition group-open:rotate-180">⌄</span>
-            </summary>
+        <div role="tablist" aria-label="Branding sections" class="mb-4 grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1.5 dark:bg-slate-900 sm:grid-cols-4">
+            <button type="button" role="tab" id="branding-tab-identity" aria-controls="branding-panel-identity" :aria-selected="activeTab === 'identity'" @click="activeTab = 'identity'" :class="activeTab === 'identity' ? 'bg-white text-blue-700 shadow-sm dark:bg-slate-700 dark:text-white' : 'text-slate-600 hover:bg-white/70 dark:text-slate-300 dark:hover:bg-slate-800'" class="min-h-10 rounded-lg px-2 py-2 text-xs font-semibold sm:text-sm">Identity &amp; theme</button>
+            <button type="button" role="tab" id="branding-tab-documents" aria-controls="branding-panel-documents" :aria-selected="activeTab === 'documents'" @click="activeTab = 'documents'" :class="activeTab === 'documents' ? 'bg-white text-blue-700 shadow-sm dark:bg-slate-700 dark:text-white' : 'text-slate-600 hover:bg-white/70 dark:text-slate-300 dark:hover:bg-slate-800'" class="min-h-10 rounded-lg px-2 py-2 text-xs font-semibold sm:text-sm">Documents</button>
+            <button type="button" role="tab" id="branding-tab-regulatory" aria-controls="branding-panel-regulatory" :aria-selected="activeTab === 'regulatory'" @click="activeTab = 'regulatory'" :class="activeTab === 'regulatory' ? 'bg-white text-blue-700 shadow-sm dark:bg-slate-700 dark:text-white' : 'text-slate-600 hover:bg-white/70 dark:text-slate-300 dark:hover:bg-slate-800'" class="min-h-10 rounded-lg px-2 py-2 text-xs font-semibold sm:text-sm">Regulatory</button>
+            <button type="button" role="tab" id="branding-tab-website" aria-controls="branding-panel-website" :aria-selected="activeTab === 'website'" @click="activeTab = 'website'" :class="activeTab === 'website' ? 'bg-white text-blue-700 shadow-sm dark:bg-slate-700 dark:text-white' : 'text-slate-600 hover:bg-white/70 dark:text-slate-300 dark:hover:bg-slate-800'" class="min-h-10 rounded-lg px-2 py-2 text-xs font-semibold sm:text-sm">Website &amp; contact</button>
+        </div>
+
+        <details open x-show="activeTab === 'identity'" role="tabpanel" aria-labelledby="branding-tab-identity" id="branding-panel-identity" class="group border-b border-slate-200 pb-4 dark:border-slate-700">
+            <summary class="hidden">Identity &amp; visual theme</summary>
             <div class="grid gap-4 pt-3 sm:grid-cols-2">
                 <div><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Company name</label><input type="text" name="company_name" value="{{ old('company_name', $companyName) }}" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-gray-900" placeholder="e.g. Acme Properties Ltd" />@error('company_name')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror</div>
                 <div><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Company tagline</label><input type="text" name="company_tagline" maxlength="180" value="{{ old('company_tagline', $companyTagline ?? '') }}" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-gray-900" placeholder="Trusted property managers in Nakuru" />@error('company_tagline')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror</div>
@@ -23,8 +33,8 @@
             </div>
         </details>
 
-        <details @if ($errors->hasAny(['document_header_note', 'official_stamp', 'footer_note'])) open @endif class="group border-b border-slate-200 py-3 dark:border-slate-700">
-            <summary class="flex cursor-pointer list-none items-center justify-between gap-3 py-2 text-sm font-semibold text-slate-900 dark:text-white"><span>Official documents &amp; PDF stamps</span><span aria-hidden="true" class="text-lg text-slate-400 transition group-open:rotate-180">⌄</span></summary>
+        <details open x-show="activeTab === 'documents'" role="tabpanel" aria-labelledby="branding-tab-documents" id="branding-panel-documents" class="group border-b border-slate-200 py-3 dark:border-slate-700">
+            <summary class="hidden">Official documents &amp; PDF stamps</summary>
             <div class="grid gap-4 pt-3 sm:grid-cols-2">
                 <div><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Document header note</label><textarea name="document_header_note" rows="2" maxlength="500" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-gray-900" placeholder="Optional line below your company contact details">{{ old('document_header_note', $documentHeaderNote ?? '') }}</textarea>@error('document_header_note')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror</div>
                 <div class="rounded-xl border border-slate-200 p-4 dark:border-slate-700"><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Official stamp / signature (PNG)</label><input type="file" name="official_stamp" accept="image/png" class="mt-1 block w-full text-sm text-slate-600 file:mr-2 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 dark:text-slate-300 dark:file:bg-slate-800" /><p class="mt-1 text-xs text-slate-500">Transparent PNG · max 2MB</p>@if (!empty($officialStampUrl))<img src="{{ $officialStampUrl }}" alt="Current official stamp" class="mt-2 h-16 max-w-48 rounded border bg-white p-1 object-contain">@endif<label class="mt-2 flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200"><input type="checkbox" name="remove_stamp" value="1" /> Remove current stamp</label>@error('official_stamp')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror</div>
@@ -32,8 +42,8 @@
             </div>
         </details>
 
-        <details @if ($errors->hasAny(['contact_reg_no', 'contact_kra_pin', 'contact_earb_no', 'contact_boraqs_no'])) open @endif class="group border-b border-slate-200 py-3 dark:border-slate-700">
-            <summary class="flex cursor-pointer list-none items-center justify-between gap-3 py-2 text-sm font-semibold text-slate-900 dark:text-white"><span>Regulatory &amp; tax registration</span><span aria-hidden="true" class="text-lg text-slate-400 transition group-open:rotate-180">⌄</span></summary>
+        <details open x-show="activeTab === 'regulatory'" role="tabpanel" aria-labelledby="branding-tab-regulatory" id="branding-panel-regulatory" class="group border-b border-slate-200 py-3 dark:border-slate-700">
+            <summary class="hidden">Regulatory &amp; tax registration</summary>
             <div class="grid gap-4 pt-3 sm:grid-cols-2">
                 <div><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Business registration number</label><input type="text" name="contact_reg_no" value="{{ old('contact_reg_no', $contactRegNo) }}" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-gray-900" />@error('contact_reg_no')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror</div>
                 <div><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">KRA PIN</label><input type="text" name="contact_kra_pin" value="{{ old('contact_kra_pin', $contactKraPin) }}" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-gray-900" autocomplete="off" />@error('contact_kra_pin')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror</div>
@@ -42,8 +52,8 @@
             </div>
         </details>
 
-        <details @if ($errors->hasAny(['public_workspace_slug', 'public_website_domain', 'contact_email_primary', 'contact_email_support', 'contact_phone', 'contact_whatsapp', 'contact_address', 'contact_map_embed_url', 'social_facebook', 'social_instagram', 'social_linkedin', 'social_x', 'social_tiktok'])) open @endif class="group py-3">
-            <summary class="flex cursor-pointer list-none items-center justify-between gap-3 py-2 text-sm font-semibold text-slate-900 dark:text-white"><span>Public website &amp; contact details</span><span aria-hidden="true" class="text-lg text-slate-400 transition group-open:rotate-180">⌄</span></summary>
+        <details open x-show="activeTab === 'website'" role="tabpanel" aria-labelledby="branding-tab-website" id="branding-panel-website" class="group py-3">
+            <summary class="hidden">Public website &amp; contact details</summary>
             <div class="grid gap-4 pt-3 sm:grid-cols-2">
                 <div><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Default public website address</label><input type="text" name="public_workspace_slug" value="{{ old('public_workspace_slug', $publicWorkspaceSlug ?? '') }}" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-gray-900" placeholder="e.g. agency-name" pattern="[a-zA-Z0-9]+(-[a-zA-Z0-9]+)*" maxlength="48" />@if (($publicBaseDomain ?? '') !== '')<p class="mt-1 text-xs text-slate-500">Website: <span class="font-semibold">{{ old('public_workspace_slug', $publicWorkspaceSlug ?: 'your-agency') }}.{{ $publicBaseDomain }}</span></p>@endif @error('public_workspace_slug')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror</div>
                 <div class="rounded-xl border border-slate-200 p-4 dark:border-slate-700"><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Custom client subdomain <span class="font-normal">· premium add-on</span></label><input type="text" name="public_website_domain" value="{{ old('public_website_domain', $publicWebsiteDomain ?? '') }}" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-gray-900" placeholder="portal.youragency.co.ke" autocomplete="off" /><p class="mt-1 text-xs text-slate-500">Subdomain only · Professional/Enterprise plan and setup fee.</p>@error('public_website_domain')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror</div>
