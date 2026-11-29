@@ -17,6 +17,7 @@
 >
     <x-slot name="actions">
         <a href="{{ route('property.revenue.payments') }}" data-turbo-frame="property-main" class="inline-flex rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">All payments</a>
+        <a href="{{ route('property.revenue.reconciliation') }}" data-turbo-frame="property-main" class="inline-flex rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Reconciliation workspace</a>
         <a href="{{ route('property.equity.unmatched') }}" data-turbo-frame="property-main" class="inline-flex rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Unmatched</a>
     </x-slot>
 
@@ -137,11 +138,18 @@
 
             @include('property.agent.partials.pagination_controls', ['paginator' => $rows])
 
-            @unless ($c2bConfigured ?? false)
-                <div class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-                    C2B is not fully configured. Set <code class="font-mono text-xs">MPESA_C2B_*</code> and register Validation/Confirmation URLs so Paybill payments create tenant receipts automatically.
-                </div>
-            @endunless
+            <details class="rounded-xl border border-slate-200 bg-white p-4">
+                <summary class="cursor-pointer text-sm font-semibold text-slate-800">M-Pesa collection go-live checklist</summary>
+                <p class="mt-1 text-xs text-slate-500">Configuration presence does not prove that Safaricom has registered or tested these URLs. Complete an end-to-end test payment before relying on automatic matching.</p>
+                <ul class="mt-3 grid gap-2 sm:grid-cols-2">
+                    @foreach (($collectionReadiness ?? []) as $check)
+                        <li class="rounded-lg border px-3 py-2 text-sm {{ $check['ready'] ? 'border-emerald-200 bg-emerald-50' : 'border-amber-200 bg-amber-50' }}">
+                            <span class="font-semibold">{{ $check['ready'] ? 'Ready' : 'Action needed' }} · {{ $check['label'] }}</span>
+                            <p class="mt-0.5 text-xs text-slate-600">{{ $check['detail'] }}</p>
+                        </li>
+                    @endforeach
+                </ul>
+            </details>
         </div>
 
         <div x-show="tab === 'verify'" x-cloak class="space-y-3">

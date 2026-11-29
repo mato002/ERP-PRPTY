@@ -81,10 +81,14 @@
                 </div>
             </div>
 
-            <div class="mt-4 grid gap-3 sm:grid-cols-4">
+            <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
                 <div class="rounded-xl border border-slate-200 dark:border-slate-700 p-3">
                     <p class="text-xs text-slate-500">Basic pay</p>
                     <p class="text-sm font-semibold text-slate-900 dark:text-white">{{ \App\Services\Property\PropertyMoney::kes($basicPay) }}</p>
+                </div>
+                <div class="rounded-xl border border-slate-200 dark:border-slate-700 p-3">
+                    <p class="text-xs text-slate-500">Gross pay</p>
+                    <p class="text-sm font-semibold text-slate-900 dark:text-white">{{ \App\Services\Property\PropertyMoney::kes((float) ($grossPay ?? ($basicPay + $allowances))) }}</p>
                 </div>
                 <div class="rounded-xl border border-slate-200 dark:border-slate-700 p-3">
                     <p class="text-xs text-slate-500">Allowances</p>
@@ -114,6 +118,25 @@
                         <div>Other deductions <span class="float-right font-medium">{{ \App\Services\Property\PropertyMoney::kes((float) ($otherDeductions ?? 0)) }}</span></div>
                     </div>
                     <p class="mt-3 text-xs text-slate-500">Ruleset {{ $statutoryBreakdown['ruleset'] ?? 'legacy' }}. Retain the approved source records and verify payroll declarations before remittance.</p>
+                </div>
+            @endif
+
+            @if (is_array(data_get($statutoryBreakdown ?? [], 'hr_period_summary')))
+                @php($hrSummary = data_get($statutoryBreakdown, 'hr_period_summary'))
+                <div class="mt-4 rounded-xl border border-slate-200 dark:border-slate-700 p-4">
+                    <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Attendance and approved leave summary</h2>
+                    <div class="mt-2 grid gap-2 text-sm sm:grid-cols-3">
+                        <div>Present days <span class="float-right font-medium">{{ (int) ($hrSummary['present_days'] ?? 0) }}</span></div>
+                        <div>Absent days <span class="float-right font-medium">{{ (int) ($hrSummary['absent_days'] ?? 0) }}</span></div>
+                        <div>Approved leave days <span class="float-right font-medium">{{ (int) ($hrSummary['approved_leave_days'] ?? 0) }}</span></div>
+                        <div>Unpaid leave days <span class="float-right font-medium">{{ (int) ($hrSummary['unpaid_leave_days'] ?? 0) }}</span></div>
+                        <div>Hours recorded <span class="float-right font-medium">{{ number_format((float) ($hrSummary['hours_recorded'] ?? 0), 2) }}</span></div>
+                        <div>Overtime hours paid <span class="float-right font-medium">{{ number_format((float) ($hrSummary['overtime_hours_paid'] ?? 0), 2) }}</span></div>
+                        <div>Overtime pay applied <span class="float-right font-medium">{{ \App\Services\Property\PropertyMoney::kes((float) ($hrSummary['overtime_pay_applied'] ?? 0)) }}{{ !empty($hrSummary['overtime_hours_paid']) ? ' · ×'.number_format((float) ($hrSummary['overtime_multiplier'] ?? 1), 2) : '' }}</span></div>
+                        <div>Unpaid leave deduction applied <span class="float-right font-medium">{{ \App\Services\Property\PropertyMoney::kes((float) ($hrSummary['unpaid_leave_deduction_applied'] ?? 0)) }}</span></div>
+                        <div>Absence deduction applied <span class="float-right font-medium">{{ \App\Services\Property\PropertyMoney::kes((float) ($hrSummary['absence_deduction_applied'] ?? 0)) }}</span></div>
+                    </div>
+                    <p class="mt-2 text-xs text-slate-500">The summary is a payroll-period snapshot. Working days exclude weekends and configured HR calendar holidays. Overtime is counted only above a linked shift’s scheduled duration.</p>
                 </div>
             @endif
 

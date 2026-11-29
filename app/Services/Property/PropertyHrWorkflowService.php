@@ -114,7 +114,7 @@ class PropertyHrWorkflowService
             return null;
         }
 
-        $assignee = $staff->first();
+        $assignee = $staff->firstWhere('id', (int) ($request->assigned_user_id ?? 0)) ?: $staff->first();
         $updates = [];
         if (Schema::hasColumn('pm_maintenance_requests', 'assigned_user_id')) {
             $updates['assigned_user_id'] = $assignee->id;

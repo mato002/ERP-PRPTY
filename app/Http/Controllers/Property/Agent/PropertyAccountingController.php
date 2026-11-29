@@ -50,6 +50,7 @@ use App\Services\Property\FinanceIntegrityService;
 use App\Services\Property\PropertyAccountingPostingService;
 use App\Services\Property\PropertyMoney;
 use App\Services\Property\KenyaPayrollCalculator;
+use App\Services\Property\PropertyPayrollHrInputs;
 use App\Services\Property\MriScheduleService;
 use App\Services\Property\PropertyTakeonBalanceService;
 use Carbon\Carbon;
@@ -175,7 +176,6 @@ class PropertyAccountingController extends Controller
             'account_id' => (int) $request->integer('account_id'),
             'property_id' => (int) $request->integer('property_id'),
         ];
-
         $monthStart = now()->startOfMonth()->toDateString();
         $monthEnd = now()->endOfMonth()->toDateString();
 
@@ -1384,6 +1384,13 @@ class PropertyAccountingController extends Controller
             'from' => (string) $request->query('from', ''),
             'to' => (string) $request->query('to', ''),
         ];
+        $payrollSettingsRaw = PropertyPortalSetting::query()->where('key', 'property_payroll_settings')->value('value');
+        $payrollRules = is_string($payrollSettingsRaw) ? (json_decode($payrollSettingsRaw, true) ?: []) : [];
+        $payrollRules = [
+            'attendance_hourly_pay_enabled' => (bool) ($payrollRules['attendance_hourly_pay_enabled'] ?? false),
+            'absence_proration_enabled' => (bool) ($payrollRules['absence_proration_enabled'] ?? false),
+            'overtime_multiplier' => (float) ($payrollRules['overtime_multiplier'] ?? 1.5),
+        ];
 
         $runsQuery = AccountingPayrollPeriod::query()
             ->with(['createdByUser:id,name', 'postedByUser:id,name'])
@@ -1486,9 +1493,36 @@ class PropertyAccountingController extends Controller
             'columns' => ['Run ID', 'Period', 'Total Gross', 'Total Deductions', 'Net Pay', 'Status', 'Created By', 'Posted At', 'Actions'],
             'tableRows' => $rows,
             'paginator' => $paginator,
-            'employees' => Employee::query()->whereIn('agent_user_id', $workspaceOwnerIds)->orderBy('first_name')->orderBy('last_name')->get(['id', 'first_name', 'last_name', 'email']),
+            'employees' => Employee::query()->with('assignedProperties:id,name')->whereIn('agent_user_id', $workspaceOwnerIds)->orderBy('first_name')->orderBy('last_name')->get([
+                'id', 'first_name', 'last_name', 'email', 'pay_basis', 'pay_rate', 'pay_frequency', 'tax_residency',
+                'additional_pension_contribution', 'post_retirement_medical_fund', 'mortgage_interest', 'insurance_premiums',
+            ]),
             'runOptions' => (clone $baseScope)->orderByDesc('period_year')->orderByDesc('period_month')->limit(24)->get(['id', 'label', 'status']),
             'filters' => $filters,
+            'payrollRules' => $payrollRules,
+        ]);
+    }
+
+    public function payrollHrInputs(Request $request): \Illuminate\Http\JsonResponse
+    {
+        $data = $request->validate([
+            'period_month' => ['required', 'integer', 'between:1,12'],
+            'period_year' => ['required', 'integer', 'between:2000,2200'],
+        ]);
+        $ownerIds = AgentWorkspaceScope::workspaceOwnerIds() ?: [(int) $request->user()->id];
+        $employees = Employee::query()->whereIn('agent_user_id', $ownerIds)->get([
+            'id', 'pay_basis', 'pay_rate', 'pay_frequency',
+        ]);
+        $summaries = app(PropertyPayrollHrInputs::class)->summarize(
+            $employees,
+            (int) $data['period_year'],
+            (int) $data['period_month'],
+            $request->user(),
+        );
+
+        return response()->json([
+            'period' => sprintf('%04d-%02d', $data['period_year'], $data['period_month']),
+            'summaries' => $summaries,
         ]);
     }
 
@@ -1500,12 +1534,16 @@ class PropertyAccountingController extends Controller
             'period_month' => ['required', 'integer', 'min:1', 'max:12'],
             'period_year' => ['required', 'integer', 'min:2000', 'max:2200'],
             'notes' => ['nullable', 'string', 'max:3000'],
-            'action' => ['required', 'in:save_draft,approve,post'],
+            'action' => ['required', 'in:save_draft,approve'],
             'lines' => ['required', 'array', 'min:1'],
-            'lines.*.employee_id' => ['required', 'integer', 'exists:employees,id'],
+            'lines.*.employee_id' => ['required', 'integer', 'distinct', 'exists:employees,id'],
+            'lines.*.property_id' => ['nullable', 'integer'],
             'lines.*.basic_pay' => ['required', 'numeric', 'min:0'],
             'lines.*.allowances' => ['nullable', 'numeric', 'min:0'],
             'lines.*.deductions' => ['nullable', 'numeric', 'min:0'],
+            'lines.*.apply_hr_unpaid_leave' => ['nullable', 'boolean'],
+            'lines.*.apply_attendance_pay' => ['nullable', 'boolean'],
+            'lines.*.apply_absence_proration' => ['nullable', 'boolean'],
         ]);
 
         $this->assertPayrollEmployeesInWorkspace($request, array_column($data['lines'], 'employee_id'));
@@ -1525,13 +1563,70 @@ class PropertyAccountingController extends Controller
 
         $totals = ['gross' => 0.0, 'deductions' => 0.0, 'net' => 0.0];
         $rows = [];
-        $employeeProfiles = Employee::query()->whereIn('id', array_map('intval', array_column($data['lines'], 'employee_id')))->get()->keyBy('id');
-        foreach ($data['lines'] as $line) {
+        $employeeProfiles = Employee::query()->with('assignedProperties:id')->whereIn('id', array_map('intval', array_column($data['lines'], 'employee_id')))->get()->keyBy('id');
+        $workspacePropertyIds = Property::query()->whereIn('agent_user_id', AgentWorkspaceScope::workspaceOwnerIds() ?: [$agentUserId])->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $hrInputs = app(PropertyPayrollHrInputs::class)->summarize(
+            $employeeProfiles->values(), $periodYear, $periodMonth, $user,
+        );
+        $payrollSettingsRaw = PropertyPortalSetting::query()->where('key', 'property_payroll_settings')->value('value');
+        $payrollRules = is_string($payrollSettingsRaw) ? (json_decode($payrollSettingsRaw, true) ?: []) : [];
+        $overtimeMultiplier = min(3, max(1, (float) ($payrollRules['overtime_multiplier'] ?? 1.5)));
+        foreach ($data['lines'] as $lineIndex => $line) {
             $basic = (float) ($line['basic_pay'] ?? 0);
             $allowances = (float) ($line['allowances'] ?? 0);
             $gross = $basic + $allowances;
             $otherDeductions = (float) ($line['deductions'] ?? 0);
             $employee = $employeeProfiles->get((int) $line['employee_id']);
+            $propertyId = (int) ($line['property_id'] ?? 0);
+            if ($propertyId > 0 && (! in_array($propertyId, $workspacePropertyIds, true) || ! $employee?->assignedProperties?->contains('id', $propertyId))) {
+                return back()->withErrors(["lines.$lineIndex.property_id" => 'Choose a property assigned to this employee in your workspace.'])->withInput();
+            }
+            $hrSummary = $hrInputs[(int) $line['employee_id']] ?? [];
+            $applyUnpaidLeave = filter_var($line['apply_hr_unpaid_leave'] ?? false, FILTER_VALIDATE_BOOLEAN);
+            $applyAttendancePay = filter_var($line['apply_attendance_pay'] ?? false, FILTER_VALIDATE_BOOLEAN);
+            $applyAbsenceProration = filter_var($line['apply_absence_proration'] ?? false, FILTER_VALIDATE_BOOLEAN);
+            $payBasis = strtolower((string) ($employee?->pay_basis ?? ''));
+            $payFrequency = strtolower((string) ($employee?->pay_frequency ?? ''));
+            $overtimePay = 0.0;
+            if ($applyAttendancePay) {
+                if (! ($payrollRules['attendance_hourly_pay_enabled'] ?? false) || $payBasis !== 'hourly') {
+                    return back()->withErrors(['lines' => 'Attendance-based hourly pay is disabled or this employee is not set to an hourly rate.'])->withInput();
+                }
+                $hourlyRate = (float) ($employee?->pay_rate ?? 0);
+                $hours = (float) ($hrSummary['hours_recorded'] ?? 0);
+                $overtimeHours = (float) ($hrSummary['overtime_hours'] ?? 0);
+                $regularHours = max(0, $hours - $overtimeHours);
+                $basic = round($regularHours * $hourlyRate, 2);
+                $overtimePay = round($overtimeHours * $hourlyRate * $overtimeMultiplier, 2);
+                $gross = $basic + $overtimePay + $allowances;
+            }
+            $canProrateMonthly = strtolower((string) ($employee?->pay_basis ?? '')) === 'salary'
+                && strtolower((string) ($employee?->pay_frequency ?? '')) === 'monthly';
+            if ($applyUnpaidLeave && ! $canProrateMonthly) {
+                return back()->withErrors(['lines' => 'Approved unpaid-leave proration is currently available only for monthly salaried employees.'])->withInput();
+            }
+            $unpaidLeaveDays = min((int) ($hrSummary['unpaid_leave_days'] ?? 0), (int) ($hrSummary['working_days_in_month'] ?? 0));
+            $unpaidLeaveDeduction = $applyUnpaidLeave && $unpaidLeaveDays > 0 && (int) ($hrSummary['working_days_in_month'] ?? 0) > 0
+                ? round(($basic / (int) $hrSummary['working_days_in_month']) * $unpaidLeaveDays, 2)
+                : 0.0;
+            $absenceDeduction = 0.0;
+            if ($applyAbsenceProration) {
+                if (! ($payrollRules['absence_proration_enabled'] ?? false)) {
+                    return back()->withErrors(['lines' => 'Absence proration is disabled in Payroll settings.'])->withInput();
+                }
+                $absenceDays = (int) ($hrSummary['payable_absent_days'] ?? 0);
+                if ($payBasis === 'salary' && $payFrequency === 'monthly') {
+                    $absenceDeduction = (int) ($hrSummary['working_days_in_month'] ?? 0) > 0
+                        ? round(($basic / (int) $hrSummary['working_days_in_month']) * $absenceDays, 2) : 0.0;
+                } elseif ($payBasis === 'salary' && $payFrequency === 'weekly') {
+                    $plannedShifts = (int) ($hrSummary['planned_shifts'] ?? 0);
+                    $missedShifts = (int) ($hrSummary['missed_shifts'] ?? 0);
+                    $absenceDeduction = $plannedShifts > 0 ? round(($basic / $plannedShifts) * $missedShifts, 2) : 0.0;
+                } else {
+                    return back()->withErrors(['lines' => 'Absence proration applies to monthly or weekly salaried employees only.'])->withInput();
+                }
+            }
+            $gross = max(0, $gross - $unpaidLeaveDeduction - $absenceDeduction);
             $statutory = app(KenyaPayrollCalculator::class)->calculate(
                 $gross,
                 $periodStart,
@@ -1543,6 +1638,14 @@ class PropertyAccountingController extends Controller
                     'insurance_premiums' => $employee?->insurance_premiums ?? 0,
                 ],
             );
+            $statutory['hr_period_summary'] = [
+                ...$hrSummary,
+                'unpaid_leave_deduction_applied' => round($unpaidLeaveDeduction, 2),
+                'absence_deduction_applied' => round($absenceDeduction, 2),
+                'overtime_hours_paid' => $applyAttendancePay ? (float) ($hrSummary['overtime_hours'] ?? 0) : 0.0,
+                'overtime_pay_applied' => round($overtimePay, 2),
+                'overtime_multiplier' => $overtimeMultiplier,
+            ];
             $deductions = (float) $statutory['employee_statutory_total'] + $otherDeductions;
             $net = $gross - $deductions;
             if ($gross <= 0 || $net < 0) {
@@ -1550,6 +1653,7 @@ class PropertyAccountingController extends Controller
             }
             $rows[] = [
                 'employee_id' => (int) $line['employee_id'],
+                'property_id' => $propertyId ?: null,
                 'basic_pay' => $basic,
                 'allowances' => $allowances,
                 'gross_pay' => $gross,
@@ -1565,7 +1669,6 @@ class PropertyAccountingController extends Controller
 
         $targetStatus = match ((string) $data['action']) {
             'approve' => AccountingPayrollPeriod::STATUS_APPROVED,
-            'post' => AccountingPayrollPeriod::STATUS_APPROVED,
             default => AccountingPayrollPeriod::STATUS_DRAFT,
         };
 
@@ -1604,10 +1707,6 @@ class PropertyAccountingController extends Controller
 
             return $period->fresh(['lines']);
         });
-
-        if ((string) $data['action'] === 'post') {
-            return $this->postPayrollRun($request, $period);
-        }
 
         return redirect()->route('property.accounting.payroll.show', ['period' => $period->id])->with('success', $targetStatus === AccountingPayrollPeriod::STATUS_APPROVED ? 'Payroll run saved and approved.' : 'Payroll run saved as draft.');
     }
@@ -1907,8 +2006,13 @@ class PropertyAccountingController extends Controller
             'deductions_payable_account' => ['required', 'string', 'max:120'],
             'default_posting_day' => ['nullable', 'integer', 'min:1', 'max:28'],
             'lock_processed_periods' => ['nullable', 'boolean'],
+            'attendance_hourly_pay_enabled' => ['nullable', 'boolean'],
+            'absence_proration_enabled' => ['nullable', 'boolean'],
+            'overtime_multiplier' => ['required', 'numeric', 'min:1', 'max:3'],
         ]);
         $data['lock_processed_periods'] = $request->boolean('lock_processed_periods');
+        $data['attendance_hourly_pay_enabled'] = $request->boolean('attendance_hourly_pay_enabled');
+        $data['absence_proration_enabled'] = $request->boolean('absence_proration_enabled');
 
         PropertyPortalSetting::query()->updateOrCreate(
             ['key' => 'property_payroll_settings'],
@@ -1921,7 +2025,7 @@ class PropertyAccountingController extends Controller
     public function payrollShow(Request $request, AccountingPayrollPeriod $period): View
     {
         $this->ensurePayrollScope($request, $period);
-        $period->load(['lines.employee', 'createdByUser:id,name', 'approvedByUser:id,name', 'postedByUser:id,name', 'reversedByUser:id,name']);
+        $period->load(['lines.employee', 'lines.property:id,name', 'createdByUser:id,name', 'approvedByUser:id,name', 'postedByUser:id,name', 'reversedByUser:id,name']);
 
         return property_view('property.agent.accounting.payroll.show', [
             'period' => $period,
@@ -1965,8 +2069,11 @@ class PropertyAccountingController extends Controller
             return back()->withErrors(['payroll' => 'Payroll run already reversed.']);
         }
         $batch = AccountingJournalBatch::query()->with('lines')->findOrFail($period->journal_batch_id);
+        $periodLines = $period->lines()->get();
+        $employerStatutory = (float) $periodLines->sum(fn (AccountingPayrollLine $line): float => (float) data_get($line->statutory_breakdown, 'employer_statutory_total', 0));
+        $expenseAllocations = $this->payrollExpenseAllocations($periodLines);
 
-        DB::transaction(function () use ($request, $period, $batch): void {
+        DB::transaction(function () use ($request, $period, $batch, $employerStatutory, $expenseAllocations): void {
             $reverse = AccountingJournalBatch::query()->create([
                 'date' => now()->toDateString(),
                 'description' => 'Payroll reversal for run #'.$period->id,
@@ -1991,17 +2098,19 @@ class PropertyAccountingController extends Controller
                     'debit' => (float) $line->credit,
                     'credit' => (float) $line->debit,
                     'reference' => 'PAY-REV-'.$period->id,
+                    'property_id' => $line->property_id,
                 ]);
             }
 
             $this->mirrorPayrollToPmEntries(
                 $request,
-                (float) $period->total_gross,
-                (float) $period->total_deductions,
+                (float) $period->total_gross + $employerStatutory,
+                (float) $period->total_deductions + $employerStatutory,
                 (float) $period->total_net,
                 now()->toDateString(),
                 'PAY-REV-'.$period->id,
-                true
+                true,
+                $expenseAllocations
             );
 
             $period->forceFill([
@@ -5125,11 +5234,13 @@ class PropertyAccountingController extends Controller
             }
         }
 
-        $employerStatutory = (float) $period->lines()->get()->sum(
+        $payrollLines = $period->lines()->get();
+        $employerStatutory = (float) $payrollLines->sum(
             fn (AccountingPayrollLine $line): float => (float) data_get($line->statutory_breakdown, 'employer_statutory_total', 0)
         );
+        $expenseAllocations = $this->payrollExpenseAllocations($payrollLines);
 
-        DB::transaction(function () use ($request, $period, $expenseAccount, $payableAccount, $deductionsAccount, $employerStatutory): void {
+        DB::transaction(function () use ($request, $period, $expenseAccount, $payableAccount, $deductionsAccount, $employerStatutory, $expenseAllocations): void {
             $batch = AccountingJournalBatch::query()->create([
                 'date' => $period->period_end?->toDateString() ?? now()->toDateString(),
                 'description' => 'Payroll run #'.$period->id.' for '.$period->label,
@@ -5144,16 +5255,19 @@ class PropertyAccountingController extends Controller
                 'posted_at' => now(),
             ]);
 
-            AccountingJournalLine::query()->create([
-                'batch_id' => $batch->id,
-                'date' => $period->period_end?->toDateString() ?? now()->toDateString(),
-                'account_id' => $expenseAccount->id,
-                'accounting_chart_account_id' => $expenseAccount->id,
-                'description' => 'Payroll expense for '.$period->label,
-                'debit' => (float) $period->total_gross + $employerStatutory,
-                'credit' => 0,
-                'reference' => 'PAY-'.$period->id,
-            ]);
+            foreach ($expenseAllocations as $allocation) {
+                AccountingJournalLine::query()->create([
+                    'batch_id' => $batch->id,
+                    'date' => $period->period_end?->toDateString() ?? now()->toDateString(),
+                    'account_id' => $expenseAccount->id,
+                    'accounting_chart_account_id' => $expenseAccount->id,
+                    'property_id' => $allocation['property_id'],
+                    'description' => 'Payroll expense for '.$period->label,
+                    'debit' => $allocation['amount'],
+                    'credit' => 0,
+                    'reference' => 'PAY-'.$period->id,
+                ]);
+            }
             AccountingJournalLine::query()->create([
                 'batch_id' => $batch->id,
                 'date' => $period->period_end?->toDateString() ?? now()->toDateString(),
@@ -5184,7 +5298,8 @@ class PropertyAccountingController extends Controller
                 (float) $period->total_net,
                 $period->period_end?->toDateString() ?? now()->toDateString(),
                 'PAY-'.$period->id,
-                false
+                false,
+                $expenseAllocations
             );
 
             $period->forceFill([
@@ -5198,7 +5313,20 @@ class PropertyAccountingController extends Controller
         return redirect()->route('property.accounting.payroll.show', ['period' => $period->id])->with('success', 'Payroll run posted to accounting.');
     }
 
-    private function mirrorPayrollToPmEntries(Request $request, float $gross, float $deductions, float $net, string $entryDate, string $reference, bool $isReversal): void
+    private function payrollExpenseAllocations($lines): array
+    {
+        return $lines->groupBy(fn (AccountingPayrollLine $line) => $line->property_id ? 'property-'.$line->property_id : 'shared')
+            ->map(function ($group): array {
+                $first = $group->first();
+                $employerStatutory = (float) $group->sum(fn (AccountingPayrollLine $line): float => (float) data_get($line->statutory_breakdown, 'employer_statutory_total', 0));
+                return [
+                    'property_id' => $first->property_id ? (int) $first->property_id : null,
+                    'amount' => round((float) $group->sum('gross_pay') + $employerStatutory, 2),
+                ];
+            })->values()->all();
+    }
+
+    private function mirrorPayrollToPmEntries(Request $request, float $gross, float $deductions, float $net, string $entryDate, string $reference, bool $isReversal, array $expenseAllocations = []): void
     {
         $raw = PropertyPortalSetting::query()->where('key', 'property_payroll_settings')->value('value');
         $settings = is_string($raw) ? (json_decode($raw, true) ?: []) : [];
@@ -5216,13 +5344,16 @@ class PropertyAccountingController extends Controller
             'source_key' => $isReversal ? 'payroll_run_reversal' : 'payroll_run',
             'description' => $isReversal ? 'Payroll run reversal' : 'Payroll run posting',
         ];
-        PmAccountingEntry::query()->create([
-            ...$common,
-            'account_name' => $expenseAccount,
-            'category' => PmAccountingEntry::CATEGORY_EXPENSE,
-            'entry_type' => $debitType,
-            'amount' => $gross,
-        ]);
+        foreach ($expenseAllocations ?: [['property_id' => null, 'amount' => $gross]] as $allocation) {
+            PmAccountingEntry::query()->create([
+                ...$common,
+                'property_id' => $allocation['property_id'],
+                'account_name' => $expenseAccount,
+                'category' => PmAccountingEntry::CATEGORY_EXPENSE,
+                'entry_type' => $debitType,
+                'amount' => $allocation['amount'],
+            ]);
+        }
         PmAccountingEntry::query()->create([
             ...$common,
             'account_name' => $payableAccount,

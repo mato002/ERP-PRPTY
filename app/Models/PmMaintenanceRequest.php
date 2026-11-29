@@ -21,6 +21,10 @@ class PmMaintenanceRequest extends Model
         'pm_tenant_id',
         'reported_by_user_id',
         'assigned_user_id',
+        'report_source',
+        'cost_bearer',
+        'access_instructions',
+        'estimated_cost',
         'category',
         'description',
         'urgency',
@@ -33,7 +37,12 @@ class PmMaintenanceRequest extends Model
 
     protected function casts(): array
     {
-        return ['resolved_at' => 'datetime', 'sla_response_due_at' => 'datetime', 'sla_resolution_due_at' => 'datetime'];
+        return [
+            'resolved_at' => 'datetime',
+            'sla_response_due_at' => 'datetime',
+            'sla_resolution_due_at' => 'datetime',
+            'estimated_cost' => 'decimal:2',
+        ];
     }
 
     protected static function booted(): void

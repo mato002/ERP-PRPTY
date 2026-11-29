@@ -3,7 +3,7 @@
     subtitle="Leave requests for property employees."
     back-route="property.hr.employees.index"
     :stats="$stats"
-    :columns="$columns"
+    :columns="['Employee', 'Cover staff', 'Type', 'Start', 'End', 'Working days', 'Document', 'Status', 'Actions']"
     :table-rows="$tableRows"
     :table-row-filters="$tableRowFilters"
     :column-config="$columnConfig"

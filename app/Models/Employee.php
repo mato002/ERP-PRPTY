@@ -188,6 +188,11 @@ class Employee extends Model
         return $this->hasMany(StaffAttendance::class);
     }
 
+    public function staffShifts(): HasMany
+    {
+        return $this->hasMany(StaffShift::class);
+    }
+
     public function performanceReviews(): HasMany
     {
         return $this->hasMany(StaffPerformanceReview::class);

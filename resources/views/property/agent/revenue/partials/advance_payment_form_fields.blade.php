@@ -18,6 +18,7 @@
             <select name="advance_type" required data-advance-type class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm">
                 <option value="prepaid_rent" @selected(old('advance_type', 'prepaid_rent') === 'prepaid_rent')>Prepaid rent / future invoices (auto-applies)</option>
                 <option value="general_credit" @selected(old('advance_type') === 'general_credit')>General tenant credit (manual application)</option>
+                <option value="utilities_credit" @selected(old('advance_type') === 'utilities_credit')>Water / service charge credit (manual application)</option>
                 <option value="held_security_deposit" @selected(old('advance_type') === 'held_security_deposit')>Held security deposit (restricted; refundable)</option>
             </select>
             @error('advance_type')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
@@ -64,13 +65,21 @@
         </div>
         <div>
             <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Paid at</label>
-            <input type="datetime-local" name="paid_at" value="{{ old('paid_at') }}" data-advance-paid-at class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm" />
+            <input type="datetime-local" name="paid_at" value="{{ old('paid_at', now()->format('Y-m-d\\TH:i')) }}" data-advance-paid-at class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm" />
             @error('paid_at')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
         </div>
         <div>
             <label data-advance-ref-label for="advance-payment-external-ref" class="block text-xs font-medium text-slate-600 dark:text-slate-400">External reference</label>
             <input id="advance-payment-external-ref" type="text" name="external_ref" value="{{ old('external_ref') }}" maxlength="128" data-advance-ref class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm" placeholder="Optional for cash" />
             @error('external_ref')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+        </div>
+        <div class="sm:col-span-2 rounded-lg border border-sky-200 bg-sky-50/70 p-3 dark:border-sky-900 dark:bg-sky-950/20" data-mpesa-parser>
+            <label for="advance-payment-mpesa-sms" class="block text-xs font-semibold text-sky-900 dark:text-sky-200">Paste M-Pesa SMS to auto-fill</label>
+            <div class="mt-2 flex flex-col gap-2 sm:flex-row">
+                <textarea id="advance-payment-mpesa-sms" rows="2" data-mpesa-sms class="w-full rounded-lg border border-sky-200 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-gray-900" placeholder="Paste the M-Pesa confirmation message here"></textarea>
+                <button type="button" data-parse-mpesa class="shrink-0 self-start rounded-lg bg-sky-700 px-3 py-2 text-sm font-semibold text-white hover:bg-sky-800">Fill payment details</button>
+            </div>
+            <p data-mpesa-parse-status class="mt-1 text-xs text-sky-800 dark:text-sky-200" aria-live="polite">Extracts the code, amount, payer, phone and date when present. Review before saving.</p>
         </div>
         <div>
             <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Deposit to (bank / cash account)</label>
@@ -105,7 +114,7 @@
     </div>
     <label class="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
         <input type="hidden" name="send_receipt" value="0" />
-        <input type="checkbox" name="send_receipt" value="1" @checked(old('send_receipt', '1') === '1') class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" />
+        <input type="checkbox" name="send_receipt" value="1" @checked(old('send_receipt', '1') === '1') class="h-4 w-4 shrink-0 flex-none self-center accent-emerald-600 focus:ring-2 focus:ring-emerald-500" />
         Send SMS/email receipt to tenant
     </label>
     <div class="flex flex-wrap gap-2">
@@ -134,6 +143,43 @@
         label.textContent = caption;
         ref.placeholder = placeholder;
         ref.required = channel !== 'cash';
+        const parser = form.querySelector('[data-mpesa-parser]');
+        if (parser) parser.classList.toggle('hidden', channel !== 'mpesa');
+    };
+    const parseMpesaMessage = form => {
+        const text = form.querySelector('[data-mpesa-sms]')?.value?.trim() || '';
+        const status = form.querySelector('[data-mpesa-parse-status]');
+        if (!text) { if (status) status.textContent = 'Paste an M-Pesa confirmation message first.'; return; }
+        const set = (selector, value) => { const input = form.querySelector(selector); if (input && value) input.value = value; };
+        const code = text.match(/\b([A-Z0-9]{8,12})\s+Confirmed\b/i)?.[1]
+            || text.match(/\b(?:transaction(?:\s+code)?|receipt|reference)\s*(?:number|no\.?|:)?\s*([A-Z0-9]{8,12})\b/i)?.[1];
+        const amount = text.match(/\bK(?:sh|ES)?\s*([\d,]+(?:\.\d{1,2})?)/i)?.[1];
+        const phoneMatch = text.match(/(?:\+?254|0)\s?\d{2,3}[\s-]?\d{3}[\s-]?\d{3}\b/);
+        const phone = phoneMatch?.[0]?.replace(/[\s-]/g, '');
+        let payer = '';
+        if (phoneMatch) {
+            const beforePhone = text.slice(0, phoneMatch.index);
+            const fromMatch = beforePhone.match(/(?:received from|from|paid by|payer)\s+(.{2,60})$/i);
+            payer = fromMatch?.[1]?.replace(/[,:;\s-]+$/, '').trim() || '';
+        }
+        // Kenyan confirmations normally use dd/MM/yy. Capture the nearest date/time independently of other dates in the message.
+        const dt = text.match(/\b(\d{1,2})[\/.](\d{1,2})[\/.](\d{2,4})(?:\s+at\s+(\d{1,2}):(\d{2})\s*([AP]M))?/i);
+        let paidAt = '';
+        if (dt) {
+            const day = Number(dt[1]), month = Number(dt[2]);
+            let year = Number(dt[3]); if (year < 100) year += 2000;
+            let hour = Number(dt[4] || 0), minute = Number(dt[5] || 0);
+            if (dt[6]) hour = hour % 12 + (/PM/i.test(dt[6]) ? 12 : 0);
+            paidAt = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}T${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+        }
+        if (code) set('[data-advance-ref]', code.toUpperCase());
+        if (amount) set('[data-advance-amount]', amount.replace(/,/g, ''));
+        if (phone) set('[data-advance-payer-phone]', phone);
+        if (payer) set('[data-advance-payer-name]', payer);
+        if (paidAt) set('[data-advance-paid-at]', paidAt);
+        const found = [code, amount, phone, payer, paidAt].filter(Boolean).length;
+        if (status) status.textContent = found ? `Filled ${found} field${found === 1 ? '' : 's'}. Review all details before saving.` : 'Could not recognize payment details. Enter them manually.';
+        loadPreview(form);
     };
     const loadPreview = async form => {
         const tenant = form.querySelector('[name="pm_tenant_id"]')?.value;
@@ -164,17 +210,17 @@
             const outstanding = Math.max(0, Number(data.outstanding || 0));
             const type = form.querySelector('[data-advance-type]')?.value || 'prepaid_rent';
             const isRestricted = type === 'held_security_deposit';
-            const isManualCredit = type === 'general_credit';
+            const isManualCredit = ['general_credit', 'utilities_credit'].includes(type);
             const applied = isRestricted || isManualCredit ? 0 : Math.min(amount, outstanding);
             const creditLabel = panel.querySelector('[data-advance-credit-label]');
-            if (creditLabel) creditLabel.textContent = isRestricted ? 'Held deposit' : (isManualCredit ? 'General credit' : 'Advance credit');
+            if (creditLabel) creditLabel.textContent = isRestricted ? 'Held deposit' : (type === 'utilities_credit' ? 'Utilities credit' : (isManualCredit ? 'General credit' : 'Advance credit'));
             panel.querySelector('[data-advance-open]').textContent = money(outstanding);
             panel.querySelector('[data-advance-entered]').textContent = money(amount);
             panel.querySelector('[data-advance-credit]').textContent = money(isRestricted || isManualCredit ? amount : Math.max(0, amount - outstanding));
             panel.querySelector('[data-advance-invoices]').textContent = isRestricted
                 ? 'No invoices will be settled. The full payment is held as a restricted security deposit.'
                 : isManualCredit
-                ? 'No invoices will be settled. The full payment is held as general credit for manual application.'
+                ? (type === 'utilities_credit' ? 'No invoices will be settled automatically. Apply this credit manually to water or service-charge invoices.' : 'No invoices will be settled. The full payment is held as general credit for manual application.')
                 : applied > 0
                 ? `Will settle ${money(applied)} of open invoices, oldest first.`
                 : outstanding > 0 ? 'Enter an amount to preview invoice settlement.' : 'No open invoices; the payment will be held as advance credit.';
@@ -186,6 +232,7 @@
         if (form.dataset.advanceBound) return;
         form.dataset.advanceBound = 'true';
         updateChannel(form);
+        form.querySelector('[data-parse-mpesa]')?.addEventListener('click', () => parseMpesaMessage(form));
         form.addEventListener('change', event => {
             if (event.target.matches('[data-advance-channel]')) updateChannel(form);
             if (event.target.matches('[data-advance-type]')) {

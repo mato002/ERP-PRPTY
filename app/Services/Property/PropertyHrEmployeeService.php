@@ -59,6 +59,9 @@ class PropertyHrEmployeeService
         'Sick leave',
         'Compassionate leave',
         'Unpaid leave',
+        'Maternity leave',
+        'Paternity leave',
+        // Retained for requests created before maternity and paternity were split.
         'Maternity / paternity',
     ];
 

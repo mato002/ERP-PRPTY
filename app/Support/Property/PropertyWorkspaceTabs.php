@@ -332,6 +332,8 @@ final class PropertyWorkspaceTabs
                 ['key' => 'leaves', 'label' => 'Leave', 'route' => 'property.hr.leaves.index', 'active' => ['property.hr.leaves.*']],
                 ['key' => 'attendance', 'label' => 'Attendance', 'route' => 'property.hr.attendance.index', 'active' => ['property.hr.attendance.*']],
                 ['key' => 'recruitment', 'label' => 'Recruitment', 'route' => 'property.hr.recruitment.index', 'active' => ['property.hr.recruitment.*']],
+                ['key' => 'calendar', 'label' => 'Holiday calendar', 'route' => 'property.hr.calendar.index', 'active' => ['property.hr.calendar.*']],
+                ['key' => 'payroll', 'label' => 'Payroll', 'route' => 'property.accounting.payroll', 'active' => ['property.accounting.payroll', 'property.accounting.payroll.*']],
             ],
             'vendors' => [
                 ['key' => 'hub', 'label' => 'Hub', 'route' => 'property.vendors.index', 'active' => ['property.vendors.index']],

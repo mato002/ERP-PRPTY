@@ -223,6 +223,10 @@ class PmMaintenanceWebController extends Controller
                 'label' => (string) $unit->label,
             ])->all(),
             'has_more' => $units->count() >= $limit,
+            'staff' => app(PropertyHrWorkflowService::class)
+                ->usersHolding(app(PropertyHrWorkflowService::class)->assignedEmployees($propertyId), 'maintenance.resolve')
+                ->map(fn ($staff) => ['id' => (string) $staff->id, 'name' => (string) $staff->name])
+                ->values(),
         ]);
     }
 
@@ -272,6 +276,11 @@ class PmMaintenanceWebController extends Controller
             'category' => ['required', 'string', Rule::in(array_keys(app(\App\Services\Property\PropertyWorkspaceCatalogService::class)->activeMaintenanceCategories()))],
             'description' => ['required', 'string', 'max:5000'],
             'urgency' => ['required', 'in:normal,urgent,emergency'],
+            'assigned_user_id' => ['nullable', 'integer', 'exists:users,id'],
+            'report_source' => ['nullable', 'in:tenant,caretaker,staff,inspection,other'],
+            'cost_bearer' => ['nullable', 'in:landlord,tenant,agency'],
+            'access_instructions' => ['nullable', 'string', 'max:2000'],
+            'estimated_cost' => ['nullable', 'numeric', 'min:0', 'max:1000000000'],
         ]);
         $this->prepareMaintenanceAttachments($request);
 
@@ -288,11 +297,20 @@ class PmMaintenanceWebController extends Controller
 
         $property = Property::query()->findOrFail((int) $data['property_id']);
         app(\App\Services\Property\PropertyManagementGuardService::class)->assertCanCreateMaintenance($property);
+        $hrWorkflow = app(PropertyHrWorkflowService::class);
+        $eligibleStaffIds = $hrWorkflow
+            ->usersHolding($hrWorkflow->assignedEmployees((int) $property->id), 'maintenance.resolve')
+            ->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $assigneeId = (int) ($data['assigned_user_id'] ?? 0);
+        if ($assigneeId > 0 && ! in_array($assigneeId, $eligibleStaffIds, true)) {
+            throw ValidationException::withMessages(['assigned_user_id' => 'Choose a staff member assigned to this property with maintenance access.']);
+        }
 
         $attributes = [
             'property_unit_id' => $unitId > 0 ? $unitId : null,
             'pm_tenant_id' => $pmTenantId,
             'reported_by_user_id' => $request->user()->id,
+            'assigned_user_id' => $assigneeId > 0 ? $assigneeId : null,
             'status' => $workflowAutoAssignTickets ? 'in_progress' : 'open',
             'category' => (string) $data['category'],
             'description' => (string) $data['description'],
@@ -301,6 +319,11 @@ class PmMaintenanceWebController extends Controller
         ];
         if (\Illuminate\Support\Facades\Schema::hasColumn('pm_maintenance_requests', 'property_id')) {
             $attributes['property_id'] = (int) $data['property_id'];
+        }
+        foreach (['report_source', 'cost_bearer', 'access_instructions', 'estimated_cost'] as $field) {
+            if (Schema::hasColumn('pm_maintenance_requests', $field)) {
+                $attributes[$field] = $data[$field] ?? null;
+            }
         }
 
         $ticket = PmMaintenanceRequest::query()->create($attributes);
@@ -429,6 +452,7 @@ class PmMaintenanceWebController extends Controller
 
             return [$lockedRequest->jobs()->create([
                 'status' => 'quoted',
+                'quote_amount' => $lockedRequest->estimated_cost,
                 'notes' => 'Created from maintenance request #'.$lockedRequest->id,
             ]), true];
         });
@@ -515,6 +539,10 @@ class PmMaintenanceWebController extends Controller
             'description' => ['required', 'string', 'max:5000'],
             'urgency' => ['required', 'in:normal,urgent,emergency'],
             'status' => ['required', 'in:open,in_progress,done,closed'],
+            'report_source' => ['nullable', 'in:tenant,caretaker,staff,inspection,other'],
+            'cost_bearer' => ['nullable', 'in:landlord,tenant,agency'],
+            'access_instructions' => ['nullable', 'string', 'max:2000'],
+            'estimated_cost' => ['nullable', 'numeric', 'min:0', 'max:1000000000'],
         ]);
         $this->prepareMaintenanceAttachments($request, $requestItem);
 
@@ -536,6 +564,11 @@ class PmMaintenanceWebController extends Controller
         }
         if (! \Illuminate\Support\Facades\Schema::hasColumn('pm_maintenance_requests', 'property_id')) {
             unset($data['property_id']);
+        }
+        foreach (['report_source', 'cost_bearer', 'access_instructions', 'estimated_cost'] as $field) {
+            if (! Schema::hasColumn('pm_maintenance_requests', $field)) {
+                unset($data[$field]);
+            }
         }
         $requestItem->update($data);
         if (Schema::hasTable('pm_maintenance_request_units')) {

@@ -36,6 +36,7 @@ scheduleAutomation('communications:dispatch-scheduled', overlapMinutes: 15)->eve
 scheduleAutomation('communications:run-automations --limit=200', overlapMinutes: 15)->everyFiveMinutes();
 scheduleAutomation('communications:retry-failed-sms', overlapMinutes: 10)->everyFifteenMinutes();
 scheduleAutomation('payments:dispatch-pending-receipts', overlapMinutes: 10)->everyTenMinutes();
+scheduleAutomation('payments:prune-expired-payloads', oneServer: true, overlapMinutes: 60)->dailyAt('03:35');
 scheduleAutomation('sms:monitor-wallet', overlapMinutes: 10)->everyFifteenMinutes();
 scheduleAutomation('sms:reconcile-kenyan-delivery-reports', oneServer: true, overlapMinutes: 4)->everyFiveMinutes();
 

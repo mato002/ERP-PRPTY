@@ -47,6 +47,7 @@
         </form>
 
         <div class="mb-4 flex flex-wrap items-center gap-2">
+            <a href="{{ route('property.revenue.reconciliation') }}" class="rounded-xl border border-teal-200 bg-teal-50 px-4 py-2 text-sm font-semibold text-teal-800">Payment reconciliation workspace</a>
             <form method="post" action="{{ route('property.equity.unmatched.rematch_all', request()->query()) }}" data-swal-confirm="Auto re-match all currently filtered unmatched payments?">
                 @csrf
                 <button

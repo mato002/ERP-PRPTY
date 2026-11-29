@@ -323,6 +323,7 @@ class PropertyPaymentReceiptNotifier
         $forWhat = match ($advanceType) {
             'held_security_deposit' => 'held security deposit',
             'general_credit' => 'general tenant credit',
+            'utilities_credit' => 'water / service charge credit',
             'prepaid_rent' => $this->allocationSummary($payment) ?: 'advance rent credit',
             default => $this->allocationSummary($payment),
         };

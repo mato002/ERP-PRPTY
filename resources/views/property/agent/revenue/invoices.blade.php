@@ -1,5 +1,5 @@
             @php
-                $showInvoiceFormByDefault = $errors->hasAny(['pm_lease_id','property_unit_id','pm_tenant_id','issue_date','due_date','amount','items','status','description']);
+                $showInvoiceFormByDefault = $errors->hasAny(['pm_lease_id','property_unit_id','pm_tenant_id','issue_date','due_date','amount','items','status','delivery_channel','description']);
             @endphp
 <x-property.workspace
     title="Invoices & billing"
@@ -48,14 +48,24 @@
             close="showInvoiceForm = false"
             name="invoice-create"
             title="Create invoice"
-            max-width="3xl"
+            max-width="full"
         >
         <form method="post" action="{{ route('property.invoices.store') }}" class="space-y-3" data-lease-info-url="{{ route('property.invoices.lease_info', ['lease' => 'LEASE_ID'], false) }}" data-initial-tenant-id="{{ old('pm_tenant_id') }}">
             @csrf
-            <h3 class="property-attention-title dark:text-white">Create Invoice</h3>
+            @php
+                $invoiceDefaultIssueDate = (string) old('issue_date', now()->startOfMonth()->toDateString());
+                $invoiceDefaultDueDate = old('due_date');
+                if (! $invoiceDefaultDueDate) {
+                    try {
+                        $invoiceDefaultDueDate = \Illuminate\Support\Carbon::parse($invoiceDefaultIssueDate)->addDays(14)->toDateString();
+                    } catch (\Throwable) {
+                        $invoiceDefaultDueDate = now()->startOfMonth()->addDays(14)->toDateString();
+                    }
+                }
+            @endphp
             <div class="grid gap-3 sm:grid-cols-2">
                 <div class="sm:col-span-2">
-                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Lease (required for rent)</label>
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Lease (required when billing Rent)</label>
                     @php
                         $leaseSelectOptions = collect($leases)->map(function ($l) {
                             $unitIds = $l->units->pluck('id')->implode(',');
@@ -128,12 +138,12 @@
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Issue date</label>
-                    <input id="invoice-issue-date" type="date" name="issue_date" value="{{ old('issue_date', now()->startOfMonth()->toDateString()) }}" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
+                    <input id="invoice-issue-date" type="date" lang="en-GB" name="issue_date" value="{{ $invoiceDefaultIssueDate }}" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
                     @error('issue_date')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Due date <span class="text-slate-400">(auto-fills +14 days)</span></label>
-                    <input id="invoice-due-date" type="date" name="due_date" value="{{ old('due_date', now()->addDays(14)->toDateString()) }}" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
+                    <input id="invoice-due-date" type="date" lang="en-GB" name="due_date" value="{{ $invoiceDefaultDueDate }}" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
                     @error('due_date')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                 </div>
                 <script>
@@ -162,7 +172,7 @@
                     </div>
                     @php($invoiceLineRows = old('items', [['type' => old('invoice_type', 'rent'), 'description' => '', 'quantity' => 1, 'unit_price' => old('amount', ''), 'water_reading_id' => '']]))
                     <div class="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-700">
-                        <table class="w-full min-w-[920px] text-left text-xs" data-invoice-line-table>
+                        <table class="w-full min-w-[880px] text-left text-xs" data-invoice-line-table>
                             <thead class="bg-slate-50 text-slate-600 dark:bg-gray-900 dark:text-slate-300"><tr><th class="px-3 py-2 font-semibold">Charge type</th><th class="px-3 py-2 font-semibold">Description / meter reading</th><th class="px-3 py-2 font-semibold">Quantity</th><th class="px-3 py-2 font-semibold">Rate ({{ $workspaceCurrency }})</th><th class="px-3 py-2 text-right font-semibold">Line total</th><th class="px-3 py-2"></th></tr></thead>
                             <tbody data-invoice-line-list class="divide-y divide-slate-200 dark:divide-slate-700">
                                 @foreach ($invoiceLineRows as $lineIndex => $line)
@@ -185,12 +195,23 @@
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">When to issue</label>
-                    <select name="status" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
+                    <select name="status" data-invoice-status required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
                         <option value="draft" @selected(old('status', 'draft') === 'draft')>Draft — save only (not on ledger)</option>
                         <option value="sent" @selected(old('status') === 'sent')>Issue now — open bill (posts to ledger)</option>
                     </select>
-                    <p class="mt-1 text-[11px] leading-snug text-slate-500">Issuing does not email the tenant immediately. After saving, use <span class="font-medium">Send to tenant</span>, or enable <span class="font-medium">Deliver issued invoices</span> under System setup → Workflows for daily automatic delivery.</p>
+                    <p class="mt-1 text-[11px] leading-snug text-slate-500">A draft is not sent. When issued, you can send it now or use the automatic delivery workflow.</p>
                     @error('status')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Send to tenant after issuing</label>
+                    <select name="delivery_channel" data-invoice-delivery class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
+                        <option value="none" @selected(old('delivery_channel', 'none') === 'none')>Do not send now</option>
+                        <option value="sms" @selected(old('delivery_channel') === 'sms')>SMS</option>
+                        <option value="email" @selected(old('delivery_channel') === 'email')>Email</option>
+                        <option value="both" @selected(old('delivery_channel') === 'both')>SMS and email</option>
+                    </select>
+                    <p class="mt-1 text-[11px] leading-snug text-slate-500">Messages are sent only when the invoice is issued. WhatsApp delivery is not available for invoices yet.</p>
+                    @error('delivery_channel')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Billing period (YYYY-MM, optional)</label>
@@ -198,6 +219,20 @@
                 </div>
             </div>
             <script>
+                (() => {
+                    const form = document.querySelector('[data-lease-info-url]');
+                    const status = form?.querySelector('[data-invoice-status]');
+                    const delivery = form?.querySelector('[data-invoice-delivery]');
+                    if (!status || !delivery) return;
+                    const syncDeliveryAvailability = () => {
+                        const draft = status.value === 'draft';
+                        delivery.disabled = draft;
+                        if (draft) delivery.value = 'none';
+                    };
+                    status.addEventListener('change', syncDeliveryAvailability);
+                    syncDeliveryAvailability();
+                })();
+
                 (() => {
                     const initializeInvoiceLines = () => {
                         const root = document.querySelector('[data-invoice-lines]');

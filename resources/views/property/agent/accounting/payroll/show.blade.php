@@ -41,13 +41,14 @@
                 <table class="min-w-full text-sm">
                     <thead>
                         <tr class="text-left border-b border-slate-200 dark:border-slate-700">
-                            <th class="py-2 pr-2">Employee</th><th class="py-2 pr-2">Basic</th><th class="py-2 pr-2">Allowances</th><th class="py-2 pr-2">Deductions</th><th class="py-2 pr-2">Net</th><th class="py-2 pr-2">Payslip</th><th class="py-2 pr-2">Pay status</th><th class="py-2">Actions</th>
+                            <th class="py-2 pr-2">Employee</th><th class="py-2 pr-2">Property cost centre</th><th class="py-2 pr-2">Basic</th><th class="py-2 pr-2">Allowances</th><th class="py-2 pr-2">Deductions</th><th class="py-2 pr-2">Net</th><th class="py-2 pr-2">Payslip</th><th class="py-2 pr-2">Pay status</th><th class="py-2">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
                     @foreach($period->lines as $line)
                         <tr class="border-b border-slate-100 dark:border-slate-700/60">
                             <td class="py-2 pr-2">{{ $line->employee?->full_name ?: ('Employee #'.$line->employee_id) }}</td>
+                            <td class="py-2 pr-2">{{ $line->property?->name ?? 'Shared / unallocated' }}</td>
                             <td class="py-2 pr-2">{{ \App\Services\Property\PropertyMoney::kes((float)$line->basic_pay) }}</td>
                             <td class="py-2 pr-2">{{ \App\Services\Property\PropertyMoney::kes((float)$line->allowances) }}</td>
                             <td class="py-2 pr-2">{{ \App\Services\Property\PropertyMoney::kes((float)$line->deductions) }}</td>

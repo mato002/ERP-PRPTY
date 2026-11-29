@@ -151,6 +151,25 @@ class MpesaDarajaService
         return $hasOAuth && $this->missingC2bConfigKeys() === [];
     }
 
+    /** Safe, credential-free operational checklist for collection go-live. */
+    public function collectionReadinessChecklist(): array
+    {
+        $cfg = $this->config();
+        $stkUrl = trim((string) ($cfg['stk_callback_url'] ?? ''));
+        $c2bValidation = trim((string) ($cfg['c2b_validation_url'] ?? ''));
+        $c2bConfirmation = trim((string) ($cfg['c2b_confirmation_url'] ?? ''));
+        $production = $this->currentEnv() === 'production';
+        $https = static fn (string $url): bool => strtolower((string) parse_url($url, PHP_URL_SCHEME)) === 'https';
+
+        return [
+            ['label' => 'M-Pesa environment', 'ready' => $production, 'detail' => $production ? 'Production selected' : 'Sandbox selected — live collections are not enabled'],
+            ['label' => 'STK Push setup', 'ready' => $this->isConfigured(), 'detail' => $this->isConfigured() ? 'Required credentials and callback are present' : 'Missing: '.implode(', ', $this->missingConfigKeys())],
+            ['label' => 'STK callback uses HTTPS', 'ready' => $stkUrl !== '' && $https($stkUrl), 'detail' => $stkUrl !== '' && $https($stkUrl) ? 'HTTPS callback configured' : 'Set the public HTTPS STK callback URL'],
+            ['label' => 'Paybill C2B setup', 'ready' => $this->isC2bConfigured(), 'detail' => $this->isC2bConfigured() ? 'Shortcode, OAuth, validation and confirmation settings are present' : 'Missing: '.implode(', ', $this->missingC2bConfigKeys())],
+            ['label' => 'C2B callbacks use HTTPS', 'ready' => $c2bValidation !== '' && $https($c2bValidation) && $c2bConfirmation !== '' && $https($c2bConfirmation), 'detail' => $c2bValidation !== '' && $https($c2bValidation) && $c2bConfirmation !== '' && $https($c2bConfirmation) ? 'Both callback URLs use HTTPS' : 'Both registered Paybill callback URLs must be public HTTPS URLs'],
+        ];
+    }
+
     /**
      * Transaction Status Query (verify a Paybill/Till receipt code).
      *

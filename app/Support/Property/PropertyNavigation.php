@@ -387,6 +387,8 @@ final class PropertyNavigation
                     ['label' => 'Leave', 'route' => 'property.hr.leaves.index', 'active' => ['property.hr.leaves.*']],
                     ['label' => 'Attendance', 'route' => 'property.hr.attendance.index', 'active' => ['property.hr.attendance.*']],
                     ['label' => 'Recruitment', 'route' => 'property.hr.recruitment.index', 'active' => ['property.hr.recruitment.*']],
+                    ['label' => 'Holiday calendar', 'route' => 'property.hr.calendar.index', 'active' => ['property.hr.calendar.*']],
+                    ['label' => 'Payroll', 'route' => 'property.accounting.payroll', 'active' => ['property.accounting.payroll', 'property.accounting.payroll.*']],
                 ],
             ],
             'listings' => [
@@ -649,6 +651,16 @@ final class PropertyNavigation
         $routeName = trim((string) $routeName);
         if ($routeName === '') {
             return null;
+        }
+
+        // Keep HR forms under their own breadcrumb even if another broad
+        // workspace pattern is introduced later in the navigation catalog.
+        if (str_starts_with($routeName, 'property.hr.')) {
+            foreach (self::allAgentWorkspaces($user) as $workspace) {
+                if (($workspace['key'] ?? '') === 'hr') {
+                    return $workspace;
+                }
+            }
         }
 
         foreach (self::allAgentWorkspaces($user) as $workspace) {

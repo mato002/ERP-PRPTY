@@ -9,7 +9,7 @@ class StaffAttendance extends Model
 {
     protected $table = 'staff_attendance';
 
-    protected $fillable = ['employee_id', 'work_date', 'clock_in_at', 'clock_out_at', 'break_minutes', 'status', 'notes', 'recorded_by_user_id'];
+    protected $fillable = ['employee_id', 'property_id', 'shift_id', 'work_date', 'clock_in_at', 'clock_out_at', 'break_minutes', 'status', 'notes', 'recorded_by_user_id'];
 
     protected function casts(): array
     {
@@ -17,5 +17,7 @@ class StaffAttendance extends Model
     }
 
     public function employee(): BelongsTo { return $this->belongsTo(Employee::class); }
+    public function property(): BelongsTo { return $this->belongsTo(Property::class); }
+    public function shift(): BelongsTo { return $this->belongsTo(StaffShift::class, 'shift_id'); }
     public function recordedBy(): BelongsTo { return $this->belongsTo(User::class, 'recorded_by_user_id'); }
 }

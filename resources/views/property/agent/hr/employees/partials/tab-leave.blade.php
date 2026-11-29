@@ -21,10 +21,10 @@
 </div>
 
 <div class="property-compact-panel mt-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-gray-800/80 sm:p-5 max-w-3xl">
-    <div class="flex flex-wrap justify-between gap-2"><h3 class="text-sm font-semibold text-slate-900 dark:text-white">Leave balance · {{ $leaveYear ?? now()->year }}</h3><span class="text-xs text-slate-500">Approved calendar days used</span></div>
+    <div class="flex flex-wrap justify-between gap-2"><h3 class="text-sm font-semibold text-slate-900 dark:text-white">Leave balance · {{ $leaveYear ?? now()->year }}</h3><span class="text-xs text-slate-500">Approved working days used; weekends and calendar holidays are excluded</span></div>
     <div class="mt-3 grid gap-2 sm:grid-cols-2">
         @forelse($leaveBalances ?? [] as $balance)
-            <div class="rounded-lg border border-slate-200 p-3 text-sm dark:border-slate-700"><div class="font-medium">{{ $balance['leave_type'] }}</div><div class="mt-1 text-xs text-slate-500">{{ $balance['remaining'] }} days remaining · {{ $balance['used'] }} used of {{ $balance['entitled'] + $balance['carried'] }}</div></div>
+            <div class="rounded-lg border border-slate-200 p-3 text-sm dark:border-slate-700"><div class="font-medium">{{ $balance['leave_type'] }}</div><div class="mt-1 text-xs text-slate-500">{{ number_format($balance['remaining'], 2) }} days remaining · {{ number_format($balance['used'], 2) }} used of {{ number_format($balance['accrued'] + $balance['carried'], 2) }} currently available</div><div class="mt-1 text-[11px] text-slate-400">{{ $balance['accrual_method'] === 'monthly' ? 'Accrues monthly' : 'Granted upfront' }} · annual target {{ number_format($balance['entitled'], 2) }} days</div></div>
         @empty<p class="text-sm text-slate-500">No entitlement has been set for this employee and year.</p>@endforelse
     </div>
     @if($canManage ?? false)
@@ -33,6 +33,8 @@
             <label class="text-xs">Year<input type="number" name="year" min="2020" max="2100" value="{{ $leaveYear ?? now()->year }}" required class="mt-1 w-full rounded border-slate-300 text-sm"></label>
             <label class="text-xs">Entitled days<input type="number" name="entitled_days" min="0" max="365" step="0.5" required class="mt-1 w-full rounded border-slate-300 text-sm"></label>
             <label class="text-xs">Carried forward<input type="number" name="carried_days" min="0" max="365" step="0.5" value="0" class="mt-1 w-full rounded border-slate-300 text-sm"></label>
+            <label class="text-xs">Accrual method<select name="accrual_method" required class="mt-1 w-full rounded border-slate-300 text-sm"><option value="upfront">Grant full annual entitlement upfront</option><option value="monthly">Accrue annual entitlement monthly</option></select></label>
+            <label class="text-xs">Accrual start date<input type="date" name="accrual_start_date" value="{{ optional($employee->hire_date)->format('Y-m-d') }}" class="mt-1 w-full rounded border-slate-300 text-sm"><span class="mt-1 block text-[11px] text-slate-500">Used only for monthly accrual; leave blank to start on 1 January.</span></label>
             <label class="text-xs sm:col-span-2">Notes<input name="notes" class="mt-1 w-full rounded border-slate-300 text-sm"></label>
             <button class="min-h-10 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white sm:col-span-2">Save entitlement</button>
         </form>

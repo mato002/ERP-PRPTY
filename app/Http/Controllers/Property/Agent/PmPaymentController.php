@@ -31,6 +31,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\HtmlString;
+use Illuminate\Validation\Rule;
 use RuntimeException;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -116,6 +117,7 @@ class PmPaymentController extends Controller
             'c2bConfigured' => app(MpesaDarajaService::class)->isC2bConfigured(),
             'statusQueryConfigured' => app(MpesaDarajaService::class)->isStatusQueryConfigured(),
             'statusQueryMissing' => app(MpesaDarajaService::class)->missingStatusQueryConfigKeys(),
+            'collectionReadiness' => app(MpesaDarajaService::class)->collectionReadinessChecklist(),
         ]);
     }
 
@@ -802,13 +804,13 @@ class PmPaymentController extends Controller
             'pm_tenant_id' => ['required', 'exists:pm_tenants,id'],
             'amount' => ['required', 'numeric', 'min:0.01'],
             'channel' => ['required', 'in:mpesa,bank,cash,card,cheque'],
-            'external_ref' => ['nullable', 'required_unless:channel,cash', 'string', 'max:128'],
+            'external_ref' => ['nullable', 'required_unless:channel,cash', 'string', 'max:128', Rule::unique('pm_payments', 'external_ref')],
             'bank_account_id' => ['nullable', 'integer', 'exists:accounting_chart_accounts,id'],
             'sender_name' => ['nullable', 'string', 'max:160'],
             'sender_phone' => ['nullable', 'string', 'max:40'],
             'proof_attachment' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:10240'],
             'send_receipt' => ['nullable', 'boolean'],
-            'advance_type' => ['required', 'in:prepaid_rent,general_credit,held_security_deposit'],
+            'advance_type' => ['required', 'in:prepaid_rent,general_credit,utilities_credit,held_security_deposit'],
             'paid_at' => ['nullable', 'date'],
             'notes' => ['nullable', 'string', 'max:500'],
         ]);
@@ -846,9 +848,10 @@ class PmPaymentController extends Controller
                 'source' => 'manual',
                 'payment_kind' => 'advance',
                 'advance_type' => $data['advance_type'],
-                'credit_application_mode' => $data['advance_type'] === 'general_credit'
+                'credit_application_mode' => in_array($data['advance_type'], ['general_credit', 'utilities_credit'], true)
                     ? \App\Models\PmTenantCreditTransaction::MODE_MANUAL
                     : \App\Models\PmTenantCreditTransaction::MODE_AUTO,
+                'credit_allocation_preference' => $data['advance_type'],
                 'notes' => $data['notes'] ?? null,
                 'bank_account_id' => (int) ($data['bank_account_id'] ?? 0) ?: null,
                 'sender_name' => filled($data['sender_name'] ?? null) ? $data['sender_name'] : $tenant->name,
@@ -884,9 +887,11 @@ class PmPaymentController extends Controller
             $parts[] = PropertyMoney::kes($allocated).' applied to open invoice(s)'.($allocationDetails ? ' ('.$allocationDetails.')' : '').'.';
         }
         if ($credit > 0) {
-            $creditLabel = (string) data_get($payment?->meta, 'advance_type') === 'general_credit'
-                ? ' held as general tenant credit for manual application.'
-                : ' held as tenant advance credit.';
+            $creditLabel = match ((string) data_get($payment?->meta, 'advance_type')) {
+                'general_credit' => ' held as general tenant credit for manual application.',
+                'utilities_credit' => ' held as water / service-charge credit for manual application.',
+                default => ' held as tenant advance credit.',
+            };
             $parts[] = PropertyMoney::kes($credit).$creditLabel;
         }
 
@@ -1150,7 +1155,7 @@ class PmPaymentController extends Controller
         abort_unless($payment->status === PmPayment::STATUS_COMPLETED, 404);
 
         $payment->loadMissing(['tenant', 'allocations.invoice.unit.property']);
-        $allocatedTotal = round((float) $payment->allocations->sum('amount'), 2);
+        $allocatedTotal = round((float) $payment->allocations->where('is_reversed', false)->sum('amount'), 2);
         $creditCreated = round((float) data_get($payment->meta, 'tenant_credit_created', 0), 2);
         if ((string) data_get($payment->meta, 'advance_type') === 'held_security_deposit') {
             $creditCreated = 0.0;
@@ -1174,7 +1179,7 @@ class PmPaymentController extends Controller
         abort_unless($payment->status === PmPayment::STATUS_COMPLETED, 404);
 
         $payment->loadMissing(['tenant', 'allocations.invoice.unit.property']);
-        $allocatedTotal = round((float) $payment->allocations->sum('amount'), 2);
+        $allocatedTotal = round((float) $payment->allocations->where('is_reversed', false)->sum('amount'), 2);
         $creditCreated = round((float) data_get($payment->meta, 'tenant_credit_created', 0), 2);
         if ((string) data_get($payment->meta, 'advance_type') === 'held_security_deposit') {
             $creditCreated = 0.0;

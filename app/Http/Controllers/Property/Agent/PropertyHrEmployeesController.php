@@ -11,8 +11,10 @@ use App\Models\PmPermission;
 use App\Models\PmRole;
 use App\Models\Property;
 use App\Models\StaffLeaveEntitlement;
+use App\Models\StaffTrainingRecord;
 use App\Models\User;
 use App\Services\Property\PropertyHrEmployeeService;
+use App\Services\Property\PropertyHrCalendarService;
 use App\Services\Property\PropertyMoney;
 use App\Support\Property\PropertyCrudPermissions;
 use App\Support\Property\PropertyEntityHub;
@@ -33,6 +35,7 @@ class PropertyHrEmployeesController extends Controller
 
     public function __construct(
         private readonly PropertyHrEmployeeService $hr,
+        private readonly PropertyHrCalendarService $calendar,
     ) {}
 
     public function index(Request $request): View|RedirectResponse
@@ -82,6 +85,14 @@ class PropertyHrEmployeesController extends Controller
 
         $employees = $query->with(['agentUser:id,name,email', 'fieldOfficerProfile', 'user.pmRoles'])->get();
         $fieldOfficerCount = $employees->filter(fn (Employee $e) => $this->hr->isFieldOfficerEmployee($e))->count();
+        $peopleScope = $this->hr->queryForActor($request->user());
+        $peopleIds = (clone $peopleScope)->pluck('id')->all();
+        $probationDueCount = (clone $peopleScope)->whereIn('employment_status', ['active', 'onboarding'])
+            ->whereDate('probation_ends_on', '>=', today()->toDateString())
+            ->whereDate('probation_ends_on', '<=', today()->addDays(30)->toDateString())->count();
+        $certificatesDueCount = StaffTrainingRecord::query()->whereIn('employee_id', $peopleIds)
+            ->whereNotNull('expires_on')->whereDate('expires_on', '>=', today()->toDateString())
+            ->whereDate('expires_on', '<=', today()->addDays(30)->toDateString())->distinct('employee_id')->count('employee_id');
 
         $isFieldOfficerList = $filters['role_type'] === 'field_officer';
         $tableRows = [];
@@ -186,6 +197,8 @@ class PropertyHrEmployeesController extends Controller
                 ['label' => 'Field officers', 'value' => (string) $fieldOfficerCount, 'hint' => 'With portfolio role'],
                 ['label' => 'Active', 'value' => (string) $employees->where('employment_status', 'active')->count(), 'hint' => 'Employment status'],
                 ['label' => 'Onboarding', 'value' => (string) $employees->where('employment_status', 'onboarding')->count(), 'hint' => 'Not yet activated'],
+                ['label' => 'Probation due · 30 days', 'value' => (string) $probationDueCount, 'hint' => 'Schedule a review'],
+                ['label' => 'Certificates expiring · 30 days', 'value' => (string) $certificatesDueCount, 'hint' => 'Training records'],
             ];
 
         $columns = $isFieldOfficerList
@@ -347,15 +360,16 @@ class PropertyHrEmployeesController extends Controller
         $leaveBalances = collect();
         if ($activeTab === 'leave') {
             $year = (int) now()->year;
-            $leaveBalances = StaffLeaveEntitlement::query()->where('employee_id', $employee->id)->where('year', $year)->get()->map(function (StaffLeaveEntitlement $entitlement) use ($employee, $year) {
+            $leaveBalances = StaffLeaveEntitlement::query()->where('employee_id', $employee->id)->where('year', $year)->get()->map(function (StaffLeaveEntitlement $entitlement) use ($employee, $year, $request) {
                 $used = $employee->staffLeaves()->where('leave_type', $entitlement->leave_type)->where('status', 'approved')
                     ->whereDate('start_date', '<=', $year.'-12-31')->whereDate('end_date', '>=', $year.'-01-01')->get()
-                    ->sum(function ($leave) use ($year) {
-                        $start = $leave->start_date->copy()->max(\Illuminate\Support\Carbon::create($year, 1, 1));
-                        $end = $leave->end_date->copy()->min(\Illuminate\Support\Carbon::create($year, 12, 31));
-                        return $start->diffInDays($end) + 1;
+                    ->sum(function ($leave) use ($year, $request) {
+                        $start = $leave->start_date->copy()->max(\Illuminate\Support\Carbon::create($year, 1, 1)->startOfDay());
+                        $end = $leave->end_date->copy()->min(\Illuminate\Support\Carbon::create($year, 12, 31)->startOfDay());
+                        return $this->calendar->workingDays($request->user(), $start, $end);
                     });
-                return ['leave_type' => $entitlement->leave_type, 'entitled' => (float) $entitlement->entitled_days, 'carried' => (float) $entitlement->carried_days, 'used' => (float) $used, 'remaining' => max(0, (float) $entitlement->entitled_days + (float) $entitlement->carried_days - (float) $used)];
+                $accrued = $this->calendar->accruedDays($entitlement, now());
+                return ['leave_type' => $entitlement->leave_type, 'entitled' => (float) $entitlement->entitled_days, 'accrued' => $accrued, 'accrual_method' => $entitlement->accrual_method, 'carried' => (float) $entitlement->carried_days, 'used' => (float) $used, 'remaining' => max(0, $accrued + (float) $entitlement->carried_days - (float) $used)];
             });
         }
         $loginState = $this->hr->loginActionState($employee);

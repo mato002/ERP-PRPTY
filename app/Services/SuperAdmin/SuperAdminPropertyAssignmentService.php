@@ -51,7 +51,7 @@ final class SuperAdminPropertyAssignmentService
         $paymentIds = $this->paymentIdsFor($invoiceIds, $tenantIds);
 
         $this->assertTenantsBelongOnlyToProperty($tenantIds, $unitIds);
-        $this->assertTenantIdentitiesAvailable($tenantIds, $fromAgentId, $agentId);
+        $tenantMerges = $this->tenantMergeMap($tenantIds, $fromAgentId, $agentId);
         $this->assertImportedRecordsAvailable($propertyId, $agentId);
 
         $counts = [
@@ -63,34 +63,23 @@ final class SuperAdminPropertyAssignmentService
             'related_records' => 0,
         ];
 
-        DB::transaction(function () use ($propertyId, $fromAgentId, $agent, $unitIds, $tenantIds, $invoiceIds, $paymentIds, &$counts): void {
-            $counts['related_records'] += DB::table('properties')
+        DB::transaction(function () use ($propertyId, $fromAgentId, $agent, $unitIds, $tenantIds, $tenantMerges, $invoiceIds, $paymentIds, &$counts): void {
+            $propertyMoved = DB::table('properties')
                 ->where('id', $propertyId)
                 ->where('agent_user_id', $fromAgentId)
                 ->update(['agent_user_id' => (int) $agent->id]);
+            if ($propertyMoved !== 1) {
+                throw ValidationException::withMessages(['property_id' => 'The property assignment changed while you were confirming. Refresh the page and try again.']);
+            }
+            $counts['related_records'] += $propertyMoved;
 
-            $counts['tenants'] += $this->moveIds('pm_tenants', $tenantIds, $fromAgentId, (int) $agent->id);
+            $counts['tenants'] += $this->moveTenantRecords($tenantIds, $tenantMerges, $fromAgentId, (int) $agent->id);
             $counts['invoices'] += $this->moveByForeignIds('pm_invoices', 'property_unit_id', $unitIds, $fromAgentId, (int) $agent->id);
             $counts['invoices'] += $this->moveByForeignIds('pm_invoices', 'property_id', [$propertyId], $fromAgentId, (int) $agent->id);
             $counts['payments'] += $this->moveIds('pm_payments', $paymentIds, $fromAgentId, (int) $agent->id);
 
-            foreach ([
-                'pm_landlord_ledger_entries',
-                'pm_property_takeon_balances',
-                'pm_ezen_payment_vouchers',
-                'pm_ezen_landlord_invoices',
-                'pm_ezen_bills',
-                'pm_vendor_service_agreements',
-                'pm_property_expense_requisitions',
-                'deposit_definitions',
-                'expense_definitions',
-            ] as $table) {
-                $counts['related_records'] += $this->moveByForeignIds($table, 'property_id', [$propertyId], $fromAgentId, (int) $agent->id);
-            }
-
-            foreach (['pm_maintenance_requests', 'property_unit_public_images', 'pm_water_readings', 'pm_unit_utility_charges'] as $table) {
-                $counts['related_records'] += $this->moveByForeignIds($table, 'property_unit_id', $unitIds, $fromAgentId, (int) $agent->id);
-            }
+            $counts['related_records'] += $this->moveWorkspaceRowsReferencing('properties', [$propertyId], $fromAgentId, (int) $agent->id);
+            $counts['related_records'] += $this->moveWorkspaceRowsReferencing('property_units', $unitIds, $fromAgentId, (int) $agent->id);
 
             if (Schema::hasTable('property_workspace_custom_field_values')) {
                 $counts['related_records'] += DB::table('property_workspace_custom_field_values')
@@ -99,6 +88,14 @@ final class SuperAdminPropertyAssignmentService
                     ->where('record_type', 'property')
                     ->where('record_id', $propertyId)
                     ->update(['agent_user_id' => (int) $agent->id]);
+
+                if ($unitIds !== []) {
+                    $counts['related_records'] += DB::table('property_workspace_custom_field_values')
+                        ->where('agent_user_id', $fromAgentId)
+                        ->whereIn('record_id', $unitIds)
+                        ->where('record_type', 'App\\Models\\PropertyUnit')
+                        ->update(['agent_user_id' => (int) $agent->id]);
+                }
             }
 
             $counts['related_records'] += $this->movePropertyJournalBatches($propertyId, $fromAgentId, (int) $agent->id);
@@ -174,35 +171,178 @@ final class SuperAdminPropertyAssignmentService
         return array_values(array_unique($ids));
     }
 
-    /** @param list<int> $tenantIds */
-    private function assertTenantIdentitiesAvailable(array $tenantIds, int $adminId, int $agentId): void
+    /** @param list<int> $tenantIds @return array<int, int> source tenant id => existing agent tenant id */
+    private function tenantMergeMap(array $tenantIds, int $fromId, int $agentId): array
     {
         if ($tenantIds === [] || ! Schema::hasTable('pm_tenants') || ! Schema::hasColumn('pm_tenants', 'agent_user_id')) {
-            return;
+            return [];
         }
 
-        foreach (['phone', 'email', 'national_id', 'account_number'] as $column) {
-            if (! Schema::hasColumn('pm_tenants', $column)) {
+        $identityColumns = array_values(array_filter(
+            ['phone', 'email', 'national_id', 'account_number'],
+            fn (string $column): bool => Schema::hasColumn('pm_tenants', $column),
+        ));
+        $mergeMap = [];
+
+        foreach (DB::table('pm_tenants')->whereIn('id', $tenantIds)->get() as $sourceTenant) {
+            $query = DB::table('pm_tenants')->where('agent_user_id', $agentId);
+            $identities = [];
+            foreach ($identityColumns as $column) {
+                $value = trim((string) ($sourceTenant->{$column} ?? ''));
+                if ($value === '') {
+                    continue;
+                }
+                $identities[$column] = $value;
+            }
+            if ($identities === []) {
                 continue;
             }
-            $values = DB::table('pm_tenants')
-                ->whereIn('id', $tenantIds)
-                ->where(function ($query) use ($adminId): void {
-                    $query->where('agent_user_id', $adminId)->orWhereNull('agent_user_id');
-                })
-                ->whereNotNull($column)
-                ->where($column, '<>', '')
-                ->pluck($column)
-                ->filter()
-                ->unique()
-                ->values()
-                ->all();
-            if ($values !== [] && DB::table('pm_tenants')->where('agent_user_id', $agentId)->whereIn($column, $values)->exists()) {
+            $query->where(function ($identityQuery) use ($identities): void {
+                $first = true;
+                foreach ($identities as $column => $value) {
+                    $method = $first ? 'where' : 'orWhere';
+                    $identityQuery->{$method}($column, $value);
+                    $first = false;
+                }
+            });
+
+            $matches = $query->get();
+            $matchIds = $matches->pluck('id')->map(fn ($id): int => (int) $id)->unique()->values();
+            if ($matchIds->count() > 1) {
                 throw ValidationException::withMessages([
-                    'property_id' => 'A tenant from this property already exists for the selected agent. Resolve the duplicate before moving this property.',
+                    'property_id' => 'A tenant matches more than one existing tenant in the selected agent workspace. Combine those tenant records first, then retry.',
                 ]);
             }
+            if ($matchIds->isEmpty()) {
+                continue;
+            }
+
+            $targetTenant = $matches->first();
+            $sourceUserId = (int) ($sourceTenant->user_id ?? 0);
+            $targetUserId = (int) ($targetTenant->user_id ?? 0);
+            if ($sourceUserId > 0 && $targetUserId > 0 && $sourceUserId !== $targetUserId) {
+                throw ValidationException::withMessages([
+                    'property_id' => 'The matching tenant has a different portal login. Resolve the two tenant logins before moving this property.',
+                ]);
+            }
+
+            $mergeMap[(int) $sourceTenant->id] = (int) $targetTenant->id;
         }
+
+        return $mergeMap;
+    }
+
+    /** @param list<int> $tenantIds @param array<int, int> $mergeMap */
+    private function moveTenantRecords(array $tenantIds, array $mergeMap, int $fromId, int $toId): int
+    {
+        if ($tenantIds === [] || ! Schema::hasTable('pm_tenants') || ! Schema::hasColumn('pm_tenants', 'agent_user_id')) {
+            return 0;
+        }
+
+        $moved = 0;
+        foreach ($mergeMap as $sourceId => $targetId) {
+            $source = DB::table('pm_tenants')->where('id', $sourceId)->first();
+            $target = DB::table('pm_tenants')->where('id', $targetId)->first();
+            if (! $source || ! $target) {
+                continue;
+            }
+
+            if (Schema::hasColumn('pm_tenants', 'user_id') && empty($target->user_id) && ! empty($source->user_id)) {
+                DB::table('pm_tenants')->where('id', $targetId)->update(['user_id' => $source->user_id]);
+            }
+            if (Schema::hasColumn('pm_tenants', 'notes')) {
+                $notes = collect([(string) ($target->notes ?? ''), (string) ($source->notes ?? '')])->filter()->unique()->implode("\n\n");
+                DB::table('pm_tenants')->where('id', $targetId)->update(['notes' => $notes !== '' ? $notes : null]);
+            }
+
+            $this->repointTenantReferences((int) $sourceId, (int) $targetId, $fromId, $toId);
+            DB::table('pm_tenants')->where('id', $sourceId)->delete();
+            $moved++;
+        }
+
+        $remainingIds = array_values(array_diff($tenantIds, array_map('intval', array_keys($mergeMap))));
+        $moved += $this->moveIds('pm_tenants', $remainingIds, $fromId, $toId);
+
+        return $moved;
+    }
+
+    private function repointTenantReferences(int $sourceId, int $targetId, int $fromId, int $toId): void
+    {
+        foreach (Schema::getTableListing(schemaQualified: false) as $table) {
+            if ($table === 'pm_tenants' || ! Schema::hasTable($table)) {
+                continue;
+            }
+
+            foreach (Schema::getForeignKeys($table) as $foreignKey) {
+                if (($foreignKey['foreign_table'] ?? null) !== 'pm_tenants'
+                    || ($foreignKey['foreign_columns'] ?? []) !== ['id']) {
+                    continue;
+                }
+                foreach ($foreignKey['columns'] as $column) {
+                    if (! Schema::hasColumn($table, $column)) {
+                        continue;
+                    }
+
+                    if ($table === 'pm_tenant_credit_balances' && $column === 'pm_tenant_id') {
+                        $targetBalance = DB::table($table)->where($column, $targetId)->first();
+                        if (! $targetBalance) {
+                            DB::table($table)->where($column, $sourceId)->update([$column => $targetId]);
+                        } elseif (Schema::hasColumn($table, 'balance')) {
+                            $sourceBalance = (float) (DB::table($table)->where($column, $sourceId)->value('balance') ?? 0);
+                            if ($sourceBalance != 0.0) {
+                                DB::table($table)->where($column, $targetId)->increment('balance', $sourceBalance);
+                            }
+                            DB::table($table)->where($column, $sourceId)->delete();
+                        } else {
+                            DB::table($table)->where($column, $sourceId)->delete();
+                        }
+                        continue;
+                    }
+
+                    $query = DB::table($table)->where($column, $sourceId);
+                    if (Schema::hasColumn($table, 'agent_user_id')) {
+                        $query->where(function ($scope) use ($fromId): void {
+                            $scope->where('agent_user_id', $fromId)->orWhereNull('agent_user_id');
+                        });
+                        $query->update([$column => $targetId, 'agent_user_id' => $toId]);
+                    } else {
+                        $query->update([$column => $targetId]);
+                    }
+                }
+            }
+        }
+    }
+
+    /** @param list<int> $recordIds */
+    private function moveWorkspaceRowsReferencing(string $parentTable, array $recordIds, int $fromId, int $toId): int
+    {
+        if ($recordIds === []) {
+            return 0;
+        }
+
+        $moved = 0;
+        foreach (Schema::getTableListing(schemaQualified: false) as $table) {
+            if ($table === $parentTable || ! Schema::hasColumn($table, 'agent_user_id')) {
+                continue;
+            }
+
+            foreach (Schema::getForeignKeys($table) as $foreignKey) {
+                if (($foreignKey['foreign_table'] ?? null) !== $parentTable
+                    || ($foreignKey['foreign_columns'] ?? []) !== ['id']) {
+                    continue;
+                }
+                foreach ($foreignKey['columns'] as $column) {
+                    $moved += (int) DB::table($table)
+                        ->whereIn($column, $recordIds)
+                        ->where(function ($scope) use ($fromId): void {
+                            $scope->where('agent_user_id', $fromId)->orWhereNull('agent_user_id');
+                        })
+                        ->update(['agent_user_id' => $toId]);
+                }
+            }
+        }
+
+        return $moved;
     }
 
     /** @param list<int> $tenantIds @param list<int> $unitIds */

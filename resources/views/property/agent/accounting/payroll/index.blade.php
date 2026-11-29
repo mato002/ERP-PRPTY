@@ -55,7 +55,7 @@
                     <table class="min-w-full text-sm">
                         <thead>
                             <tr class="text-left border-b border-slate-200 dark:border-slate-700">
-                                <th class="py-2 pr-2">Employee</th><th class="py-2 pr-2">Basic</th><th class="py-2 pr-2">Allowances</th><th class="py-2 pr-2">Other deductions</th><th class="py-2">Net after statutory</th>
+                                <th class="py-2 pr-2">Employee</th><th class="py-2 pr-2">Property cost centre</th><th class="py-2 pr-2">Basic</th><th class="py-2 pr-2">Allowances</th><th class="py-2 pr-2">Other deductions</th><th class="py-2 pr-2">HR inputs</th><th class="py-2">Net after statutory</th>
                             </tr>
                         </thead>
                         <tbody id="payroll-lines-body">
@@ -65,13 +65,15 @@
                                         <select name="lines[{{ $i }}][employee_id]" class="w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 px-2 py-1.5">
                                             <option value="">Select employee</option>
                                             @foreach ($employees as $emp)
-                                                <option value="{{ $emp->id }}" data-tax-residency="{{ $emp->tax_residency ?? 'resident' }}" data-pension="{{ $emp->additional_pension_contribution ?? 0 }}" data-prmf="{{ $emp->post_retirement_medical_fund ?? 0 }}" data-mortgage="{{ $emp->mortgage_interest ?? 0 }}" data-insurance="{{ $emp->insurance_premiums ?? 0 }}" @selected((int) old("lines.$i.employee_id") === (int) $emp->id)>{{ $emp->full_name ?: ('Employee #'.$emp->id) }}</option>
+                                                <option value="{{ $emp->id }}" data-tax-residency="{{ $emp->tax_residency ?? 'resident' }}" data-pension="{{ $emp->additional_pension_contribution ?? 0 }}" data-prmf="{{ $emp->post_retirement_medical_fund ?? 0 }}" data-mortgage="{{ $emp->mortgage_interest ?? 0 }}" data-insurance="{{ $emp->insurance_premiums ?? 0 }}" data-properties="@json($emp->assignedProperties->map(fn ($property) => ["id" => $property->id, "name" => $property->name])->values())" data-pay-basis="{{ $emp->pay_basis ?? '' }}" data-pay-frequency="{{ $emp->pay_frequency ?? '' }}" data-pay-rate="{{ $emp->pay_rate ?? 0 }}" @selected((int) old("lines.$i.employee_id") === (int) $emp->id)>{{ $emp->full_name ?: ('Employee #'.$emp->id) }}</option>
                                             @endforeach
                                         </select>
                                     </td>
+                                    <td class="py-2 pr-2"><select name="lines[{{ $i }}][property_id]" data-payroll-property data-old-property="{{ old("lines.$i.property_id") }}" class="w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 px-2 py-1.5 text-xs"><option value="">Shared / unallocated</option></select></td>
                                     <td class="py-2 pr-2"><input type="number" step="0.01" min="0" name="lines[{{ $i }}][basic_pay]" value="{{ old("lines.$i.basic_pay", 0) }}" class="w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 px-2 py-1.5 payroll-basic" /></td>
                                     <td class="py-2 pr-2"><input type="number" step="0.01" min="0" name="lines[{{ $i }}][allowances]" value="{{ old("lines.$i.allowances", 0) }}" class="w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 px-2 py-1.5 payroll-allowances" /></td>
                                     <td class="py-2 pr-2"><input type="number" step="0.01" min="0" name="lines[{{ $i }}][deductions]" value="{{ old("lines.$i.deductions", 0) }}" class="w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 px-2 py-1.5 payroll-deductions" /></td>
+                                    <td class="py-2 pr-2 text-xs"><div data-hr-summary class="text-slate-500">Choose an employee to load HR data.</div><label class="mt-1 flex items-start gap-1.5"><input type="checkbox" name="lines[{{ $i }}][apply_hr_unpaid_leave]" value="1" data-apply-hr-unpaid disabled class="mt-0.5 rounded border-slate-300"><span>Apply approved unpaid leave</span></label><label class="mt-1 flex items-start gap-1.5"><input type="checkbox" name="lines[{{ $i }}][apply_absence_proration]" value="1" data-apply-absence disabled class="mt-0.5 rounded border-slate-300"><span>Apply absences / missed shifts</span></label><label class="mt-1 flex items-start gap-1.5"><input type="checkbox" name="lines[{{ $i }}][apply_attendance_pay]" value="1" data-apply-attendance disabled class="mt-0.5 rounded border-slate-300"><span>Use recorded hours (hourly)</span></label><div data-hr-deduction class="mt-1 text-slate-500"></div></td>
                                     <td class="py-2"><input type="text" readonly value="0.00" class="w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-gray-900/60 px-2 py-1.5 payroll-net" /></td>
                                 </tr>
                             @endfor
@@ -86,7 +88,6 @@
                 <div class="flex flex-wrap gap-2">
                     <button type="submit" name="action" value="save_draft" class="rounded-lg bg-slate-700 px-4 py-2 text-sm font-medium text-white">Save as Draft</button>
                     <button type="submit" name="action" value="approve" class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white">Approve Payroll</button>
-                    <button type="submit" name="action" value="post" class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white">Post to Accounting</button>
                 </div>
             </form>
         </x-property.modal>
@@ -184,6 +185,78 @@
     const form = document.getElementById('payroll-run-form');
     if (!form) return;
     const body = form.querySelector('#payroll-lines-body');
+    const payrollRules = @json($payrollRules ?? []);
+    let hrSummaries = {};
+    const refreshHrInputs = async () => {
+        const month = form.querySelector('[name="period_month"]')?.value;
+        const year = form.querySelector('[name="period_year"]')?.value;
+        if (!month || !year) return;
+        try {
+            const url = new URL(@json(route('property.accounting.payroll.hr_inputs')), window.location.origin);
+            url.searchParams.set('period_month', month);
+            url.searchParams.set('period_year', year);
+            const response = await fetch(url, { headers: { Accept: 'application/json' } });
+            if (!response.ok) throw new Error('Could not load HR period data.');
+            const payload = await response.json();
+            hrSummaries = payload.summaries || {};
+            updateRows();
+        } catch {
+            body?.querySelectorAll('[data-hr-summary]').forEach((node) => { node.textContent = 'HR data is unavailable; continue with manual review.'; });
+        }
+    };
+    const updateRows = () => {
+        body?.querySelectorAll('tr').forEach((row) => {
+            const select = row.querySelector('select[name$="[employee_id]"]');
+            const selected = select?.selectedOptions[0];
+            const summary = hrSummaries[String(select?.value || '')];
+            const costCentre = row.querySelector('[data-payroll-property]');
+            if (costCentre) {
+                const wanted = costCentre.value || costCentre.dataset.oldProperty || '';
+                let assigned = [];
+                try { assigned = JSON.parse(selected?.dataset.properties || '[]'); } catch {}
+                costCentre.replaceChildren(new Option('Shared / unallocated', ''));
+                assigned.forEach((item) => costCentre.add(new Option(item.name, item.id)));
+                if ([...costCentre.options].some((option) => option.value === String(wanted))) costCentre.value = String(wanted);
+                costCentre.dataset.oldProperty = '';
+            }
+            const summaryNode = row.querySelector('[data-hr-summary]');
+            const deductionNode = row.querySelector('[data-hr-deduction]');
+            const checkbox = row.querySelector('[data-apply-hr-unpaid]');
+            const absenceCheckbox = row.querySelector('[data-apply-absence]');
+            const attendanceCheckbox = row.querySelector('[data-apply-attendance]');
+            if (selected && selected.dataset.payBasis === 'salary') {
+                const basic = row.querySelector('.payroll-basic');
+                const frequency = selected.dataset.payFrequency;
+                const periodFactor = frequency === 'weekly' ? 52 / 12 : (frequency === 'biweekly' ? 26 / 12 : 1);
+                if (basic && Number(basic.value || 0) <= 0 && Number(selected.dataset.payRate || 0) > 0) basic.value = (Number(selected.dataset.payRate) * periodFactor).toFixed(2);
+            }
+            const basicValue = Number(row.querySelector('.payroll-basic')?.value || 0);
+            const suggested = summary && Number(summary.working_days_in_month) > 0
+                ? basicValue / Number(summary.working_days_in_month) * Number(summary.unpaid_leave_days || 0) : 0;
+            if (summary) summary.suggested_unpaid_leave_deduction = suggested;
+            if (summaryNode) summaryNode.textContent = summary
+                ? `${summary.present_days} present · ${summary.payable_absent_days} payable absence(s) · ${summary.approved_leave_days} leave days · ${summary.completed_shifts} complete · ${summary.scheduled_shifts} scheduled · ${summary.missed_shifts} missed · ${summary.hours_recorded} hours · ${summary.overtime_hours} OT hours`
+                : 'Choose an employee to load HR data.';
+            const absentDays = Number(summary?.payable_absent_days || 0);
+            const missedShifts = Number(summary?.missed_shifts || 0);
+            const absence = selected?.dataset.payFrequency === 'weekly'
+                ? (Number(summary?.planned_shifts || 0) > 0 ? basicValue / Number(summary.planned_shifts) * missedShifts : 0)
+                : (Number(summary?.working_days_in_month || 0) > 0 ? basicValue / Number(summary.working_days_in_month) * absentDays : 0);
+            if (summary) {
+                summary.suggested_absence_deduction = absence;
+                const hourlyRate = Number(selected?.dataset.payRate || 0);
+                const overtime = Number(summary.overtime_hours || 0);
+                summary.hourly_attendance_pay = Math.max(0, Number(summary.hours_recorded || 0) - overtime) * hourlyRate + overtime * hourlyRate * Number(payrollRules.overtime_multiplier || 1.5);
+            }
+            if (deductionNode) deductionNode.textContent = summary
+                ? `Unpaid leave: KES ${suggested.toFixed(2)} · Absence/missed shift: KES ${absence.toFixed(2)} · Hourly attendance estimate: KES ${Number(summary.hourly_attendance_pay || 0).toFixed(2)}`
+                : '';
+            if (checkbox) checkbox.disabled = !summary || !summary.can_prorate_monthly || Number(summary.unpaid_leave_days) <= 0 || basicValue <= 0;
+            if (absenceCheckbox) absenceCheckbox.disabled = !summary || !payrollRules.absence_proration_enabled || selected?.dataset.payBasis !== 'salary' || !['monthly', 'weekly'].includes(selected?.dataset.payFrequency || '') || (absentDays <= 0 && missedShifts <= 0);
+            if (attendanceCheckbox) attendanceCheckbox.disabled = !summary || !payrollRules.attendance_hourly_pay_enabled || selected?.dataset.payBasis !== 'hourly' || Number(summary.hours_recorded || 0) <= 0;
+        });
+        recalc();
+    };
     const statutoryEstimate = (gross, profile) => {
         if (gross <= 0) return 0;
         const year = Number(form.querySelector('[name="period_year"]')?.value || new Date().getFullYear());
@@ -204,7 +277,8 @@
         });
         const personalRelief = profile.residency === 'non_resident' ? 0 : 2400;
         const insuranceRelief = Math.min(5000, Number(profile.insurance || 0) * .15);
-        return nssf + shif + ahl + Math.max(0, tax - personalRelief - insuranceRelief);
+        const ahlRelief = profile.residency === 'non_resident' ? 0 : Math.min(9000, ahl * .15);
+        return nssf + shif + ahl + Math.max(0, tax - personalRelief - insuranceRelief - ahlRelief);
     };
     const recalc = () => {
         let gross = 0, ded = 0, net = 0;
@@ -212,7 +286,15 @@
             const basic = parseFloat(row.querySelector('.payroll-basic')?.value || '0');
             const allowances = parseFloat(row.querySelector('.payroll-allowances')?.value || '0');
             const deductions = parseFloat(row.querySelector('.payroll-deductions')?.value || '0');
-            const lineGross = basic + allowances;
+            const selectedId = row.querySelector('select[name$="[employee_id]"]')?.value || '';
+            const hrDeduction = row.querySelector('[data-apply-hr-unpaid]')?.checked
+                ? Number(hrSummaries[String(selectedId)]?.suggested_unpaid_leave_deduction || 0) : 0;
+            const summary = hrSummaries[String(selectedId)] || {};
+            const absenceDeduction = row.querySelector('[data-apply-absence]')?.checked ? Number(summary.suggested_absence_deduction || 0) : 0;
+            const applyHourly = row.querySelector('[data-apply-attendance]')?.checked;
+            const lineGross = applyHourly
+                ? Math.max(0, Number(summary.hourly_attendance_pay || 0) + allowances)
+                : Math.max(0, basic + allowances - hrDeduction - absenceDeduction);
             const selected = row.querySelector('select[name$="[employee_id]"] option:checked');
             const statutory = statutoryEstimate(lineGross, {
                 residency: selected?.dataset.taxResidency || 'resident',
@@ -235,9 +317,14 @@
         if (dedEl) dedEl.textContent = ded.toFixed(2);
         if (netEl) netEl.textContent = net.toFixed(2);
     };
-    form.addEventListener('input', (e) => {
-        if (e.target.matches('.payroll-basic, .payroll-allowances, .payroll-deductions, [name$="[employee_id]"], [name="period_year"], [name="period_month"]')) recalc();
-    });
-    recalc();
+    const handleFormChange = (e) => {
+        if (e.target.matches('[name="period_year"], [name="period_month"]')) refreshHrInputs();
+        if (e.target.matches('[name$="[employee_id]"]')) updateRows();
+        if (e.target.matches('.payroll-basic')) updateRows();
+        if (e.target.matches('.payroll-allowances, .payroll-deductions, [data-apply-hr-unpaid], [data-apply-absence], [data-apply-attendance]')) recalc();
+    };
+    form.addEventListener('input', handleFormChange);
+    form.addEventListener('change', handleFormChange);
+    refreshHrInputs();
 })();
 </script>

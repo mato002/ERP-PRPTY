@@ -1,5 +1,5 @@
 @php
-    $showRequestFormByDefault = $errors->hasAny(['property_id', 'property_unit_id', 'property_unit_ids', 'category', 'urgency', 'description']);
+    $showRequestFormByDefault = $errors->hasAny(['property_id', 'property_unit_id', 'property_unit_ids', 'category', 'urgency', 'description', 'assigned_user_id', 'estimated_cost', 'cost_bearer', 'report_source', 'access_instructions', 'attachments']);
 @endphp
 <x-property.workspace
     :legacy-toolbar="false"
@@ -128,6 +128,8 @@
                     selectedUnits: [],
                     unitSearch: '',
                     units: [],
+                    staffOptions: [],
+                    assignedStaffId: @js((string) old('assigned_user_id', '')),
                     loadingUnits: false,
                     unitsUrl: @js($unitOptionsUrl),
                     isSelected(unitId) {
@@ -149,6 +151,7 @@
                             this.selectedUnits = [];
                         }
                         this.units = [];
+                        this.staffOptions = [];
                         if (!this.propertyId) return;
                         this.loadingUnits = true;
                         try {
@@ -159,7 +162,9 @@
                             this.selectedUnitIds.forEach(id => url.searchParams.append('selected_unit_ids[]', id));
                             const response = await fetch(url.toString(), { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
                             if (response.ok) {
-                                this.units = (await response.json()).units || [];
+                                const payload = await response.json();
+                                this.units = payload.units || [];
+                                this.staffOptions = payload.staff || [];
                                 this.selectedUnits = this.selectedUnitIds.map(id => {
                                     const match = this.units.find(unit => Number(unit.id) === Number(id));
                                     return match ? { id: Number(match.id), label: match.label } : this.selectedUnits.find(selected => Number(selected.id) === Number(id));
@@ -172,14 +177,13 @@
                 }"
                 x-init="if (propertyId) loadUnits(false)"
             >
-                @csrf
-                <h3 class="text-sm font-semibold text-slate-900 dark:text-white">New request</h3>
+                <input type="hidden" name="_token" value="{{ csrf_token() }}" />
                 <div>
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Property</label>
                     <select
                         name="property_id"
                         x-model="propertyId"
-                        @change="unitSearch = ''; loadUnits(true)"
+                        @change="unitSearch = ''; assignedStaffId = ''; loadUnits(true)"
                         required
                         class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2"
                     >
@@ -241,6 +245,48 @@
                     <textarea name="description" rows="3" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">{{ old('description') }}</textarea>
                     @error('description')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                 </div>
+                <div class="grid gap-3 sm:grid-cols-2">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Reported by</label>
+                        <select name="report_source" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
+                            <option value="">Select…</option>
+                            <option value="tenant" @selected(old('report_source') === 'tenant')>Tenant</option>
+                            <option value="caretaker" @selected(old('report_source') === 'caretaker')>Caretaker</option>
+                            <option value="staff" @selected(old('report_source') === 'staff')>Other staff member</option>
+                            <option value="inspection" @selected(old('report_source') === 'inspection')>Routine inspection</option>
+                            <option value="other" @selected(old('report_source') === 'other')>Other</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Who should pay?</label>
+                        <select name="cost_bearer" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
+                            <option value="">Decide later</option>
+                            <option value="landlord" @selected(old('cost_bearer') === 'landlord')>Landlord</option>
+                            <option value="tenant" @selected(old('cost_bearer') === 'tenant')>Tenant</option>
+                            <option value="agency" @selected(old('cost_bearer') === 'agency')>Agency / service charge</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Assign to staff <span class="font-normal text-slate-400">(optional)</span></label>
+                        <select name="assigned_user_id" x-model="assignedStaffId" :disabled="!propertyId || staffOptions.length === 0" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2 disabled:bg-slate-100">
+                            <option value="">Unassigned</option>
+                            <template x-for="staff in staffOptions" :key="staff.id"><option :value="staff.id" x-text="staff.name"></option></template>
+                        </select>
+                        <p x-show="propertyId && staffOptions.length === 0" class="mt-1 text-xs text-slate-500">No eligible maintenance staff are assigned to this property yet.</p>
+                        @error('assigned_user_id')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Estimated cost (KES) <span class="font-normal text-slate-400">(optional)</span></label>
+                        <input type="number" name="estimated_cost" min="0" step="0.01" value="{{ old('estimated_cost') }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
+                        @error('estimated_cost')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Access instructions / best time to visit <span class="font-normal text-slate-400">(optional)</span></label>
+                        <textarea name="access_instructions" rows="2" maxlength="2000" placeholder="For example: call the tenant before entering; best time is after 2 pm." class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">{{ old('access_instructions') }}</textarea>
+                        @error('access_instructions')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                    </div>
+                </div>
+                <p class="text-xs text-slate-500">These are intake estimates only. They do not create a tenant invoice or landlord deduction. Create a maintenance job after logging the request to assign a vendor; the estimate will carry over as its initial quote.</p>
                 @include('property.partials.maintenance_attachments_field')
                 @include('property.agent.settings.system_setup.partials.record_custom_fields', ['module' => 'maintenance'])
                 <button type="submit" class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">Submit request</button>

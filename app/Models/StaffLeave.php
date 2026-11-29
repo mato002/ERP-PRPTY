@@ -9,6 +9,8 @@ class StaffLeave extends Model
 {
     protected $fillable = [
         'employee_id',
+        'cover_employee_id',
+        'attachment_path',
         'leave_type',
         'start_date',
         'end_date',
@@ -33,5 +35,10 @@ class StaffLeave extends Model
     public function employee(): BelongsTo
     {
         return $this->belongsTo(Employee::class);
+    }
+
+    public function coverEmployee(): BelongsTo
+    {
+        return $this->belongsTo(Employee::class, 'cover_employee_id');
     }
 }

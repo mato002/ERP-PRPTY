@@ -47,6 +47,18 @@
                 <dt class="text-slate-500">Reported by</dt>
                 <dd class="font-medium text-slate-800 dark:text-slate-100">{{ $requestItem->reportedBy?->name ?: '—' }}</dd>
             </div>
+            @if ($requestItem->report_source)
+                <div><dt class="text-slate-500">Reported by type</dt><dd class="font-medium text-slate-800 dark:text-slate-100">{{ ['tenant' => 'Tenant', 'caretaker' => 'Caretaker', 'staff' => 'Other staff member', 'inspection' => 'Routine inspection', 'other' => 'Other'][$requestItem->report_source] ?? '—' }}</dd></div>
+            @endif
+            @if ($requestItem->cost_bearer)
+                <div><dt class="text-slate-500">Expected payer</dt><dd class="font-medium text-slate-800 dark:text-slate-100">{{ ['landlord' => 'Landlord', 'tenant' => 'Tenant', 'agency' => 'Agency / service charge'][$requestItem->cost_bearer] ?? '—' }}</dd></div>
+            @endif
+            @if ($requestItem->estimated_cost !== null)
+                <div><dt class="text-slate-500">Estimated cost</dt><dd class="font-medium text-slate-800 dark:text-slate-100">KES {{ number_format((float) $requestItem->estimated_cost, 2) }}</dd></div>
+            @endif
+            @if ($requestItem->access_instructions)
+                <div class="sm:col-span-2"><dt class="text-slate-500">Access instructions / best time</dt><dd class="mt-1 whitespace-pre-wrap text-slate-800 dark:text-slate-100">{{ $requestItem->access_instructions }}</dd></div>
+            @endif
             <div class="sm:col-span-2">
                 <dt class="text-slate-500">Description</dt>
                 <dd class="mt-1 whitespace-pre-wrap text-slate-800 dark:text-slate-100">{{ $requestItem->description }}</dd>

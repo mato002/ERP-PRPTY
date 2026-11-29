@@ -614,14 +614,7 @@ class LandlordPortalController extends Controller
                 '<div class="font-medium text-slate-800">'.e((string) ($workspace['company'] ?? 'Agency not linked')).'</div>'.
                 '<div class="text-xs text-slate-500">Agent: '.e((string) ($workspace['agent'] ?? 'Not assigned')).'</div>'
             );
-            $actionLinks = new HtmlString(
-                '<div class="flex flex-wrap gap-2">'.
-                    '<a href="'.route('property.landlord.properties.show', $p).'" data-turbo-frame="property-main" class="inline-flex rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">View property</a>'.
-                    '<a href="'.route('property.landlord.reports.index', ['panel' => 'income', 'property_id' => $p->id]).'" data-turbo-frame="property-main" class="inline-flex rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">Income</a>'.
-                    '<a href="'.route('property.landlord.reports.index', ['panel' => 'statement', 'property_id' => $p->id]).'" data-turbo-frame="property-main" class="inline-flex rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">Ledger</a>'.
-                    '<a href="'.route('property.landlord.maintenance', ['property_id' => $p->id]).'" data-turbo-frame="property-main" class="inline-flex rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50">Maintenance</a>'.
-                '</div>'
-            );
+            $actionLinks = new HtmlString(view('property.landlord.partials.property_row_actions', ['propertyId' => (int) $p->id])->render());
 
             return [
                 $propertyMeta,

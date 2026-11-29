@@ -396,6 +396,11 @@ function registerPropertyFormModalAlpine() {
                 }
 
                 host.innerHTML = source.innerHTML;
+                const defaultFooter = this.$el.querySelector('[data-property-form-modal-default-footer]');
+                const defaultFooterContainer = defaultFooter?.parentElement;
+                if (defaultFooterContainer) {
+                    defaultFooterContainer.hidden = Boolean(host.querySelector('[data-property-modal-actions]'));
+                }
                 prepareForms(host);
                 activateScripts(host);
                 if (window.Alpine?.initTree) {
@@ -409,6 +414,8 @@ function registerPropertyFormModalAlpine() {
                 if (host) {
                     host.innerHTML = '';
                 }
+                const defaultFooter = this.$el.querySelector('[data-property-form-modal-default-footer]');
+                if (defaultFooter?.parentElement) defaultFooter.parentElement.hidden = false;
 
                 try {
                     const response = await fetch(url, {

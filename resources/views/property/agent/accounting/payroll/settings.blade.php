@@ -1,6 +1,6 @@
 <x-property.workspace
     title="Payroll settings"
-    subtitle="Configure default payroll account mapping for postings."
+    subtitle="Configure payroll posting accounts and reviewable attendance-based pay rules."
     back-route="property.accounting.payroll"
     :stats="[]"
     :columns="[]"
@@ -42,6 +42,13 @@
                         <input type="checkbox" name="lock_processed_periods" value="1" class="rounded border-slate-300" @checked((bool) old('lock_processed_periods', $settings['lock_processed_periods'] ?? false)) />
                         Lock processed periods (disallow back-posting edits after processing)
                     </label>
+                </div>
+                <div class="sm:col-span-2 rounded-xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950/20">
+                    <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Attendance and pay adjustments</h3>
+                    <p class="mt-1 text-xs text-slate-600 dark:text-slate-300">These rules are opt-in per payroll line. Confirm the employee contract and company policy before enabling them.</p>
+                    <label class="mt-3 flex items-start gap-2 text-sm"><input type="checkbox" name="attendance_hourly_pay_enabled" value="1" class="mt-1 rounded border-slate-300" @checked((bool) old('attendance_hourly_pay_enabled', $settings['attendance_hourly_pay_enabled'] ?? false))><span><b>Allow recorded-hour pay for hourly staff</b><span class="block text-xs text-slate-500">Uses approved present attendance hours multiplied by the employee hourly rate.</span></span></label>
+                    <label class="mt-3 flex items-start gap-2 text-sm"><input type="checkbox" name="absence_proration_enabled" value="1" class="mt-1 rounded border-slate-300" @checked((bool) old('absence_proration_enabled', $settings['absence_proration_enabled'] ?? false))><span><b>Allow absence proration</b><span class="block text-xs text-slate-500">Monthly salary: basic pay ÷ working weekdays × recorded absent days. Weekly salary: period basic pay ÷ planned shifts × missed shifts.</span></span></label>
+                    <label class="mt-3 block text-xs font-medium">Overtime multiplier<input type="number" name="overtime_multiplier" min="1" max="3" step="0.05" value="{{ old('overtime_multiplier', $settings['overtime_multiplier'] ?? 1.5) }}" class="mt-1 min-h-10 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-gray-900"><span class="mt-1 block font-normal text-slate-500">Applied only to recorded hours above a linked shift’s scheduled duration, when hourly attendance pay is selected.</span></label>
                 </div>
             </div>
             <div class="flex justify-end gap-2 border-t border-slate-200 pt-4">

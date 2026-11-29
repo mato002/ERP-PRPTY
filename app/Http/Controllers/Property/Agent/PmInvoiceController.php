@@ -573,7 +573,7 @@ class PmInvoiceController extends Controller
         return back()->with('success', 'Invoice charge type archived from new invoice forms. Existing invoices are unchanged.');
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, InvoiceTenantDeliveryService $delivery): RedirectResponse
     {
         $itemTypes = implode(',', array_keys(PmInvoice::createTypeOptions()));
         $data = $request->validate([
@@ -593,10 +593,16 @@ class PmInvoiceController extends Controller
             'description' => ['nullable', 'string', 'max:500'],
             'notes' => ['nullable', 'string', 'max:5000'],
             'status' => ['required', 'in:draft,sent'],
+            'delivery_channel' => ['nullable', 'in:none,email,sms,both'],
             'invoice_type' => ['nullable', 'in:'.implode(',', PmInvoice::allowedTypes())],
             'billing_period' => ['nullable', 'date_format:Y-m'],
             'idempotency_key' => ['nullable', 'string', 'max:120'],
         ]);
+
+        $deliveryChannel = (string) ($data['delivery_channel'] ?? 'none');
+        if ($data['status'] === PmInvoice::STATUS_DRAFT && $deliveryChannel !== 'none') {
+            return back()->withErrors(['delivery_channel' => 'Issue the invoice before sending it to the tenant.'])->withInput();
+        }
 
         $invoiceItems = [];
         $waterReadings = [];
@@ -890,11 +896,22 @@ class PmInvoiceController extends Controller
             )
         );
 
+        $successMessage = 'Invoice '.$invoice->invoice_no.' created.';
+        if ($deliveryChannel !== 'none' && (string) $invoice->status !== PmInvoice::STATUS_DRAFT) {
+            try {
+                $deliveryResult = $delivery->deliver($invoice, $request->user(), ['channel' => $deliveryChannel]);
+                $successMessage .= ' '.$deliveryResult->summaryMessage((string) $invoice->invoice_no);
+            } catch (\Throwable $e) {
+                report($e);
+                $successMessage .= ' The invoice was created, but delivery could not be completed. You can retry from the invoice page.';
+            }
+        }
+
         $hubRedirect = \App\Support\Property\TenantHubRedirect::toShow(
             $request,
             (int) ($invoice->pm_tenant_id ?? 0),
             'invoices',
-            'Invoice '.$invoice->invoice_no.' created.'
+            $successMessage
         );
         if ($hubRedirect) {
             return $hubRedirect;
@@ -902,7 +919,7 @@ class PmInvoiceController extends Controller
 
         return redirect()
             ->route('property.revenue.invoices.show', $invoice)
-            ->with('success', 'Invoice '.$invoice->invoice_no.' created.');
+            ->with('success', $successMessage);
     }
 
     public function invoices(Request $request): View|StreamedResponse

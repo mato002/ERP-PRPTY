@@ -99,8 +99,8 @@
     @elseif ($tab === 'property-assignment')
         <section class="max-w-3xl rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
             <h2 class="text-lg font-black text-slate-900">Move a property to an agent</h2>
-            <p class="mt-2 text-sm text-slate-600">Choose a property currently managed by you or another agent. This changes its workspace owner; linked records follow it where the system tracks workspace ownership.</p>
-            <p class="mt-2 text-sm text-amber-800">This action changes workspace ownership. Check the property and agent before confirming.</p>
+            <p class="mt-2 text-sm text-slate-600">Choose a property currently managed by you or another agent. Its units and property-linked records will move with it, including tenants, leases, invoices, payments, maintenance, utilities, landlord records and accounting entries.</p>
+            <p class="mt-2 text-sm text-amber-800">If a tenant already exists in the receiving workspace, the property records will be linked to that tenant profile. Check the property and agent before confirming.</p>
 
             @if ($propertyAssignmentProperties->isEmpty())
                 <p class="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">There are no properties available to assign.</p>

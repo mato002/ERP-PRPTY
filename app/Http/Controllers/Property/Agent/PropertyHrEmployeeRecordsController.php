@@ -111,11 +111,13 @@ class PropertyHrEmployeeRecordsController extends Controller
             'year' => ['required', 'integer', 'between:2020,2100'],
             'entitled_days' => ['required', 'numeric', 'min:0', 'max:365'],
             'carried_days' => ['nullable', 'numeric', 'min:0', 'max:365'],
+            'accrual_method' => ['required', Rule::in(['upfront', 'monthly'])],
+            'accrual_start_date' => ['nullable', 'date'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ]);
         StaffLeaveEntitlement::query()->updateOrCreate(
             ['employee_id' => $employee->id, 'leave_type' => $data['leave_type'], 'year' => $data['year']],
-            ['entitled_days' => $data['entitled_days'], 'carried_days' => $data['carried_days'] ?? 0, 'notes' => $data['notes'] ?? null, 'updated_by_user_id' => $request->user()->id]
+            ['entitled_days' => $data['entitled_days'], 'carried_days' => $data['carried_days'] ?? 0, 'accrual_method' => $data['accrual_method'], 'accrual_start_date' => $data['accrual_start_date'] ?? null, 'notes' => $data['notes'] ?? null, 'updated_by_user_id' => $request->user()->id]
         );
         return back()->with('status', 'Leave entitlement saved.');
     }

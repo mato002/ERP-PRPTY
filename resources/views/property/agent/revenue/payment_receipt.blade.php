@@ -34,6 +34,18 @@
         @if (auth()->user()?->hasPmPermission('settings.manage'))
             <a href="{{ route('property.settings.branding') }}" class="inline-flex items-center justify-center rounded-xl border border-teal-200 bg-white px-4 py-2 text-sm font-semibold text-teal-700 hover:bg-teal-50">Adjust receipt branding</a>
         @endif
+        @if (auth()->user()?->hasPmPermission('payments.settle') && $payment->status === \App\Models\PmPayment::STATUS_COMPLETED && ! in_array($payment->reversal_status, [\App\Models\PmPayment::REVERSAL_STATUS_PENDING, \App\Models\PmPayment::REVERSAL_STATUS_REVERSED], true))
+            <details class="relative">
+                <summary class="inline-flex cursor-pointer items-center justify-center rounded-xl border border-amber-300 bg-white px-4 py-2 text-sm font-semibold text-amber-800">Request correction</summary>
+                <form method="post" action="{{ route('property.payments.reversal.request', $payment) }}" class="absolute right-0 z-20 mt-2 w-[min(24rem,90vw)] space-y-2 rounded-xl border border-slate-200 bg-white p-4 text-left shadow-xl">
+                    @csrf
+                    <p class="text-sm font-semibold text-slate-900">Request a controlled reversal</p>
+                    <p class="text-xs text-slate-600">Explain the wrong tenant, reference, or allocation. A different authorised user must approve it. Then re-record the receipt with the corrected tenant/allocation. This does not refund the payer.</p>
+                    <textarea name="reason" required maxlength="500" rows="3" class="w-full rounded-lg border border-slate-300 p-2 text-sm" placeholder="What needs correcting and why?"></textarea>
+                    <button type="submit" class="rounded-lg bg-amber-700 px-3 py-2 text-sm font-semibold text-white">Submit for approval</button>
+                </form>
+            </details>
+        @endif
     </x-slot>
 
     <div class="mx-auto max-w-4xl space-y-4 print:max-w-none">
@@ -69,6 +81,12 @@
                     </p>
                 </div>
             </div>
+            @if (in_array($payment->reversal_status, [\App\Models\PmPayment::REVERSAL_STATUS_PENDING, \App\Models\PmPayment::REVERSAL_STATUS_REVERSED], true))
+                <div class="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                    {{ $payment->reversal_status === \App\Models\PmPayment::REVERSAL_STATUS_REVERSED ? 'This payment has been reversed in the system.' : 'A reversal request is awaiting approval.' }}
+                    This status does not mean an external M-Pesa or bank refund was made.
+                </div>
+            @endif
         </div>
 
         <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -110,14 +128,18 @@
                 <thead class="text-left text-xs font-semibold uppercase tracking-wide text-[var(--brand-on-primary,#fff)]"
                        style="background: var(--brand-primary, #059669);">
                     <tr>
-                        <th class="px-4 py-3">Invoice</th>
+                        <th class="px-4 py-3">Property / unit / invoice</th>
                         <th class="px-4 py-3 text-right">Allocated amount</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
-                    @forelse ($payment->allocations as $allocation)
+                    @forelse ($payment->allocations->where('is_reversed', false) as $allocation)
                         <tr>
-                            <td class="px-4 py-3 text-slate-700">{{ $allocation->invoice?->invoice_no ?? ('INV-'.$allocation->pm_invoice_id) }}</td>
+                            <td class="px-4 py-3 text-slate-700">
+                                <span class="font-medium">{{ $allocation->invoice?->unit?->property?->name ?? 'Property unavailable' }}</span>
+                                <span class="text-slate-500"> · {{ $allocation->invoice?->unit?->label ?? 'Unit unavailable' }}</span>
+                                <span class="block font-mono text-xs text-slate-500">{{ $allocation->invoice?->invoice_no ?? ('INV-'.$allocation->pm_invoice_id) }}</span>
+                            </td>
                             <td class="px-4 py-3 text-right font-semibold tabular-nums text-slate-900">{{ \App\Services\Property\PropertyMoney::kes((float) $allocation->amount) }}</td>
                         </tr>
                     @empty

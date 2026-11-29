@@ -457,7 +457,7 @@ class PropertyPaymentSettlementService
                 );
                 $meta['tenant_deposit_amount'] = round((float) $payment->amount, 2);
                 $payment->update(['meta' => $meta]);
-            } elseif ((string) data_get($payment->meta, 'advance_type') === 'general_credit') {
+            } elseif (in_array((string) data_get($payment->meta, 'advance_type'), ['general_credit', 'utilities_credit'], true)) {
                 $this->finalizeIdentifiedPayment($payment, $actor, round((float) $payment->amount, 2));
             } else {
                 $remaining = $this->allocatePaymentToOpenInvoices($payment);

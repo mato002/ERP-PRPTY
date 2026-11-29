@@ -10,6 +10,7 @@ class AccountingPayrollLine extends Model
     protected $fillable = [
         'accounting_payroll_period_id',
         'employee_id',
+        'property_id',
         'basic_pay',
         'allowances',
         'gross_pay',
@@ -55,5 +56,10 @@ class AccountingPayrollLine extends Model
     public function employee(): BelongsTo
     {
         return $this->belongsTo(Employee::class);
+    }
+
+    public function property(): BelongsTo
+    {
+        return $this->belongsTo(Property::class);
     }
 }
