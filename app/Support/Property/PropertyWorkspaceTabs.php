@@ -334,6 +334,7 @@ final class PropertyWorkspaceTabs
                 ['key' => 'recruitment', 'label' => 'Recruitment', 'route' => 'property.hr.recruitment.index', 'active' => ['property.hr.recruitment.*']],
                 ['key' => 'calendar', 'label' => 'Holiday calendar', 'route' => 'property.hr.calendar.index', 'active' => ['property.hr.calendar.*']],
                 ['key' => 'reports', 'label' => 'HR reports', 'route' => 'property.hr.reports.index', 'active' => ['property.hr.reports.*']],
+                ['key' => 'claims', 'label' => 'Expense claims', 'route' => 'property.hr.claims', 'active' => ['property.hr.claims*']],
                 ['key' => 'payroll', 'label' => 'Payroll', 'route' => 'property.accounting.payroll', 'active' => ['property.accounting.payroll', 'property.accounting.payroll.*']],
             ],
             'vendors' => [

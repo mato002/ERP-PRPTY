@@ -113,6 +113,8 @@
             @include('property.agent.hr.employees.partials.tab-leave')
         @elseif (($activeTab ?? 'overview') === 'records')
             @include('property.agent.hr.employees.partials.tab-records')
+        @elseif (($activeTab ?? 'overview') === 'compensation')
+            @include('property.agent.hr.employees.partials.tab-compensation')
         @else
             @include('property.agent.hr.employees.partials.tab-overview')
         @endif

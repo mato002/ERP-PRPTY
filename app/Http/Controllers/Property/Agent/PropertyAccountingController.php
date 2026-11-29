@@ -12,6 +12,8 @@ use App\Models\AccountingPayrollLine;
 use App\Models\AccountingPayrollPeriod;
 use App\Models\AccountingPeriod;
 use App\Models\Employee;
+use App\Models\EmployeePayComponent;
+use App\Models\StaffFinalSettlement;
 use App\Models\PmInvoice;
 use App\Models\PmPayment;
 use App\Models\PmLandlordLedgerEntry;
@@ -1493,8 +1495,8 @@ class PropertyAccountingController extends Controller
             'columns' => ['Run ID', 'Period', 'Total Gross', 'Total Deductions', 'Net Pay', 'Status', 'Created By', 'Posted At', 'Actions'],
             'tableRows' => $rows,
             'paginator' => $paginator,
-            'employees' => Employee::query()->with('assignedProperties:id,name')->whereIn('agent_user_id', $workspaceOwnerIds)->orderBy('first_name')->orderBy('last_name')->get([
-                'id', 'first_name', 'last_name', 'email', 'pay_basis', 'pay_rate', 'pay_frequency', 'tax_residency',
+            'employees' => Employee::query()->with(['assignedProperties:id,name', 'payComponents' => fn ($q) => $q->where('is_active', true)->whereDate('effective_from', '<=', now()->endOfMonth())->where(fn ($q) => $q->whereNull('effective_to')->orWhereDate('effective_to', '>=', now()->startOfMonth()))])->whereIn('agent_user_id', $workspaceOwnerIds)->orderBy('first_name')->orderBy('last_name')->get([
+            'id', 'first_name', 'last_name', 'email', 'pay_basis', 'pay_rate', 'pay_frequency', 'tax_residency',
                 'additional_pension_contribution', 'post_retirement_medical_fund', 'mortgage_interest', 'insurance_premiums',
             ]),
             'runOptions' => (clone $baseScope)->orderByDesc('period_year')->orderByDesc('period_month')->limit(24)->get(['id', 'label', 'status']),
@@ -1519,10 +1521,27 @@ class PropertyAccountingController extends Controller
             (int) $data['period_month'],
             $request->user(),
         );
+        $components = EmployeePayComponent::query()->whereIn('employee_id', $employees->pluck('id'))
+            ->where('is_active', true)->whereDate('effective_from', '<=', Carbon::create((int) $data['period_year'], (int) $data['period_month'], 1)->endOfMonth()->toDateString())
+            ->where(fn ($q) => $q->whereNull('effective_to')->orWhereDate('effective_to', '>=', Carbon::create((int) $data['period_year'], (int) $data['period_month'], 1)->startOfMonth()->toDateString()))
+            ->get(['employee_id','property_id','label','amount','frequency','effective_from','effective_to'])
+            ->groupBy('employee_id')->map(fn ($rows) => $rows->map(fn ($row) => [
+                'property_id' => $row->property_id, 'label' => $row->label, 'amount' => (float) $row->amount,
+                'frequency' => $row->frequency, 'effective_from' => $row->effective_from?->toDateString(),
+            ])->values()->all());
+        $finalSettlements = StaffFinalSettlement::query()->whereIn('employee_id', $employees->pluck('id'))
+            ->where('status', 'approved')->whereYear('exit_date', (int) $data['period_year'])->whereMonth('exit_date', (int) $data['period_month'])
+            ->get(['employee_id','salary_due','leave_encashment','notice_pay','other_pay','recoveries'])
+            ->groupBy('employee_id')->map(fn ($rows) => $rows->map(fn ($row) => [
+                'gross' => round((float) $row->salary_due + (float) $row->leave_encashment + (float) $row->notice_pay + (float) $row->other_pay, 2),
+                'recoveries' => (float) $row->recoveries,
+            ])->values()->all());
 
         return response()->json([
             'period' => sprintf('%04d-%02d', $data['period_year'], $data['period_month']),
             'summaries' => $summaries,
+            'pay_components' => $components,
+            'final_settlements' => $finalSettlements,
         ]);
     }
 
@@ -1574,6 +1593,7 @@ class PropertyAccountingController extends Controller
         foreach ($data['lines'] as $lineIndex => $line) {
             $basic = (float) ($line['basic_pay'] ?? 0);
             $allowances = (float) ($line['allowances'] ?? 0);
+            $recurringAllowance = 0.0;
             $gross = $basic + $allowances;
             $otherDeductions = (float) ($line['deductions'] ?? 0);
             $employee = $employeeProfiles->get((int) $line['employee_id']);
@@ -1582,6 +1602,28 @@ class PropertyAccountingController extends Controller
                 return back()->withErrors(["lines.$lineIndex.property_id" => 'Choose a property assigned to this employee in your workspace.'])->withInput();
             }
             $hrSummary = $hrInputs[(int) $line['employee_id']] ?? [];
+            $periodMonthDate = Carbon::create($periodYear, $periodMonth, 1);
+            $recurringAllowance = (float) EmployeePayComponent::query()->where('employee_id', (int) $line['employee_id'])
+                ->where('is_active', true)->whereIn('component_type', ['allowance','benefit'])
+                ->whereDate('effective_from', '<=', $periodEnd->toDateString())
+                ->where(fn ($q) => $q->whereNull('effective_to')->orWhereDate('effective_to', '>=', $periodStart->toDateString()))
+                ->where(fn ($q) => $q->whereNull('property_id')->orWhere('property_id', $propertyId > 0 ? $propertyId : -1))
+                ->get(['amount','frequency'])->sum(function (EmployeePayComponent $component) use ($periodMonthDate): float {
+                    return match ($component->frequency) {
+                        'weekly' => (float) $component->amount * 4.333333,
+                        'one_off' => Carbon::parse($component->effective_from)->isSameMonth($periodMonthDate) ? (float) $component->amount : 0.0,
+                        default => (float) $component->amount,
+                    };
+                });
+            $finalSettlement = StaffFinalSettlement::query()->where('employee_id', (int) $line['employee_id'])
+                ->where('agent_user_id', $agentUserId)->where('status', 'approved')
+                ->whereYear('exit_date', $periodYear)->whereMonth('exit_date', $periodMonth)->lockForUpdate()->first();
+            $finalSettlementGross = $finalSettlement ? round((float) $finalSettlement->salary_due + (float) $finalSettlement->leave_encashment + (float) $finalSettlement->notice_pay + (float) $finalSettlement->other_pay, 2) : 0.0;
+            $finalSettlementRecovery = (float) ($finalSettlement?->recoveries ?? 0);
+            $allowances += $recurringAllowance;
+            $allowances += $finalSettlementGross;
+            $otherDeductions += $finalSettlementRecovery;
+            $gross = $basic + $allowances;
             $applyUnpaidLeave = filter_var($line['apply_hr_unpaid_leave'] ?? false, FILTER_VALIDATE_BOOLEAN);
             $applyAttendancePay = filter_var($line['apply_attendance_pay'] ?? false, FILTER_VALIDATE_BOOLEAN);
             $applyAbsenceProration = filter_var($line['apply_absence_proration'] ?? false, FILTER_VALIDATE_BOOLEAN);
@@ -1640,6 +1682,8 @@ class PropertyAccountingController extends Controller
             );
             $statutory['hr_period_summary'] = [
                 ...$hrSummary,
+                'final_settlement_gross' => $finalSettlementGross,
+                'final_settlement_recoveries' => $finalSettlementRecovery,
                 'unpaid_leave_deduction_applied' => round($unpaidLeaveDeduction, 2),
                 'absence_deduction_applied' => round($absenceDeduction, 2),
                 'overtime_hours_paid' => $applyAttendancePay ? (float) ($hrSummary['overtime_hours'] ?? 0) : 0.0,
@@ -5240,7 +5284,7 @@ class PropertyAccountingController extends Controller
         );
         $expenseAllocations = $this->payrollExpenseAllocations($payrollLines);
 
-        DB::transaction(function () use ($request, $period, $expenseAccount, $payableAccount, $deductionsAccount, $employerStatutory, $expenseAllocations): void {
+        DB::transaction(function () use ($request, $period, $expenseAccount, $payableAccount, $deductionsAccount, $employerStatutory, $expenseAllocations, $payrollLines): void {
             $batch = AccountingJournalBatch::query()->create([
                 'date' => $period->period_end?->toDateString() ?? now()->toDateString(),
                 'description' => 'Payroll run #'.$period->id.' for '.$period->label,
@@ -5308,6 +5352,13 @@ class PropertyAccountingController extends Controller
                 'posted_at' => now(),
                 'journal_batch_id' => $batch->id,
             ])->save();
+
+            foreach ($payrollLines as $line) {
+                StaffFinalSettlement::query()->where('employee_id', $line->employee_id)
+                    ->where('agent_user_id', AgentWorkspaceScope::ownerIdForNewRecord())
+                    ->where('status', 'approved')->whereYear('exit_date', $period->period_year)->whereMonth('exit_date', $period->period_month)
+                    ->update(['status' => 'paid', 'accounting_payroll_line_id' => $line->id, 'updated_at' => now()]);
+            }
         });
 
         return redirect()->route('property.accounting.payroll.show', ['period' => $period->id])->with('success', 'Payroll run posted to accounting.');

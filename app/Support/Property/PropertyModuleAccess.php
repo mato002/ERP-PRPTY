@@ -46,6 +46,8 @@ final class PropertyModuleAccess
         ['property.hr.attendance.clock', []],
         ['property.hr.attendance.index', []],
         ['property.hr.reports', ['team.users.manage', 'properties.manage']],
+        ['property.hr.claims.receipt', []],
+        ['property.hr.claims', []],
         ['property.hr', ['team.users.manage', 'properties.manage']],
         ['property.field_officers', ['team.users.manage']],
         ['property.field.readings', ['utilities.readings.capture', 'revenue.utilities.manage']],

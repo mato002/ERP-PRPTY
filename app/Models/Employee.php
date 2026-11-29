@@ -207,4 +207,11 @@ class Employee extends Model
     {
         return $this->hasMany(StaffTrainingRecord::class);
     }
+
+    public function expenseClaims(): HasMany { return $this->hasMany(StaffExpenseClaim::class); }
+    public function onboardingTasks(): HasMany { return $this->hasMany(StaffOnboardingTask::class); }
+    public function payComponents(): HasMany { return $this->hasMany(EmployeePayComponent::class); }
+    public function compensationHistory(): HasMany { return $this->hasMany(EmployeeCompensationHistory::class); }
+    public function hrAuditEvents(): HasMany { return $this->hasMany(StaffHrAuditEvent::class); }
+    public function finalSettlements(): HasMany { return $this->hasMany(StaffFinalSettlement::class); }
 }

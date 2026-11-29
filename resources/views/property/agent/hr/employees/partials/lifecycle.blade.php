@@ -66,6 +66,17 @@
                     </li>
                 @endforeach
             </ul>
+            <div class="mt-4 border-t pt-4">
+                <h4 class="text-sm font-semibold">Assigned onboarding tasks ({{ $onboardingTasks->whereIn('status',['complete','not_applicable'])->count() }}/{{ $onboardingTasks->count() }} complete)</h4>
+                <div class="mt-2 space-y-2">
+                    @forelse($onboardingTasks as $task)
+                        <article class="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm dark:border-slate-700"><div><strong>{{ $task->title }}</strong>@if($task->instructions)<p class="text-xs text-slate-500">{{ $task->instructions }}</p>@endif<p class="text-xs text-slate-500">Due {{ $task->due_date?->format('d M Y') ?? 'No due date' }} · {{ ucfirst(str_replace('_',' ',$task->status)) }}</p></div>
+                            @if($canManage && !in_array($task->status,['complete','not_applicable'],true))<form method="post" action="{{ route('property.hr.employees.onboarding_tasks.update',['employee'=>$employee->id,'task'=>$task->id],false) }}" class="flex gap-1">@csrf @method('PATCH')<select name="status" class="rounded border-slate-300 text-xs dark:border-slate-600 dark:bg-gray-900"><option value="in_progress">In progress</option><option value="complete">Complete</option><option value="not_applicable">Not applicable</option></select><button class="rounded bg-blue-700 px-2 py-1 text-xs text-white">Save</button></form>@endif
+                        </article>
+                    @empty<p class="text-xs text-slate-500">No onboarding tasks recorded.</p>@endforelse
+                </div>
+                @if($canManage)<form method="post" action="{{ route('property.hr.employees.onboarding_tasks.store',$employee,false) }}" class="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_auto]">@csrf<input name="title" required placeholder="Add an onboarding task" class="min-h-10 rounded border-slate-300 text-sm dark:border-slate-600 dark:bg-gray-900"><input name="due_date" type="date" class="min-h-10 rounded border-slate-300 text-sm dark:border-slate-600 dark:bg-gray-900"><button class="rounded bg-slate-700 px-3 py-2 text-xs font-semibold text-white">Add task</button></form>@endif
+            </div>
             @if ($canManage)
                 <form method="post" action="{{ route('property.hr.employees.complete_onboarding', $employee) }}" class="mt-3" data-turbo-frame="_top" data-swal-title="Complete onboarding?" data-swal-confirm="Marks this employee as active staff." data-swal-confirm-text="Activate">
                     @csrf

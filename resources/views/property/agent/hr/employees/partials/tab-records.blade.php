@@ -40,4 +40,5 @@
             @endif
         </section>
     </div>
+    <section class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-gray-800/80"><h3 class="font-semibold">HR activity history</h3><p class="mt-1 text-xs text-slate-500">Leave decisions, claims, onboarding, compensation, and other recorded HR actions.</p><div class="mt-3 space-y-2">@forelse($hrAuditEvents as $event)<article class="flex flex-wrap justify-between gap-2 border-b pb-2 text-sm dark:border-slate-700"><span class="font-medium">{{ ucfirst(str_replace('_',' ',$event->event_type)) }}</span><span class="text-slate-500">{{ $event->created_at->format('d M Y H:i') }} · {{ $event->actor?->name ?? 'System' }}</span>@if($event->details)<span class="w-full text-xs text-slate-500">{{ collect($event->details)->map(fn($value,$key) => $key.': '.(is_scalar($value) ? $value : json_encode($value)))->join(' · ') }}</span>@endif</article>@empty<p class="text-sm text-slate-500">No audited HR actions yet.</p>@endforelse</div></section>
 </div>

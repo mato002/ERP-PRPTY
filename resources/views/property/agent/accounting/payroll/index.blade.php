@@ -187,6 +187,8 @@
     const body = form.querySelector('#payroll-lines-body');
     const payrollRules = @json($payrollRules ?? []);
     let hrSummaries = {};
+    let payComponents = {};
+    let finalSettlements = {};
     const refreshHrInputs = async () => {
         const month = form.querySelector('[name="period_month"]')?.value;
         const year = form.querySelector('[name="period_year"]')?.value;
@@ -199,6 +201,8 @@
             if (!response.ok) throw new Error('Could not load HR period data.');
             const payload = await response.json();
             hrSummaries = payload.summaries || {};
+            payComponents = payload.pay_components || {};
+            finalSettlements = payload.final_settlements || {};
             updateRows();
         } catch {
             body?.querySelectorAll('[data-hr-summary]').forEach((node) => { node.textContent = 'HR data is unavailable; continue with manual review.'; });
@@ -219,6 +223,15 @@
                 if ([...costCentre.options].some((option) => option.value === String(wanted))) costCentre.value = String(wanted);
                 costCentre.dataset.oldProperty = '';
             }
+            if (summary && selected) {
+                const month = Number(form.querySelector('[name="period_month"]')?.value || 1);
+                const year = Number(form.querySelector('[name="period_year"]')?.value || new Date().getFullYear());
+                summary.recurring_allowance = (payComponents[String(select.value)] || []).filter((component) => !component.property_id || String(component.property_id) === String(costCentre?.value || ''))
+                    .reduce((total, component) => total + (component.frequency === 'weekly' ? Number(component.amount) * 4.333333 : (component.frequency === 'one_off' ? ((component.effective_from || '').slice(0,7) === `${year}-${String(month).padStart(2,'0')}` ? Number(component.amount) : 0) : Number(component.amount))), 0);
+                const settlement = (finalSettlements[String(select.value)] || [])[0] || {};
+                summary.final_settlement_gross = Number(settlement.gross || 0);
+                summary.final_settlement_recoveries = Number(settlement.recoveries || 0);
+            }
             const summaryNode = row.querySelector('[data-hr-summary]');
             const deductionNode = row.querySelector('[data-hr-deduction]');
             const checkbox = row.querySelector('[data-apply-hr-unpaid]');
@@ -235,7 +248,7 @@
                 ? basicValue / Number(summary.working_days_in_month) * Number(summary.unpaid_leave_days || 0) : 0;
             if (summary) summary.suggested_unpaid_leave_deduction = suggested;
             if (summaryNode) summaryNode.textContent = summary
-                ? `${summary.present_days} present · ${summary.payable_absent_days} payable absence(s) · ${summary.approved_leave_days} leave days · ${summary.completed_shifts} complete · ${summary.scheduled_shifts} scheduled · ${summary.missed_shifts} missed · ${summary.hours_recorded} hours · ${summary.overtime_hours} OT hours`
+                ? `${summary.present_days} present · ${summary.payable_absent_days} payable absence(s) · ${summary.approved_leave_days} leave days · ${summary.completed_shifts} complete · ${summary.scheduled_shifts} scheduled · ${summary.missed_shifts} missed · ${summary.hours_recorded} hours · ${summary.overtime_hours} OT hours · KES ${Number(summary.recurring_allowance || 0).toFixed(2)} recurring items · KES ${Number(summary.final_settlement_gross || 0).toFixed(2)} final pay`
                 : 'Choose an employee to load HR data.';
             const absentDays = Number(summary?.payable_absent_days || 0);
             const missedShifts = Number(summary?.missed_shifts || 0);
@@ -293,8 +306,8 @@
             const absenceDeduction = row.querySelector('[data-apply-absence]')?.checked ? Number(summary.suggested_absence_deduction || 0) : 0;
             const applyHourly = row.querySelector('[data-apply-attendance]')?.checked;
             const lineGross = applyHourly
-                ? Math.max(0, Number(summary.hourly_attendance_pay || 0) + allowances)
-                : Math.max(0, basic + allowances - hrDeduction - absenceDeduction);
+                ? Math.max(0, Number(summary.hourly_attendance_pay || 0) + allowances + Number(summary.recurring_allowance || 0) + Number(summary.final_settlement_gross || 0))
+                : Math.max(0, basic + allowances + Number(summary.recurring_allowance || 0) + Number(summary.final_settlement_gross || 0) - hrDeduction - absenceDeduction);
             const selected = row.querySelector('select[name$="[employee_id]"] option:checked');
             const statutory = statutoryEstimate(lineGross, {
                 residency: selected?.dataset.taxResidency || 'resident',
@@ -303,11 +316,11 @@
                 mortgage: selected?.dataset.mortgage || 0,
                 insurance: selected?.dataset.insurance || 0,
             });
-            const lineNet = lineGross - deductions - statutory;
+            const lineNet = lineGross - deductions - Number(summary.final_settlement_recoveries || 0) - statutory;
             const netEl = row.querySelector('.payroll-net');
             if (netEl) netEl.value = lineNet.toFixed(2);
             gross += lineGross;
-            ded += deductions + statutory;
+            ded += deductions + Number(summary.final_settlement_recoveries || 0) + statutory;
             net += lineNet;
         });
         const grossEl = document.getElementById('grossTotal');
@@ -320,6 +333,7 @@
     const handleFormChange = (e) => {
         if (e.target.matches('[name="period_year"], [name="period_month"]')) refreshHrInputs();
         if (e.target.matches('[name$="[employee_id]"]')) updateRows();
+        if (e.target.matches('[data-payroll-property]')) updateRows();
         if (e.target.matches('.payroll-basic')) updateRows();
         if (e.target.matches('.payroll-allowances, .payroll-deductions, [data-apply-hr-unpaid], [data-apply-absence], [data-apply-attendance]')) recalc();
     };

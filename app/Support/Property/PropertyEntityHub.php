@@ -80,6 +80,7 @@ final class PropertyEntityHub
         ['key' => 'permissions', 'label' => 'Role & permissions'],
         ['key' => 'leave', 'label' => 'Leave'],
         ['key' => 'records', 'label' => 'Reviews & records'],
+          ['key' => 'compensation', 'label' => 'Compensation'],
         ['key' => 'portfolio', 'label' => 'Portfolio'],
     ];
 

@@ -22,6 +22,29 @@
                 </form>
             @endif
         </div>
+        @if ($canManage ?? false)
+            <section class="mt-4 rounded-lg border border-slate-200 p-4 dark:border-slate-700">
+                <h4 class="font-semibold text-slate-900 dark:text-white">Final pay settlement</h4>
+                <p class="mt-1 text-xs text-slate-500">Prepare the employee’s exit pay for review. Approved settlements are included in the exit month’s payroll and are marked paid when that payroll is posted. Enter only amounts that are not already included in that month’s regular payroll.</p>
+                @forelse($employee->finalSettlements()->latest()->get() as $settlement)
+                    <article class="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-slate-50 p-3 text-sm dark:bg-gray-900">
+                        <div><strong>{{ $settlement->exit_date?->format('d M Y') }} · {{ ucfirst($settlement->status) }}</strong><p class="text-xs text-slate-500">Gross KES {{ number_format((float)$settlement->salary_due + (float)$settlement->leave_encashment + (float)$settlement->notice_pay + (float)$settlement->other_pay, 2) }} · Recoveries KES {{ number_format((float)$settlement->recoveries, 2) }}</p>@if($settlement->notes)<p class="text-xs text-slate-500">{{ $settlement->notes }}</p>@endif</div>
+                        @if($settlement->status === 'draft')<form method="post" action="{{ route('property.hr.employees.final_settlement.approve', [$employee, $settlement], false) }}" data-turbo-frame="_top" data-swal-title="Approve final settlement?" data-swal-confirm="This settlement will be added to the employee’s payroll for the exit month." data-swal-confirm-text="Approve">@csrf<button class="min-h-9 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white">Approve settlement</button></form>@endif
+                    </article>
+                @empty<p class="mt-3 text-sm text-slate-500">No final settlement prepared.</p>@endforelse
+                @if(!$employee->finalSettlements()->whereIn('status', ['approved','paid'])->exists())
+                    <form method="post" action="{{ route('property.hr.employees.final_settlement.store', $employee, false) }}" class="mt-4 grid gap-3 sm:grid-cols-2" data-turbo-frame="_top">@csrf
+                        <label class="text-xs font-medium">Additional salary due<input type="number" min="0" step="0.01" name="salary_due" value="0" class="mt-1 w-full rounded-lg border-slate-300 dark:border-slate-600 dark:bg-gray-900"></label>
+                        <label class="text-xs font-medium">Unused leave encashment<input type="number" min="0" step="0.01" name="leave_encashment" value="0" class="mt-1 w-full rounded-lg border-slate-300 dark:border-slate-600 dark:bg-gray-900"></label>
+                        <label class="text-xs font-medium">Notice pay<input type="number" min="0" step="0.01" name="notice_pay" value="0" class="mt-1 w-full rounded-lg border-slate-300 dark:border-slate-600 dark:bg-gray-900"></label>
+                        <label class="text-xs font-medium">Other pay<input type="number" min="0" step="0.01" name="other_pay" value="0" class="mt-1 w-full rounded-lg border-slate-300 dark:border-slate-600 dark:bg-gray-900"></label>
+                        <label class="text-xs font-medium">Recoveries<input type="number" min="0" step="0.01" name="recoveries" value="0" class="mt-1 w-full rounded-lg border-slate-300 dark:border-slate-600 dark:bg-gray-900"></label>
+                        <label class="text-xs font-medium sm:col-span-2">Calculation notes<textarea name="notes" rows="2" class="mt-1 w-full rounded-lg border-slate-300 dark:border-slate-600 dark:bg-gray-900"></textarea></label>
+                        <button class="min-h-10 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white sm:col-span-2">Save settlement draft</button>
+                    </form>
+                @endif
+            </section>
+        @endif
     @elseif ($canManage)
         <form method="post" action="{{ route('property.hr.employees.offboard', $employee) }}" class="mt-4 grid gap-3 sm:grid-cols-2" data-turbo-frame="_top" data-swal-title="Offboard this employee?" data-swal-confirm="This removes their portal login, permissions, and property assignments." data-swal-confirm-text="Offboard">
             @csrf

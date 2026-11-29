@@ -8,6 +8,7 @@ use App\Models\Employee;
 use App\Models\StaffLeave;
 use App\Models\StaffLeaveEntitlement;
 use App\Models\StaffShift;
+use App\Models\StaffHrAuditEvent;
 use App\Services\Property\PropertyHrEmployeeService;
 use App\Services\Property\PropertyHrCalendarService;
 use App\Support\Property\PropertyHrAccess;
@@ -209,6 +210,7 @@ class PropertyHrLeavesController extends Controller
             ? $this->hr->employeeIdsForActor($request->user())
             : [ (int) Employee::query()->where('user_id', $request->user()->id)->value('id') ];
         abort_unless(in_array((int) $staffLeave->employee_id, $employeeIds, true), 404);
+        abort_if((int) $staffLeave->employee?->user_id === (int) $request->user()->id, 403, 'You cannot approve or reject your own leave request.');
         abort_unless($staffLeave->attachment_path && Storage::disk('local')->exists($staffLeave->attachment_path), 404);
 
         return Storage::disk('local')->download($staffLeave->attachment_path);
@@ -298,6 +300,16 @@ class PropertyHrLeavesController extends Controller
             'status' => $validated['status'],
             'reviewed_by_user_id' => $validated['status'] === 'pending' ? null : $request->user()->id,
             'reviewed_at' => $validated['status'] === 'pending' ? null : now(),
+        ]);
+
+        StaffHrAuditEvent::query()->create([
+            'employee_id' => $staffLeave->employee_id,
+            'actor_user_id' => $request->user()->id,
+            'agent_user_id' => \App\Models\Concerns\AgentWorkspaceScope::ownerIdForNewRecord(),
+            'event_type' => 'leave_'.$validated['status'],
+            'subject_type' => 'StaffLeave',
+            'subject_id' => $staffLeave->id,
+            'details' => ['leave_type' => $staffLeave->leave_type, 'start_date' => $staffLeave->start_date?->toDateString(), 'end_date' => $staffLeave->end_date?->toDateString()],
         ]);
 
         return back()->with('status', 'Leave status updated.');

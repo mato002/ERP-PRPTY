@@ -290,6 +290,17 @@ class PropertyHrEmployeesController extends Controller
                 'agent_user_id' => $agentUserId,
                 'user_id' => $validated['linked_user_id'],
             ]);
+            if ($employee->isOnboarding()) {
+                foreach ([
+                    'Confirm identity and right-to-work documents',
+                    'Sign and file employment contract',
+                    'Confirm bank and statutory payroll details',
+                    'Assign property, supervisor, and site responsibilities',
+                    'Issue keys, equipment, and safety briefing where applicable',
+                ] as $taskTitle) {
+                    $employee->onboardingTasks()->firstOrCreate(['title' => $taskTitle], ['status' => 'pending', 'created_by_user_id' => $request->user()->id]);
+                }
+            }
             if ($request->exists('property_ids_present')) {
                 $employee->assignedProperties()->sync($validated['property_ids']);
             }
@@ -399,6 +410,12 @@ class PropertyHrEmployeesController extends Controller
             'trainingRecords' => $activeTab === 'records' ? $employee->trainingRecords()->latest('completed_on')->get() : collect(),
             'performanceReviews' => $activeTab === 'records'
                 ? $employee->performanceReviews()->when(! $canManage, fn ($q) => $q->where('status', 'published'))->latest('period_end')->get()
+                : collect(),
+            'onboardingTasks' => $employee->onboardingTasks()->orderByRaw("CASE WHEN status = 'complete' THEN 1 ELSE 0 END")->orderBy('due_date')->get(),
+            'payComponents' => $activeTab === 'compensation' ? $employee->payComponents()->with('property:id,name')->orderByDesc('effective_from')->get() : collect(),
+            'compensationHistory' => $activeTab === 'compensation' ? $employee->compensationHistory()->with('changedBy:id,name')->orderByDesc('effective_from')->get() : collect(),
+            'hrAuditEvents' => in_array($activeTab, ['records','lifecycle','offboard','compensation'], true)
+                ? $employee->hrAuditEvents()->with('actor:id,name')->latest()->limit(50)->get()
                 : collect(),
             'onboardingChecklist' => $this->hr->onboardingChecklist($employee),
             'exitReasons' => Employee::EXIT_REASONS,
@@ -678,6 +695,7 @@ class PropertyHrEmployeesController extends Controller
 
         DB::transaction(function () use ($employee, $validated, $agentUserId, $request): void {
             $employeePayload = $validated['employee'];
+            $oldCompensation = ['pay_basis' => $employee->pay_basis, 'pay_rate' => $employee->pay_rate, 'pay_frequency' => $employee->pay_frequency];
             if ($employee->isOffboarded()) {
                 unset($employeePayload['employment_status']);
             } elseif (($employeePayload['employment_status'] ?? '') === 'active' && ! $employee->onboarding_completed_at) {
@@ -688,6 +706,17 @@ class PropertyHrEmployeesController extends Controller
                 ...$employeePayload,
                 'agent_user_id' => $agentUserId,
             ]);
+
+            if (collect(array_keys($oldCompensation))->contains(fn ($key) => (string) ($oldCompensation[$key] ?? '') !== (string) ($employeePayload[$key] ?? $oldCompensation[$key] ?? ''))) {
+                $employee->compensationHistory()->create([
+                    'changed_by_user_id' => $request->user()->id,
+                    'effective_from' => $employeePayload['hire_date'] ?? today()->toDateString(),
+                    'pay_basis' => $employeePayload['pay_basis'] ?? $oldCompensation['pay_basis'],
+                    'pay_rate' => $employeePayload['pay_rate'] ?? $oldCompensation['pay_rate'],
+                    'pay_frequency' => $employeePayload['pay_frequency'] ?? $oldCompensation['pay_frequency'],
+                    'reason' => 'Compensation updated from employee profile.',
+                ]);
+            }
 
             if ($request->exists('property_ids_present')) {
                 $employee->assignedProperties()->sync($validated['property_ids']);
@@ -802,6 +831,10 @@ class PropertyHrEmployeesController extends Controller
     public function completeOnboarding(Request $request, Employee $employee): RedirectResponse
     {
         $this->assertEmployeeInWorkspace($request, $employee);
+
+        if ($employee->onboardingTasks()->whereNotIn('status', ['complete','not_applicable'])->exists()) {
+            return back()->with('error', 'Complete or mark not applicable every onboarding task before activating this employee.');
+        }
 
         try {
             $this->hr->completeOnboarding($employee);
