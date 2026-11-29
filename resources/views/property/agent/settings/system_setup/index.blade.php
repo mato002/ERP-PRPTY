@@ -34,7 +34,7 @@
         title="System setup"
         subtitle="Manage global form behavior, workflow automation, and document templates used across the portal."
     >
-        @include('property.agent.settings.partials.subnav', ['active' => 'property.settings.system_setup'])
+        @include('property.agent.settings.system_setup.partials.hub_nav', ['active' => 'property.settings.system_setup'])
 
         <x-property.hub-grid :items="$systemSetupHubItems" />
 

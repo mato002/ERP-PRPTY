@@ -3,11 +3,8 @@
 @php
     use App\Support\Property\PropertyWorkspaceTabs;
 
-    $items = [];
-    if (! PropertyWorkspaceTabs::settingsPageNavIsRedundant()) {
-        $items = PropertyWorkspaceTabs::settingsSubNavGroupTabs('System setup');
-        $activeRoute = $active ?? request()->route()?->getName();
-    }
+    $items = PropertyWorkspaceTabs::settingsSubNavGroupTabs('System setup');
+    $activeRoute = $active ?? request()->route()?->getName();
 @endphp
 
 @if ($items !== [])
