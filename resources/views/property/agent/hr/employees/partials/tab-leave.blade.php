@@ -28,6 +28,10 @@
         @empty<p class="text-sm text-slate-500">No entitlement has been set for this employee and year.</p>@endforelse
     </div>
     @if($canManage ?? false)
+        <div class="mt-4 rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-sm text-indigo-950 dark:border-indigo-900 dark:bg-indigo-950/30 dark:text-indigo-100">
+            <p>Annual leave rollover calculates last year’s unused working days from approved leave records and carries that balance into this year.</p>
+            <form method="post" action="{{ route('property.hr.employees.leave_entitlements.save', $employee, false) }}" class="mt-2" data-turbo-frame="_top" data-swal-title="Calculate annual leave carry-forward?" data-swal-confirm="This will update the employee’s current-year carried balance using approved annual leave from last year." data-swal-confirm-text="Calculate and carry forward">@csrf<input type="hidden" name="action" value="carry_forward"><input type="hidden" name="target_year" value="{{ $leaveYear ?? now()->year }}"><button class="min-h-9 rounded-lg bg-indigo-700 px-3 py-2 text-xs font-semibold text-white">Calculate and carry unused annual leave forward</button></form>
+        </div>
         <form method="post" action="{{ route('property.hr.employees.leave_entitlements.save', $employee, false) }}" class="mt-4 grid gap-2 sm:grid-cols-2">@csrf
             <label class="text-xs">Leave type<select name="leave_type" required class="mt-1 w-full rounded border-slate-300 text-sm">@foreach(\App\Services\Property\PropertyHrEmployeeService::LEAVE_TYPES as $type)<option value="{{ $type }}">{{ $type }}</option>@endforeach</select></label>
             <label class="text-xs">Year<input type="number" name="year" min="2020" max="2100" value="{{ $leaveYear ?? now()->year }}" required class="mt-1 w-full rounded border-slate-300 text-sm"></label>

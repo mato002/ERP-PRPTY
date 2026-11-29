@@ -5,11 +5,14 @@ namespace App\Http\Controllers\Property\Agent;
 use App\Http\Controllers\Controller;
 use App\Models\Employee;
 use App\Models\EmployeeDocument;
+use App\Models\StaffHrAuditEvent;
 use App\Models\StaffLeaveEntitlement;
 use App\Models\StaffPerformanceReview;
 use App\Models\StaffTrainingRecord;
 use App\Services\Property\PropertyHrEmployeeService;
+use App\Services\Property\PropertyHrCalendarService;
 use App\Support\Property\PropertyHrAccess;
+use App\Models\Concerns\AgentWorkspaceScope;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -18,7 +21,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class PropertyHrEmployeeRecordsController extends Controller
 {
-    public function __construct(private readonly PropertyHrEmployeeService $hr) {}
+    public function __construct(private readonly PropertyHrEmployeeService $hr, private readonly PropertyHrCalendarService $calendar) {}
 
     public function storeDocument(Request $request, Employee $employee): RedirectResponse
     {
@@ -106,6 +109,9 @@ class PropertyHrEmployeeRecordsController extends Controller
     public function saveLeaveEntitlement(Request $request, Employee $employee): RedirectResponse
     {
         $this->assertEmployee($request, $employee);
+        if ($request->string('action')->toString() === 'carry_forward') {
+            return $this->carryForwardAnnualLeave($request, $employee);
+        }
         $data = $request->validate([
             'leave_type' => ['required', Rule::in(PropertyHrEmployeeService::LEAVE_TYPES)],
             'year' => ['required', 'integer', 'between:2020,2100'],
@@ -115,11 +121,59 @@ class PropertyHrEmployeeRecordsController extends Controller
             'accrual_start_date' => ['nullable', 'date'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ]);
-        StaffLeaveEntitlement::query()->updateOrCreate(
+        $target = StaffLeaveEntitlement::query()->updateOrCreate(
             ['employee_id' => $employee->id, 'leave_type' => $data['leave_type'], 'year' => $data['year']],
             ['entitled_days' => $data['entitled_days'], 'carried_days' => $data['carried_days'] ?? 0, 'accrual_method' => $data['accrual_method'], 'accrual_start_date' => $data['accrual_start_date'] ?? null, 'notes' => $data['notes'] ?? null, 'updated_by_user_id' => $request->user()->id]
         );
         return back()->with('status', 'Leave entitlement saved.');
+    }
+
+    public function carryForwardAnnualLeave(Request $request, Employee $employee): RedirectResponse
+    {
+        $this->assertEmployee($request, $employee);
+        $data = $request->validate(['target_year' => ['required', 'integer', 'between:2021,2100']]);
+        $targetYear = (int) $data['target_year'];
+        $sourceYear = $targetYear - 1;
+        $source = StaffLeaveEntitlement::query()->where('employee_id', $employee->id)
+            ->whereIn('leave_type', ['Annual leave', 'Annual'])->where('year', $sourceYear)->orderByRaw("CASE WHEN leave_type = 'Annual leave' THEN 0 ELSE 1 END")->first();
+        if (! $source) {
+            return back()->withErrors(['carry_forward' => "No Annual Leave entitlement exists for {$sourceYear}."]);
+        }
+
+        $yearStart = \Illuminate\Support\Carbon::create($sourceYear, 1, 1)->startOfDay();
+        $yearEnd = \Illuminate\Support\Carbon::create($sourceYear, 12, 31)->startOfDay();
+        $used = $employee->staffLeaves()->whereIn('leave_type', ['Annual leave', 'Annual'])->where('status', 'approved')
+            ->whereDate('start_date', '<=', $yearEnd->toDateString())->whereDate('end_date', '>=', $yearStart->toDateString())
+            ->get()->sum(function ($leave) use ($yearStart, $yearEnd, $request): int {
+                $start = $leave->start_date->copy()->max($yearStart);
+                $end = $leave->end_date->copy()->min($yearEnd);
+                return $this->calendar->workingDays($request->user(), $start, $end);
+            });
+        $available = max(0, round($this->calendar->accruedDays($source, $yearEnd) + (float) $source->carried_days - (float) $used, 2));
+        if ($available <= 0) {
+            return back()->withErrors(['carry_forward' => "There are no unused Annual Leave days to carry from {$sourceYear}."]);
+        }
+
+        StaffLeaveEntitlement::query()->updateOrCreate(
+            ['employee_id' => $employee->id, 'leave_type' => $source->leave_type, 'year' => $targetYear],
+            [
+                'entitled_days' => (float) (StaffLeaveEntitlement::query()->where('employee_id', $employee->id)->where('leave_type', $source->leave_type)->where('year', $targetYear)->value('entitled_days') ?? $source->entitled_days),
+                'carried_days' => $available,
+                'accrual_method' => StaffLeaveEntitlement::query()->where('employee_id', $employee->id)->where('leave_type', $source->leave_type)->where('year', $targetYear)->value('accrual_method') ?? $source->accrual_method,
+                'accrual_start_date' => StaffLeaveEntitlement::query()->where('employee_id', $employee->id)->where('leave_type', $source->leave_type)->where('year', $targetYear)->value('accrual_start_date') ?? $source->accrual_start_date,
+                'notes' => "Annual leave carry-forward from {$sourceYear}; recalculated from approved leave.",
+                'updated_by_user_id' => $request->user()->id,
+            ],
+        );
+
+        StaffHrAuditEvent::query()->create([
+            'employee_id' => $employee->id, 'actor_user_id' => $request->user()->id,
+            'agent_user_id' => AgentWorkspaceScope::ownerIdForNewRecord(), 'event_type' => 'annual_leave_carried_forward',
+            'subject_type' => 'StaffLeaveEntitlement', 'subject_id' => $target->id,
+            'details' => ['source_year' => $sourceYear, 'target_year' => $targetYear, 'days' => $available],
+        ]);
+
+        return back()->with('status', number_format($available, 2).' unused Annual Leave days carried forward from '.$sourceYear.' into '.$targetYear.'.');
     }
 
     private function assertEmployee(Request $request, Employee $employee): void
