@@ -388,6 +388,7 @@ final class PropertyNavigation
                     ['label' => 'Attendance', 'route' => 'property.hr.attendance.index', 'active' => ['property.hr.attendance.*']],
                     ['label' => 'Recruitment', 'route' => 'property.hr.recruitment.index', 'active' => ['property.hr.recruitment.*']],
                     ['label' => 'Holiday calendar', 'route' => 'property.hr.calendar.index', 'active' => ['property.hr.calendar.*']],
+                    ['label' => 'HR reports', 'route' => 'property.hr.reports.index', 'active' => ['property.hr.reports.*']],
                     ['label' => 'Payroll', 'route' => 'property.accounting.payroll', 'active' => ['property.accounting.payroll', 'property.accounting.payroll.*']],
                 ],
             ],

@@ -12,6 +12,7 @@ use App\Http\Controllers\Property\Agent\PropertyHrEmployeeRecordsController;
 use App\Http\Controllers\Property\Agent\PropertyHrRecruitmentController;
 use App\Http\Controllers\Property\Agent\PropertyHrLeavesController;
 use App\Http\Controllers\Property\Agent\PropertyHrCalendarController;
+use App\Http\Controllers\Property\Agent\PropertyHrReportsController;
 use App\Http\Controllers\Property\Agent\FinancialsController;
 use App\Http\Controllers\Property\Agent\PerformanceWorkspaceController;
 use App\Http\Controllers\Property\Agent\PmForwarderTokenController;
@@ -146,6 +147,7 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::get('/revenue/payments/tenant-options', [PmPaymentController::class, 'tenantOptions'])->name('revenue.payments.tenant_options');
     Route::get('/revenue/payments/receipt-options', [PmPaymentController::class, 'receiptOptions'])->name('revenue.payments.receipt_options');
     Route::get('/revenue/mpesa-inbox', [PmPaymentController::class, 'mpesaInbox'])->name('revenue.mpesa_inbox');
+    Route::post('/revenue/mpesa-inbox/register-c2b', [PmPaymentController::class, 'registerMpesaC2bUrls'])->middleware('property.permission:settings.manage')->name('revenue.mpesa_inbox.register_c2b');
     Route::post('/revenue/mpesa-inbox/verify-receipt', [PmPaymentController::class, 'verifyMpesaReceipt'])->middleware('property.permission:payments.record')->name('revenue.mpesa_inbox.verify_receipt');
     Route::post('/revenue/mpesa-inbox/{payment}/verify-stk', [PmPaymentController::class, 'verifyPendingStk'])->middleware('property.permission:payments.settle')->name('revenue.mpesa_inbox.verify_stk');
     Route::get('/revenue/statements', [PropertyStatementImportController::class, 'index'])->name('revenue.statements.index');
@@ -459,6 +461,7 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::post('/hr/calendar', [PropertyHrCalendarController::class, 'store'])->middleware('property.hr.manage')->name('hr.calendar.store');
     Route::get('/hr/leaves/holiday-dates', [PropertyHrCalendarController::class, 'dates'])->name('hr.leaves.holiday_dates');
     Route::delete('/hr/calendar/{holiday}', [PropertyHrCalendarController::class, 'destroy'])->whereNumber('holiday')->middleware('property.hr.manage')->name('hr.calendar.destroy');
+    Route::get('/hr/reports', [PropertyHrReportsController::class, 'index'])->middleware('property.hr.manage')->name('hr.reports.index');
     Route::get('/hr/attendance', [PropertyHrAttendanceController::class, 'index'])->name('hr.attendance.index');
     Route::post('/hr/attendance/clock', [PropertyHrAttendanceController::class, 'clock'])->name('hr.attendance.clock');
     Route::post('/hr/attendance', [PropertyHrAttendanceController::class, 'record'])->middleware('property.hr.manage')->name('hr.attendance.record');
