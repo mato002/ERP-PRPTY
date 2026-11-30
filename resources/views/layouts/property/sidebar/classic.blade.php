@@ -109,6 +109,14 @@
                     'badge' => null,
                 ],
                 [
+                    'label' => 'Caretakers',
+                    'sublabel' => 'Assign people to your properties',
+                    'route' => 'property.field_officers.index',
+                    'active' => ['property.field_officers.*', 'property.hr.employees.*'],
+                    'self_managed_only' => true,
+                    'badge' => null,
+                ],
+                [
                     'label' => 'View occupancy',
                     'sublabel' => 'Vacant vs occupied',
                     'route' => 'property.properties.occupancy',
@@ -808,10 +816,35 @@
     ];
 
     $propertyAgentIsSuperAdmin = auth()->check() && (auth()->user()->is_super_admin ?? false);
+    $selfManagedLandlordWorkspace = auth()->user()?->isSelfManagedLandlordWorkspace() ?? false;
+    $agencyOnlyRoutes = [
+        'property.hr.*',
+        'property.landlords.*',
+        'property.properties.landlords.*',
+        'property.reports.landlord.*',
+        'property.accounting.payables.landlord*',
+        'property.accounting.payables.property_commissions',
+        'property.financials.owner_balances',
+        'property.financials.commission',
+        'property.accounting.payroll*',
+        'property.settings.commission*',
+        'property.settings.system_setup.landlord_fields*',
+    ];
     $filterItemsByAccess = null;
-    $filterItemsByAccess = static function (array $items) use (&$filterItemsByAccess, $propertyAgentIsSuperAdmin): array {
+    $filterItemsByAccess = static function (array $items) use (&$filterItemsByAccess, $propertyAgentIsSuperAdmin, $selfManagedLandlordWorkspace, $agencyOnlyRoutes): array {
         $out = [];
         foreach ($items as $item) {
+            $itemRoute = (string) ($item['route'] ?? '');
+            if (! empty($item['self_managed_only']) && ! $selfManagedLandlordWorkspace) {
+                continue;
+            }
+            if ($selfManagedLandlordWorkspace) {
+                foreach ($agencyOnlyRoutes as $pattern) {
+                    if ($itemRoute !== '' && \Illuminate\Support\Str::is($pattern, $itemRoute)) {
+                        continue 2;
+                    }
+                }
+            }
             if (! $propertyAgentIsSuperAdmin && ! empty($item['requires_superadmin'])) {
                 continue;
             }
@@ -962,18 +995,6 @@
                 @include('layouts.partials.property_workspace_status')
             </span>
         </a>
-        @if (app()->environment('local'))
-            <div class="property-db-safety-expanded property-collapse-text mt-2 rounded-lg border px-2.5 py-2 text-[11px] leading-4 {{ !empty($allowDestructiveDbCommands) ? 'border-rose-300/40 bg-rose-500/15 text-rose-100' : 'border-emerald-300/40 bg-emerald-500/15 text-emerald-100' }}">
-                <span class="font-semibold uppercase tracking-wide">DB safety</span>
-                <span class="ml-1">{{ !empty($allowDestructiveDbCommands) ? 'ON: destructive commands allowed' : 'ON: destructive commands blocked' }}</span>
-            </div>
-            <div
-                class="property-db-safety-collapsed mt-2 items-center justify-center rounded-lg border p-2 {{ !empty($allowDestructiveDbCommands) ? 'border-rose-300/40 bg-rose-500/15 text-rose-100' : 'border-emerald-300/40 bg-emerald-500/15 text-emerald-100' }}"
-                title="{{ !empty($allowDestructiveDbCommands) ? 'DB safety: destructive commands allowed' : 'DB safety: destructive commands blocked' }}"
-            >
-                <i class="fa-solid fa-shield-halved text-sm" aria-hidden="true"></i>
-            </div>
-        @endif
     </div>
 
     <nav class="flex-1 min-h-0 overflow-y-auto py-2 px-2 custom-scrollbar">

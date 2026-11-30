@@ -1,6 +1,6 @@
 @extends('platform.layout')
 
-@section('title', 'Create your agent workspace | '.\App\Support\Property\PlatformWebsiteContent::get('site_name'))
+@section('title', (($workspaceType ?? 'agency') === 'self_managed_landlord' ? 'Create your landlord workspace | ' : 'Create your property manager workspace | ').\App\Support\Property\PlatformWebsiteContent::get('site_name'))
 
 @section('content')
 <style>
@@ -49,10 +49,11 @@
 </style>
 
 <main class="wrap signup-page signup-wrap">
+    @php($isSelfManagedSignup = ($workspaceType ?? 'agency') === 'self_managed_landlord')
     <div class="signup-heading">
-        <span class="eyebrow">Agent onboarding</span>
-        <h1>Create your workspace</h1>
-        <p class="lead">Set up your agency, select unit capacity and continue to secure checkout. Each package lists its included tools.</p>
+        <span class="eyebrow">{{ $isSelfManagedSignup ? 'Landlord onboarding' : 'Property manager onboarding' }}</span>
+        <h1>{{ $isSelfManagedSignup ? 'Manage your properties directly' : 'Create your property management workspace' }}</h1>
+        <p class="lead">{{ $isSelfManagedSignup ? 'Set up a workspace for the properties you own and manage. Your subscription belongs to you; no managing agent is required.' : 'Set up your agency, select unit capacity and continue to secure checkout. Each package lists its included tools.' }}</p>
     </div>
 
     @if (session('error'))
@@ -66,8 +67,8 @@
     @endif
 
     <div class="signup-grid" data-signup-pricing>
-        <section class="signup-card" aria-label="Workspace registration">
-            <form method="post" action="{{ route('platform.signup.store') }}" id="agent-signup-form">
+        <section class="signup-card reveal" aria-label="Workspace registration">
+            <form method="post" action="{{ route($isSelfManagedSignup ? 'platform.landlord_signup.store' : 'platform.signup.store') }}" id="agent-signup-form">
                 @csrf
 
                 <section class="signup-section" aria-labelledby="signup-account-heading">
@@ -77,10 +78,11 @@
                     </div>
                     <div class="signup-fields">
                         <div class="signup-field"><label for="signup-name">Your name</label><input id="signup-name" name="name" value="{{ old('name') }}" required autocomplete="name" placeholder="e.g. Alex Kimani"></div>
-                        <div class="signup-field"><label for="signup-company">Company / agency name</label><input id="signup-company" name="company_name" value="{{ old('company_name') }}" required autocomplete="organization" placeholder="e.g. Acme Properties"></div>
+                        <div class="signup-field"><label for="signup-company">{{ $isSelfManagedSignup ? 'Portfolio / business name' : 'Company / agency name' }}</label><input id="signup-company" name="company_name" value="{{ old('company_name') }}" required autocomplete="organization" placeholder="{{ $isSelfManagedSignup ? 'e.g. Greenfield Properties' : 'e.g. Acme Properties' }}"></div>
                         <div class="signup-field full"><label for="signup-email">Work email</label><input id="signup-email" type="email" name="email" value="{{ old('email') }}" required autocomplete="email" placeholder="you@company.com"></div>
                         <div class="signup-field"><label for="signup-password">Password</label><input id="signup-password" type="password" name="password" required minlength="10" autocomplete="new-password" placeholder="At least 10 characters"></div>
                         <div class="signup-field"><label for="signup-password-confirm">Confirm password</label><input id="signup-password-confirm" type="password" name="password_confirmation" required minlength="10" autocomplete="new-password" placeholder="Enter password again"></div>
+                        @if(in_array(($paymentGateway ?? 'daraja'), ['daraja', 'tingg'], true))<div class="signup-field full"><label for="signup-phone">Mobile money phone number</label><input id="signup-phone" name="phone" type="tel" value="{{ old('phone') }}" required autocomplete="tel" placeholder="07xx xxx xxx"><small>{{ $paymentGateway === 'daraja' ? 'We’ll send a Daraja STK prompt to this number.' : 'Tingg uses this number to prefill the secure checkout.' }}</small></div>@endif
                     </div>
                 </section>
 
@@ -98,7 +100,7 @@
                         </select></div>
                         <div class="signup-field"><label for="signup-billing">Billing term</label><select id="signup-billing" name="billing_term"><option value="monthly" @selected(old('billing_term') !== 'annual')>Monthly</option><option value="annual" @selected(old('billing_term') === 'annual')>Annual</option></select></div>
                         <div class="signup-field full"><label style="display:flex;align-items:center;gap:9px"><input type="checkbox" name="onboarding" value="1" @checked(old('onboarding')) style="width:auto"> Add one-time onboarding for KSh 5,000</label></div>
-                        <div class="signup-field full"><div class="notice" style="margin:0"><strong>Secure payment checkout</strong><br>Choose card or M-Pesa at checkout. For M-Pesa, enter your mobile number and approve the payment on your phone.</div></div>
+                        <div class="signup-field full"><div class="notice" style="margin:0"><strong>{{ ($paymentGateway ?? 'daraja') === 'daraja' ? 'M-Pesa Daraja STK' : strtoupper($paymentGateway ?? 'daraja').' secure checkout' }}</strong><br>{{ ($paymentGateway ?? 'daraja') === 'daraja' ? 'Approve the payment prompt sent to your phone. Your workspace activates after Daraja confirms payment.' : 'Complete payment on the secure provider checkout page. Your workspace activates after payment is verified.' }}</div></div>
                     </div>
                     <div id="unit-capacity-error" class="signup-capacity-error" role="alert" hidden>
                         <span data-capacity-message></span>
@@ -114,7 +116,7 @@
             </form>
         </section>
 
-        <aside class="summary-card" aria-labelledby="signup-summary-heading" aria-live="polite">
+        <aside class="summary-card reveal reveal-delay-1" aria-labelledby="signup-summary-heading" aria-live="polite">
             <h2 id="signup-summary-heading">Order summary</h2>
             <p>Review your package before continuing to payment.</p>
             <div class="summary-line"><span>Package</span><strong data-summary-package>—</strong></div>

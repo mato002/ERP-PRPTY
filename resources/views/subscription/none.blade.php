@@ -108,10 +108,11 @@
                                 <option value="annual" @selected(old('billing_term', request('billing_term')) === 'annual')>Annual</option>
                             </select>
                         </div>
+                        @if(in_array(($paymentGateway ?? 'daraja'), ['daraja', 'tingg'], true))<div class="resume-field full"><label for="resume-phone">Mobile money phone number</label><input id="resume-phone" name="phone" type="tel" value="{{ old('phone') }}" required autocomplete="tel" placeholder="07xx xxx xxx"><small>{{ $paymentGateway === 'daraja' ? 'We’ll send a Daraja STK prompt to this number.' : 'Tingg uses this number to prefill secure checkout.' }}</small></div>@endif
                         <div class="resume-field full">
                             <div class="resume-payment-note">
                                 <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M10 2 3.5 5v4.5c0 4 2.7 6.7 6.5 8.5 3.8-1.8 6.5-4.5 6.5-8.5V5L10 2Z"/><path d="m7 10 2 2 4-4"/></svg>
-                                <span><strong>Secure checkout by Paystack.</strong> Choose card or M-Pesa on the Paystack checkout page.</span>
+                                <span><strong>{{ ($paymentGateway ?? 'daraja') === 'daraja' ? 'M-Pesa Daraja STK.' : strtoupper($paymentGateway ?? 'daraja').' secure checkout.' }}</strong> {{ ($paymentGateway ?? 'daraja') === 'daraja' ? 'Approve the payment prompt on your phone; your plan activates after confirmation.' : 'Complete checkout on the payment provider page; your plan activates after the payment is verified.' }}</span>
                             </div>
                         </div>
                     </div>
@@ -119,7 +120,7 @@
                         <span data-resume-capacity-message></span>
                         <button type="button" data-resume-capacity-upgrade hidden></button>
                     </div>
-                    <button type="submit" class="button resume-submit" id="resume-submit">Continue to Paystack</button>
+                    <button type="submit" class="button resume-submit" id="resume-submit">{{ ($paymentGateway ?? 'daraja') === 'daraja' ? 'Send M-Pesa prompt' : 'Continue to secure checkout' }}</button>
                 </form>
             </section>
 
@@ -133,7 +134,7 @@
                 <div class="resume-total"><div><span>Total due today</span><strong data-resume-total>—</strong></div><small data-resume-frequency>Price is based on your selected billing term.</small></div>
                 <ul class="resume-included">
                     <li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m4 10 4 4 8-8"/></svg>Core Property workspace included</li>
-                    <li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m4 10 4 4 8-8"/></svg>Card and M-Pesa through Paystack</li>
+                    <li><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m4 10 4 4 8-8"/></svg>{{ ($paymentGateway ?? 'daraja') === 'daraja' ? 'Safaricom Daraja M-Pesa STK' : strtoupper($paymentGateway ?? 'daraja').' secure gateway checkout' }}</li>
                 </ul>
             </aside>
         </div>

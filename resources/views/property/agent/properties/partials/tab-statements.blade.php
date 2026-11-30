@@ -229,63 +229,25 @@
         </div>
     </div>
 
-    <div class="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+    <div class="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden" data-unit-monthly-grid>
         <div class="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
             <div>
                 <h3 class="text-sm font-semibold text-slate-900">Unit monthly grid (FY {{ $fy }})</h3>
                 <p class="text-xs text-slate-500 mt-0.5">Each unit across the year. Top figure is invoiced, bottom is received.</p>
             </div>
-            @if (! $showUnitGrid)
-                <a href="{{ route('property.properties.show', $baseQuery + ['show_unit_grid' => 1], false) }}" data-turbo-frame="property-main" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Load unit grid</a>
-            @else
-                <a href="{{ route('property.properties.show', collect($baseQuery)->except('show_unit_grid')->all(), false) }}" data-turbo-frame="property-main" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Hide unit grid</a>
+            <button type="button"
+                data-unit-grid-toggle
+                data-grid-url="{{ route('property.properties.show', array_filter(['property' => $property->id, 'tab' => 'statements', 'statement_fragment' => 'unit_grid', 'fy' => $fy, 'statement_scope' => $statementScope, 'landlord_id' => $selectedLandlordId ?: null]), false) }}"
+                aria-expanded="{{ $showUnitGrid ? 'true' : 'false' }}"
+                class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                {{ $showUnitGrid ? 'Hide unit grid' : 'Load unit grid' }}
+            </button>
+        </div>
+        <div data-unit-grid-panel data-loaded="{{ $showUnitGrid ? 'true' : 'false' }}" @class(['hidden' => ! $showUnitGrid])>
+            @if ($showUnitGrid)
+                @include('property.agent.properties.partials.unit_monthly_grid_table', ['fy' => $fy, 'monthKeys' => $monthKeys, 'unitMonths' => $unitMonths])
             @endif
         </div>
-        @if ($showUnitGrid)
-        <div class="overflow-x-auto">
-            <table class="min-w-full border-collapse text-[11px] [&_th]:border [&_th]:border-slate-200 [&_td]:border [&_td]:border-slate-200">
-                <thead class="bg-slate-50 text-left font-semibold uppercase tracking-wide text-slate-500">
-                    <tr>
-                        <th class="px-2 py-2 sticky left-0 top-0 bg-slate-50 z-20">Unit</th>
-                        <th class="px-2 py-2">Tenant</th>
-                        @foreach ($monthKeys as $ym)
-                            <th class="px-2 py-2 text-right whitespace-nowrap">{{ \Illuminate\Support\Carbon::createFromFormat('Y-m', $ym)->format('M') }}</th>
-                        @endforeach
-                        <th class="px-2 py-2 text-right bg-slate-100">Year</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse ($unitMonths as $unit)
-                        <tr class="border-t border-slate-100">
-                            <td class="px-2 py-1.5 font-medium text-slate-900 sticky left-0 bg-white z-10 whitespace-nowrap">{{ $unit['unit_label'] ?? '—' }}</td>
-                            <td class="px-2 py-1.5 text-slate-600 whitespace-nowrap max-w-[10rem] truncate">{{ $unit['tenant_name'] ?? '—' }}</td>
-                            @foreach ($monthKeys as $ym)
-                                @php
-                                    $cell = $unit['months'][$ym] ?? ['billed' => 0, 'received' => 0];
-                                    $billed = (float) ($cell['billed'] ?? 0);
-                                    $received = (float) ($cell['received'] ?? 0);
-                                @endphp
-                                <td class="px-2 py-1 text-right tabular-nums">
-                                    @if ($billed <= 0.009 && $received <= 0.009)
-                                        <span class="text-slate-300">—</span>
-                                    @else
-                                        <div>{{ $billed > 0.009 ? number_format($billed, 0) : '—' }}</div>
-                                        <div class="text-teal-700">{{ $received > 0.009 ? number_format($received, 0) : '—' }}</div>
-                                    @endif
-                                </td>
-                            @endforeach
-                            <td class="px-2 py-1 text-right tabular-nums bg-slate-50 font-semibold">
-                                <div>{{ number_format((float) ($unit['year_billed'] ?? 0), 0) }}</div>
-                                <div class="text-teal-800">{{ number_format((float) ($unit['year_received'] ?? 0), 0) }}</div>
-                            </td>
-                        </tr>
-                    @empty
-                        <tr><td colspan="{{ 3 + count($monthKeys) }}" class="px-4 py-8 text-center text-slate-500">No units on this property.</td></tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-        @endif
     </div>
         @endif
 </div>

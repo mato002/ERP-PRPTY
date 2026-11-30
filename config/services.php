@@ -144,6 +144,37 @@ return [
         'secret_key' => env('PAYSTACK_SECRET_KEY'),
         'public_key' => env('PAYSTACK_PUBLIC_KEY'),
     ],
+    'subscription_gateway' => env('SUBSCRIPTION_PAYMENT_GATEWAY', 'daraja'),
+    'pesapal' => [
+        'consumer_key' => env('PESAPAL_CONSUMER_KEY'),
+        'consumer_secret' => env('PESAPAL_CONSUMER_SECRET'),
+        'environment' => env('PESAPAL_ENV', 'sandbox'),
+        'ipn_id' => env('PESAPAL_IPN_ID'),
+    ],
+    'intasend' => [
+        'publishable_key' => env('INTASEND_PUBLISHABLE_KEY'),
+        'secret_key' => env('INTASEND_SECRET_KEY'),
+        'environment' => env('INTASEND_ENV', 'sandbox'),
+        'webhook_challenge' => env('INTASEND_WEBHOOK_CHALLENGE'),
+    ],
+    'flutterwave' => [
+        'secret_key' => env('FLUTTERWAVE_SECRET_KEY'),
+        'public_key' => env('FLUTTERWAVE_PUBLIC_KEY'),
+        'environment' => env('FLUTTERWAVE_ENV', 'sandbox'),
+        'webhook_secret_hash' => env('FLUTTERWAVE_WEBHOOK_SECRET_HASH'),
+    ],
+    'tingg' => [
+        'client_id' => env('TINGG_CLIENT_ID'),
+        'client_secret' => env('TINGG_CLIENT_SECRET'),
+        'api_key' => env('TINGG_API_KEY'),
+        'service_code' => env('TINGG_SERVICE_CODE'),
+        'environment' => env('TINGG_ENV', 'sandbox'),
+    ],
+    'dpo' => [
+        'company_token' => env('DPO_COMPANY_TOKEN'),
+        'service_type_id' => env('DPO_SERVICE_TYPE_ID'),
+        'environment' => env('DPO_ENV', 'sandbox'),
+    ],
     'property_email_ingest' => [
         'secret' => env('PROPERTY_EMAIL_INGEST_SECRET'),
     ],

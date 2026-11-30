@@ -346,6 +346,30 @@ class PublicController extends Controller
         ]);
     }
 
+    /** Show platform legal pages on the platform host and agency pages on workspace hosts. */
+    public function privacyPolicy(): View
+    {
+        if ($this->isPlatformMainHost()) {
+            return view('platform.privacy', [
+                'siteContent' => PlatformWebsiteContent::all(),
+            ]);
+        }
+
+        return view('public.privacy');
+    }
+
+    public function termsOfService(): View
+    {
+        if ($this->isPlatformMainHost()) {
+            return view('platform.terms', [
+                'siteContent' => PlatformWebsiteContent::all(),
+                'publicBrand' => PropertyWorkspaceBranding::publicSiteSnapshot(PlatformWebsiteContent::get('site_name')),
+            ]);
+        }
+
+        return view('public.terms');
+    }
+
     /**
      * Display the public contact form landing.
      */

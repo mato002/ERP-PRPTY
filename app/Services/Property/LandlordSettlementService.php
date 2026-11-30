@@ -468,21 +468,21 @@ final class LandlordSettlementService
      */
     public function collectedByTypeForProperty(int $propertyId, Carbon $start, Carbon $end): array
     {
-        $principalPiece = $this->principalAllocationSql();
-        $row = DB::table('pm_payment_allocations as a')
-            ->join('pm_payments as pay', 'pay.id', '=', 'a.pm_payment_id')
-            ->join('pm_invoices as i', 'i.id', '=', 'a.pm_invoice_id')
-            ->join('property_units as pu', 'pu.id', '=', 'i.property_unit_id')
-            ->where('pu.property_id', $propertyId)
-            ->where('pay.status', PmPayment::STATUS_COMPLETED)
-            ->whereBetween('pay.paid_at', [$start, $end])
+        $unitIds = PropertyUnit::query()->where('property_id', $propertyId)->pluck('id')->all();
+        if ($unitIds === []) {
+            return ['rent' => 0.0, 'garbage' => 0.0, 'water' => 0.0, 'other' => 0.0, 'penalties' => 0.0, 'total' => 0.0];
+        }
+
+        $row = DB::query()
+            ->fromSub($this->principalPaymentAllocationRows($unitIds), 'allocation_rows')
+            ->whereBetween('paid_at', [$start, $end])
             ->selectRaw("
-                COALESCE(SUM(CASE WHEN i.invoice_type = '".PmInvoice::TYPE_RENT."' THEN {$principalPiece} ELSE 0 END), 0) as rent,
-                COALESCE(SUM(CASE WHEN i.invoice_type = '".PmInvoice::TYPE_GARBAGE."' THEN a.amount ELSE 0 END), 0) as garbage,
-                COALESCE(SUM(CASE WHEN i.invoice_type = '".PmInvoice::TYPE_WATER."' THEN {$principalPiece} ELSE 0 END), 0) as water,
-                COALESCE(SUM(CASE WHEN i.invoice_type NOT IN ('".PmInvoice::TYPE_RENT."', '".PmInvoice::TYPE_GARBAGE."', '".PmInvoice::TYPE_WATER."') THEN a.amount ELSE 0 END), 0) as other,
-                COALESCE(SUM(CASE WHEN i.invoice_type IN ('".PmInvoice::TYPE_RENT."', '".PmInvoice::TYPE_WATER."') THEN a.amount - {$principalPiece} ELSE 0 END), 0) as penalties,
-                COALESCE(SUM(a.amount), 0) as total
+                COALESCE(SUM(CASE WHEN invoice_type = '".PmInvoice::TYPE_RENT."' THEN principal_amount ELSE 0 END), 0) as rent,
+                COALESCE(SUM(CASE WHEN invoice_type = '".PmInvoice::TYPE_GARBAGE."' THEN allocation_amount ELSE 0 END), 0) as garbage,
+                COALESCE(SUM(CASE WHEN invoice_type = '".PmInvoice::TYPE_WATER."' THEN principal_amount ELSE 0 END), 0) as water,
+                COALESCE(SUM(CASE WHEN invoice_type NOT IN ('".PmInvoice::TYPE_RENT."', '".PmInvoice::TYPE_GARBAGE."', '".PmInvoice::TYPE_WATER."') THEN allocation_amount ELSE 0 END), 0) as other,
+                COALESCE(SUM(CASE WHEN invoice_type IN ('".PmInvoice::TYPE_RENT."', '".PmInvoice::TYPE_WATER."') THEN allocation_amount - principal_amount ELSE 0 END), 0) as penalties,
+                COALESCE(SUM(allocation_amount), 0) as total
             ")
             ->first();
 
@@ -496,16 +496,45 @@ final class LandlordSettlementService
         ];
     }
 
-    private function principalAllocationSql(string $allocation = 'a', string $payment = 'pay', string $invoice = 'i'): string
+    /**
+     * Build payment allocation rows with invoice principal calculated before any
+     * monthly/property aggregation. Keeping the correlated invoice id out of an
+     * aggregate SELECT avoids MySQL ONLY_FULL_GROUP_BY errors.
+     *
+     * @param  list<int>  $unitIds
+     */
+    private function principalPaymentAllocationRows(array $unitIds): \Illuminate\Database\Query\Builder
     {
-        return "LEAST({$allocation}.amount, GREATEST(0,
-            {$invoice}.amount - COALESCE((SELECT SUM(pa.amount) FROM pm_invoice_penalty_applications pa
-                WHERE pa.pm_invoice_id = {$invoice}.id AND pa.reversed_at IS NULL), 0)
-            - COALESCE((SELECT SUM(a0.amount) FROM pm_payment_allocations a0
-                JOIN pm_payments p0 ON p0.id = a0.pm_payment_id
-                WHERE a0.pm_invoice_id = {$invoice}.id AND p0.status = '".PmPayment::STATUS_COMPLETED."'
-                  AND (p0.paid_at < {$payment}.paid_at OR (p0.paid_at = {$payment}.paid_at AND a0.id < {$allocation}.id))), 0)
-        ))";
+        $penaltiesByInvoice = DB::table('pm_invoice_penalty_applications as penalty_application')
+            ->whereNull('penalty_application.reversed_at')
+            ->groupBy('penalty_application.pm_invoice_id')
+            ->select('penalty_application.pm_invoice_id')
+            ->selectRaw('SUM(penalty_application.amount) as applied_amount');
+
+        $rows = DB::table('pm_payment_allocations as a')
+            ->join('pm_payments as pay', 'pay.id', '=', 'a.pm_payment_id')
+            ->join('pm_invoices as i', 'i.id', '=', 'a.pm_invoice_id')
+            ->leftJoinSub($penaltiesByInvoice, 'applied_penalties', function ($join): void {
+                $join->on('applied_penalties.pm_invoice_id', '=', 'i.id');
+            })
+            ->whereIn('i.property_unit_id', $unitIds)
+            ->where('pay.status', PmPayment::STATUS_COMPLETED)
+            ->select([
+                'a.id as allocation_id',
+                'a.amount as allocation_amount',
+                'a.pm_invoice_id as invoice_id',
+                'i.property_unit_id',
+                'i.invoice_type',
+                'i.amount as invoice_amount',
+                'pay.paid_at',
+            ])
+            ->selectRaw('COALESCE(applied_penalties.applied_amount, 0) as applied_penalties')
+            ->selectRaw('COALESCE(SUM(a.amount) OVER (PARTITION BY a.pm_invoice_id ORDER BY pay.paid_at, a.id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0) as previously_allocated');
+
+        return DB::query()
+            ->fromSub($rows, 'principal_rows')
+            ->select('principal_rows.*')
+            ->selectRaw('LEAST(allocation_amount, GREATEST(0, invoice_amount - applied_penalties - previously_allocated)) as principal_amount');
     }
 
     private function contractedRentForPeriod(int $propertyId, Carbon $start, Carbon $end): float
@@ -571,36 +600,41 @@ final class LandlordSettlementService
             ->get()
             ->keyBy('unit_id');
 
+        $penaltiesByInvoice = DB::table('pm_invoice_penalty_applications as penalty_application')
+            ->whereNull('penalty_application.reversed_at')
+            ->groupBy('penalty_application.pm_invoice_id')
+            ->select('penalty_application.pm_invoice_id')
+            ->selectRaw('SUM(penalty_application.amount) as applied_amount');
+
         $billedByUnit = DB::table('pm_invoices as i')
+            ->leftJoinSub($penaltiesByInvoice, 'applied_penalties', function ($join): void {
+                $join->on('applied_penalties.pm_invoice_id', '=', 'i.id');
+            })
             ->whereIn('i.property_unit_id', $unitIds)
             ->tap(fn ($q) => PmInvoice::applyBillableArConstraints($q, 'i'))
             ->whereBetween('i.issue_date', [$start->toDateString(), $end->toDateString()])
             ->groupBy('i.property_unit_id')
             ->selectRaw('i.property_unit_id as unit_id')
             ->selectRaw("
-                COALESCE(SUM(CASE WHEN i.invoice_type = '".PmInvoice::TYPE_RENT."' THEN GREATEST(0, i.amount - COALESCE((SELECT SUM(pa.amount) FROM pm_invoice_penalty_applications pa WHERE pa.pm_invoice_id = i.id AND pa.reversed_at IS NULL),0)) ELSE 0 END), 0) as rent_billed,
+                COALESCE(SUM(CASE WHEN i.invoice_type = '".PmInvoice::TYPE_RENT."' THEN GREATEST(0, i.amount - COALESCE(applied_penalties.applied_amount,0)) ELSE 0 END), 0) as rent_billed,
                 COALESCE(SUM(CASE WHEN i.invoice_type = '".PmInvoice::TYPE_GARBAGE."' THEN i.amount ELSE 0 END), 0) as garbage_billed,
-                COALESCE(SUM(CASE WHEN i.invoice_type = '".PmInvoice::TYPE_WATER."' THEN GREATEST(0, i.amount - COALESCE((SELECT SUM(pa.amount) FROM pm_invoice_penalty_applications pa WHERE pa.pm_invoice_id = i.id AND pa.reversed_at IS NULL),0)) ELSE 0 END), 0) as water_billed,
-                COALESCE(SUM(CASE WHEN i.invoice_type IN ('".PmInvoice::TYPE_RENT."', '".PmInvoice::TYPE_WATER."') THEN COALESCE((SELECT SUM(pa.amount) FROM pm_invoice_penalty_applications pa WHERE pa.pm_invoice_id = i.id AND pa.reversed_at IS NULL),0) ELSE 0 END), 0) as penalties_billed
+                COALESCE(SUM(CASE WHEN i.invoice_type = '".PmInvoice::TYPE_WATER."' THEN GREATEST(0, i.amount - COALESCE(applied_penalties.applied_amount,0)) ELSE 0 END), 0) as water_billed,
+                COALESCE(SUM(CASE WHEN i.invoice_type IN ('".PmInvoice::TYPE_RENT."', '".PmInvoice::TYPE_WATER."') THEN COALESCE(applied_penalties.applied_amount,0) ELSE 0 END), 0) as penalties_billed
             ")
             ->get()
             ->keyBy('unit_id');
 
-        $principalPiece = $this->principalAllocationSql();
-        $paidByUnit = DB::table('pm_payment_allocations as a')
-            ->join('pm_payments as pay', 'pay.id', '=', 'a.pm_payment_id')
-            ->join('pm_invoices as i', 'i.id', '=', 'a.pm_invoice_id')
-            ->whereIn('i.property_unit_id', $unitIds)
-            ->where('pay.status', PmPayment::STATUS_COMPLETED)
-            ->whereBetween('pay.paid_at', [$start, $end])
-            ->groupBy('i.property_unit_id')
-            ->selectRaw('i.property_unit_id as unit_id')
+        $paidByUnit = DB::query()
+            ->fromSub($this->principalPaymentAllocationRows($unitIds), 'allocation_rows')
+            ->whereBetween('paid_at', [$start, $end])
+            ->groupBy('property_unit_id')
+            ->selectRaw('property_unit_id as unit_id')
             ->selectRaw("
-                COALESCE(SUM(CASE WHEN i.invoice_type = '".PmInvoice::TYPE_RENT."' THEN {$principalPiece} ELSE 0 END), 0) as rent_received,
-                COALESCE(SUM(CASE WHEN i.invoice_type = '".PmInvoice::TYPE_GARBAGE."' THEN a.amount ELSE 0 END), 0) as garbage_received,
-                COALESCE(SUM(CASE WHEN i.invoice_type = '".PmInvoice::TYPE_WATER."' THEN {$principalPiece} ELSE 0 END), 0) as water_received,
-                COALESCE(SUM(CASE WHEN i.invoice_type IN ('".PmInvoice::TYPE_RENT."', '".PmInvoice::TYPE_WATER."') THEN a.amount - {$principalPiece} ELSE 0 END), 0) as penalties_received,
-                COALESCE(SUM(a.amount), 0) as total_received
+                COALESCE(SUM(CASE WHEN invoice_type = '".PmInvoice::TYPE_RENT."' THEN principal_amount ELSE 0 END), 0) as rent_received,
+                COALESCE(SUM(CASE WHEN invoice_type = '".PmInvoice::TYPE_GARBAGE."' THEN allocation_amount ELSE 0 END), 0) as garbage_received,
+                COALESCE(SUM(CASE WHEN invoice_type = '".PmInvoice::TYPE_WATER."' THEN principal_amount ELSE 0 END), 0) as water_received,
+                COALESCE(SUM(CASE WHEN invoice_type IN ('".PmInvoice::TYPE_RENT."', '".PmInvoice::TYPE_WATER."') THEN allocation_amount - principal_amount ELSE 0 END), 0) as penalties_received,
+                COALESCE(SUM(allocation_amount), 0) as total_received
             ")
             ->get()
             ->keyBy('unit_id');

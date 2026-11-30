@@ -10,9 +10,11 @@ use RuntimeException;
 
 class MpesaDarajaService
 {
+    public function __construct(private readonly ?array $configurationOverride = null) {}
+
     private function config(): array
     {
-        return MpesaIntegrationConfig::resolve();
+        return $this->configurationOverride ?? MpesaIntegrationConfig::resolve();
     }
 
     private function http()
@@ -152,21 +154,27 @@ class MpesaDarajaService
     }
 
     /** Safe, credential-free operational checklist for collection go-live. */
-    public function collectionReadinessChecklist(): array
+    public function collectionReadinessChecklist(array $workspaceProfile = []): array
     {
         $cfg = $this->config();
         $stkUrl = trim((string) ($cfg['stk_callback_url'] ?? ''));
         $c2bValidation = trim((string) ($cfg['c2b_validation_url'] ?? ''));
         $c2bConfirmation = trim((string) ($cfg['c2b_confirmation_url'] ?? ''));
         $production = $this->currentEnv() === 'production';
+        $oauthTested = filled($workspaceProfile['mpesa_tested_at'] ?? null)
+            && strtolower((string) ($workspaceProfile['mpesa_tested_environment'] ?? '')) === $this->currentEnv();
+        $c2bRegistered = filled($workspaceProfile['mpesa_c2b_registered_at'] ?? null)
+            && strtolower((string) ($workspaceProfile['mpesa_c2b_registered_environment'] ?? '')) === $this->currentEnv();
         $https = static fn (string $url): bool => strtolower((string) parse_url($url, PHP_URL_SCHEME)) === 'https';
 
         return [
             ['label' => 'M-Pesa environment', 'ready' => $production, 'detail' => $production ? 'Production selected' : 'Sandbox selected — live collections are not enabled'],
             ['label' => 'STK Push setup', 'ready' => $this->isConfigured(), 'detail' => $this->isConfigured() ? 'Required credentials and callback are present' : 'Missing: '.implode(', ', $this->missingConfigKeys())],
+            ['label' => 'Daraja credentials tested', 'ready' => $oauthTested, 'detail' => $oauthTested ? 'OAuth was tested in this environment' : 'Run the M-Pesa connection test for this environment'],
             ['label' => 'STK callback uses HTTPS', 'ready' => $stkUrl !== '' && $https($stkUrl), 'detail' => $stkUrl !== '' && $https($stkUrl) ? 'HTTPS callback configured' : 'Set the public HTTPS STK callback URL'],
             ['label' => 'Paybill C2B setup', 'ready' => $this->isC2bConfigured(), 'detail' => $this->isC2bConfigured() ? 'Shortcode, OAuth, validation and confirmation settings are present' : 'Missing: '.implode(', ', $this->missingC2bConfigKeys())],
             ['label' => 'C2B callbacks use HTTPS', 'ready' => $c2bValidation !== '' && $https($c2bValidation) && $c2bConfirmation !== '' && $https($c2bConfirmation), 'detail' => $c2bValidation !== '' && $https($c2bValidation) && $c2bConfirmation !== '' && $https($c2bConfirmation) ? 'Both callback URLs use HTTPS' : 'Both registered Paybill callback URLs must be public HTTPS URLs'],
+            ['label' => 'C2B URLs registered with Daraja', 'ready' => $c2bRegistered, 'detail' => $c2bRegistered ? 'Registration succeeded in this environment' : 'Register the validation and confirmation URLs with Daraja'],
         ];
     }
 

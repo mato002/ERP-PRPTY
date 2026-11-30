@@ -7,6 +7,7 @@ import './property-filter-cascade';
 import './property-flash-lifecycle';
 import './property-portal-ui';
 import './property-statement-tenant-search';
+import './property-statement-unit-grid';
 import './property-statement-split';
 import './tenant-statement-frame';
 import './property-statement-preview-modals';
@@ -38,6 +39,7 @@ import './utility-operations';
 import './utility-revenue-page-modals';
 import './amount-input-safety';
 import './form-field-requirements';
+import './profile-photo-optimizer';
 import { registerLoanWorkspaceAlpine } from './loan-workspace';
 
 import Alpine from 'alpinejs';

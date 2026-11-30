@@ -5,6 +5,14 @@ import Alpine from 'alpinejs';
 Turbo.start();
 
 function targetPublicNavigation() {
+    // Footer links should perform a normal page navigation. Loading them into
+    // the marketing content frame can make a click look like it did nothing
+    // when a destination changes the page shell (for example, legal pages).
+    document.querySelectorAll('footer a[href]').forEach((link) => {
+        link.dataset.turbo = 'false';
+        link.removeAttribute('data-turbo-frame');
+    });
+
     document.querySelectorAll('.site-header a[href], .site-footer a[href], header a[href], footer a[href]').forEach((link) => {
         if (link.target || link.hasAttribute('download') || link.dataset.turbo === 'false') return;
 
@@ -20,6 +28,39 @@ function targetPublicNavigation() {
 document.addEventListener('turbo:load', targetPublicNavigation);
 document.addEventListener('turbo:frame-load', targetPublicNavigation);
 document.addEventListener('DOMContentLoaded', targetPublicNavigation, { once: true });
+
+document.addEventListener('click', (event) => {
+    const button = event.target instanceof Element ? event.target.closest('[data-website-qr-print]') : null;
+    if (!button) return;
+
+    const popup = window.open('', '_blank', 'width=520,height=640');
+    if (!popup) return;
+
+    const brandName = button.dataset.brandName || 'Our website';
+    const url = button.dataset.qrUrl || window.location.origin;
+    const title = popup.document.createElement('title');
+    title.textContent = `${brandName} website QR`;
+    const style = popup.document.createElement('style');
+    style.textContent = 'body{font:16px Arial,sans-serif;text-align:center;padding:36px;color:#102e2a}img{width:300px;height:300px}h1{font-size:24px}p{font-size:14px;overflow-wrap:anywhere}';
+    const heading = popup.document.createElement('h1');
+    heading.textContent = `Visit ${brandName}`;
+    const image = popup.document.createElement('img');
+    image.src = button.dataset.qrImage || '';
+    image.alt = 'QR code linking to the website';
+    const prompt = popup.document.createElement('p');
+    prompt.textContent = 'Scan to visit our website';
+    const address = popup.document.createElement('p');
+    address.textContent = url;
+
+    popup.document.head.replaceChildren(title, style);
+    popup.document.body.replaceChildren(heading, image, prompt, address);
+    const print = () => {
+        popup.focus();
+        popup.print();
+    };
+    image.addEventListener('load', print, { once: true });
+    if (image.complete) print();
+});
 
 function initializePlatformPage() {
     const menuButton = document.getElementById('menu-toggle');
@@ -60,6 +101,7 @@ function initializePlatformPage() {
     } else revealItems.forEach((item) => item.classList.add('is-visible'));
 
     if (window.__platformHeroInterval) window.clearInterval(window.__platformHeroInterval);
+    window.__platformHeroInterval = null;
     const slides = [...document.querySelectorAll('.hero-slide')];
     const dots = [...document.querySelectorAll('.slide-dot')];
     if (slides.length < 2) return;

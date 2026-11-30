@@ -4,10 +4,11 @@ namespace App\Services\Property\Integrations;
 
 use App\Contracts\Property\EtimsProvider;
 use App\DataTransferObjects\Property\EtimsInvoiceDocument;
-use App\DataTransferObjects\Property\EtimsSubmissionResult;
 use App\DataTransferObjects\Property\EtimsProviderContext;
+use App\DataTransferObjects\Property\EtimsSubmissionResult;
+use RuntimeException;
 
-/** Local contract test only. This adapter never contacts KRA or issues a fiscal invoice. */
+/** Local contract simulation only. Never issues a KRA control unit receipt. */
 final class LocalEtimsSandboxProvider implements EtimsProvider
 {
     public function key(): string
@@ -17,16 +18,19 @@ final class LocalEtimsSandboxProvider implements EtimsProvider
 
     public function submitInvoice(EtimsInvoiceDocument $document, EtimsProviderContext $context): EtimsSubmissionResult
     {
-        if ($document->environment !== 'sandbox' || $context->environment !== 'sandbox') {
-            return new EtimsSubmissionResult(false, errorCode: 'ENVIRONMENT_MISMATCH', message: 'Local sandbox driver refuses production documents.');
+        if ($context->environment !== 'sandbox' || $document->environment !== 'sandbox') {
+            throw new RuntimeException('The local eTIMS simulator only accepts sandbox documents.');
         }
 
         return new EtimsSubmissionResult(
-            true,
-            controlNumber: 'LOCAL-'.strtoupper(substr(hash('sha256', $document->documentKey), 0, 16)),
-            receiptNumber: 'LOCAL-SANDBOX',
-            message: 'Local contract test passed. This is not a KRA submission or fiscal receipt.',
-            response: ['simulated' => true],
+            accepted: true,
+            message: 'Local eTIMS contract simulation completed. No data was sent to KRA and no fiscal receipt was issued.',
+            response: [
+                'simulated' => true,
+                'document_key' => $document->documentKey,
+                'invoice_number' => $document->invoiceNumber,
+                'gross_amount' => $document->grossAmount,
+            ],
             simulated: true,
         );
     }

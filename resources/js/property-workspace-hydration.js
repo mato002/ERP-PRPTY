@@ -12,7 +12,6 @@ import { setupPropertyWorkspaceUi } from './property-workspace-ui';
 import { setupPropertyWorkspaceStatsToggle } from './property-workspace-stats-toggle';
 import {
     isEntityHubTabOnlyNavigation,
-    scrollPropertyEntityHubIntoView,
     setupPropertyEntityHubTabs,
 } from './property-entity-hub-scroll';
 
@@ -268,12 +267,10 @@ export function runPropertyWorkspaceHydration(frame, source, hooks = {}) {
             );
 
             if (entityHubTabSwitch) {
-                requestAnimationFrame(() => {
-                    requestAnimationFrame(() => {
-                        scrollPropertyEntityHubIntoView(frame);
-                        setupPropertyEntityHubTabs(frame);
-                    });
-                });
+                // Keep the user's current workspace position when switching
+                // entity tabs. Scrolling the hub into view after the frame swap
+                // makes every property tab visibly jump as its content settles.
+                setupPropertyEntityHubTabs(frame);
             } else {
                 scrollPropertyMainToTop(frame);
             }

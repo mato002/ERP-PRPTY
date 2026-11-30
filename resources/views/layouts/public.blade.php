@@ -1,6 +1,11 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="scroll-smooth" data-pwa-context="public" data-pwa-sw="{{ asset('sw.js') }}" {!! \App\Support\Property\PropertyBrandPalette::htmlRootAttributes('public') !!}>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="scroll-smooth" data-system-font="{{ \App\Support\Property\PlatformWebsiteContent::get('public_font_family') ?: 'dm_sans' }}" data-public-font-size="{{ \App\Support\Property\PlatformWebsiteContent::get('public_font_size') ?: 'large' }}" data-pwa-context="public" data-pwa-sw="{{ asset('sw.js') }}" {!! \App\Support\Property\PropertyBrandPalette::htmlRootAttributes('public') !!}>
 <head>
+    <style>
+        html[data-public-font-size="standard"]{font-size:100%}
+        html[data-public-font-size="large"]{font-size:110%}
+        html[data-public-font-size="extra_large"]{font-size:120%}
+    </style>
     @php
         use App\Support\Property\PropertyWorkspaceBranding;
 
@@ -94,9 +99,28 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <script type="application/ld+json">{!! json_encode($schemaGraph, JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE) !!}</script>
     @stack('head')
-    <link rel="preconnect" href="https://fonts.bunny.net">
-    <link href="https://fonts.bunny.net/css?family=roboto-condensed:400,500,600,700&display=swap" rel="stylesheet" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    @if(\App\Support\Property\PlatformWebsiteContent::publicFontStylesheet())<link href="{{ \App\Support\Property\PlatformWebsiteContent::publicFontStylesheet() }}" rel="stylesheet" />@endif
     @vite(['resources/css/app.css', 'resources/js/public-site.js'])
+    <style id="public-contrast-system">
+        :root{--public-canvas:#f4f7f6;--public-card:#fff;--public-copy:#334155;--public-muted:#64748b;--public-border:#e2e8f0}
+        html body.bg-white{background-color:var(--public-canvas)!important;color:var(--public-copy)}
+        html body main p:not([class*="text-"]):not(.legal-note),html body main li:not([class*="text-"]){color:var(--public-copy)}
+        html body main .text-slate-600,html body main .text-gray-600,html body main .text-neutral-600{color:var(--public-copy)!important}
+        html body main .text-slate-500,html body main .text-gray-500,html body main .text-neutral-500{color:var(--public-muted)!important}
+        html body main .border-slate-200,html body main .border-gray-200{border-color:var(--public-border)!important}
+        html body main .bg-white{background-color:var(--public-card)}
+    </style>
+    <style id="public-motion-system">
+        html body main .public-btn,html body main button,html body main a{transition-duration:.18s}
+        html body main .public-btn:hover,html body main button:hover{transform:translateY(-1px)}
+        html body main .public-btn:focus-visible,html body main button:focus-visible,html body main a:focus-visible{outline:3px solid #0d7a5f;outline-offset:3px}
+        html body main .public-property-card{transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
+        html body main .public-property-card:hover{transform:translateY(-2px);box-shadow:0 14px 30px -18px rgb(15 23 42 / .4)}
+        html body main nav[aria-label="On this page"] a[aria-current="location"]{color:#07664e!important;background:#ecfdf5;font-weight:800;box-shadow:inset 3px 0 #0d7a5f}
+        @media(prefers-reduced-motion:reduce){html body main *,html body main *::before,html body main *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important;transform:none!important}}
+    </style>
     <script src="{{ asset('js/pwa-install.js') }}?v=4" defer></script>
     <style>
         [x-cloak] { display: none !important; }

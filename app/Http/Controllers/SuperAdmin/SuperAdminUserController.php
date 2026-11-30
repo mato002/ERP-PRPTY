@@ -32,7 +32,7 @@ class SuperAdminUserController extends Controller
         $directory = app(PlatformPeopleDirectory::class);
 
         $userQuery = User::query()
-            ->select(['id', 'name', 'email', 'is_super_admin', 'property_portal_role', 'created_at'])
+            ->select(['id', 'name', 'email', 'is_super_admin', 'property_portal_role', 'property_workspace_type', 'created_at'])
             ->when($q !== '', fn ($query) => $query->where(function ($qq) use ($q) {
                 $qq->where('name', 'like', "%{$q}%")
                     ->orWhere('email', 'like', "%{$q}%");
@@ -52,7 +52,7 @@ class SuperAdminUserController extends Controller
         $export = strtolower((string) $request->query('export', ''));
         if (in_array($export, ['csv', 'xls', 'pdf', 'word'], true)) {
             $exportQuery = User::query()
-                ->select(['id', 'name', 'email', 'is_super_admin', 'property_portal_role', 'created_at'])
+                ->select(['id', 'name', 'email', 'is_super_admin', 'property_portal_role', 'property_workspace_type', 'created_at'])
                 ->when($q !== '', fn ($query) => $query->where(function ($qq) use ($q) {
                     $qq->where('name', 'like', "%{$q}%")
                         ->orWhere('email', 'like', "%{$q}%");
@@ -158,6 +158,7 @@ class SuperAdminUserController extends Controller
             'password' => ['required', \Illuminate\Validation\Rules\Password::defaults()],
             'is_super_admin' => ['nullable', 'boolean'],
             'property_portal_role' => ['nullable', 'string', Rule::in(['agent', 'landlord', 'tenant'])],
+            'property_workspace_type' => ['nullable', 'string', Rule::in(['agency', 'self_managed_landlord'])],
         ];
 
         if (Schema::hasTable('user_module_accesses')) {
@@ -176,6 +177,9 @@ class SuperAdminUserController extends Controller
             'password' => Hash::make($validated['password']),
             'is_super_admin' => (bool) ($validated['is_super_admin'] ?? false),
             'property_portal_role' => $validated['property_portal_role'] ?? null,
+            'property_workspace_type' => ($validated['property_portal_role'] ?? null) === 'agent'
+                ? ($validated['property_workspace_type'] ?? 'agency')
+                : 'agency',
             'email_verified_at' => now(),
         ]);
 
@@ -331,6 +335,7 @@ class SuperAdminUserController extends Controller
             'password' => ['nullable', \Illuminate\Validation\Rules\Password::defaults()],
             'is_super_admin' => ['nullable', 'boolean'],
             'property_portal_role' => ['nullable', 'string', Rule::in(['agent', 'landlord', 'tenant'])],
+            'property_workspace_type' => ['nullable', 'string', Rule::in(['agency', 'self_managed_landlord'])],
             'module_property' => ['required', Rule::in([UserModuleAccess::STATUS_APPROVED, UserModuleAccess::STATUS_PENDING, UserModuleAccess::STATUS_REVOKED])],
 
             'pm_role_ids' => ['array'],
@@ -344,6 +349,9 @@ class SuperAdminUserController extends Controller
             'email' => $validated['email'],
             'is_super_admin' => (bool) ($validated['is_super_admin'] ?? false),
             'property_portal_role' => $validated['property_portal_role'] ?? null,
+            'property_workspace_type' => ($validated['property_portal_role'] ?? null) === 'agent'
+                ? ($validated['property_workspace_type'] ?? 'agency')
+                : 'agency',
         ]);
 
         if (! empty($validated['password'])) {

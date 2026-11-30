@@ -206,6 +206,7 @@
                 </div>
 
                 <nav class="flex-1 px-4 py-5 space-y-2 overflow-y-auto">
+                    <div class="px-3 pt-1 pb-0.5 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Overview</div>
                     <a
                         href="{{ route('superadmin.dashboard') }}" data-turbo-frame="superadmin-main"
                         class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition
@@ -217,6 +218,7 @@
                         Platform overview
                     </a>
 
+                    <div class="px-3 pt-3 pb-0.5 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">People &amp; access</div>
                     <a
                         href="{{ route('superadmin.users.index') }}" data-turbo-frame="superadmin-main"
                         data-turbo-frame="superadmin-main"
@@ -237,11 +239,14 @@
                         <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6l4 2m6-2a10 10 0 11-20 0 10 10 0 0120 0z" /></svg>
                         Roles & permissions
                     </a>
+                    <div class="px-3 pt-3 pb-0.5 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Platform communication</div>
                     <a href="{{ route('superadmin.communications') }}" data-turbo-frame="superadmin-main" class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition {{ request()->routeIs('superadmin.communications*') ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'text-slate-700 hover:bg-slate-50 border border-transparent' }}"><span aria-hidden="true">✉</span> Communications</a>
+                    <div class="px-3 pt-3 pb-0.5 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Workspace management</div>
                     <a href="{{ route('superadmin.agent_workspaces') }}" data-turbo-frame="superadmin-main" class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition {{ request()->routeIs('superadmin.agent_workspaces') || request()->routeIs('superadmin.agent_workspaces.show') ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'text-slate-700 hover:bg-slate-50 border border-transparent' }}">
                         <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7H4m16 0l-2 12H6L4 7m5 0V5a3 3 0 016 0v2" /></svg>
                         Agent workspaces
                     </a>
+                    <div class="px-3 pt-3 pb-0.5 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Website &amp; experience</div>
                     <a href="{{ route('superadmin.mobile_navigation') }}" data-turbo-frame="superadmin-main" data-turbo-preload @click="saSidebarOpen = false" class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition {{ request()->routeIs('superadmin.mobile_navigation*') ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'text-slate-700 hover:bg-slate-50 border border-transparent' }}">
                         <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 3h10a2 2 0 012 2v14a2 2 0 01-2 2H7a2 2 0 01-2-2V5a2 2 0 012-2zm3 14h4" /></svg>
                         Mobile navigation
@@ -251,6 +256,7 @@
                         Agent branding
                     </a>
                     <a href="{{ route('superadmin.website_content') }}" data-turbo-frame="superadmin-main" class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition {{ request()->routeIs('superadmin.website_content*') ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'text-slate-700 hover:bg-slate-50 border border-transparent' }}"><span aria-hidden="true">▣</span> Public website content</a>
+                    <div class="px-3 pt-3 pb-0.5 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Operations</div>
                     <a href="{{ route('superadmin.audit_trail') }}" data-turbo-frame="superadmin-main" class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition {{ request()->routeIs('superadmin.audit_trail') ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'text-slate-700 hover:bg-slate-50 border border-transparent' }}">
                         <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
                         Audit trail
@@ -334,6 +340,7 @@
                 </div>
 
                 <nav class="flex-1 min-h-0 px-3 py-5 space-y-1 overflow-y-auto overscroll-contain">
+                    <div class="px-3 pt-1 pb-0.5 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500 sa-collapse-text">Overview</div>
                     <a
                         href="{{ route('superadmin.dashboard') }}" data-turbo-frame="superadmin-main"
                         class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition sa-collapse-center
@@ -345,6 +352,7 @@
                         <span class="sa-collapse-text">Platform overview</span>
                     </a>
 
+                    <div class="px-3 pt-3 pb-0.5 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500 sa-collapse-text">People &amp; access</div>
                     <a
                         href="{{ route('superadmin.users.index') }}" data-turbo-frame="superadmin-main"
                         class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition sa-collapse-center
@@ -364,11 +372,14 @@
                         <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6l4 2m6-2a10 10 0 11-20 0 10 10 0 0120 0z" /></svg>
                         <span class="sa-collapse-text">Roles & permissions</span>
                     </a>
+                    <div class="px-3 pt-3 pb-0.5 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500 sa-collapse-text">Platform communication</div>
                     <a href="{{ route('superadmin.communications') }}" data-turbo-frame="superadmin-main" class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition sa-collapse-center {{ request()->routeIs('superadmin.communications*') ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900 border border-transparent' }}"><span class="sa-collapse-text">✉ Communications</span></a>
+                    <div class="px-3 pt-3 pb-0.5 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500 sa-collapse-text">Workspace management</div>
                     <a href="{{ route('superadmin.agent_workspaces') }}" data-turbo-frame="superadmin-main" class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition sa-collapse-center {{ request()->routeIs('superadmin.agent_workspaces') || request()->routeIs('superadmin.agent_workspaces.show') ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900 border border-transparent' }}">
                         <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7H4m16 0l-2 12H6L4 7m5 0V5a3 3 0 016 0v2" /></svg>
                         <span class="sa-collapse-text">Agent workspaces</span>
                     </a>
+                    <div class="px-3 pt-3 pb-0.5 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500 sa-collapse-text">Website &amp; experience</div>
                     <a href="{{ route('superadmin.mobile_navigation') }}" data-turbo-frame="superadmin-main" data-turbo-preload class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition sa-collapse-center {{ request()->routeIs('superadmin.mobile_navigation*') ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900 border border-transparent' }}">
                         <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 3h10a2 2 0 012 2v14a2 2 0 01-2 2H7a2 2 0 01-2-2V5a2 2 0 012-2zm3 14h4" /></svg>
                         <span class="sa-collapse-text">Mobile navigation</span>
@@ -378,6 +389,7 @@
                         <span class="sa-collapse-text">Agent branding</span>
                     </a>
                     <a href="{{ route('superadmin.website_content') }}" data-turbo-frame="superadmin-main" class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition sa-collapse-center {{ request()->routeIs('superadmin.website_content*') ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900 border border-transparent' }}"><span aria-hidden="true">▣</span><span class="sa-collapse-text">Public website content</span></a>
+                    <div class="px-3 pt-3 pb-0.5 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500 sa-collapse-text">Operations</div>
                     <a href="{{ route('superadmin.audit_trail') }}" data-turbo-frame="superadmin-main" class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition sa-collapse-center {{ request()->routeIs('superadmin.audit_trail') ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900 border border-transparent' }}">
                         <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
                         <span class="sa-collapse-text">Audit trail</span>
@@ -425,8 +437,12 @@
 
                 <div class="border-t border-slate-200 px-4 py-4 bg-slate-50">
                     <div class="flex items-center gap-3 sa-collapse-center">
-                        <div class="h-10 w-10 rounded-full bg-emerald-100 border border-emerald-200 flex items-center justify-center font-black text-emerald-800">
-                            {{ auth()->check() && auth()->user()->name ? mb_substr(auth()->user()->name, 0, 1) : 'U' }}
+                        <div class="h-10 w-10 overflow-hidden rounded-full bg-emerald-100 border border-emerald-200 flex items-center justify-center font-black text-emerald-800">
+                            @if (auth()->check() && filled(auth()->user()->profile_photo_url))
+                                <img src="{{ auth()->user()->profile_photo_url }}" alt="" class="h-full w-full object-cover">
+                            @else
+                                {{ auth()->check() && auth()->user()->name ? mb_substr(auth()->user()->name, 0, 1) : 'U' }}
+                            @endif
                         </div>
                         <div class="sa-collapse-text min-w-0">
                             <div class="text-sm font-bold text-slate-900 truncate">{{ auth()->user()->name ?? 'User' }}</div>
@@ -505,8 +521,12 @@
                                     aria-haspopup="menu"
                                     :aria-expanded="saProfileOpen ? 'true' : 'false'"
                                 >
-                                    <span class="relative inline-flex h-8 w-8 items-center justify-center rounded-full bg-emerald-100 text-emerald-800 text-xs font-black">
-                                        {{ auth()->check() && auth()->user()->name ? mb_substr(auth()->user()->name, 0, 1) : 'U' }}
+                                    <span class="relative inline-flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-emerald-100 text-emerald-800 text-xs font-black">
+                                        @if (auth()->check() && filled(auth()->user()->profile_photo_url))
+                                            <img src="{{ auth()->user()->profile_photo_url }}" alt="" class="absolute inset-0 h-full w-full object-cover">
+                                        @else
+                                            {{ auth()->check() && auth()->user()->name ? mb_substr(auth()->user()->name, 0, 1) : 'U' }}
+                                        @endif
                                         <span class="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-white bg-emerald-500" title="Online"></span>
                                     </span>
                                     <span class="hidden sm:flex sm:max-w-[10rem] sm:flex-col sm:items-start sm:leading-tight">
@@ -540,8 +560,8 @@
                                         My profile
                                     </a>
                                     <a
-                                        href="{{ route('property.dashboard') }}"
-                                        data-turbo="false"
+                                        href="{{ route('module.switch', ['module' => 'property']) }}"
+                                        data-staff-module-switch="1"
                                         class="flex items-center gap-2 px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50"
                                         role="menuitem"
                                         @click="saProfileOpen = false"
@@ -593,6 +613,7 @@
             </div>
         </div>
         @include('layouts.partials.mobile-filter-collapse')
+        @include('layouts.partials.module-chooser-frame-escape')
     </body>
 </html>
 

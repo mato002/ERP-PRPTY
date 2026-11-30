@@ -32,6 +32,16 @@ class LandlordPortalWorkspaceController extends Controller
 
     public function reportsIndex(Request $request, LandlordReportsHubService $hub): View
     {
+        if ($request->filled('saved_report')) {
+            $savedReport = \Illuminate\Support\Facades\DB::table('pm_landlord_saved_reports')->where('id', (int) $request->query('saved_report'))->where('landlord_user_id', $request->user()->id)->first();
+            abort_unless($savedReport, 404);
+            if ($savedReport->panel === 'custom') return redirect()->route('property.landlord.reports.custom', ['saved_report' => $savedReport->id]);
+            return redirect()->route('property.landlord.reports.index', ['panel' => $savedReport->panel] + (array) json_decode((string) $savedReport->filters, true));
+        }
+        if (! $request->query('panel')) {
+            $savedReports = \Illuminate\Support\Facades\DB::table('pm_landlord_saved_reports')->where('landlord_user_id', $request->user()->id)->orderBy('name')->get();
+            return property_view('property.landlord.reports.start', compact('savedReports'));
+        }
         $activePanel = LandlordReportsHubService::resolvePanel($request->query('panel'));
 
         return property_view('property.landlord.reports.index', array_merge(
@@ -43,6 +53,41 @@ class LandlordPortalWorkspaceController extends Controller
                 'panelGroups' => LandlordReportsHubService::panelGroups(),
             ]
         ));
+    }
+
+    public function storeSavedReport(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'panel' => ['required', 'string', 'in:owner_statement,leases,rent_roll,arrears,income,expenses,cash_flow,water,statement,documents'],
+            'month' => ['nullable', 'date_format:Y-m'],
+        ]);
+        $filters = array_filter(['month' => $data['month'] ?? null]);
+        \Illuminate\Support\Facades\DB::table('pm_landlord_saved_reports')->insert([
+            'landlord_user_id' => $request->user()->id,
+            'name' => trim($data['name']),
+            'panel' => $data['panel'],
+            'filters' => json_encode($filters, JSON_THROW_ON_ERROR),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return redirect()->route('property.landlord.reports.index')->with('success', 'Saved report added to your private reports hub.');
+    }
+
+    public function destroySavedReport(Request $request, int $savedReport): RedirectResponse
+    {
+        $deleted = \Illuminate\Support\Facades\DB::table('pm_landlord_saved_reports')->where('id', $savedReport)->where('landlord_user_id', $request->user()->id)->delete();
+        abort_unless($deleted, 404);
+        return redirect()->route('property.landlord.reports.index')->with('success', 'Saved report removed.');
+    }
+
+    public function exportWaterReadings(Request $request, LandlordReportsHubService $hub): StreamedResponse
+    {
+        $data = $hub->dataFor('water', $request);
+        return TabularExport::stream('landlord-water-billing', ['Property','Unit','Previous reading','Current reading','Units used','Rate (KES)','Billed (KES)','Status','Estimated','Meter reset'], function () use ($data): iterable {
+            foreach ($data['waterReadings'] as $row) yield [$row->property,$row->unit,$row->previous_reading,$row->current_reading,$row->units_used,$row->rate_per_unit,$row->amount,$row->status,$row->is_estimated ? 'Yes' : 'No',$row->is_meter_reset ? 'Yes' : 'No'];
+        }, 'csv', ['title' => 'Water billing summary · '.$data['waterMonth']]);
     }
 
     public function leases(Request $request, bool $forHub = false): View|RedirectResponse

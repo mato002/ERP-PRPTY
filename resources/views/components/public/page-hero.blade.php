@@ -9,6 +9,7 @@
 <div @class([
     'relative border-b border-gray-200 overflow-hidden',
     $compact ? 'public-hero-wrap py-12 sm:py-16' : 'public-hero-wrap',
+    'public-animate-in',
 ])>
     @isset($background)
         <div class="absolute inset-0">

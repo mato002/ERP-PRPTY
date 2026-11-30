@@ -3,7 +3,7 @@
     <x-property.page title="eTIMS submission outbox" subtitle="Prepare invoice snapshots, validate mappings, and exercise the configured provider adapter.">
         <div class="space-y-5">
             <div class="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
-                Sandbox simulation is local only. It does not contact KRA and does not issue a fiscal receipt. Production remains blocked until the taxpayer, device, provider adapter, and KRA approval are configured.
+                The local sandbox simulation is for software checks only. It does not contact KRA and does not issue a fiscal receipt. Production stays blocked until a taxpayer-approved KRA adapter and taxpayer/device approval are configured.
                 <a href="{{ route('property.settings.etims', absolute: false) }}" class="ml-1 font-semibold underline">Open eTIMS setup</a>.
             </div>
             @error('etims')<div class="rounded-lg bg-rose-50 p-3 text-sm text-rose-800">{{ $message }}</div>@enderror
@@ -12,6 +12,15 @@
             <section class="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-gray-800">
                 <h2 class="font-semibold">Workspace connection</h2>
                 <p class="mt-1 text-sm text-slate-600">{{ $connection?->kra_pin ?? 'No taxpayer configured' }} · {{ $connection?->provider ?? 'disabled' }} · {{ $connection?->environment ?? 'sandbox' }} · {{ str_replace('_', ' ', $connection?->status ?? 'not configured') }}</p>
+                <p class="mt-1 text-xs text-slate-500">Production readiness: <strong>{{ ($productionReady ?? false) ? 'adapter and approval checks passed' : 'blocked' }}</strong>. This status does not replace KRA certification or provider verification.</p>
+                <ul class="mt-3 grid gap-2 sm:grid-cols-2">
+                    @foreach (($readiness ?? []) as $check)
+                        <li class="rounded-lg border px-3 py-2 text-sm {{ $check['ready'] ? 'border-emerald-200 bg-emerald-50' : 'border-amber-200 bg-amber-50' }}">
+                            <span class="font-semibold">{{ $check['ready'] ? 'Ready' : 'Action needed' }} · {{ $check['label'] }}</span>
+                            <p class="mt-0.5 text-xs text-slate-600">{{ $check['detail'] }}</p>
+                        </li>
+                    @endforeach
+                </ul>
             </section>
 
             <section class="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-gray-800">
@@ -51,7 +60,7 @@
                     <thead class="bg-slate-50 text-left text-xs uppercase text-slate-500 dark:bg-slate-900"><tr><th class="px-3 py-2">Invoice</th><th class="px-3 py-2">Environment</th><th class="px-3 py-2">Provider</th><th class="px-3 py-2">Status</th><th class="px-3 py-2">Reference / error</th><th class="px-3 py-2">Action</th></tr></thead>
                     <tbody>
                         @forelse ($recent as $submission)
-                            <tr class="border-t border-slate-100 dark:border-slate-700"><td class="px-3 py-2">{{ $submission->invoice?->invoice_no ?? $submission->commissionInvoice?->invoice_no ?? $submission->document_key }}</td><td class="px-3 py-2">{{ $submission->environment }}</td><td class="px-3 py-2">{{ $submission->provider }}</td><td class="px-3 py-2">{{ ucfirst($submission->status) }}</td><td class="px-3 py-2">{{ $submission->control_number ?: $submission->last_error ?: '—' }}</td><td class="px-3 py-2">@if (! in_array($submission->status, [\App\Models\PmEtimsSubmission::STATUS_SUBMITTED, \App\Models\PmEtimsSubmission::STATUS_SIMULATED], true))<form method="post" action="{{ route('property.revenue.etims.submit', $submission, false) }}">@csrf<button class="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white">Run adapter</button></form>@endif</td></tr>
+                            <tr class="border-t border-slate-100 dark:border-slate-700"><td class="px-3 py-2">{{ $submission->invoice?->invoice_no ?? $submission->commissionInvoice?->invoice_no ?? $submission->document_key }}</td><td class="px-3 py-2">{{ $submission->environment }}</td><td class="px-3 py-2">{{ $submission->provider }}</td><td class="px-3 py-2">{{ ucfirst($submission->status) }}</td><td class="px-3 py-2">{{ $submission->control_number ?: $submission->last_error ?: '—' }}</td><td class="px-3 py-2">@if (! in_array($submission->status, [\App\Models\PmEtimsSubmission::STATUS_SUBMITTED, \App\Models\PmEtimsSubmission::STATUS_SIMULATED], true))<form method="post" action="{{ route('property.revenue.etims.submit', $submission, false) }}">@csrf<button @disabled($submission->environment === 'production' && ! ($productionReady ?? false)) title="{{ $submission->environment === 'production' && ! ($productionReady ?? false) ? 'Production readiness checks are incomplete.' : '' }}" class="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">Run adapter</button></form>@endif</td></tr>
                         @empty
                             <tr><td colspan="6" class="px-3 py-8 text-center text-slate-500">No eTIMS documents prepared yet.</td></tr>
                         @endforelse

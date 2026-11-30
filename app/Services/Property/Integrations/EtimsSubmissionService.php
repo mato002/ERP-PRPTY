@@ -130,6 +130,9 @@ final class EtimsSubmissionService
         try {
             $document = \App\DataTransferObjects\Property\EtimsInvoiceDocument::fromArray((array) $claim->document_payload);
             $provider = $this->providers->resolve((string) $claim->provider);
+            if ($claim->environment === 'production' && $provider instanceof LocalEtimsSandboxProvider) {
+                throw new RuntimeException('The local eTIMS simulator cannot submit production documents. Configure a KRA-approved production adapter.');
+            }
             $connection = PmEtimsConnection::query()
                 ->where('agent_user_id', $claim->agent_user_id)
                 ->firstOrFail();

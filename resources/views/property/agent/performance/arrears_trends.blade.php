@@ -8,6 +8,7 @@
     empty-title="No cohort data"
     empty-hint="No overdue invoices with a positive balance were found as of today."
 >
+    @include('property.agent.performance._filters', ['filterRoute' => 'property.performance.arrears_trends'])
     <x-property.chart-bar
         title="Aging buckets (balance due)"
         value-format="kes"

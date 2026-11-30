@@ -86,6 +86,9 @@
             <x-property.responsive.quick-action-grid class="mt-3">
                 <a href="{{ route('property.accounting.gl.chart_accounts') }}" data-turbo-frame="property-main" class="quick-action-btn border border-slate-200 bg-white text-slate-800 hover:bg-slate-50">Chart of accounts</a>
                 <a href="{{ route('property.accounting.gl.journal_batches') }}" data-turbo-frame="property-main" class="quick-action-btn border border-slate-200 bg-white text-slate-800 hover:bg-slate-50">Journal batches</a>
+                <a href="{{ route('property.accounting.reports.general_ledger') }}" data-turbo-frame="property-main" class="quick-action-btn border border-slate-200 bg-white text-slate-800 hover:bg-slate-50">General ledger</a>
+                <a href="{{ route('property.accounting.reports.service_charge_budget') }}" data-turbo-frame="property-main" class="quick-action-btn border border-emerald-300 bg-emerald-50 text-emerald-900 hover:bg-emerald-100">Service charge budget & reserve</a>
+                <a href="{{ route('property.reports.builder') }}" data-turbo-frame="property-main" class="quick-action-btn border border-blue-300 bg-blue-50 text-blue-900 hover:bg-blue-100">Custom report builder</a>
                 <a href="{{ route('property.accounting.reports.balance_sheet') }}" data-turbo-frame="property-main" class="quick-action-btn border border-slate-200 bg-white text-slate-800 hover:bg-slate-50">Balance sheet</a>
                 <a href="{{ route('property.accounting.reports.aged_receivables') }}" data-turbo-frame="property-main" class="quick-action-btn border border-slate-200 bg-white text-slate-800 hover:bg-slate-50">Aged receivables</a>
                 <a href="{{ route('property.accounting.reports.aged_payables') }}" data-turbo-frame="property-main" class="quick-action-btn border border-slate-200 bg-white text-slate-800 hover:bg-slate-50">Aged payables</a>

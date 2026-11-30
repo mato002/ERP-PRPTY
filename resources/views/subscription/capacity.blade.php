@@ -10,7 +10,7 @@
     <header class="page-intro" style="max-width:760px;margin-bottom:26px">
         <span class="eyebrow">Active subscription · {{ $subscription->subscriptionPackage?->name ?? 'Current plan' }}</span>
         <h1 style="font-size:clamp(34px,5vw,48px);margin:12px 0">Add unit capacity now.</h1>
-        <p class="lead">Pay a prorated charge for extra units through Paystack. Capacity increases as soon as payment is verified and remains available through {{ $subscription->ends_at?->format('F j, Y') }}.</p>
+        <p class="lead">Pay a prorated charge for extra units through {{ $paymentGateway === 'daraja' ? 'Safaricom Daraja M-Pesa' : strtoupper($paymentGateway) }}. Capacity increases after payment is verified and remains available through {{ $subscription->ends_at?->format('F j, Y') }}.</p>
     </header>
     @if($errors->any())<div class="notice error capacity-error" role="alert">{{ $errors->first() }}</div>@endif
     <div class="capacity-grid" data-capacity-pricing data-current="{{ $allowance }}" data-rate="{{ $extraUnitRate }}" data-factor="{{ $billingTerm === 'annual' ? 10 : 1 }}" data-remaining="{{ $remainingDays }}" data-period="{{ $periodDays }}">
@@ -21,9 +21,10 @@
                     @csrf
                     <label for="capacity-additional">How many extra units?</label>
                     <input id="capacity-additional" name="additional_units" type="number" min="1" max="10000" step="1" value="{{ old('additional_units', request('additional_units', 1)) }}" required inputmode="numeric">
-                    <p class="capacity-note">The top-up is prorated over the remaining {{ $remainingDays }} day(s) of your current {{ $billingTerm }} period. Paystack accepts card and M-Pesa. The new allowance applies immediately after payment confirmation.</p>
+                    @if(in_array($paymentGateway, ['daraja', 'tingg'], true))<label for="capacity-phone" style="margin-top:14px">Mobile money phone number</label><input id="capacity-phone" name="phone" type="tel" value="{{ old('phone') }}" required autocomplete="tel" placeholder="07xx xxx xxx">@endif
+                    <p class="capacity-note">The top-up is prorated over the remaining {{ $remainingDays }} day(s) of your current {{ $billingTerm }} period. @if($paymentGateway === 'daraja')Approve the Daraja STK prompt on your phone.@else Complete payment on the provider checkout page.@endif The new allowance applies after payment confirmation.</p>
                     <div class="capacity-total"><div><span>Due today</span><strong id="capacity-amount">KSh —</strong></div><small id="capacity-new-limit">New paid allowance: — units</small></div>
-                    <button class="button capacity-submit" type="submit">Continue to Paystack</button>
+                    <button class="button capacity-submit" type="submit">{{ $paymentGateway === 'daraja' ? 'Send M-Pesa prompt' : 'Continue to secure checkout' }}</button>
                 </form>
             @else
                 <div class="notice error">This package has no per-unit top-up price. Please select a higher package or contact the platform team.</div>

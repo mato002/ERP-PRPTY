@@ -323,13 +323,21 @@ function initPropertyTableTopScroll(root = document) {
         const table = wrapper.querySelector('table');
         if (!table || wrapper.dataset.topScrollReady === '1') return;
         wrapper.dataset.topScrollReady = '1';
-        const top = document.createElement('div');
-        top.className = 'property-table-scroll-top';
+        const existingTop = wrapper.previousElementSibling;
+        const top = existingTop?.classList.contains('property-table-scroll-top')
+            ? existingTop
+            : document.createElement('div');
+        top.classList.add('property-table-scroll-top');
         top.setAttribute('aria-label', 'Scroll table horizontally');
         top.tabIndex = 0;
-        const spacer = document.createElement('div');
-        top.appendChild(spacer);
-        wrapper.parentNode.insertBefore(top, wrapper);
+        let spacer = top.firstElementChild;
+        if (!spacer) {
+            spacer = document.createElement('div');
+            top.appendChild(spacer);
+        }
+        if (!existingTop?.classList.contains('property-table-scroll-top')) {
+            wrapper.parentNode.insertBefore(top, wrapper);
+        }
 
         let syncing = false;
         const syncWidth = () => {

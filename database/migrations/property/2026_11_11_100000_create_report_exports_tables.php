@@ -19,7 +19,10 @@ return new class extends Migration
             $table->string('path')->nullable();
             $table->text('failure_reason')->nullable();
             $table->timestamp('downloaded_at')->nullable();
-            $table->timestamp('expires_at')->index();
+            // Export workers populate this when they enqueue a file. Keep the
+            // schema migration valid on MySQL, which rejects a NOT NULL
+            // timestamp without a default on strict installations.
+            $table->timestamp('expires_at')->nullable()->index();
             $table->timestamps();
             $table->index(['user_id', 'created_at']);
         });

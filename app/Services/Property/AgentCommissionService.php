@@ -14,6 +14,13 @@ class AgentCommissionService
 {
     public function defaultPercent(?int $agentUserId = null): float
     {
+        if ($agentUserId === null && AgentWorkspaceScope::shouldApply()) {
+            $agentUserId = AgentWorkspaceScope::workspaceOwnerIds()[0] ?? null;
+        }
+        if ($this->isSelfManagedOwner($agentUserId)) {
+            return 0.0;
+        }
+
         $defaultRaw = trim((string) PropertyPortalSetting::getWorkspaceValue('commission_default_percent', '10', $agentUserId));
 
         return is_numeric($defaultRaw) ? max(0.0, (float) $defaultRaw) : 10.0;
@@ -24,6 +31,13 @@ class AgentCommissionService
      */
     public function propertyOverrides(?int $agentUserId = null): array
     {
+        if ($agentUserId === null && AgentWorkspaceScope::shouldApply()) {
+            $agentUserId = AgentWorkspaceScope::workspaceOwnerIds()[0] ?? null;
+        }
+        if ($this->isSelfManagedOwner($agentUserId)) {
+            return [];
+        }
+
         $raw = (string) PropertyPortalSetting::getWorkspaceValue('commission_property_overrides_json', '[]', $agentUserId);
         $decoded = json_decode($raw, true);
         if (! is_array($decoded)) {
@@ -46,6 +60,15 @@ class AgentCommissionService
     {
         $agentUserId = (int) DB::table('properties')->where('id', $propertyId)->value('agent_user_id');
         return $this->propertyOverrides($agentUserId ?: null)[$propertyId] ?? $this->defaultPercent($agentUserId ?: null);
+    }
+
+    private function isSelfManagedOwner(?int $agentUserId): bool
+    {
+        if (($agentUserId ?? 0) > 0) {
+            return DB::table('users')->where('id', $agentUserId)->value('property_workspace_type') === 'self_managed_landlord';
+        }
+
+        return auth()->user()?->isSelfManagedLandlordWorkspace() ?? false;
     }
 
     /**

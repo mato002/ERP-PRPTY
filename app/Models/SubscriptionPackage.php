@@ -64,7 +64,7 @@ class SubscriptionPackage extends Model
 
     public function scopeOrdered($query)
     {
-        return $query->orderBy('sort_order')->orderBy('min_units');
+        return $query->orderBy('min_units')->orderBy('sort_order')->orderBy('id');
     }
 
     public static function getPackageForUnits(int $unitCount): ?self

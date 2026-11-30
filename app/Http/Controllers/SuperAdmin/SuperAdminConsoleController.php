@@ -18,6 +18,8 @@ use App\Models\UnassignedPayment;
 use App\Models\User;
 use App\Models\UserModuleAccess;
 use App\Services\Subscriptions\HybridPricing;
+use App\Services\Payments\PaystackSubscriptionService;
+use App\Services\Payments\SubscriptionGatewayManager;
 use App\Support\Payments\KenyanCommercialBanks;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -656,6 +658,19 @@ class SuperAdminConsoleController extends Controller
         ]);
     }
 
+    public function paymentGateways(SubscriptionGatewayManager $gateways): View
+    {
+        return view('superadmin.console.payment_gateways', ['catalog' => $gateways->catalog(), 'selectedGateway' => $gateways->selected()]);
+    }
+
+    public function updatePaymentGateway(Request $request, SubscriptionGatewayManager $gateways): RedirectResponse
+    {
+        $data = $request->validate(['gateway' => ['required', Rule::in(['daraja', 'paystack', 'pesapal', 'intasend', 'flutterwave', 'tingg', 'dpo'])]]);
+        if (! $gateways->isReady($data['gateway'])) return back()->withErrors(['gateway' => 'Configure this gateway’s credentials and callback before selecting it.']);
+        $gateways->setSelected($data['gateway']);
+        return back()->with('success', 'Subscription payment gateway switched to '.$gateways->catalog()[$data['gateway']]['label'].'.');
+    }
+
     public function subscriptionPackages(Request $request)
     {
         $packages = Schema::hasTable('subscription_packages')
@@ -820,7 +835,10 @@ class SuperAdminConsoleController extends Controller
                 ->whereIn('payments.provider', ['cash', 'mpesa_manual', 'bank_transfer'])
                 ->orderByDesc('payments.paid_at')
                 ->limit(30)
-                ->get(['payments.id', 'payments.amount_ksh', 'payments.provider', 'payments.provider_reference', 'payments.metadata', 'payments.paid_at', 'users.name as agent_name', 'users.email as agent_email', 'invoices.invoice_number', 'invoices.items_snapshot'])
+                ->get(['payments.id', 'payments.subscription_invoice_id', 'payments.amount_ksh', 'payments.provider', 'payments.provider_reference', 'payments.status as payment_status', 'payments.metadata', 'payments.paid_at', 'users.name as agent_name', 'users.email as agent_email', 'invoices.invoice_number', 'invoices.items_snapshot'])
+            : collect();
+        $checkouts = Schema::hasTable('agent_subscription_checkouts')
+            ? AgentSubscriptionCheckout::query()->with(['user:id,name,email', 'package:id,name'])->latest('id')->limit(40)->get()
             : collect();
         
         $agents = Schema::hasTable('users')
@@ -849,6 +867,8 @@ class SuperAdminConsoleController extends Controller
             'tablesReady' => Schema::hasTable('agent_subscriptions'),
             'cashPayments' => $cashPayments,
             'cashPaymentTablesReady' => Schema::hasTable('subscription_invoices') && Schema::hasTable('subscription_payments') && Schema::hasTable('subscription_usage') && Schema::hasTable('subscription_events'),
+            'checkouts' => $checkouts,
+            'checkoutTablesReady' => Schema::hasTable('agent_subscription_checkouts'),
         ]);
     }
 
@@ -869,6 +889,8 @@ class SuperAdminConsoleController extends Controller
             'payment_method' => ['required', Rule::in(['cash', 'mpesa', 'bank_transfer'])],
             'onboarding' => ['nullable', 'boolean'],
             'amount_ksh' => ['required', 'numeric', 'min:0.01'],
+            'discount_ksh' => ['nullable', 'numeric', 'min:0'],
+            'discount_reason' => ['nullable', 'string', 'max:500', Rule::requiredIf((float) $request->input('discount_ksh', 0) > 0)],
             'paid_at' => ['required', 'date'],
             'bank_name' => ['nullable', 'string', 'max:120', Rule::requiredIf($request->input('payment_method') === 'bank_transfer'), Rule::in(array_keys(KenyanCommercialBanks::options()))],
             'payment_phone' => ['nullable', 'string', 'max:32'],
@@ -878,16 +900,17 @@ class SuperAdminConsoleController extends Controller
 
         $agent = User::query()->whereKey($data['user_id'])->where('property_portal_role', 'agent')->firstOrFail();
         $package = SubscriptionPackage::query()->active()->findOrFail($data['subscription_package_id']);
-        if ($data['billing_term'] === 'annual' && $package->annual_price_ksh === null) {
-            return back()->withErrors(['billing_term' => 'Annual pricing for this package is negotiated; enter the monthly term or agree an annual quote first.'])->withInput();
-        }
-
         $quote = $pricing->quote($package, (int) $data['units_count'], $data['billing_term'], (bool) ($data['onboarding'] ?? false));
-        if (round((float) $data['amount_ksh'] * 100) !== round($quote['first_payment'] * 100)) {
-            return back()->withErrors(['amount_ksh' => 'Payment amount must match the current quote of KSh '.number_format($quote['first_payment'], 2).'.'])->withInput();
+        $discount = round((float) ($data['discount_ksh'] ?? 0), 2);
+        if ($discount >= $quote['first_payment']) {
+            return back()->withErrors(['discount_ksh' => 'Discount must be less than the quoted amount; a zero-value waiver needs a separate grant workflow.'])->withInput();
+        }
+        $expectedAmount = round($quote['first_payment'] - $discount, 2);
+        if (round((float) $data['amount_ksh'] * 100) !== round($expectedAmount * 100)) {
+            return back()->withErrors(['amount_ksh' => 'Payment must equal the quote less the recorded discount: KSh '.number_format($expectedAmount, 2).'.'])->withInput();
         }
 
-        DB::transaction(function () use ($agent, $package, $data, $quote): void {
+        DB::transaction(function () use ($agent, $package, $data, $quote, $discount): void {
             $paidAt = \Illuminate\Support\Carbon::parse($data['paid_at'])->startOfDay();
             $start = $paidAt->copy();
             $existing = AgentSubscription::query()->forUser($agent->id)->where('status', AgentSubscription::STATUS_ACTIVE)
@@ -925,11 +948,12 @@ class SuperAdminConsoleController extends Controller
             ]);
 
             $items = [
-                ['description' => $package->name.' subscription ('.$data['billing_term'].')', 'quantity' => 1, 'unit_price_ksh' => $quote['base_monthly'] * ($data['billing_term'] === 'annual' ? 10 : 1), 'amount_ksh' => $data['billing_term'] === 'annual' ? (float) $package->annual_price_ksh : $quote['base_monthly']],
+                ['description' => $package->name.' subscription ('.$data['billing_term'].')', 'quantity' => 1, 'unit_price_ksh' => $data['billing_term'] === 'annual' ? (float) ($package->annual_price_ksh ?? ($quote['base_monthly'] * 10)) : $quote['base_monthly'], 'amount_ksh' => $data['billing_term'] === 'annual' ? (float) ($package->annual_price_ksh ?? ($quote['base_monthly'] * 10)) : $quote['base_monthly']],
                 ['description' => 'Additional units', 'quantity' => $quote['extra_units'], 'unit_price_ksh' => (float) $package->extra_unit_price_ksh * ($data['billing_term'] === 'annual' ? 10 : 1), 'amount_ksh' => $quote['extra_monthly'] * ($data['billing_term'] === 'annual' ? 10 : 1)],
             ];
             if ($quote['onboarding'] > 0) $items[] = ['description' => 'One-time onboarding', 'quantity' => 1, 'unit_price_ksh' => $quote['onboarding'], 'amount_ksh' => $quote['onboarding']];
-            $snapshot = ['package_name' => $package->name, 'package_id' => $package->id, 'units' => $quote['units'], 'included_units' => $quote['included_units'], 'extra_units' => $quote['extra_units'], 'billing_term' => $data['billing_term'], 'items' => $items, 'total_ksh' => $amount, 'currency' => 'KES', 'payment_method' => $data['payment_method'], 'bank_name' => $bankName, 'payment_phone' => $data['payment_phone'] ?? null, 'recorded_by' => auth()->id(), 'notes' => $data['notes'] ?? null];
+            if ($discount > 0) $items[] = ['description' => 'Approved discount: '.$data['discount_reason'], 'quantity' => 1, 'unit_price_ksh' => -$discount, 'amount_ksh' => -$discount];
+            $snapshot = ['package_name' => $package->name, 'package_id' => $package->id, 'units' => $quote['units'], 'included_units' => $quote['included_units'], 'extra_units' => $quote['extra_units'], 'billing_term' => $data['billing_term'], 'items' => $items, 'subtotal_ksh' => $quote['first_payment'], 'discount_ksh' => $discount, 'discount_reason' => $data['discount_reason'] ?? null, 'total_ksh' => $amount, 'currency' => 'KES', 'payment_method' => $data['payment_method'], 'bank_name' => $bankName, 'payment_phone' => $data['payment_phone'] ?? null, 'recorded_by' => auth()->id(), 'notes' => $data['notes'] ?? null];
 
             $invoiceId = DB::table('subscription_invoices')->insertGetId([
                 'user_id' => $agent->id,
@@ -937,7 +961,7 @@ class SuperAdminConsoleController extends Controller
                 'invoice_number' => 'CASH-'.now()->format('Ymd').'-'.strtoupper(\Illuminate\Support\Str::random(8)),
                 'status' => 'paid', 'currency' => 'KES',
                 'period_start' => $start->toDateString(), 'period_end' => $periodEnd->toDateString(),
-                'due_at' => $paidAt->toDateString(), 'subtotal_ksh' => $amount, 'total_ksh' => $amount,
+                'due_at' => $paidAt->toDateString(), 'subtotal_ksh' => $quote['first_payment'], 'total_ksh' => $amount,
                 'items_snapshot' => json_encode($snapshot), 'issued_at' => $now, 'paid_at' => $paidAt,
                 'created_at' => $now, 'updated_at' => $now,
             ]);
@@ -946,7 +970,7 @@ class SuperAdminConsoleController extends Controller
                 'subscription_invoice_id' => $invoiceId, 'user_id' => $agent->id,
                 'provider' => $provider, 'provider_reference' => $reference,
                 'amount_ksh' => $amount, 'currency' => 'KES', 'status' => 'succeeded',
-                'metadata' => json_encode(['recorded_by' => auth()->id(), 'payment_method' => $data['payment_method'], 'bank_code' => $data['bank_name'] ?? null, 'bank_name' => $bankName, 'payer_phone' => $data['payment_phone'] ?? null, 'notes' => $data['notes'] ?? null]),
+                'metadata' => json_encode(['recorded_by' => auth()->id(), 'payment_method' => $data['payment_method'], 'bank_code' => $data['bank_name'] ?? null, 'bank_name' => $bankName, 'payer_phone' => $data['payment_phone'] ?? null, 'discount_ksh' => $discount, 'discount_reason' => $data['discount_reason'] ?? null, 'notes' => $data['notes'] ?? null]),
                 'paid_at' => $paidAt, 'created_at' => $now, 'updated_at' => $now,
             ]);
 
@@ -956,35 +980,64 @@ class SuperAdminConsoleController extends Controller
             );
             DB::table('subscription_events')->insert([
                 'user_id' => $agent->id, 'agent_subscription_id' => $subscription->id,
-                'event_type' => 'manual_payment_recorded', 'payload' => json_encode(['invoice_id' => $invoiceId, 'payment_method' => $data['payment_method'], 'bank_name' => $bankName, 'payment_reference' => $reference, 'amount_ksh' => $amount, 'recorded_by' => auth()->id()]),
+                'event_type' => 'manual_payment_recorded', 'payload' => json_encode(['invoice_id' => $invoiceId, 'payment_method' => $data['payment_method'], 'bank_name' => $bankName, 'payment_reference' => $reference, 'amount_ksh' => $amount, 'discount_ksh' => $discount, 'discount_reason' => $data['discount_reason'] ?? null, 'recorded_by' => auth()->id()]),
                 'occurred_at' => $now, 'created_at' => $now, 'updated_at' => $now,
             ]);
+            if (Schema::hasTable('user_module_accesses')) {
+                UserModuleAccess::query()->where('user_id', $agent->id)->where('module', 'property')->where('status', UserModuleAccess::STATUS_PENDING)->update([
+                    'status' => UserModuleAccess::STATUS_APPROVED, 'approved_by' => auth()->id(), 'approved_at' => $now, 'updated_at' => $now,
+                ]);
+            }
         });
 
         return redirect()->route('superadmin.console.subscriptions')->with('success', 'Payment recorded and subscription activated.');
     }
 
-    public function storeAgentSubscription(Request $request): RedirectResponse
+    public function grantComplimentarySubscription(Request $request, HybridPricing $pricing): RedirectResponse
     {
-        if (! Schema::hasTable('agent_subscriptions')) {
-            return back()->withErrors(['error' => 'Agent subscriptions table is not ready.']);
+        foreach (['agent_subscriptions', 'subscription_packages', 'subscription_invoices', 'subscription_usage', 'subscription_events'] as $table) {
+            if (! Schema::hasTable($table)) return back()->withErrors(['grant' => 'Subscription billing tables are not ready.']);
         }
-
         $data = $request->validate([
-            'user_id' => ['required', 'exists:users,id'],
-            'subscription_package_id' => ['required', 'exists:subscription_packages,id'],
-            'status' => ['required', 'in:active,inactive,suspended,cancelled'],
-            'starts_at' => ['required', 'date'],
-            'ends_at' => ['nullable', 'date', 'after_or_equal:starts_at'],
-            'price_paid' => ['nullable', 'numeric', 'min:0'],
-            'payment_method' => ['nullable', 'string', 'max:255'],
-            'payment_reference' => ['nullable', 'string', 'max:255'],
-            'notes' => ['nullable', 'string'],
+            'user_id' => ['required', 'integer', 'exists:users,id'],
+            'subscription_package_id' => ['required', 'integer', Rule::exists('subscription_packages', 'id')->where('is_active', true)],
+            'units_count' => ['required', 'integer', 'min:1'],
+            'billing_term' => ['required', Rule::in(['monthly', 'annual'])],
+            'reason' => ['required', 'string', 'min:10', 'max:1000'],
         ]);
-
-        AgentSubscription::create($data);
-
-        return back()->with('success', 'Agent subscription created successfully.');
+        $agent = User::query()->whereKey($data['user_id'])->where('property_portal_role', 'agent')->firstOrFail();
+        $package = SubscriptionPackage::query()->active()->findOrFail($data['subscription_package_id']);
+        $quote = $pricing->quote($package, (int) $data['units_count'], $data['billing_term']);
+        DB::transaction(function () use ($agent, $package, $data, $quote): void {
+            $start = now()->startOfDay();
+            $existing = AgentSubscription::query()->forUser($agent->id)->where('status', AgentSubscription::STATUS_ACTIVE)->where(fn ($q) => $q->whereNull('ends_at')->orWhereDate('ends_at', '>=', $start->toDateString()))->orderByDesc('ends_at')->first();
+            if ($existing?->ends_at && $existing->ends_at->gte($start)) $start = $existing->ends_at->copy()->addDay()->startOfDay();
+            $end = $data['billing_term'] === 'annual' ? $start->copy()->addYear()->subDay() : $start->copy()->addMonth()->subDay();
+            $subscription = AgentSubscription::query()->create([
+                'user_id' => $agent->id, 'subscription_package_id' => $package->id, 'status' => AgentSubscription::STATUS_ACTIVE,
+                'starts_at' => $start->toDateString(), 'ends_at' => $end->toDateString(), 'price_paid' => 0,
+                'payment_method' => 'complimentary', 'payment_reference' => null,
+                'notes' => 'Complimentary access granted by Super Admin: '.trim($data['reason']),
+            ]);
+            $now = now();
+            $snapshot = ['package_name' => $package->name, 'package_id' => $package->id, 'units' => $quote['units'], 'billing_term' => $data['billing_term'], 'items' => [['description' => $package->name.' subscription · complimentary grant', 'quantity' => 1, 'amount_ksh' => $quote['first_payment']]], 'subtotal_ksh' => $quote['first_payment'], 'total_ksh' => 0, 'waived_ksh' => $quote['first_payment'], 'waiver_reason' => trim($data['reason']), 'currency' => 'KES'];
+            $invoiceId = DB::table('subscription_invoices')->insertGetId([
+                'user_id' => $agent->id, 'agent_subscription_id' => $subscription->id, 'invoice_number' => 'COMP-'.now()->format('Ymd').'-'.strtoupper(\Illuminate\Support\Str::random(8)),
+                'status' => 'waived', 'currency' => 'KES', 'period_start' => $start->toDateString(), 'period_end' => $end->toDateString(), 'due_at' => $start->toDateString(),
+                'subtotal_ksh' => $quote['first_payment'], 'total_ksh' => 0, 'items_snapshot' => json_encode($snapshot), 'issued_at' => $now, 'paid_at' => null, 'created_at' => $now, 'updated_at' => $now,
+            ]);
+            DB::table('subscription_usage')->insert([
+                'agent_subscription_id' => $subscription->id, 'metric' => 'rentable_units', 'quantity' => (int) $data['units_count'],
+                'period_start' => $start->toDateString(), 'period_end' => $end->toDateString(), 'metadata' => json_encode(['occupied_and_vacant_billable' => true, 'complimentary' => true]), 'created_at' => $now, 'updated_at' => $now,
+            ]);
+            DB::table('subscription_events')->insert([
+                'user_id' => $agent->id, 'agent_subscription_id' => $subscription->id, 'event_type' => 'complimentary_subscription_granted',
+                'payload' => json_encode(['invoice_id' => $invoiceId, 'package_id' => $package->id, 'units' => (int) $data['units_count'], 'billing_term' => $data['billing_term'], 'waived_ksh' => $quote['first_payment'], 'reason' => trim($data['reason']), 'recorded_by' => auth()->id()]),
+                'occurred_at' => $now, 'created_at' => $now, 'updated_at' => $now,
+            ]);
+            if (Schema::hasTable('user_module_accesses')) UserModuleAccess::query()->where('user_id', $agent->id)->where('module', 'property')->where('status', UserModuleAccess::STATUS_PENDING)->update(['status' => UserModuleAccess::STATUS_APPROVED, 'approved_by' => auth()->id(), 'approved_at' => $now, 'updated_at' => $now]);
+        });
+        return redirect()->route('superadmin.console.subscriptions')->with('success', 'Complimentary subscription granted and waiver recorded; no payment was collected.');
     }
 
     public function updateAgentSubscription(Request $request, AgentSubscription $subscription): RedirectResponse
@@ -993,22 +1046,31 @@ class SuperAdminConsoleController extends Controller
             'status' => ['required', 'in:active,inactive,suspended,cancelled'],
             'starts_at' => ['required', 'date'],
             'ends_at' => ['nullable', 'date', 'after_or_equal:starts_at'],
-            'price_paid' => ['nullable', 'numeric', 'min:0'],
-            'payment_method' => ['nullable', 'string', 'max:255'],
-            'payment_reference' => ['nullable', 'string', 'max:255'],
-            'notes' => ['nullable', 'string'],
+            'notes' => ['required', 'string', 'min:5', 'max:1000'],
         ]);
-
-        $subscription->update($data);
+        DB::transaction(function () use ($subscription, $data): void {
+            $before = ['status' => $subscription->status, 'starts_at' => $subscription->starts_at?->toDateString(), 'ends_at' => $subscription->ends_at?->toDateString()];
+            $subscription->update(['status' => $data['status'], 'starts_at' => $data['starts_at'], 'ends_at' => $data['ends_at'], 'notes' => trim($data['notes'])]);
+            if (Schema::hasTable('subscription_usage') && $before['starts_at'] && $before['ends_at']) {
+                DB::table('subscription_usage')->where('agent_subscription_id', $subscription->id)->where('metric', 'rentable_units')
+                    ->where('period_start', $before['starts_at'])->where('period_end', $before['ends_at'])
+                    ->update(['period_start' => $data['starts_at'], 'period_end' => $data['ends_at'] ?: $before['ends_at'], 'updated_at' => now()]);
+            }
+            if (Schema::hasTable('subscription_events')) DB::table('subscription_events')->insert([
+                'user_id' => $subscription->user_id, 'agent_subscription_id' => $subscription->id, 'event_type' => 'admin_subscription_adjusted',
+                'payload' => json_encode(['before' => $before, 'after' => ['status' => $data['status'], 'starts_at' => $data['starts_at'], 'ends_at' => $data['ends_at']], 'reason' => trim($data['notes']), 'recorded_by' => auth()->id(), 'ledger_note' => 'Paid invoices and payment records were not changed.']),
+                'occurred_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        });
 
         return back()->with('success', 'Agent subscription updated successfully.');
     }
 
     public function deleteAgentSubscription(AgentSubscription $subscription): RedirectResponse
     {
-        $subscription->delete();
+        $this->cancelSubscriptionRecord($subscription, 'Cancelled by Super Admin');
 
-        return back()->with('success', 'Agent subscription deleted successfully.');
+        return back()->with('success', 'Subscription cancelled. Its invoice and payment history were retained.');
     }
 
     public function bulkAgentSubscriptions(Request $request): RedirectResponse
@@ -1018,24 +1080,159 @@ class SuperAdminConsoleController extends Controller
         }
 
         $data = $request->validate([
-            'bulk_action' => ['required', Rule::in(['delete', 'set_status'])],
+            'bulk_action' => ['required', Rule::in(['cancel', 'set_status'])],
             'status' => ['required_if:bulk_action,set_status', 'nullable', Rule::in(['active', 'inactive', 'suspended', 'cancelled'])],
+            'reason' => ['required_if:bulk_action,set_status', 'nullable', 'string', 'min:5', 'max:1000'],
             'ids' => ['required', 'array', 'max:300'],
             'ids.*' => ['integer', 'exists:agent_subscriptions,id'],
         ]);
 
         $ids = array_values(array_unique(array_map('intval', $data['ids'])));
 
-        if ($data['bulk_action'] === 'delete') {
-            $deleted = AgentSubscription::query()->whereIn('id', $ids)->delete();
-
-            return back()->with('success', 'Deleted '.(int) $deleted.' subscription(s).');
+        if ($data['bulk_action'] === 'cancel') {
+            $subscriptions = AgentSubscription::query()->whereIn('id', $ids)->get();
+            foreach ($subscriptions as $subscription) $this->cancelSubscriptionRecord($subscription, 'Bulk cancelled by Super Admin');
+            return back()->with('success', 'Cancelled '.$subscriptions->count().' subscription(s); billing history was retained.');
         }
 
         $status = (string) $data['status'];
-        $updated = AgentSubscription::query()->whereIn('id', $ids)->update(['status' => $status]);
+        $subscriptions = AgentSubscription::query()->whereIn('id', $ids)->get();
+        foreach ($subscriptions as $subscription) {
+            $previous = $subscription->status;
+            $subscription->update(['status' => $status]);
+            if (Schema::hasTable('subscription_events')) DB::table('subscription_events')->insert([
+                'user_id' => $subscription->user_id, 'agent_subscription_id' => $subscription->id, 'event_type' => 'admin_subscription_adjusted',
+                'payload' => json_encode(['previous_status' => $previous, 'status' => $status, 'reason' => trim((string) $data['reason']), 'recorded_by' => auth()->id(), 'billing_history_retained' => true]),
+                'occurred_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }
 
-        return back()->with('success', 'Updated '.(int) $updated.' subscription(s) to '.ucfirst($status).'.');
+        return back()->with('success', 'Updated '.$subscriptions->count().' subscription(s) to '.ucfirst($status).'; billing history was retained.');
+    }
+
+    public function verifySubscriptionCheckout(AgentSubscriptionCheckout $checkout, PaystackSubscriptionService $paystack): RedirectResponse
+    {
+        if ($checkout->status === 'paid') return back()->with('success', 'This checkout is already marked paid.');
+        if (! filled($checkout->paystack_reference)) return back()->withErrors(['checkout' => 'This attempt has no Paystack reference to verify. Generate a retry link first.']);
+        $verified = $paystack->verify((string) $checkout->paystack_reference);
+        if (! $verified) return back()->withErrors(['checkout' => 'Paystack could not verify this reference. No subscription or payment record was changed.']);
+        if (($verified['status'] ?? null) === 'success') {
+            if (! $paystack->activateFromVerifiedData($verified)) return back()->withErrors(['checkout' => 'Paystack returned success, but the amount, currency, or customer did not match this checkout. Please reconcile manually.']);
+            return back()->with('success', 'Paystack confirmed payment and the subscription was activated.');
+        }
+        if (in_array(($verified['status'] ?? ''), ['failed', 'abandoned'], true)) {
+            $checkout->update(['status' => ($verified['status'] === 'abandoned' ? 'abandoned' : 'failed')]);
+            if (Schema::hasTable('subscription_events')) DB::table('subscription_events')->insert([
+                'user_id' => $checkout->user_id, 'agent_subscription_id' => null, 'event_type' => 'checkout_verified_unpaid',
+                'payload' => json_encode(['checkout_id' => $checkout->id, 'reference' => $checkout->paystack_reference, 'provider_status' => $verified['status'], 'recorded_by' => auth()->id()]),
+                'occurred_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+            ]);
+            return back()->with('success', 'Paystack confirmed this checkout was '.$verified['status'].'. A new attempt can now be initialized.');
+        }
+        return back()->with('success', 'Paystack reports this attempt as '.($verified['status'] ?? 'pending').'; no access was granted.');
+    }
+
+    public function retrySubscriptionCheckout(AgentSubscriptionCheckout $checkout, PaystackSubscriptionService $paystack, \App\Services\Integrations\MpesaDarajaService $daraja, SubscriptionGatewayManager $gateways): RedirectResponse
+    {
+        if (in_array($checkout->status, ['paid', 'reconciliation_required'], true)) return back()->withErrors(['checkout' => $checkout->status === 'paid' ? 'Paid checkouts cannot be retried.' : 'This payment needs reconciliation before another attempt can be made.']);
+        $checkout->loadMissing('user');
+        $meta = is_array($checkout->meta) ? $checkout->meta : [];
+        $supportedGateways = ['daraja', 'paystack', 'pesapal', 'intasend', 'flutterwave', 'tingg', 'dpo'];
+        $gateway = in_array($checkout->payment_method, $supportedGateways, true) ? $checkout->payment_method : $gateways->selected();
+        if (! $gateways->isReady($gateway)) return back()->withErrors(['checkout' => 'The payment provider is not configured.']);
+        if ($gateway === 'daraja') {
+            if (! $checkout->phone) return back()->withErrors(['checkout' => 'This checkout has no M-Pesa phone. The agent must create a new checkout with a valid number.']);
+            $config = $gateways->darajaConfiguration();
+            $daraja = new \App\Services\Integrations\MpesaDarajaService($config);
+            $phone = $daraja->normalizeMsisdn((string) $checkout->phone);
+            $shortcode = trim((string) ($config['stk_shortcode'] ?? ''));
+            $attempt = $daraja->stkPush(['BusinessShortCode' => $shortcode, 'TransactionType' => 'CustomerPayBillOnline', 'Amount' => (int) round((float) $checkout->amount), 'PartyA' => $phone, 'PartyB' => $shortcode, 'PhoneNumber' => $phone, 'AccountReference' => 'SUB-'.$checkout->id, 'TransactionDesc' => 'Property ERP subscription']);
+            $body = $attempt['body'] ?? [];
+            $requestId = (string) ($body['CheckoutRequestID'] ?? '');
+            if (! $attempt['ok'] || $requestId === '') return back()->withErrors(['checkout' => $attempt['message'] ?: 'Daraja did not accept the STK request.']);
+            $meta['daraja'] = ['checkout_request_id' => $requestId, 'merchant_request_id' => $body['MerchantRequestID'] ?? null, 'initialized_at' => now()->toIso8601String()];
+            $checkout->update(['status' => 'pending', 'payment_method' => 'daraja', 'checkout_request_id' => $requestId, 'merchant_request_id' => $body['MerchantRequestID'] ?? null, 'meta' => $meta]);
+            if (Schema::hasTable('subscription_events')) DB::table('subscription_events')->insert([
+                'user_id' => $checkout->user_id, 'agent_subscription_id' => null, 'event_type' => 'checkout_retry_initialized',
+                'payload' => json_encode(['checkout_id' => $checkout->id, 'provider' => 'daraja', 'checkout_request_id' => $requestId, 'recorded_by' => auth()->id()]),
+                'occurred_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+            ]);
+            return back()->with('success', 'A new Daraja STK prompt was sent to '.$phone.'.');
+        }
+        if ($gateway !== 'paystack') {
+            if ($gateway === 'tingg' && ! $checkout->phone) return back()->withErrors(['checkout' => 'This checkout has no mobile number. The agent must create a new checkout with a valid number.']);
+            $attempt = app(\App\Services\Payments\HostedSubscriptionGatewayService::class)->initiate($checkout, $gateway);
+            if (! $attempt['ok'] || ! filled($attempt['url'] ?? null)) return back()->withErrors(['checkout' => $attempt['message'] ?: 'The provider could not initialize a new attempt.']);
+            $meta = array_replace_recursive($meta, $attempt['meta'] ?? []);
+            $meta['authorization_url'] = $attempt['url'];
+            $meta['admin_retry'] = ['url' => $attempt['url'], 'reference' => $attempt['reference'] ?? null, 'created_at' => now()->toIso8601String(), 'created_by' => auth()->id()];
+            $checkout->update(['status' => 'pending', 'payment_method' => $gateway, 'paystack_reference' => $attempt['reference'] ?? null, 'meta' => $meta]);
+            if (Schema::hasTable('subscription_events')) DB::table('subscription_events')->insert([
+                'user_id' => $checkout->user_id, 'agent_subscription_id' => null, 'event_type' => 'checkout_retry_initialized',
+                'payload' => json_encode(['checkout_id' => $checkout->id, 'provider' => $gateway, 'reference' => $attempt['reference'] ?? null, 'recorded_by' => auth()->id()]),
+                'occurred_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+            ]);
+            return back()->with('success', 'A new '.$gateway.' secure payment link was created. Share the checkout link with the agent.');
+        }
+        $attempt = $paystack->initialize($checkout);
+        if (! $attempt['ok'] || ! filled($attempt['url'])) return back()->withErrors(['checkout' => $attempt['message'] ?: 'Paystack could not initialize a new attempt.']);
+        $meta['admin_retry'] = ['url' => $attempt['url'], 'reference' => $attempt['reference'], 'created_at' => now()->toIso8601String(), 'created_by' => auth()->id()];
+        $meta['authorization_url'] = $attempt['url'];
+        $meta['access_code'] = $attempt['access_code'];
+        $checkout->update(['status' => 'pending', 'payment_method' => 'paystack', 'paystack_reference' => $attempt['reference'], 'meta' => $meta]);
+        if (Schema::hasTable('subscription_events')) DB::table('subscription_events')->insert([
+            'user_id' => $checkout->user_id, 'agent_subscription_id' => null, 'event_type' => 'checkout_retry_initialized',
+            'payload' => json_encode(['checkout_id' => $checkout->id, 'reference' => $attempt['reference'], 'recorded_by' => auth()->id()]),
+            'occurred_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        return back()->with('success', 'A new secure payment link was created. Share the checkout link with the agent.');
+    }
+
+    public function recordExternalSubscriptionRefund(Request $request, int $payment): RedirectResponse
+    {
+        $data = $request->validate([
+            'refund_reference' => ['required', 'string', 'max:120'],
+            'refunded_at' => ['required', 'date'],
+            'reason' => ['required', 'string', 'min:8', 'max:1000'],
+        ]);
+        if (! Schema::hasTable('subscription_payments') || ! Schema::hasTable('subscription_invoices')) return back()->withErrors(['refund' => 'Billing tables are unavailable.']);
+        DB::transaction(function () use ($payment, $data): void {
+            $row = DB::table('subscription_payments')->lockForUpdate()->find($payment);
+            abort_unless($row, 404);
+            if (! in_array($row->provider, ['cash', 'mpesa_manual', 'bank_transfer'], true)) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['refund' => 'Gateway refunds must be issued in Paystack first; this screen records confirmed off-platform refunds only.']);
+            }
+            if ($row->status !== 'succeeded') throw \Illuminate\Validation\ValidationException::withMessages(['refund' => 'Only a successful payment can be refunded, and it may only be refunded once.']);
+            $metadata = is_string($row->metadata) ? (json_decode($row->metadata, true) ?: []) : [];
+            $metadata['external_refund'] = ['reference' => trim($data['refund_reference']), 'refunded_at' => $data['refunded_at'], 'reason' => trim($data['reason']), 'recorded_by' => auth()->id(), 'recorded_at' => now()->toIso8601String()];
+            DB::table('subscription_payments')->where('id', $row->id)->update(['status' => 'refunded', 'metadata' => json_encode($metadata), 'updated_at' => now()]);
+            $remainingPaid = (float) DB::table('subscription_payments')->where('subscription_invoice_id', $row->subscription_invoice_id)->where('status', 'succeeded')->sum('amount_ksh');
+            DB::table('subscription_invoices')->where('id', $row->subscription_invoice_id)->update(['status' => $remainingPaid > 0 ? 'partially_refunded' : 'refunded', 'updated_at' => now()]);
+            $subscriptionId = DB::table('subscription_invoices')->where('id', $row->subscription_invoice_id)->value('agent_subscription_id');
+            if ($subscriptionId && $remainingPaid <= 0) {
+                $subscription = AgentSubscription::query()->whereKey($subscriptionId)->lockForUpdate()->first();
+                if ($subscription && $subscription->status === AgentSubscription::STATUS_ACTIVE) $subscription->update(['status' => AgentSubscription::STATUS_CANCELLED, 'notes' => trim((string) $subscription->notes.' Cancelled after confirmed full external refund.')]);
+            }
+            if (Schema::hasTable('subscription_events')) DB::table('subscription_events')->insert([
+                'user_id' => $row->user_id, 'agent_subscription_id' => $subscriptionId,
+                'event_type' => 'manual_subscription_payment_refunded', 'payload' => json_encode(['payment_id' => $row->id, 'invoice_id' => $row->subscription_invoice_id, 'amount_ksh' => $row->amount_ksh, 'refund_reference' => trim($data['refund_reference']), 'refunded_at' => $data['refunded_at'], 'reason' => trim($data['reason']), 'recorded_by' => auth()->id()]),
+                'occurred_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        });
+        return back()->with('success', 'Confirmed external refund recorded against the original payment and invoice.');
+    }
+
+    private function cancelSubscriptionRecord(AgentSubscription $subscription, string $reason): void
+    {
+        DB::transaction(function () use ($subscription, $reason): void {
+            $before = $subscription->status;
+            $subscription->update(['status' => AgentSubscription::STATUS_CANCELLED, 'notes' => trim((string) $subscription->notes.' '.$reason)]);
+            if (Schema::hasTable('subscription_events')) DB::table('subscription_events')->insert([
+                'user_id' => $subscription->user_id, 'agent_subscription_id' => $subscription->id, 'event_type' => 'admin_subscription_cancelled',
+                'payload' => json_encode(['previous_status' => $before, 'reason' => $reason, 'recorded_by' => auth()->id(), 'billing_history_retained' => true]),
+                'occurred_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        });
     }
 
     public function bulkSubscriptionPackages(Request $request): RedirectResponse

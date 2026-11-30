@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
-#[Fillable(['name', 'email', 'phone', 'password', 'profile_photo_path', 'property_portal_role', 'loan_role', 'is_super_admin', 'ui_font_family'])]
+#[Fillable(['name', 'email', 'phone', 'password', 'profile_photo_path', 'property_portal_role', 'property_workspace_type', 'loan_role', 'is_super_admin', 'ui_font_family'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable implements MustVerifyEmailContract
 {
@@ -40,6 +40,16 @@ class User extends Authenticatable implements MustVerifyEmailContract
     private ?bool $terminatedEmployee = null;
 
     private static ?bool $pmPermissionTablesReady = null;
+
+    public function isSelfManagedLandlordWorkspace(): bool
+    {
+        return (string) ($this->property_workspace_type ?? 'agency') === 'self_managed_landlord';
+    }
+
+    public function propertyWorkspaceTypeLabel(): string
+    {
+        return $this->isSelfManagedLandlordWorkspace() ? 'Self-managed landlord' : 'Agency / property manager';
+    }
 
     /**
      * @return BelongsToMany<Property, $this>
@@ -132,7 +142,7 @@ class User extends Authenticatable implements MustVerifyEmailContract
     public function approvedModules(): array
     {
         if (($this->is_super_admin ?? false) === true) {
-            return ['property'];
+            return ['superadmin', 'property'];
         }
 
         if (! Schema::hasTable('user_module_accesses')) {
@@ -159,6 +169,10 @@ class User extends Authenticatable implements MustVerifyEmailContract
 
     public function isModuleApproved(string $module): bool
     {
+        if ($module === 'superadmin') {
+            return (bool) ($this->is_super_admin ?? false);
+        }
+
         if ($module !== 'property') {
             return false;
         }

@@ -348,17 +348,26 @@ class ProfileController extends Controller
 
         $user->fill(collect($validated)->except(['profile_photo', 'remove_profile_photo'])->all());
 
-        if ($request->boolean('remove_profile_photo') && filled($user->profile_photo_path)) {
-            Storage::disk('public')->delete((string) $user->profile_photo_path);
+        $previousPhotoPath = filled($user->profile_photo_path) ? (string) $user->profile_photo_path : null;
+
+        if ($request->boolean('remove_profile_photo') && $previousPhotoPath !== null) {
             $user->profile_photo_path = null;
         }
 
         if ($request->hasFile('profile_photo')) {
-            if (filled($user->profile_photo_path)) {
-                Storage::disk('public')->delete((string) $user->profile_photo_path);
+            try {
+                $storedPhotoPath = $request->file('profile_photo')->store('profile-photos', 'public');
+            } catch (\Throwable $exception) {
+                report($exception);
+
+                return back()->withErrors(['profile_photo' => 'The profile image could not be saved. Check storage permissions and try again.'])->withInput();
             }
 
-            $user->profile_photo_path = $request->file('profile_photo')->store('profile-photos', 'public');
+            if (! is_string($storedPhotoPath) || trim($storedPhotoPath) === '') {
+                return back()->withErrors(['profile_photo' => 'The profile image could not be saved. Check storage permissions and try again.'])->withInput();
+            }
+
+            $user->profile_photo_path = $storedPhotoPath;
         }
 
         if ($user->isDirty('email')) {
@@ -366,6 +375,10 @@ class ProfileController extends Controller
         }
 
         $user->save();
+
+        if ($previousPhotoPath !== null && $previousPhotoPath !== $user->profile_photo_path) {
+            Storage::disk('public')->delete($previousPhotoPath);
+        }
 
         if ($emailChanged) {
             $user->sendEmailVerificationNotification();

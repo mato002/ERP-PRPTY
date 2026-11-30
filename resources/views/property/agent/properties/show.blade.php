@@ -19,8 +19,9 @@
             'export_report' => $filters['export_report'] ?? null,
         ], static fn ($value) => $value !== null && $value !== '');
         $hubModalDefaults = [
-            'addUnitOpen' => $errors->hasAny(['label', 'unit_type', 'bedrooms', 'rent_amount', 'status', 'unit_count'])
-                && (string) old('property_id') === (string) $property->id,
+            'addUnitOpen' => request()->boolean('open_add_unit')
+                || ($errors->hasAny(['label', 'unit_type', 'bedrooms', 'rent_amount', 'status', 'unit_count'])
+                    && (string) old('property_id') === (string) $property->id),
             'showHubLinkLandlord' => $errors->hasAny(['user_id', 'ownership_percent'])
                 && old('return_to') === 'property_show',
             'showHubMaintenanceForm' => $errors->hasAny(['property_unit_id', 'category', 'urgency', 'description'])
@@ -198,7 +199,11 @@
                     </tbody>
                 </table>
             </div>
-            <p class="mt-2 text-xs text-slate-500">Commission rate used: {{ number_format((float) ($commissionPct ?? 0), 2) }}%</p>
+            @if (auth()->user()?->isSelfManagedLandlordWorkspace())
+                <p class="mt-2 text-xs text-slate-500">No agent commission is charged for this self-managed property.</p>
+            @else
+                <p class="mt-2 text-xs text-slate-500">Commission rate used: {{ number_format((float) ($commissionPct ?? 0), 2) }}%</p>
+            @endif
         </div>
     @endif
 
@@ -441,6 +446,11 @@
     </div>
     <script>
         (function () {
+            const currentUrl = new URL(window.location.href);
+            if (currentUrl.searchParams.has('open_add_unit')) {
+                currentUrl.searchParams.delete('open_add_unit');
+                history.replaceState(history.state, '', `${currentUrl.pathname}${currentUrl.search}${currentUrl.hash}`);
+            }
             const unitType = document.getElementById('show-unit-type');
             const bedrooms = document.getElementById('show-bedrooms');
             const bedroomsWrapper = document.getElementById('show-bedrooms-wrapper');

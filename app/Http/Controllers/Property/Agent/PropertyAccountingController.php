@@ -2579,7 +2579,7 @@ class PropertyAccountingController extends Controller
             $query->where('is_active', false);
         }
 
-        $accounts = $query->get();
+        $accounts = $query->with('controlledApprovers:id')->get();
         $accountIds = $accounts->pluck('id')->all();
 
         $journalStats = AccountingJournalLine::query()
@@ -2690,6 +2690,13 @@ class PropertyAccountingController extends Controller
             'summary' => $summary,
             'typeOptions' => ['asset', 'liability', 'equity', 'income', 'expense'],
             'usageOptions' => ['invoice', 'payment', 'maintenance', 'payroll', 'landlord', 'deposit', 'manual'],
+            'approvalUsers' => User::query()
+                ->whereIn('id', Employee::query()
+                    ->whereIn('agent_user_id', AgentWorkspaceScope::workspaceOwnerIds() ?: [AgentWorkspaceScope::ownerIdForNewRecord()])
+                    ->whereNotNull('user_id')
+                    ->pluck('user_id'))
+                ->orderBy('name')
+                ->get(['id', 'name', 'email']),
             'filters' => [
                 'q' => $q,
                 'type' => $type,
@@ -2710,9 +2717,20 @@ class PropertyAccountingController extends Controller
             'parent_id' => ['nullable', 'integer', 'exists:accounting_chart_accounts,id'],
             'normal_balance' => ['required', 'in:debit,credit'],
             'is_control_account' => ['nullable', 'boolean'],
+            'is_controlled_account' => ['nullable', 'boolean'],
+            'control_requires_approval' => ['nullable', 'boolean'],
+            'control_always_require_approval' => ['nullable', 'boolean'],
+            'control_threshold_enabled' => ['nullable', 'boolean'],
+            'control_threshold_amount' => ['nullable', 'numeric', 'min:0'],
+            'control_applies_to' => ['required', 'in:both,debit,credit'],
+            'control_approval_type' => ['required', 'in:any,all,role'],
+            'control_approval_role' => ['nullable', 'required_if:control_approval_type,role', 'string', 'max:80'],
+            'approver_user_ids' => ['nullable', 'array'],
+            'approver_user_ids.*' => ['integer', 'exists:users,id'],
             'default_usage' => ['nullable', 'string', 'max:50'],
             'status' => ['required', 'in:active,disabled'],
         ]);
+        $this->validateControlledAccountApprovers($request, $data);
 
         $exists = AccountingChartAccount::query()
             ->where('code', $data['code'])
@@ -2732,10 +2750,19 @@ class PropertyAccountingController extends Controller
             'parent_id' => $data['parent_id'] ?? null,
             'normal_balance' => $data['normal_balance'],
             'is_control_account' => $request->boolean('is_control_account'),
+            'is_controlled_account' => $request->boolean('is_controlled_account') || $request->boolean('is_control_account') || $request->boolean('control_requires_approval') || $request->boolean('control_always_require_approval') || $request->boolean('control_threshold_enabled'),
+            'control_requires_approval' => $request->boolean('control_requires_approval') || $request->boolean('control_always_require_approval') || $request->boolean('control_threshold_enabled'),
+            'control_always_require_approval' => $request->boolean('control_always_require_approval'),
+            'control_threshold_enabled' => $request->boolean('control_threshold_enabled'),
+            'control_threshold_amount' => $data['control_threshold_amount'] ?? null,
+            'control_applies_to' => $data['control_applies_to'],
+            'control_approval_type' => $data['control_approval_type'],
+            'control_approval_role' => $data['control_approval_role'] ?? null,
             'agent_user_id' => AgentWorkspaceScope::ownerIdForNewRecord(),
             'is_active' => $data['status'] === 'active',
             'module' => 'property',
         ]);
+        $this->syncControlledAccountApprovers($account, $data['approver_user_ids'] ?? []);
 
         $usage = strtolower(trim((string) ($data['default_usage'] ?? '')));
         if ($usage !== '') {
@@ -2747,6 +2774,65 @@ class PropertyAccountingController extends Controller
         }
 
         return back()->with('success', 'Account created successfully.');
+    }
+
+    /** @param array<int, int|string> $userIds */
+    private function syncControlledAccountApprovers(AccountingChartAccount $account, array $userIds): void
+    {
+        $ids = collect($userIds)->map(fn ($id) => (int) $id)->filter()->unique()->values();
+        if ($ids->isEmpty()) {
+            $account->controlledApprovers()->sync([]);
+
+            return;
+        }
+
+        $workspaceUserIds = Employee::query()
+            ->whereIn('agent_user_id', AgentWorkspaceScope::workspaceOwnerIds() ?: [AgentWorkspaceScope::ownerIdForNewRecord()])
+            ->whereNotNull('user_id')
+            ->whereIn('user_id', $ids)
+            ->pluck('user_id')
+            ->map(fn ($id) => (int) $id);
+
+        if ($workspaceUserIds->count() !== $ids->count()) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'approver_user_ids' => 'Choose approvers who belong to this workspace.',
+            ]);
+        }
+
+        $account->controlledApprovers()->sync($workspaceUserIds->all());
+    }
+
+    /** @param array<string, mixed> $data */
+    private function validateControlledAccountApprovers(Request $request, array $data): void
+    {
+        $type = (string) ($data['control_approval_type'] ?? 'any');
+        $approvalEnabled = $request->boolean('control_requires_approval')
+            || $request->boolean('control_always_require_approval')
+            || $request->boolean('control_threshold_enabled');
+        if ($approvalEnabled && $type !== 'role' && empty($data['approver_user_ids'])) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'approver_user_ids' => 'Select at least one named approver, or choose a specific role.',
+            ]);
+        }
+        if ($request->boolean('control_threshold_enabled') && (float) ($data['control_threshold_amount'] ?? 0) <= 0) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'control_threshold_amount' => 'Enter a threshold greater than zero, or turn off the minimum amount rule.',
+            ]);
+        }
+
+        $ids = collect($data['approver_user_ids'] ?? [])->map(fn ($id) => (int) $id)->filter()->unique();
+        if ($ids->isNotEmpty()) {
+            $eligibleCount = Employee::query()
+                ->whereIn('agent_user_id', AgentWorkspaceScope::workspaceOwnerIds() ?: [AgentWorkspaceScope::ownerIdForNewRecord()])
+                ->whereIn('user_id', $ids)
+                ->distinct('user_id')
+                ->count('user_id');
+            if ($eligibleCount !== $ids->count()) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'approver_user_ids' => 'Choose approvers who belong to this workspace.',
+                ]);
+            }
+        }
     }
 
     public function disableChartAccount(Request $request, AccountingChartAccount $account): RedirectResponse
@@ -2772,6 +2858,38 @@ class PropertyAccountingController extends Controller
         return back()->with('success', 'Account disabled.');
     }
 
+    public function updateChartAccountApprovalControls(Request $request, AccountingChartAccount $account): RedirectResponse
+    {
+        $this->ensureChartAccountScope($request, $account);
+        $data = $request->validate([
+            'is_controlled_account' => ['nullable', 'boolean'],
+            'control_requires_approval' => ['nullable', 'boolean'],
+            'control_always_require_approval' => ['nullable', 'boolean'],
+            'control_threshold_enabled' => ['nullable', 'boolean'],
+            'control_threshold_amount' => ['nullable', 'numeric', 'min:0'],
+            'control_applies_to' => ['required', 'in:both,debit,credit'],
+            'control_approval_type' => ['required', 'in:any,all,role'],
+            'control_approval_role' => ['nullable', 'required_if:control_approval_type,role', 'string', 'max:80'],
+            'approver_user_ids' => ['nullable', 'array'],
+            'approver_user_ids.*' => ['integer', 'exists:users,id'],
+        ]);
+        $this->validateControlledAccountApprovers($request, $data);
+
+        $account->fill([
+            'is_controlled_account' => $request->boolean('is_controlled_account') || $request->boolean('control_requires_approval') || $request->boolean('control_always_require_approval') || $request->boolean('control_threshold_enabled'),
+            'control_requires_approval' => $request->boolean('control_requires_approval') || $request->boolean('control_always_require_approval') || $request->boolean('control_threshold_enabled'),
+            'control_always_require_approval' => $request->boolean('control_always_require_approval'),
+            'control_threshold_enabled' => $request->boolean('control_threshold_enabled'),
+            'control_threshold_amount' => $data['control_threshold_amount'] ?? null,
+            'control_applies_to' => $data['control_applies_to'],
+            'control_approval_type' => $data['control_approval_type'],
+            'control_approval_role' => $data['control_approval_role'] ?? null,
+        ])->save();
+        $this->syncControlledAccountApprovers($account, $data['approver_user_ids'] ?? []);
+
+        return back()->with('success', 'Posting approval controls updated.');
+    }
+
     public function updateChartAccount(Request $request, AccountingChartAccount $account): RedirectResponse
     {
         $this->ensureChartAccountScope($request, $account);
@@ -2785,9 +2903,20 @@ class PropertyAccountingController extends Controller
             'parent_id' => ['nullable', 'integer', 'exists:accounting_chart_accounts,id', 'not_in:'.$account->id],
             'normal_balance' => ['required', 'in:debit,credit'],
             'is_control_account' => ['nullable', 'boolean'],
+            'is_controlled_account' => ['nullable', 'boolean'],
+            'control_requires_approval' => ['nullable', 'boolean'],
+            'control_always_require_approval' => ['nullable', 'boolean'],
+            'control_threshold_enabled' => ['nullable', 'boolean'],
+            'control_threshold_amount' => ['nullable', 'numeric', 'min:0'],
+            'control_applies_to' => ['required', 'in:both,debit,credit'],
+            'control_approval_type' => ['required', 'in:any,all,role'],
+            'control_approval_role' => ['nullable', 'required_if:control_approval_type,role', 'string', 'max:80'],
+            'approver_user_ids' => ['nullable', 'array'],
+            'approver_user_ids.*' => ['integer', 'exists:users,id'],
             'default_usage' => ['nullable', 'in:invoice,payment,maintenance,payroll,landlord,deposit,manual'],
             'status' => ['required', 'in:active,disabled'],
         ]);
+        $this->validateControlledAccountApprovers($request, $data);
         $duplicateCode = AccountingChartAccount::query()->where('code', $data['code'])->whereKeyNot($account->id)
             ->where(function ($q) { $q->whereNull('agent_user_id')->orWhereIn('agent_user_id', AgentWorkspaceScope::workspaceOwnerIds() ?: [AgentWorkspaceScope::ownerIdForNewRecord()]); })->exists();
         if ($duplicateCode) return back()->withErrors(['code' => 'Account code already exists in this workspace.'])->withInput();
@@ -2800,7 +2929,16 @@ class PropertyAccountingController extends Controller
             'code' => $data['code'], 'name' => $data['name'], 'type' => $data['type'], 'account_type' => $data['type'],
             'parent_id' => $data['parent_id'] ?? null, 'normal_balance' => $data['normal_balance'],
             'is_control_account' => $request->boolean('is_control_account'), 'is_active' => $data['status'] === 'active',
+            'is_controlled_account' => $request->boolean('is_controlled_account') || $request->boolean('is_control_account') || $request->boolean('control_requires_approval') || $request->boolean('control_always_require_approval') || $request->boolean('control_threshold_enabled'),
+            'control_requires_approval' => $request->boolean('control_requires_approval') || $request->boolean('control_always_require_approval') || $request->boolean('control_threshold_enabled'),
+            'control_always_require_approval' => $request->boolean('control_always_require_approval'),
+            'control_threshold_enabled' => $request->boolean('control_threshold_enabled'),
+            'control_threshold_amount' => $data['control_threshold_amount'] ?? null,
+            'control_applies_to' => $data['control_applies_to'],
+            'control_approval_type' => $data['control_approval_type'],
+            'control_approval_role' => $data['control_approval_role'] ?? null,
         ])->save();
+        $this->syncControlledAccountApprovers($account, $data['approver_user_ids'] ?? []);
         $raw = (string) PropertyPortalSetting::getWorkspaceValue('property_coa_usage_map_json', '{}');
         $map = json_decode($raw, true); $map = is_array($map) ? $map : [];
         $usage = trim((string) ($data['default_usage'] ?? ''));
@@ -3208,15 +3346,15 @@ class PropertyAccountingController extends Controller
 
         $export = strtolower(trim((string) $request->query('export', '')));
         if (in_array($export, TabularExport::REVENUE_FORMATS, true)) {
-            $commissionPct = (float) PropertyPortalSetting::getValue('commission_default_percent', '10');
             $exportRows = (clone $query)->limit(5000)->get();
 
             return TabularExport::stream(
                 'landlord-payables-'.now()->format('Ymd_His'),
                 ['Landlord', 'Property', 'Amount due', 'Commission', 'Net payable'],
-                function () use ($exportRows, $commissionPct) {
+                function () use ($exportRows) {
                     foreach ($exportRows as $row) {
                         $due = (float) $row->amount_due;
+                        $commissionPct = app(\App\Services\Property\AgentCommissionService::class)->commissionPercentForProperty((int) ($row->property_id ?? $row->property?->id ?? 0));
                         $commission = $due * ($commissionPct / 100);
                         yield [
                             (string) ($row->user?->name ?? ''),

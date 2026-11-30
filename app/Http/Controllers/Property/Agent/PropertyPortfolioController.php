@@ -566,6 +566,49 @@ class PropertyPortfolioController extends Controller
 
         $property->load(['landlords' => fn ($q) => $q->orderBy('name')]);
 
+        // The yearly unit grid is requested on demand so it can unfold without
+        // rerendering the property workspace or disturbing the user's scroll.
+        if ($request->query('statement_fragment') === 'unit_grid') {
+            $statementScope = strtolower(trim((string) $request->query('statement_scope', 'property')));
+            if (! in_array($statementScope, ['property', 'landlord'], true)) {
+                $statementScope = 'property';
+            }
+            $requestedLandlordId = (int) $request->query('landlord_id', 0);
+            $selectedLandlord = $requestedLandlordId > 0
+                ? $property->landlords->firstWhere('id', $requestedLandlordId)
+                : null;
+            $landlordId = $statementScope === 'landlord' ? (int) ($selectedLandlord?->id ?? 0) : 0;
+            $gridYear = (int) $request->query('fy', now()->year);
+
+            if ($gridYear < 2000 || $gridYear > 2100 || ($statementScope === 'landlord' && $landlordId < 1)) {
+                abort(404);
+            }
+
+            $gridStart = Carbon::create($gridYear, 1, 1)->startOfDay();
+            $gridEnd = $gridStart->copy()->endOfYear();
+            $settlements = app(LandlordSettlementService::class);
+            $yearStatement = $settlements->buildPropertyPeriodStatement(
+                (int) $property->id,
+                $gridStart,
+                $gridEnd,
+                $landlordId > 0 ? $landlordId : null,
+            );
+            $monthKeys = [];
+            for ($gridMonth = 1; $gridMonth <= 12; $gridMonth++) {
+                $monthKeys[] = Carbon::create($gridYear, $gridMonth, 1)->format('Y-m');
+            }
+
+            return response()->view('property.agent.properties.partials.unit_monthly_grid_table', [
+                'fy' => $gridYear,
+                'monthKeys' => $monthKeys,
+                'unitMonths' => $settlements->unitMonthlyActivity(
+                    (int) $property->id,
+                    $gridYear,
+                    $yearStatement['unit_lines'] ?? [],
+                ),
+            ]);
+        }
+
         // Serve the expandable month row before loading the full property
         // statement workspace. The fragment only needs one period and should
         // not run the page's invoice, collection, and yearly summary queries.
@@ -747,19 +790,8 @@ class PropertyPortfolioController extends Controller
             }
         }
 
-        $commissionDefaultRaw = trim((string) PropertyPortalSetting::getValue('commission_default_percent', '10'));
-        $commissionDefaultPct = is_numeric($commissionDefaultRaw) ? (float) $commissionDefaultRaw : 10.0;
-        if ($commissionDefaultPct < 0) {
-            $commissionDefaultPct = 0.0;
-        }
-        $commissionOverridesRaw = (string) PropertyPortalSetting::getValue('commission_property_overrides_json', '[]');
-        $commissionOverrides = json_decode($commissionOverridesRaw, true);
-        $propertyCommissionPct = $commissionDefaultPct;
-        if (is_array($commissionOverrides)) {
-            $propertyCommissionPct = is_numeric($commissionOverrides[(string) $property->id] ?? null)
-                ? max(0.0, (float) $commissionOverrides[(string) $property->id])
-                : $commissionDefaultPct;
-        }
+        $commissionDefaultPct = app(\App\Services\Property\AgentCommissionService::class)->defaultPercent();
+        $propertyCommissionPct = $this->propertyCommissionPercent((int) $property->id);
         $agentEarning = $collected * ($propertyCommissionPct / 100);
 
         $ownerRows = $property->landlords->map(function (User $u) use ($collected, $arrears, $agentEarning) {
@@ -1087,7 +1119,13 @@ class PropertyPortfolioController extends Controller
             if ($request->user()?->hasPmPermission('properties.create') || $request->user()?->hasPmPermission('properties.manage')) {
                 $quickActions[] = [
                     'label' => 'Add unit',
-                    'modal' => 'addUnitOpen',
+                    'href' => route('property.properties.show', array_filter([
+                        'property' => $property->id,
+                        'tab' => 'units',
+                        'open_add_unit' => '1',
+                        'month' => $request->query('month'),
+                        'fy' => $request->query('fy'),
+                    ], static fn ($value) => $value !== null && $value !== ''), false),
                     'icon' => 'fa-plus',
                     'tone' => 'primary',
                 ];
@@ -1278,7 +1316,7 @@ class PropertyPortfolioController extends Controller
             'deposit_definitions.*.sort_order' => ['nullable', 'integer', 'min:0', 'max:9999'],
             'deposit_definitions.*.is_active' => ['nullable', 'in:0,1'],
         ]);
-        $commissionPercent = isset($data['commission_percent']) ? (float) $data['commission_percent'] : null;
+        $commissionPercent = $request->user()?->isSelfManagedLandlordWorkspace() ? null : (isset($data['commission_percent']) ? (float) $data['commission_percent'] : null);
         $hasChargeTemplates = $request->boolean('utility_templates_save') || $request->has('charge_templates');
         $hasExpenseDefinitions = $request->has('expense_definitions');
         $hasDepositDefinitions = $request->boolean('deposit_rules_save') || $request->has('deposit_definitions');
@@ -1721,23 +1759,9 @@ class PropertyPortfolioController extends Controller
             ->selectRaw('pu.property_id as property_id, MAX(pay.paid_at) as last_paid_at')
             ->pluck('last_paid_at', 'property_id');
 
-        $commissionDefaultRaw = trim((string) PropertyPortalSetting::getValue('commission_default_percent', '10'));
-        $commissionDefaultPct = is_numeric($commissionDefaultRaw) ? (float) $commissionDefaultRaw : 10.0;
-        if ($commissionDefaultPct < 0) {
-            $commissionDefaultPct = 0.0;
-        }
-        $commissionOverridesRaw = (string) PropertyPortalSetting::getValue('commission_property_overrides_json', '[]');
-        $commissionOverrides = [];
-        $decodedOverrides = json_decode($commissionOverridesRaw, true);
-        if (is_array($decodedOverrides)) {
-            foreach ($decodedOverrides as $propertyId => $pct) {
-                $pid = (int) $propertyId;
-                if ($pid <= 0 || ! is_numeric($pct)) {
-                    continue;
-                }
-                $commissionOverrides[$pid] = max(0.0, (float) $pct);
-            }
-        }
+        $commissionService = app(\App\Services\Property\AgentCommissionService::class);
+        $commissionDefaultPct = $commissionService->defaultPercent();
+        $commissionOverrides = $commissionService->propertyOverrides();
 
         $statsByLandlord = [];
         foreach ($links as $link) {
@@ -2142,23 +2166,9 @@ class PropertyPortfolioController extends Controller
                 ->pluck('last_paid_at', 'property_id');
         }
 
-        $commissionDefaultRaw = trim((string) PropertyPortalSetting::getValue('commission_default_percent', '10'));
-        $commissionDefaultPct = is_numeric($commissionDefaultRaw) ? (float) $commissionDefaultRaw : 10.0;
-        if ($commissionDefaultPct < 0) {
-            $commissionDefaultPct = 0.0;
-        }
-        $commissionOverridesRaw = (string) PropertyPortalSetting::getValue('commission_property_overrides_json', '[]');
-        $commissionOverrides = [];
-        $decodedOverrides = json_decode($commissionOverridesRaw, true);
-        if (is_array($decodedOverrides)) {
-            foreach ($decodedOverrides as $overridePropertyId => $pct) {
-                $pid = (int) $overridePropertyId;
-                if ($pid <= 0 || ! is_numeric($pct)) {
-                    continue;
-                }
-                $commissionOverrides[$pid] = max(0.0, (float) $pct);
-            }
-        }
+        $commissionService = app(\App\Services\Property\AgentCommissionService::class);
+        $commissionDefaultPct = $commissionService->defaultPercent();
+        $commissionOverrides = $commissionService->propertyOverrides();
 
         $unitStatsByProperty = collect();
         $tenantCountByProperty = collect();
@@ -3747,7 +3757,7 @@ class PropertyPortfolioController extends Controller
             'charge_templates.*.vat_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'charge_templates.*.escalates_with_rent' => ['nullable', 'in:0,1'],
         ]);
-        $commissionPercent = isset($data['commission_percent']) ? (float) $data['commission_percent'] : null;
+        $commissionPercent = $request->user()?->isSelfManagedLandlordWorkspace() ? null : (isset($data['commission_percent']) ? (float) $data['commission_percent'] : null);
         $landlordId = (int) ($data['landlord_user_id'] ?? 0);
         $collectionPaybill = trim((string) ($data['collection_paybill_number'] ?? ''));
         $collectionAccountId = filled($data['collection_bank_account_id'] ?? null) ? (int) $data['collection_bank_account_id'] : null;
@@ -3871,7 +3881,7 @@ class PropertyPortfolioController extends Controller
             'charge_templates.*.vat_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'charge_templates.*.escalates_with_rent' => ['nullable', 'in:0,1'],
         ]);
-        $commissionPercent = isset($data['commission_percent']) ? (float) $data['commission_percent'] : null;
+        $commissionPercent = $request->user()?->isSelfManagedLandlordWorkspace() ? null : (isset($data['commission_percent']) ? (float) $data['commission_percent'] : null);
         $chargeTemplates = $this->normalizePropertyChargeTemplates((array) ($data['charge_templates'] ?? []));
         if (array_key_exists('rent_due_day', $data) && ($data['rent_due_day'] === null || $data['rent_due_day'] === '')) {
             $data['rent_due_day'] = null;
@@ -4051,19 +4061,7 @@ class PropertyPortfolioController extends Controller
 
     private function propertyCommissionPercent(int $propertyId): float
     {
-        $defaultRaw = trim((string) PropertyPortalSetting::getValue('commission_default_percent', '10'));
-        $defaultPct = is_numeric($defaultRaw) ? max(0.0, (float) $defaultRaw) : 10.0;
-
-        $overridesRaw = (string) PropertyPortalSetting::getValue('commission_property_overrides_json', '[]');
-        $overrides = json_decode($overridesRaw, true);
-        $overrides = is_array($overrides) ? $overrides : [];
-
-        $value = $overrides[(string) $propertyId] ?? null;
-        if (! is_numeric($value)) {
-            return $defaultPct;
-        }
-
-        return max(0.0, (float) $value);
+        return app(\App\Services\Property\AgentCommissionService::class)->commissionPercentForProperty($propertyId);
     }
 
     /**

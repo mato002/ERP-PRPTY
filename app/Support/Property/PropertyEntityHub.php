@@ -87,8 +87,15 @@ final class PropertyEntityHub
     /**
      * @return list<array{key: string, label: string}>
      */
-    public static function employeeTabsFor(bool $isFieldOfficer): array
+    public static function employeeTabsFor(bool $isFieldOfficer, bool $selfManagedCaretaker = false): array
     {
+        if ($selfManagedCaretaker && $isFieldOfficer) {
+            return array_values(array_filter(
+                self::EMPLOYEE_TABS,
+                static fn (array $tab): bool => in_array($tab['key'], ['overview', 'access', 'portfolio'], true),
+            ));
+        }
+
         return array_values(array_filter(
             self::EMPLOYEE_TABS,
             static fn (array $tab): bool => $isFieldOfficer || $tab['key'] !== 'portfolio'

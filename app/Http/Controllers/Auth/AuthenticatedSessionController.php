@@ -94,7 +94,9 @@ class AuthenticatedSessionController extends Controller
             $request->session()->put([
                 'mfa_pending_user_id' => (int) $user->id,
                 'mfa_pending_remember' => $remember,
-                'mfa_pending_destination' => route('dashboard', absolute: false),
+                'mfa_pending_destination' => count($approvedModules) > 1
+                    ? route('choose_module', absolute: false)
+                    : route('dashboard', absolute: false),
             ]);
 
             return redirect()->route('security.mfa.challenge');

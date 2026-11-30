@@ -20,7 +20,6 @@ class UtilityBillingReportService
             ->when($monthFrom, fn ($q) => $q->where('billing_month', '>=', $monthFrom))
             ->when($monthTo, fn ($q) => $q->where('billing_month', '<=', $monthTo))
             ->orderByDesc('billing_month')
-            ->limit(300)
             ->get();
 
         $invoiced = $readings->where('status', 'invoiced')->count();
@@ -101,7 +100,7 @@ class UtilityBillingReportService
         if ($monthTo) {
             $query->where('billing_month', '<=', $monthTo);
         }
-        $charges = $query->latest('id')->limit(250)->get();
+        $charges = $query->latest('id')->get();
 
         return [
             'stats' => [

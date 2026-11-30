@@ -91,6 +91,20 @@
                                     $indent = (int) ($row['level'] ?? 0) * 16;
                                     $usage = collect($row['usage'] ?? []);
                                     $protection = $row['is_control'] ? 'Control' : ($row['is_system'] ? 'System' : 'Custom');
+                                    $approvalConfig = [
+                                        'id' => $account->id,
+                                        'code' => $account->code,
+                                        'name' => $account->name,
+                                        'is_controlled_account' => (bool) $account->is_controlled_account,
+                                        'control_requires_approval' => (bool) $account->control_requires_approval,
+                                        'control_always_require_approval' => (bool) $account->control_always_require_approval,
+                                        'control_threshold_enabled' => (bool) $account->control_threshold_enabled,
+                                        'control_threshold_amount' => $account->control_threshold_amount,
+                                        'control_applies_to' => $account->control_applies_to ?: 'both',
+                                        'control_approval_type' => $account->control_approval_type ?: 'any',
+                                        'control_approval_role' => $account->control_approval_role,
+                                        'approver_user_ids' => $account->controlledApprovers->pluck('id')->map(fn ($id) => (int) $id)->all(),
+                                    ];
                                 @endphp
                                 <tr class="border-b last:border-b-0">
                                     <td class="py-2 pr-3 font-mono">{{ $row['code'] }}</td>
@@ -123,8 +137,9 @@
                                         <div class="flex items-center gap-2">
                                             <a href="{{ route('property.accounting.entries', ['q' => $row['name']]) }}" class="text-indigo-600 hover:text-indigo-700">View ledger</a>
                                             @if (! $row['is_protected'] && (int) $row['tx_count'] === 0)
-                                                <button type="button" class="text-slate-700 hover:text-slate-900" onclick="openCoaEditModal(@js(['id' => $account->id, 'code' => $account->code, 'name' => $account->name, 'type' => $account->type ?: $account->account_type, 'parent_id' => $account->parent_id, 'normal_balance' => $account->normal_balance ?: 'debit', 'usage' => $usage->first(), 'status' => $account->is_active ? 'active' : 'disabled']))">Edit</button>
+                                                <button type="button" class="text-slate-700 hover:text-slate-900" onclick="openCoaEditModal(@js(['id' => $account->id, 'code' => $account->code, 'name' => $account->name, 'type' => $account->type ?: $account->account_type, 'parent_id' => $account->parent_id, 'normal_balance' => $account->normal_balance ?: 'debit', 'usage' => $usage->first(), 'status' => $account->is_active ? 'active' : 'disabled', 'is_control_account' => (bool) $account->is_control_account, 'is_controlled_account' => (bool) $account->is_controlled_account, 'control_requires_approval' => (bool) $account->control_requires_approval, 'control_always_require_approval' => (bool) $account->control_always_require_approval, 'control_threshold_enabled' => (bool) $account->control_threshold_enabled, 'control_threshold_amount' => $account->control_threshold_amount, 'control_applies_to' => $account->control_applies_to ?: 'both', 'control_approval_type' => $account->control_approval_type ?: 'any', 'control_approval_role' => $account->control_approval_role, 'approver_user_ids' => $account->controlledApprovers->pluck('id')->map(fn ($id) => (int) $id)->all()]))">Edit</button>
                                             @endif
+                                            <button type="button" class="text-indigo-700 hover:text-indigo-900" onclick="openCoaApprovalsModal(@js($approvalConfig))">Approval rules</button>
                                             <details class="relative">
                                                 <summary class="list-none cursor-pointer text-slate-700 hover:text-slate-900">More</summary>
                                                 <div class="absolute right-0 mt-1 z-20 w-44 rounded-lg border bg-white shadow p-2 space-y-1">
@@ -163,6 +178,7 @@
             'typeOptions' => $typeOptions ?? [],
             'parentOptions' => $parentOptions ?? [],
             'usageOptions' => $usageOptions ?? [],
+            'approvalUsers' => $approvalUsers ?? collect(),
         ])
     </div>
 </x-property.workspace>

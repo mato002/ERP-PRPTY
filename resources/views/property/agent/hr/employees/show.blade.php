@@ -16,9 +16,9 @@
 @endphp
 
 <x-property.workspace
-    :title="'Employee: '.$employee->full_name"
-    subtitle="HR profile{{ ($isFieldOfficer ?? false) ? ' and property portfolio' : '' }}."
-    back-route="property.hr.employees.index"
+    :title="(($isFieldOfficer ?? false) && auth()->user()?->isSelfManagedLandlordWorkspace() ? 'Caretaker: ' : 'Employee: ').$employee->full_name"
+    :subtitle="($isFieldOfficer ?? false) && auth()->user()?->isSelfManagedLandlordWorkspace() ? 'Caretaker profile and assigned properties.' : 'HR profile'.(($isFieldOfficer ?? false) ? ' and property portfolio' : '').'.'"
+    :back-route="($isFieldOfficer ?? false) && auth()->user()?->isSelfManagedLandlordWorkspace() ? 'property.field_officers.index' : 'property.hr.employees.index'"
     :stats="$headerStats"
     :columns="[]"
 >
@@ -45,18 +45,18 @@
     @endphp
     <x-slot name="actions">
         @if ($canManage ?? false)
-            <a href="{{ route('property.hr.employees.edit', $employee, false) }}" data-turbo-frame="property-main" class="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-emerald-800">Edit employee</a>
+            <a href="{{ route('property.hr.employees.edit', $employee, false) }}" data-turbo-frame="property-main" class="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-emerald-800">{{ ($isFieldOfficer ?? false) && auth()->user()?->isSelfManagedLandlordWorkspace() ? 'Edit caretaker' : 'Edit employee' }}</a>
             @if (($loginState['can_send_login'] ?? false) && $loginLabel)
                 <form method="post" action="{{ route('property.hr.employees.send_login', $employee) }}" data-turbo-frame="_top" data-swal-title="{{ $loginAction === 'resend' ? 'Resend login credentials?' : 'Send login credentials?' }}" data-swal-confirm="A temporary password will be emailed to {{ $employee->email }}." data-swal-confirm-text="{{ $loginAction === 'resend' ? 'Yes, resend' : 'Yes, send logins' }}">
                     @csrf
                     <button type="submit" class="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-indigo-700">{{ $loginLabel }}</button>
                 </form>
             @endif
-            @if (! $employee->isOffboarded())
+            @if (! $employee->isOffboarded() && ! (($isFieldOfficer ?? false) && auth()->user()?->isSelfManagedLandlordWorkspace()))
             <a href="{{ route('property.hr.leaves.create', ['employee_id' => $employee->id], false) }}" data-turbo-frame="property-main" class="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50">Request leave</a>
             @endif
         @endif
-        @if ($canManage ?? false)
+        @if (($canManage ?? false) && ! (($isFieldOfficer ?? false) && auth()->user()?->isSelfManagedLandlordWorkspace()))
             <a href="{{ route('property.accounting.payroll', absolute: false) }}" data-turbo-frame="property-main" class="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50">Payroll</a>
         @endif
         @if ($isFieldOfficer ?? false)

@@ -8,7 +8,7 @@
         </div>
 
         <div class="mt-8 sm:mx-auto sm:w-full sm:max-w-[32rem]">
-            <div class="bg-white py-10 px-6 sm:px-12 rounded-[2rem] shadow-2xl border border-gray-100">
+            <div class="bg-white py-10 px-6 sm:px-12 rounded-[2rem] shadow-2xl border border-gray-100 public-animate-in">
                 <form class="space-y-6" action="{{ route('register') }}" method="POST">
                     @csrf
                     <!-- Hidden property system value -->

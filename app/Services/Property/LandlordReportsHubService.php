@@ -23,6 +23,7 @@ final class LandlordReportsHubService
             'income' => ['title' => 'Income'],
             'expenses' => ['title' => 'Expenses'],
             'cash_flow' => ['title' => 'Cash flow'],
+            'water' => ['title' => 'Water billing'],
             'statement' => ['title' => 'Ledger detail'],
             'documents' => ['title' => 'Documents'],
         ];
@@ -42,7 +43,7 @@ final class LandlordReportsHubService
             'tenancy' => [
                 'label' => 'Tenancy',
                 'default' => 'leases',
-                'panels' => ['leases', 'rent_roll', 'arrears'],
+                'panels' => ['leases', 'rent_roll', 'arrears', 'water'],
             ],
             'documents' => [
                 'label' => 'Documents',
@@ -83,6 +84,7 @@ final class LandlordReportsHubService
      */
     public function dataFor(string $panel, Request $request): array
     {
+        if ($panel === 'water') return $this->waterData($request);
         $view = match ($panel) {
             'owner_statement' => app(LandlordPortalWorkspaceController::class)->ownerStatement($request, true),
             'leases' => app(LandlordPortalWorkspaceController::class)->leases($request, true),
@@ -97,5 +99,17 @@ final class LandlordReportsHubService
         };
 
         return $view->getData();
+    }
+
+    private function waterData(Request $request): array
+    {
+        $propertyIds = \Illuminate\Support\Facades\DB::table('property_landlord')->where('user_id', $request->user()->id)->pluck('property_id');
+        $month = preg_match('/^\d{4}-\d{2}$/', (string) $request->query('month')) ? (string) $request->query('month') : now()->format('Y-m');
+        $query = \Illuminate\Support\Facades\DB::table('pm_water_readings as wr')
+            ->join('property_units as u', 'u.id', '=', 'wr.property_unit_id')
+            ->join('properties as p', 'p.id', '=', 'u.property_id')
+            ->whereIn('p.id', $propertyIds)->where('wr.billing_month', $month);
+        if ($request->filled('property_id') && $propertyIds->contains((int) $request->query('property_id'))) $query->where('p.id', (int) $request->query('property_id'));
+        return ['waterReadings' => $query->select(['p.name as property','u.label as unit','wr.previous_reading','wr.current_reading','wr.units_used','wr.rate_per_unit','wr.amount','wr.status','wr.is_estimated','wr.is_meter_reset'])->orderBy('p.name')->orderBy('u.label')->get(), 'waterMonth' => $month];
     }
 }

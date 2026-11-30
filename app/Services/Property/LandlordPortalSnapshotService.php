@@ -457,28 +457,13 @@ final class LandlordPortalSnapshotService
 
     private function defaultCommissionPercent(): float
     {
-        $raw = trim((string) PropertyPortalSetting::getValue('commission_default_percent', '10'));
-
-        return max(0.0, is_numeric($raw) ? (float) $raw : 10.0);
+        return app(AgentCommissionService::class)->defaultPercent();
     }
 
     /** @return array<int, float> */
     private function commissionOverrides(): array
     {
-        $raw = (string) PropertyPortalSetting::getValue('commission_property_overrides_json', '[]');
-        $decoded = json_decode($raw, true);
-        $out = [];
-        if (! is_array($decoded)) {
-            return $out;
-        }
-        foreach ($decoded as $propertyId => $pct) {
-            $pid = (int) $propertyId;
-            if ($pid > 0 && is_numeric($pct)) {
-                $out[$pid] = max(0.0, (float) $pct);
-            }
-        }
-
-        return $out;
+        return app(AgentCommissionService::class)->propertyOverrides();
     }
 
     /**

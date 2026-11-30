@@ -708,12 +708,7 @@ class PropertyAccountingPostingService
             return 0.0;
         }
 
-        $defaultRaw = trim((string) PropertyPortalSetting::getValue('commission_default_percent', '10'));
-        $commissionPct = is_numeric($defaultRaw) ? (float) $defaultRaw : 10.0;
-        $propertyPct = PropertyPortalSetting::getValue('commission_percent_property_'.$propertyId);
-        if ($propertyPct !== null && is_numeric($propertyPct)) {
-            $commissionPct = (float) $propertyPct;
-        }
+        $commissionPct = app(AgentCommissionService::class)->commissionPercentForProperty($propertyId);
 
         $proportion = min(1.0, $creditAmount / abs((float) $accountSource->amount));
 
@@ -1372,18 +1367,7 @@ class PropertyAccountingPostingService
 
     private static function defaultCommissionPercentForProperty(?int $propertyId): float
     {
-        $defaultRaw = trim((string) PropertyPortalSetting::getValue('commission_default_percent', '10'));
-        $defaultPct = is_numeric($defaultRaw) ? (float) $defaultRaw : 10.0;
-        $defaultPct = max(0.0, $defaultPct);
-        $overrideRaw = (string) PropertyPortalSetting::getValue('commission_property_overrides_json', '[]');
-        $overrides = json_decode($overrideRaw, true);
-        $overrides = is_array($overrides) ? $overrides : [];
-
-        if ($propertyId && is_numeric($overrides[(string) $propertyId] ?? null)) {
-            return max(0.0, (float) $overrides[(string) $propertyId]);
-        }
-
-        return $defaultPct;
+        return $propertyId ? app(AgentCommissionService::class)->commissionPercentForProperty($propertyId) : app(AgentCommissionService::class)->defaultPercent();
     }
 }
 

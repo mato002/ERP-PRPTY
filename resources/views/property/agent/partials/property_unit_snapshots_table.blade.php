@@ -9,6 +9,9 @@
 @endphp
 
 <div class="max-h-[22rem] overflow-auto">
+<div class="property-table-scroll-top" aria-label="Scroll table horizontally" tabindex="0"><div></div></div>
+<div class="property-table-scroll -mx-3 px-3 sm:-mx-4 sm:px-4 md:mx-0 md:px-0 overflow-x-auto w-full min-w-0">
+<div class="w-full" style="min-width: 640px">
 <table class="property-erp-table min-w-full border-collapse text-sm [&_th]:border [&_th]:border-slate-200 [&_td]:border [&_td]:border-slate-200">
     <thead class="sticky top-0 z-10 bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 border-b border-slate-200">
         <tr>
@@ -99,4 +102,6 @@
         @endforelse
     </tbody>
 </table>
+</div>
+</div>
 </div>

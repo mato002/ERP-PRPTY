@@ -32,6 +32,7 @@ class FieldOfficerController extends Controller
     {
         return redirect()->route('property.hr.employees.create', array_merge($request->query(), [
             'field_officer' => 1,
+            'job_title' => 'Caretaker',
         ]));
     }
 

@@ -52,7 +52,7 @@
         <script type="application/ld+json">{!! json_encode($residenceSchema, JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE) !!}</script>
     @endpush
 
-    <div class="public-container py-4 sm:py-6" x-data="listingShareSave(@js($currentPage), @js($shareText))">
+    <div class="public-container py-4 sm:py-6 public-animate-in" x-data="listingShareSave(@js($currentPage), @js($shareText))">
         <nav class="text-xs text-gray-500 mb-4 flex flex-wrap items-center gap-1.5" aria-label="Breadcrumb">
             <a href="{{ route('public.home') }}" class="hover:text-emerald-600">Home</a>
             <span>/</span>

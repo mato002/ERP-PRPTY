@@ -40,6 +40,7 @@
         @foreach ([
             'platform' => 'Platform operators',
             'agent' => 'Agent companies',
+            'self_managed_landlord' => 'Self-managing landlords',
             'employee' => 'Employees',
             'landlord' => 'Landlords',
             'tenant' => 'Tenants',
@@ -145,10 +146,11 @@
                                 'inline-flex items-center rounded-full px-3 py-1 text-xs font-bold',
                                 'bg-amber-100 text-amber-900' => ($u->directory_category ?? '') === 'platform',
                                 'bg-indigo-100 text-indigo-900' => ($u->directory_category ?? '') === 'agent',
+                                'bg-teal-100 text-teal-900' => ($u->directory_category ?? '') === 'self_managed_landlord',
                                 'bg-sky-100 text-sky-900' => ($u->directory_category ?? '') === 'employee',
                                 'bg-violet-100 text-violet-900' => ($u->directory_category ?? '') === 'landlord',
                                 'bg-emerald-100 text-emerald-900' => ($u->directory_category ?? '') === 'tenant',
-                                'bg-slate-100 text-slate-700' => ! in_array((string) ($u->directory_category ?? ''), ['platform', 'agent', 'employee', 'landlord', 'tenant'], true),
+                                'bg-slate-100 text-slate-700' => ! in_array((string) ($u->directory_category ?? ''), ['platform', 'agent', 'self_managed_landlord', 'employee', 'landlord', 'tenant'], true),
                             ])>{{ $u->directory_label ?? 'Not placed' }}</span>
                         </td>
                         <td class="px-5 py-4">

@@ -1,6 +1,8 @@
 @php
-    $workspaceStatusText = $companyName !== '' ? $companyName : 'Property management workspace';
     $statusUser = auth()->user();
+    $workspaceStatusText = $companyName !== ''
+        ? $companyName
+        : ($statusUser?->isSelfManagedLandlordWorkspace() ? 'Your property workspace' : 'Property management workspace');
     if ($statusUser && $statusUser->property_portal_role === 'agent' && \Illuminate\Support\Facades\Schema::hasTable('agent_subscriptions')) {
         $ownerId = $statusUser->subscriptionOwnerId();
         $activePlan = \App\Models\AgentSubscription::query()

@@ -15,7 +15,7 @@
         <div class="hero-slide" data-title="{{ $siteContent['hero_slide2_title'] }}" data-caption="{{ $siteContent['hero_slide2_caption'] }}" style="background-image:url('{{ $siteContent['hero_slide2_image'] }}')"></div>
         <div class="hero-slide" data-title="{{ $siteContent['hero_slide3_title'] }}" data-caption="{{ $siteContent['hero_slide3_caption'] }}" style="background-image:url('{{ $siteContent['hero_slide3_image'] }}')"></div>
     </div>
-    <div class="hero-content"><div class="eyebrow">{{ $siteContent['hero_eyebrow'] }}</div><h1 data-hero-title>{{ $siteContent['hero_title'] }}</h1><p data-hero-caption>{{ $siteContent['hero_caption'] }}</p><div class="hero-actions"><a class="button" href="{{ route('platform.pricing') }}">Explore packages <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14m-6-6 6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg></a><a class="button secondary" href="{{ route('public.contact', ['intent' => 'platform_demo']) }}">Book a product demo</a></div><div class="hero-note">{{ $siteContent['hero_checkout_note'] }}</div></div>
+    <div class="hero-content"><div class="eyebrow">{{ $siteContent['hero_eyebrow'] }}</div><h1 data-hero-title>{{ $siteContent['hero_title'] }}</h1><p data-hero-caption>{{ $siteContent['hero_caption'] }}</p><div class="hero-actions"><a class="button" href="{{ route('platform.pricing', ['audience' => 'manager']) }}">For property managers <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14m-6-6 6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg></a><a class="button secondary" href="{{ route('platform.pricing', ['audience' => 'landlord']) }}">For self-managing landlords</a></div><div class="hero-note">{{ $siteContent['hero_checkout_note'] }}</div></div>
     <div class="hero-index" data-hero-count>01 / 03</div><div class="hero-controls"><button class="hero-arrow" data-slide-prev aria-label="Previous slide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>@foreach([0,1,2] as $i)<button class="slide-dot {{ $i === 0 ? 'is-active' : '' }}" aria-label="Show slide {{ $i+1 }}" aria-current="{{ $i === 0 ? 'true' : 'false' }}"></button>@endforeach<button class="hero-arrow" data-slide-next aria-label="Next slide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
 </section>
 
@@ -46,7 +46,7 @@
         <p class="lead" style="margin-left:auto;margin-right:auto">{{ $siteContent['walkthrough_body'] }}</p>
     </div>
     @if (trim($siteContent['walkthrough_video_url']) !== '')
-        <figure class="reveal" style="max-width:1000px;margin:0 auto 24px;border:1px solid var(--line);border-radius:20px;overflow:hidden;background:#092d29;box-shadow:var(--shadow)">
+        <figure class="reveal" style="width:100%;max-width:100%;margin:0 auto 24px;border:1px solid var(--line);border-radius:20px;overflow:hidden;background:#092d29;box-shadow:var(--shadow)">
             <video controls playsinline preload="none" class="walkthrough-video" poster="{{ $siteContent['walkthrough_poster_url'] !== '' ? $siteContent['walkthrough_poster_url'] : $siteContent['hero_slide2_image'] }}">
                 <source src="{{ $siteContent['walkthrough_video_url'] }}">
                 Your browser does not support the product walkthrough video.
@@ -54,7 +54,7 @@
             <figcaption class="walkthrough-caption">A short, on-demand product walkthrough. No video loads until you press play.</figcaption>
         </figure>
     @endif
-    <div style="max-width:1000px;margin:auto;border:1px solid var(--line);border-radius:20px;background:#f5f9f7;padding:clamp(14px,3vw,28px);box-shadow:var(--shadow)" class="reveal" data-product-preview>
+    <div style="width:100%;max-width:100%;margin:auto;border:1px solid var(--line);border-radius:20px;background:#f5f9f7;padding:clamp(14px,3vw,28px);box-shadow:var(--shadow)" class="reveal" data-product-preview>
         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px">
             <div><span class="eyebrow">Interactive product preview</span><h3 style="margin:8px 0 0" data-preview-title>Portfolio operations</h3></div>
             <span style="border-radius:99px;background:#e4f5ec;color:#08734f;padding:6px 11px;font-size:12px;font-weight:800">Fictional sample data</span>
@@ -87,20 +87,13 @@
  const panel=root.querySelector('[data-preview-panel]'),title=root.querySelector('[data-preview-title]');
  const render=(key)=>{const s=screens[key];title.textContent=s.title;panel.innerHTML=`<div class="preview-metrics">${s.metrics.map(([label,value])=>`<div class="preview-metric"><small>${label}</small><strong>${value}</strong></div>`).join('')}</div><table class="preview-table"><thead><tr><th>${key==='portfolio'?'Property':key==='tenancy'?'Tenant':key==='collections'?'Account':'Request'}</th><th>Details</th><th>Status</th></tr></thead><tbody>${s.rows.map(row=>`<tr>${row.map((cell,i)=>`<td>${i===2?`<span class="preview-status">${cell}</span>`:cell}</td>`).join('')}</tr>`).join('')}</tbody></table>`};
  root.querySelectorAll('[data-preview-tab]').forEach(tab=>tab.addEventListener('click',()=>{root.querySelectorAll('[data-preview-tab]').forEach(item=>item.setAttribute('aria-selected',String(item===tab)));render(tab.dataset.previewTab)}));render('portfolio');
+ const hero=document.querySelector('.hero');
+ if(hero){
+  const stop=()=>{if(window.__platformHeroInterval){window.clearInterval(window.__platformHeroInterval);window.__platformHeroInterval=null}};
+  const start=()=>{if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches&&!document.hidden&&!window.__platformHeroInterval){window.__platformHeroInterval=window.setInterval(()=>document.querySelector('[data-slide-next]')?.click(),6500)}};
+  hero.addEventListener('mouseenter',stop);hero.addEventListener('mouseleave',start);hero.addEventListener('focusin',stop);hero.addEventListener('focusout',event=>{if(!hero.contains(event.relatedTarget))start()});
+  document.addEventListener('visibilitychange',()=>document.hidden?stop():start());
+ }
 })();
-</script>
-<script>
-document.addEventListener('click', event => {
-    const button = event.target.closest('[data-website-qr-print]');
-    if (!button) return;
-    const popup = window.open('', '_blank', 'width=520,height=640');
-    if (!popup) return;
-    const url = button.dataset.qrUrl;
-    const brandName = String(button.dataset.brandName || '');
-    const safeBrandName = brandName.replace(/[&<>"']/g, character => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]));
-    popup.document.write(`<!doctype html><html><head><title>${safeBrandName} website QR</title><style>body{font:16px Arial,sans-serif;text-align:center;padding:36px;color:#102e2a}img{width:300px;height:300px}h1{font-size:24px}p{font-size:14px;overflow-wrap:anywhere}</style></head><body><h1>Visit ${safeBrandName}</h1><img src="${button.dataset.qrImage}" alt="QR code linking to the website"><p>Scan to visit our website</p><p>${url}</p></body></html>`);
-    popup.document.close();
-    popup.onload = () => { popup.focus(); popup.print(); };
-}));
 </script>
 @endsection

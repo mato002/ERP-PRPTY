@@ -26,32 +26,30 @@ final class PaymentReconciliationWorkspaceController extends Controller
             ->sum('amount');
         $unmatchedPayments = PmPayment::query()
             ->with('tenant:id,name,phone,account_number')
-            ->where(function ($query): void {
-                $query->where('status', 'unmatched')->orWhereNull('pm_tenant_id');
-            })
-            ->whereNotIn('status', [PmPayment::STATUS_FAILED])
-            ->latest('created_at')->limit(30)->get();
+            ->where('status', 'unmatched')
+            ->latest('created_at')->paginate(30, ['*'], 'payment_page')->withQueryString();
 
         $pendingPayments = PmPayment::query()
             ->with('tenant:id,name,phone,account_number')
             ->where('status', PmPayment::STATUS_PENDING)
-            ->latest('created_at')->limit(30)->get();
+            ->latest('created_at')->paginate(30, ['*'], 'pending_page')->withQueryString();
 
-        $unassigned = UnassignedPayment::query()->latest('created_at')->limit(30)->get();
+        $unassigned = UnassignedPayment::query()->latest('created_at')->paginate(30, ['*'], 'unassigned_page')->withQueryString();
 
         $statementLines = PmBankStatementLine::query()
             ->with(['statement:id,bank_name,account_name', 'payment:id,pm_tenant_id', 'payment.tenant:id,name'])
             ->awaitingTenant()
             ->whereNull('unassigned_payment_id')
-            ->latest('txn_date')->limit(30)->get();
+            ->latest('txn_date')->paginate(30, ['*'], 'statement_page')->withQueryString();
 
         return property_view('property.agent.revenue.reconciliation_workspace', [
             'unmatchedPayments' => $unmatchedPayments,
             'pendingPayments' => $pendingPayments,
             'unassigned' => $unassigned,
             'statementLines' => $statementLines,
+            'tenantSearchUrl' => route('property.revenue.payments.reconciliation_tenant_options', absolute: false),
             'counts' => [
-                'unmatched' => PmPayment::query()->where(fn ($query) => $query->where('status', 'unmatched')->orWhereNull('pm_tenant_id'))->whereNotIn('status', [PmPayment::STATUS_FAILED])->count() + UnassignedPayment::query()->count(),
+                'unmatched' => PmPayment::query()->where('status', 'unmatched')->count() + UnassignedPayment::query()->count(),
                 'pending' => PmPayment::query()->where('status', PmPayment::STATUS_PENDING)->count(),
                 'statement_lines' => PmBankStatementLine::query()->awaitingTenant()->whereNull('unassigned_payment_id')->count(),
             ],

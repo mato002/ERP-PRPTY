@@ -5,7 +5,8 @@
 
     $tabs = [];
     $subTabGroup = null;
-    if (! PropertyWorkspaceTabs::settingsPageNavIsRedundant()) {
+    $settingsNavIsInShell = PropertyWorkspaceTabs::settingsPageNavIsRedundant();
+    if (! $settingsNavIsInShell) {
         $tabs = PropertyWorkspaceTabs::tabsFor('settings');
         $activeRoute = $active ?? request()->route()?->getName();
         $subTabGroup = PropertyWorkspaceTabs::resolveActiveSubTabGroup($activeRoute);
@@ -33,7 +34,7 @@
     </nav>
 @endif
 
-@if (! PropertyWorkspaceTabs::settingsPageNavIsRedundant() && is_array($subTabGroup) && ! empty($subTabGroup['tabs']))
+@if (is_array($subTabGroup) && ! empty($subTabGroup['tabs']))
     <nav class="-mt-3 mb-4 flex w-full flex-nowrap items-center gap-1 overflow-x-auto rounded-b-lg border border-t-0 border-slate-200 bg-slate-50 px-2 py-1.5 dark:border-slate-700 dark:bg-slate-900/30" aria-label="{{ $subTabGroup['label'] }} settings">
         @foreach ($subTabGroup['tabs'] as $tab)
             @php($isActive = PropertyWorkspaceTabs::tabIsActive($tab, $activeRoute))

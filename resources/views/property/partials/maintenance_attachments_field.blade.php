@@ -1,23 +1,4 @@
 @php
-    $uploadBytes = static function (string $value): int {
-        $value = trim($value);
-        if ($value === '') {
-            return 0;
-        }
-        $unit = strtolower(substr($value, -1));
-        $number = (float) $value;
-
-        return (int) match ($unit) {
-            'g' => $number * 1024 * 1024 * 1024,
-            'm' => $number * 1024 * 1024,
-            'k' => $number * 1024,
-            default => (int) $value,
-        };
-    };
-    $serverUploadCap = min(
-        $uploadBytes((string) ini_get('upload_max_filesize')),
-        $uploadBytes((string) ini_get('post_max_size')),
-    );
     $attachmentName = $attachmentFieldName ?? 'attachments[]';
     $mediaId = 'mm-'.uniqid();
 @endphp
@@ -68,11 +49,7 @@
         </div>
     </div>
 
-    <p class="text-xs text-slate-500">On a phone, Take photo and Record video open the camera immediately. Live camera records inside this page. Choose files still picks from the gallery. Up to 1 GB in total.</p>
     <script src="{{ asset('js/maintenance-media.js') }}?v=1" defer></script>
-    @if ($serverUploadCap > 0 && $serverUploadCap < 1073741824)
-        <p class="text-xs text-amber-700 dark:text-amber-300">This server currently accepts uploads up to {{ \Illuminate\Support\Number::fileSize($serverUploadCap) }}. Raise <span class="font-medium">upload_max_filesize</span> and <span class="font-medium">post_max_size</span> to 1024M before a 1 GB file will go through.</p>
-    @endif
     @error('attachments')<p class="text-xs text-red-600">{{ $message }}</p>@enderror
     @error('attachments.*')<p class="text-xs text-red-600">{{ $message }}</p>@enderror
 </div>

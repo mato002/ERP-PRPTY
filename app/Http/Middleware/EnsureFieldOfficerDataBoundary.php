@@ -35,6 +35,11 @@ final class EnsureFieldOfficerDataBoundary
         }
 
         $routeName = (string) ($request->route()?->getName() ?? '');
+        // Caretakers receive a deliberately fixed, property-scoped report hub.
+        // The custom builder and all other report routes remain restricted.
+        if ($routeName === 'property.reports.center' || str_starts_with($routeName, 'property.reports.field.')) {
+            return $next($request);
+        }
         foreach (self::DENIED_ROUTE_PREFIXES as $prefix) {
             if (str_starts_with($routeName, $prefix)) {
                 abort(403, 'This workspace section is restricted to authorized office staff.');

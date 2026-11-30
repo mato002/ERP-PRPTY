@@ -950,7 +950,12 @@ class PropertyHrEmployeeService
 
     public function isFieldOfficerJobTitle(?string $jobTitle): bool
     {
-        return Str::lower(trim((string) $jobTitle)) === Str::lower(self::FIELD_OFFICER_JOB_TITLE);
+        return in_array(Str::lower(trim((string) $jobTitle)), [
+            Str::lower(self::FIELD_OFFICER_JOB_TITLE),
+            'caretaker',
+            'property caretaker',
+            'site caretaker',
+        ], true);
     }
 
     public function isFieldOfficerEmployee(Employee $employee): bool

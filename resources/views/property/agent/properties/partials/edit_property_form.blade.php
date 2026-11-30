@@ -61,11 +61,13 @@
         <p class="mt-1 text-xs text-slate-500">Used for automatic tenant payment allocation for this property.</p>
         @error('payment_allocation_mode')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
     </div>
-    <div>
-        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Commission %</label>
-        <input type="number" name="commission_percent" value="{{ old('commission_percent', $propertyCommissionPercent ?? null) }}" min="0" max="100" step="0.01" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="Optional (uses default if empty)" />
-        @error('commission_percent')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
-    </div>
+    @unless (auth()->user()?->isSelfManagedLandlordWorkspace())
+        <div>
+            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Commission %</label>
+            <input type="number" name="commission_percent" value="{{ old('commission_percent', $propertyCommissionPercent ?? null) }}" min="0" max="100" step="0.01" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="Optional (uses default if empty)" />
+            @error('commission_percent')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+        </div>
+    @endunless
     @if (($fieldOfficers ?? []) !== [])
         <div>
             <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Field officer (employee)</label>

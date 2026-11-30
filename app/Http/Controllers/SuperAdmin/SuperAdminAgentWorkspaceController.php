@@ -434,14 +434,16 @@ class SuperAdminAgentWorkspaceController extends Controller
         abort_unless((string) ($agent->property_portal_role ?? '') === 'agent', 404);
 
         $data = $request->validate([
-            'subscription_package_id' => ['required', 'integer', 'exists:subscription_packages,id'],
+            'subscription_package_id' => ['required', 'integer', Rule::exists('subscription_packages', 'id')->where('is_active', true)],
             'status' => ['nullable', Rule::in(['active', 'inactive', 'suspended', 'cancelled'])],
+            'reason' => ['required', 'string', 'min:10', 'max:1000'],
         ]);
 
         $this->workspaces->changePackage(
             $agent,
             (int) $data['subscription_package_id'],
             (string) ($data['status'] ?? 'active'),
+            trim($data['reason']),
         );
 
         return back()->with('success', 'Subscription updated for '.$agent->name.'.');
@@ -459,7 +461,8 @@ class SuperAdminAgentWorkspaceController extends Controller
             'ids' => ['required', 'array', 'max:500'],
             'ids.*' => ['integer', 'exists:users,id'],
             'format' => ['nullable', Rule::in(['csv', 'xls', 'pdf'])],
-            'subscription_package_id' => ['required_if:bulk_action,change_package', 'nullable', 'integer', 'exists:subscription_packages,id'],
+            'subscription_package_id' => ['required_if:bulk_action,change_package', 'nullable', 'integer', Rule::exists('subscription_packages', 'id')->where('is_active', true)],
+            'reason' => ['required_if:bulk_action,change_package', 'nullable', 'string', 'min:10', 'max:1000'],
         ]);
 
         $ids = array_values(array_unique(array_map('intval', $data['ids'])));
@@ -482,6 +485,7 @@ class SuperAdminAgentWorkspaceController extends Controller
                 'Updated subscription package for '.$this->workspaces->bulkChangePackage(
                     $agents->pluck('id')->all(),
                     (int) $data['subscription_package_id'],
+                    trim((string) $data['reason']),
                 ).' agent workspace(s).'
             ),
             'suspend' => back()->with(

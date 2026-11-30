@@ -62,7 +62,7 @@
             </div>
 
             <div class="lg:col-span-3">
-                <div class="rounded-2xl border border-gray-100 bg-white p-5 sm:p-6 shadow-[0_12px_40px_rgb(0,0,0,0.06)]">
+                <div class="rounded-2xl border border-gray-100 bg-white p-5 sm:p-6 shadow-[0_12px_40px_rgb(0,0,0,0.06)] public-animate-in">
                     @if ($propertyUnit ?? null)
                         <div class="mb-5 rounded-xl bg-emerald-50 border border-emerald-100 p-4">
                             <p class="text-xs font-bold uppercase tracking-wide text-emerald-700 mb-1">Inquiring about</p>

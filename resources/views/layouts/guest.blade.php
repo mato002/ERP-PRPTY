@@ -50,5 +50,6 @@
             </div>
         </main>
         </turbo-frame>
+        @include('layouts.partials.module-chooser-frame-escape')
     </body>
 </html>

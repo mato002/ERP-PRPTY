@@ -6,6 +6,8 @@
         $confirmErr = $errors->first('password_confirmation');
         $sysErr = $errors->first('system');
         $roleErr = $errors->first('property_portal_role');
+        $workspaceTypeErr = $errors->first('property_workspace_type');
+        $workspaceNameErr = $errors->first('workspace_name');
     @endphp
 
     <div class="mb-8 flex items-center justify-between gap-4">
@@ -83,25 +85,50 @@
                     name="property_portal_role"
                     class="min-w-0 flex-1 cursor-pointer border-0 bg-transparent p-0 text-base text-slate-900 focus:ring-0"
                 >
-                    <option value="agent" @selected(old('property_portal_role', 'agent') == 'agent')>{{ __('Agent (operations & revenue)') }}</option>
-                    <option value="landlord" @selected(old('property_portal_role') == 'landlord')>{{ __('Landlord (portfolio & wallet)') }}</option>
-                    <option value="tenant" @selected(old('property_portal_role') == 'tenant')>{{ __('Tenant (mobile-first)') }}</option>
+                    <option value="agent" @selected(old('property_portal_role', 'agent') == 'agent')>{{ __('Manage a property workspace') }}</option>
+                    <option value="landlord" @selected(old('property_portal_role') == 'landlord')>{{ __('Join an agent’s landlord portal') }}</option>
+                    <option value="tenant" @selected(old('property_portal_role') == 'tenant')>{{ __('Join a tenant portal') }}</option>
                 </select>
             </div>
-            <p class="text-xs text-slate-500">{{ __('Who this account represents in the property app.') }}</p>
+            <p class="text-xs text-slate-500">{{ __('Choose this if you manage properties yourself, either for clients or as their owner.') }}</p>
             @if ($roleErr)
                 <p class="text-xs text-red-600">{{ $roleErr }}</p>
             @endif
+        </div>
+
+        <div id="workspace-owner-options" class="space-y-4" style="display: none;">
+            <div class="space-y-1">
+                <label for="property_workspace_type" class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ __('How do you manage properties?') }}</label>
+                <select id="property_workspace_type" name="property_workspace_type" class="w-full rounded-lg border-slate-200 bg-transparent text-base text-slate-900 focus:border-[#4d8d82] focus:ring-[#4d8d82]">
+                    <option value="agency" @selected(old('property_workspace_type', 'agency') === 'agency')>{{ __('For clients as an agency / property manager') }}</option>
+                    <option value="self_managed_landlord" @selected(old('property_workspace_type') === 'self_managed_landlord')>{{ __('For properties I own and manage myself') }}</option>
+                </select>
+                @if ($workspaceTypeErr)
+                    <p class="text-xs text-red-600">{{ $workspaceTypeErr }}</p>
+                @endif
+            </div>
+            <div class="space-y-1">
+                <label for="workspace_name" class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ __('Workspace name (optional)') }}</label>
+                <input id="workspace_name" name="workspace_name" value="{{ old('workspace_name') }}" maxlength="160" placeholder="{{ __('e.g. Kamau Family Properties') }}" class="w-full rounded-lg border-slate-200 bg-transparent text-base text-slate-900 focus:border-[#4d8d82] focus:ring-[#4d8d82]" />
+                <p class="text-xs text-slate-500">{{ __('This name appears in your workspace. You can change it later in Settings → Branding.') }}</p>
+                @if ($workspaceNameErr)
+                    <p class="text-xs text-red-600">{{ $workspaceNameErr }}</p>
+                @endif
+            </div>
         </div>
 
         <script>
             document.addEventListener('DOMContentLoaded', function () {
                 var system = document.getElementById('system');
                 var wrap = document.getElementById('property-portal-role-wrap');
+                var role = document.getElementById('property_portal_role');
+                var ownerOptions = document.getElementById('workspace-owner-options');
                 function sync() {
                     wrap.style.display = system.value === 'property' ? 'block' : 'none';
+                    ownerOptions.style.display = system.value === 'property' && role.value === 'agent' ? 'block' : 'none';
                 }
                 system.addEventListener('change', sync);
+                role.addEventListener('change', sync);
                 sync();
             });
         </script>

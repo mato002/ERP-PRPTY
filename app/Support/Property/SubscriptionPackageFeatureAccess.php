@@ -49,6 +49,14 @@ final class SubscriptionPackageFeatureAccess
 
     public static function allowsRoute(?User $user, string $routeName): bool
     {
+        // Self-managed landlords can manage caretaker profiles on every plan;
+        // the route-access middleware limits this exception to caretaker tasks.
+        if ($user?->isSelfManagedLandlordWorkspace()
+            && (str_starts_with($routeName, 'property.field_officers.')
+                || str_starts_with($routeName, 'property.hr.employees.'))) {
+            return true;
+        }
+
         if (! $user || $user->is_super_admin || $user->property_portal_role !== 'agent') {
             return true;
         }

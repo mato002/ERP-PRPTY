@@ -17,6 +17,7 @@
     :columns="$columns ?? []"
     :table-rows="$tableRows ?? []"
 >
+    @include('property.agent.performance._filters', ['filterRoute' => 'property.performance.collection_rate'])
     <x-property.chart-line-dual
         title="Six-month trend — collected vs billed"
         label-a="Collected"

@@ -40,14 +40,20 @@ Route::middleware('superadmin')->prefix('superadmin')->name('superadmin.')->grou
     Route::get('/audit-trail', [SuperAdminConsoleController::class, 'auditTrail'])->name('audit_trail');
     Route::post('/audit-trail/export-selected', [SuperAdminConsoleController::class, 'auditTrailExportSelected'])->name('audit_trail.export_selected');
     Route::get('/packages', [SuperAdminConsoleController::class, 'subscriptionPackages'])->name('console.packages');
+    Route::get('/payment-gateways', [SuperAdminConsoleController::class, 'paymentGateways'])->name('console.payment_gateways');
+    Route::post('/payment-gateways', [SuperAdminConsoleController::class, 'updatePaymentGateway'])->name('console.payment_gateways.update');
     Route::post('/packages', [SuperAdminConsoleController::class, 'storeSubscriptionPackage'])->name('console.packages.store');
     Route::patch('/packages/{package}', [SuperAdminConsoleController::class, 'updateSubscriptionPackage'])->name('console.packages.update');
     Route::delete('/packages/{package}', [SuperAdminConsoleController::class, 'deleteSubscriptionPackage'])->name('console.packages.delete');
     Route::post('/packages/bulk', [SuperAdminConsoleController::class, 'bulkSubscriptionPackages'])->name('console.packages.bulk');
 
     Route::get('/subscriptions', [SuperAdminConsoleController::class, 'agentSubscriptions'])->name('console.subscriptions');
-    Route::post('/subscriptions', [SuperAdminConsoleController::class, 'storeAgentSubscription'])->name('console.subscriptions.store');
     Route::post('/subscriptions/manual-payments', [SuperAdminConsoleController::class, 'recordManualSubscriptionPayment'])->name('console.subscriptions.manual_payment.store');
+    Route::post('/subscriptions/complimentary', [SuperAdminConsoleController::class, 'grantComplimentarySubscription'])->name('console.subscriptions.complimentary.store');
+    Route::patch('/subscriptions/{subscription}', [SuperAdminConsoleController::class, 'updateAgentSubscription'])->name('console.subscriptions.update');
+    Route::post('/subscriptions/checkouts/{checkout}/verify', [SuperAdminConsoleController::class, 'verifySubscriptionCheckout'])->name('console.subscriptions.checkouts.verify');
+    Route::post('/subscriptions/checkouts/{checkout}/retry', [SuperAdminConsoleController::class, 'retrySubscriptionCheckout'])->name('console.subscriptions.checkouts.retry');
+    Route::post('/subscription-payments/{payment}/external-refund', [SuperAdminConsoleController::class, 'recordExternalSubscriptionRefund'])->name('console.subscription_payments.refund');
     Route::post('/subscriptions/bulk', [SuperAdminConsoleController::class, 'bulkAgentSubscriptions'])->name('console.subscriptions.bulk');
     Route::delete('/subscriptions/{subscription}', [SuperAdminConsoleController::class, 'deleteAgentSubscription'])->name('console.subscriptions.delete');
 

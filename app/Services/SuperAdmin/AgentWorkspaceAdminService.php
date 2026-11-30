@@ -144,38 +144,54 @@ final class AgentWorkspaceAdminService
         return $moved;
     }
 
-    public function changePackage(User $agent, int $packageId, string $status = AgentSubscription::STATUS_ACTIVE): void
+    public function changePackage(User $agent, int $packageId, string $status = AgentSubscription::STATUS_ACTIVE, string $reason = 'Administrative package change'): void
     {
         if (! Schema::hasTable('agent_subscriptions') || ! Schema::hasTable('subscription_packages')) {
             return;
         }
 
-        SubscriptionPackage::query()->findOrFail($packageId);
-
-        $latest = $this->latestSubscription($agent);
-
-        if ($latest) {
-            $latest->update([
-                'subscription_package_id' => $packageId,
-                'status' => $status,
-                'starts_at' => $latest->starts_at ?? now()->toDateString(),
-            ]);
-
-            return;
-        }
-
-        AgentSubscription::query()->create([
+        $package = SubscriptionPackage::query()->active()->findOrFail($packageId);
+        DB::transaction(function () use ($agent, $package, $status, $reason): void {
+            $latest = AgentSubscription::query()->where('user_id', $agent->id)->lockForUpdate()->latest('id')->first();
+            $start = now()->startOfDay();
+            $end = null;
+            if ($latest && $latest->status === AgentSubscription::STATUS_ACTIVE && (! $latest->ends_at || $latest->ends_at->gte($start))) {
+                $end = $latest->ends_at;
+                if (! $latest->starts_at || $latest->starts_at->lt($start)) {
+                    $latest->update(['ends_at' => $start->copy()->subDay()->toDateString()]);
+                } else {
+                    $latest->update(['status' => AgentSubscription::STATUS_CANCELLED, 'notes' => trim((string) $latest->notes.' Superseded by an administrative package change; original invoice/payment history retained.')]);
+                }
+            }
+            $priorUsage = $latest && Schema::hasTable('subscription_usage')
+                ? DB::table('subscription_usage')->where('agent_subscription_id', $latest->id)->where('metric', 'rentable_units')->orderByDesc('period_end')->first()
+                : null;
+            $subscription = AgentSubscription::query()->create([
             'user_id' => $agent->id,
-            'subscription_package_id' => $packageId,
+            'subscription_package_id' => $package->id,
             'status' => $status,
-            'starts_at' => now()->toDateString(),
-        ]);
+            'starts_at' => $start->toDateString(),
+            'ends_at' => $end?->toDateString(),
+            'price_paid' => 0,
+            'payment_method' => 'admin_adjustment',
+            'notes' => 'Administrative package/status adjustment; no payment was recorded. Reason: '.trim($reason).'. Existing invoices and payment history remain unchanged.',
+            ]);
+            if ($priorUsage && Schema::hasTable('subscription_usage')) DB::table('subscription_usage')->updateOrInsert(
+                ['agent_subscription_id' => $subscription->id, 'metric' => 'rentable_units', 'period_start' => $start->toDateString(), 'period_end' => ($end ?? $start->copy()->addMonth()->subDay())->toDateString()],
+                ['quantity' => (int) $priorUsage->quantity, 'metadata' => $priorUsage->metadata, 'created_at' => now(), 'updated_at' => now()],
+            );
+            if (Schema::hasTable('subscription_events')) DB::table('subscription_events')->insert([
+                'user_id' => $agent->id, 'agent_subscription_id' => $subscription->id, 'event_type' => 'admin_package_changed',
+                'payload' => json_encode(['previous_subscription_id' => $latest?->id, 'previous_package_id' => $latest?->subscription_package_id, 'package_id' => $package->id, 'package_name' => $package->name, 'status' => $status, 'reason' => trim($reason), 'effective_at' => $start->toDateString(), 'recorded_by' => auth()->id(), 'payment_recorded' => false]),
+                'occurred_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        });
     }
 
     /**
      * @param  list<int>  $agentIds
      */
-    public function bulkChangePackage(array $agentIds, int $packageId): int
+    public function bulkChangePackage(array $agentIds, int $packageId, string $reason = 'Bulk package change'): int
     {
         $count = 0;
         $agents = User::query()
@@ -184,7 +200,7 @@ final class AgentWorkspaceAdminService
             ->get();
 
         foreach ($agents as $agent) {
-            $this->changePackage($agent, $packageId);
+            $this->changePackage($agent, $packageId, AgentSubscription::STATUS_ACTIVE, $reason);
             $count++;
         }
 

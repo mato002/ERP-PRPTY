@@ -149,6 +149,14 @@
                         </li>
                     @endforeach
                 </ul>
+                @error('c2b_registration')<p class="mt-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-800">{{ $message }}</p>@enderror
+                @if (($c2bConfigured ?? false) && auth()->user()?->hasPmPermission('settings.manage'))
+                    <form method="post" action="{{ route('property.revenue.mpesa_inbox.register_c2b') }}" class="mt-3" data-swal-title="Register M-Pesa Paybill callbacks?" data-swal-confirm="This sends the configured validation and confirmation URLs to Daraja for the active shortcode and environment." data-swal-confirm-text="Register callbacks">
+                        @csrf
+                        <input type="hidden" name="response_type" value="Completed">
+                        <button type="submit" class="rounded-lg bg-teal-700 px-3 py-2 text-sm font-semibold text-white">Register C2B URLs with Daraja</button>
+                    </form>
+                @endif
             </details>
         </div>
 

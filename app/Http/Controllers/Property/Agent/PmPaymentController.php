@@ -117,8 +117,26 @@ class PmPaymentController extends Controller
             'c2bConfigured' => app(MpesaDarajaService::class)->isC2bConfigured(),
             'statusQueryConfigured' => app(MpesaDarajaService::class)->isStatusQueryConfigured(),
             'statusQueryMissing' => app(MpesaDarajaService::class)->missingStatusQueryConfigKeys(),
-            'collectionReadiness' => app(MpesaDarajaService::class)->collectionReadinessChecklist(),
+            'collectionReadiness' => app(MpesaDarajaService::class)->collectionReadinessChecklist(
+                json_decode((string) \App\Models\PropertyPortalSetting::getWorkspaceValue('agency_onboarding_profile_json', '{}'), true) ?: []
+            ),
         ]);
+    }
+
+    public function registerMpesaC2bUrls(Request $request, MpesaDarajaService $daraja): RedirectResponse
+    {
+        $data = $request->validate(['response_type' => ['nullable', Rule::in(['Completed', 'Cancelled'])]]);
+        $result = $daraja->registerC2bUrls($data['response_type'] ?? 'Completed');
+        if (! ($result['ok'] ?? false)) {
+            return back()->withErrors(['c2b_registration' => $result['message'] ?? 'Daraja rejected callback registration.']);
+        }
+
+        $profile = json_decode((string) \App\Models\PropertyPortalSetting::getWorkspaceValue('agency_onboarding_profile_json', '{}'), true) ?: [];
+        $profile['mpesa_c2b_registered_at'] = now()->toIso8601String();
+        $profile['mpesa_c2b_registered_environment'] = (string) ($result['env'] ?? $daraja->currentEnv());
+        \App\Models\PropertyPortalSetting::setWorkspaceValue('agency_onboarding_profile_json', json_encode($profile, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
+
+        return back()->with('status', 'Paybill callback URLs registered with Daraja for '.strtoupper($daraja->currentEnv()).'. Complete a real test payment and confirm it appears in reconciliation.');
     }
 
     public function verifyMpesaReceipt(Request $request, MpesaReceiptVerificationService $verifier): RedirectResponse
@@ -970,7 +988,12 @@ class PmPaymentController extends Controller
         $data = $request->validate([
             'reason' => ['required', 'string', 'max:500'],
             'utility_override_request_id' => ['nullable', 'integer'],
+            'correction_tenant_id' => ['nullable', 'integer', 'exists:pm_tenants,id'],
         ]);
+
+        if (! empty($data['correction_tenant_id']) && ! PmTenant::query()->whereKey((int) $data['correction_tenant_id'])->exists()) {
+            return back()->withErrors(['correction_tenant_id' => 'Choose a tenant in this workspace.']);
+        }
 
         try {
             app(PropertyPaymentReversalApprovalService::class)
@@ -979,6 +1002,7 @@ class PmPaymentController extends Controller
                     (int) $request->user()->id,
                     (string) $data['reason'],
                     (int) ($data['utility_override_request_id'] ?? 0) ?: null,
+                    (int) ($data['correction_tenant_id'] ?? 0) ?: null,
                 );
         } catch (RuntimeException $e) {
             return back()->withErrors(['payment' => $e->getMessage()]);
@@ -1172,6 +1196,37 @@ class PmPaymentController extends Controller
             'brandingAgentUserId' => $brandingAgentUserId,
             'doc' => \App\Support\Property\PropertyWorkspaceBranding::documentSnapshot($brandingAgentUserId),
         ]);
+    }
+
+    public function reconciliationTenantOptions(Request $request): JsonResponse
+    {
+        $q = trim((string) $request->query('q', ''));
+        if (mb_strlen($q) < 2) {
+            return response()->json(['tenants' => []]);
+        }
+
+        $tenants = PmTenant::query()
+            ->where(function (Builder $query) use ($q): void {
+                $query->where('name', 'like', '%'.$q.'%')
+                    ->orWhere('account_number', 'like', '%'.$q.'%')
+                    ->orWhere('phone', 'like', '%'.$q.'%');
+            })
+            ->orderBy('name')
+            ->limit(40)
+            ->get(['id', 'name', 'account_number', 'phone']);
+
+        $options = $tenants->map(function (PmTenant $tenant): array {
+            return [
+                'id' => (int) $tenant->id,
+                'label' => implode(' · ', array_values(array_filter([
+                    (string) $tenant->name,
+                    (string) ($tenant->account_number ?? ''),
+                    (string) ($tenant->phone ?? ''),
+                ]))),
+            ];
+        })->values();
+
+        return response()->json(['tenants' => $options]);
     }
 
     public function downloadReceipt(Request $request, PmPayment $payment)

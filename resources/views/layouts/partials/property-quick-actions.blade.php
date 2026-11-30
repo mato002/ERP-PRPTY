@@ -31,7 +31,7 @@
             <i class="fa-solid fa-file-signature w-4 text-center text-emerald-700" aria-hidden="true"></i> Add lease
         </a>
         @endif
-        @if (auth()->user()?->hasPmPermission('accounting.entries.manage'))
+        @if (! auth()->user()?->isSelfManagedLandlordWorkspace() && auth()->user()?->hasPmPermission('accounting.entries.manage'))
         <a role="menuitem" href="{{ route('property.accounting.payables.landlord_settlements', [], false) }}" data-turbo-frame="property-main" class="flex items-center gap-3 px-4 py-3 text-sm hover:bg-emerald-50">
             <i class="fa-solid fa-file-invoice-dollar w-4 text-center text-emerald-700" aria-hidden="true"></i> Landlord statement
         </a>

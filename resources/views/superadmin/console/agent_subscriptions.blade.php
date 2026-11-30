@@ -5,6 +5,7 @@
     <div class="mb-6">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div><h1 class="text-2xl font-black tracking-tight text-slate-900">Agent Subscriptions</h1><p class="mt-1 text-sm text-slate-600">Manage agent subscriptions and payment records.</p></div>
+            <a href="{{ route('superadmin.console.payment_gateways') }}" class="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50">Payment gateways</a>
             @if($tablesReady && $cashPaymentTablesReady)
                 <div x-data="{ cashModalOpen: @js($errors->any()) }" @keydown.escape.window="cashModalOpen = false">
                     <button type="button" @click="cashModalOpen = true" class="rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-800">Record payment</button>
@@ -22,6 +23,8 @@
                                     <div><label class="mb-1 block text-sm font-medium text-slate-700">Billing term</label><select name="billing_term" id="cash-term" required class="w-full rounded-lg border border-slate-300 px-3 py-2"><option value="monthly" @selected(old('billing_term') !== 'annual')>Monthly</option><option value="annual" @selected(old('billing_term') === 'annual')>Annual · two months free</option></select></div>
                                     <div><label class="mb-1 block text-sm font-medium text-slate-700">Payment method</label><select name="payment_method" id="cash-payment-method" required class="w-full rounded-lg border border-slate-300 px-3 py-2"><option value="cash" @selected(old('payment_method', 'cash') === 'cash')>Cash</option><option value="mpesa" @selected(old('payment_method') === 'mpesa')>M-Pesa</option><option value="bank_transfer" @selected(old('payment_method') === 'bank_transfer')>Bank transfer</option></select></div>
                                     <div><label class="mb-1 block text-sm font-medium text-slate-700">Amount received (KSh)</label><input type="number" name="amount_ksh" id="cash-amount" min="0.01" step="0.01" value="{{ old('amount_ksh') }}" required class="w-full rounded-lg border border-slate-300 px-3 py-2"><small id="cash-quote" class="mt-1 block text-slate-500">Select a package to calculate the expected amount.</small></div>
+                                    <div><label class="mb-1 block text-sm font-medium text-slate-700">Approved discount (KSh, optional)</label><input type="number" name="discount_ksh" id="cash-discount" min="0" step="0.01" value="{{ old('discount_ksh', '0') }}" class="w-full rounded-lg border border-slate-300 px-3 py-2"><small class="mt-1 block text-slate-500">The discount is recorded on the invoice and audit trail.</small></div>
+                                    <div><label class="mb-1 block text-sm font-medium text-slate-700">Discount reason</label><input type="text" name="discount_reason" id="cash-discount-reason" value="{{ old('discount_reason') }}" maxlength="500" class="w-full rounded-lg border border-slate-300 px-3 py-2"></div>
                                     <div><label class="mb-1 block text-sm font-medium text-slate-700">Payment date</label><input type="date" name="paid_at" value="{{ old('paid_at', now()->toDateString()) }}" required class="w-full rounded-lg border border-slate-300 px-3 py-2"></div>
                                     <div id="cash-bank-field" hidden><label class="mb-1 block text-sm font-medium text-slate-700">Bank</label><select name="bank_name" id="cash-bank-name" class="w-full rounded-lg border border-slate-300 px-3 py-2"><option value="">Select bank</option>@foreach(\App\Support\Payments\KenyanCommercialBanks::options() as $bankCode => $bankName)<option value="{{ $bankCode }}" @selected(old('bank_name') === $bankCode)>{{ $bankName }}</option>@endforeach</select></div>
                                     <div id="cash-phone-field" hidden><label class="mb-1 block text-sm font-medium text-slate-700">Payer phone (optional)</label><input type="tel" name="payment_phone" value="{{ old('payment_phone') }}" maxlength="32" placeholder="e.g. 0712 345 678" class="w-full rounded-lg border border-slate-300 px-3 py-2"></div>
@@ -34,11 +37,16 @@
                         </div>
                     </div>
                 </div>
+                <details class="relative"><summary class="cursor-pointer list-none rounded-xl border border-indigo-300 bg-white px-4 py-2.5 text-sm font-bold text-indigo-700">Grant complimentary</summary><form method="POST" action="{{ route('superadmin.console.subscriptions.complimentary.store') }}" class="absolute right-0 z-30 mt-2 w-[min(92vw,28rem)] space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl">@csrf
+                    <div><h2 class="font-bold text-slate-900">Complimentary subscription</h2><p class="mt-1 text-xs text-amber-800">Creates an active plan and a waived invoice; no payment is recorded. A reason is required.</p></div>
+                    <label class="block text-sm">Agent<select name="user_id" required class="mt-1 w-full rounded-lg border-slate-300"><option value="">Select agent</option>@foreach($agents as $agent)<option value="{{ $agent->id }}">{{ $agent->name }} · {{ $agent->email }}</option>@endforeach</select></label>
+                    <label class="block text-sm">Package<select name="subscription_package_id" required class="mt-1 w-full rounded-lg border-slate-300"><option value="">Select package</option>@foreach($cashPackages as $cashPackage)<option value="{{ $cashPackage->id }}">{{ $cashPackage->name }}</option>@endforeach</select></label>
+                    <div class="grid grid-cols-2 gap-3"><label class="block text-sm">Units<input type="number" name="units_count" min="1" value="1" required class="mt-1 w-full rounded-lg border-slate-300"></label><label class="block text-sm">Term<select name="billing_term" class="mt-1 w-full rounded-lg border-slate-300"><option value="monthly">Monthly</option><option value="annual">Annual</option></select></label></div>
+                    <label class="block text-sm">Reason<textarea name="reason" required minlength="10" maxlength="1000" rows="3" class="mt-1 w-full rounded-lg border-slate-300" placeholder="Approval, campaign, service recovery, or other rationale"></textarea></label>
+                    <button class="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white" data-swal-confirm="Grant a complimentary subscription and record the waived invoice?">Grant and record waiver</button>
+                </form></details>
             @elseif($tablesReady)
                 <p class="text-sm text-amber-700">Cash recording becomes available after billing migrations are applied.</p>
-            @endif
-            @if($tablesReady)
-                <button type="button" @click="$dispatch('open-subscription-modal')" class="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-indigo-700">Add subscription</button>
             @endif
         </div>
     </div>
@@ -56,80 +64,6 @@
             <p class="text-amber-700">The agent subscriptions database tables have not been created yet. Please run the database migrations first.</p>
         </div>
     @else
-        <div x-data="{ subscriptionModalOpen: false }" @open-subscription-modal.window="subscriptionModalOpen = true" @keydown.escape.window="subscriptionModalOpen = false" class="contents">
-            <div x-show="subscriptionModalOpen" x-cloak class="fixed inset-0 z-[7000] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="subscription-modal-title">
-                <button type="button" class="absolute inset-0 bg-slate-950/60" aria-label="Close dialog" @click="subscriptionModalOpen = false"></button>
-                <div class="relative max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
-                    <div class="mb-5 flex items-start justify-between gap-4">
-                        <div>
-                            <h2 id="subscription-modal-title" class="text-lg font-bold tracking-tight text-slate-900">Add new subscription</h2>
-                            <p class="mt-1 text-sm text-slate-500">Assign a package and record the subscription period and payment.</p>
-                        </div>
-                        <button type="button" @click="subscriptionModalOpen = false" class="rounded-lg px-3 py-2 text-slate-500 hover:bg-slate-100" aria-label="Close">✕</button>
-                    </div>
-                    <form action="{{ route('superadmin.console.subscriptions.store') }}" method="POST" class="space-y-4">
-                @csrf
-                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                    <div>
-                        <label class="block text-sm font-medium text-slate-700 mb-1">Agent</label>
-                        <select name="user_id" required class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                            <option value="">Select Agent</option>
-                            @foreach ($agents as $agent)
-                                <option value="{{ $agent->id }}">{{ $agent->name }} ({{ $agent->email }})</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-sm font-medium text-slate-700 mb-1">Package</label>
-                        <select name="subscription_package_id" required class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                            <option value="">Select Package</option>
-                            @foreach ($packages as $id => $name)
-                                <option value="{{ $id }}">{{ $name }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-sm font-medium text-slate-700 mb-1">Status</label>
-                        <select name="status" required class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                            <option value="active">Active</option>
-                            <option value="inactive">Inactive</option>
-                            <option value="suspended">Suspended</option>
-                            <option value="cancelled">Cancelled</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-sm font-medium text-slate-700 mb-1">Start Date</label>
-                        <input type="date" name="starts_at" required class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                    </div>
-                    <div>
-                        <label class="block text-sm font-medium text-slate-700 mb-1">End Date (optional)</label>
-                        <input type="date" name="ends_at" class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                    </div>
-                    <div>
-                        <label class="block text-sm font-medium text-slate-700 mb-1">Price Paid (KSH)</label>
-                        <input type="number" name="price_paid" min="0" step="0.01" class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                    </div>
-                    <div>
-                        <label class="block text-sm font-medium text-slate-700 mb-1">Payment Method</label>
-                        <input type="text" name="payment_method" class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                    </div>
-                    <div>
-                        <label class="block text-sm font-medium text-slate-700 mb-1">Payment Reference</label>
-                        <input type="text" name="payment_reference" class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                    </div>
-                </div>
-                <div>
-                    <label class="block text-sm font-medium text-slate-700 mb-1">Notes</label>
-                    <textarea name="notes" rows="3" class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
-                </div>
-                <button type="submit" class="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors">
-                    Add Subscription
-                </button>
-            </form>
-                </div>
-            </div>
-        </div>
-
         {{-- Filters --}}
         <div class="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end">
             <form method="GET" data-sa-auto-filter class="min-w-0 flex-1 flex flex-wrap gap-3 items-end">
@@ -189,7 +123,7 @@
                             <label for="subs-bulk-action" class="sr-only">Bulk action</label>
                             <select name="bulk_action" id="subs-bulk-action" class="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
                                 <option value="set_status">Set status</option>
-                                <option value="delete">Delete</option>
+                                <option value="cancel">Cancel subscription (keep history)</option>
                             </select>
                         </div>
                         <div id="subs-bulk-status-wrap">
@@ -201,6 +135,7 @@
                                 <option value="cancelled">Cancelled</option>
                             </select>
                         </div>
+                        <div id="subs-bulk-reason-wrap"><label for="subs-bulk-reason" class="sr-only">Reason for status change</label><input type="text" id="subs-bulk-reason" name="reason" minlength="5" maxlength="1000" placeholder="Required reason for status change" class="min-w-64 rounded-lg border border-slate-300 px-3 py-2 text-sm"></div>
                         <button type="button" id="subs-bulk-apply" class="rounded-lg bg-slate-800 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-900">
                             Apply to selected
                         </button>
@@ -285,11 +220,21 @@
                                         @endif
                                     </td>
                                     <td class="px-6 py-4 text-sm">
-                                        <form action="{{ route('superadmin.console.subscriptions.delete', $subscription) }}" method="POST" class="inline" data-swal-confirm="Are you sure you want to delete this subscription?">
+                                        <details class="relative inline-block"><summary class="cursor-pointer list-none rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-700">Manage ▾</summary><div class="absolute right-0 z-20 mt-2 w-80 rounded-xl border border-slate-200 bg-white p-4 shadow-xl">
+                                        <form action="{{ route('superadmin.console.subscriptions.update', $subscription) }}" method="POST" class="space-y-2">
+                                            @csrf @method('PATCH')
+                                            <label class="block text-xs font-semibold text-slate-600">Status</label><select name="status" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm"><option value="active" @selected($subscription->status === 'active')>Active</option><option value="inactive" @selected($subscription->status === 'inactive')>Inactive</option><option value="suspended" @selected($subscription->status === 'suspended')>Suspended</option><option value="cancelled" @selected($subscription->status === 'cancelled')>Cancelled</option></select>
+                                            <label class="block text-xs font-semibold text-slate-600">Starts</label><input type="date" name="starts_at" value="{{ $subscription->starts_at?->format('Y-m-d') }}" required class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm">
+                                            <label class="block text-xs font-semibold text-slate-600">Ends</label><input type="date" name="ends_at" value="{{ $subscription->ends_at?->format('Y-m-d') }}" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm">
+                                            <label class="block text-xs font-semibold text-slate-600">Reason for change</label><textarea name="notes" required minlength="5" maxlength="1000" rows="2" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm" placeholder="Required audit note"></textarea>
+                                            <button class="w-full rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white">Save adjustment</button>
+                                            <p class="text-xs text-slate-500">This does not rewrite paid invoices or payments.</p>
+                                        </form>
+                                        <form action="{{ route('superadmin.console.subscriptions.delete', $subscription) }}" method="POST" class="mt-3 border-t border-slate-100 pt-3" data-swal-confirm="Cancel this subscription? Billing history will be retained.">
                                             @csrf
                                             @method('DELETE')
-                                            <button type="submit" class="text-rose-600 hover:text-rose-900">Delete</button>
-                                        </form>
+                                            <button type="submit" class="text-sm font-semibold text-rose-600 hover:text-rose-900">Cancel subscription</button>
+                                        </form></div></details>
                                     </td>
                                 </tr>
                             @endforeach
@@ -304,6 +249,8 @@
                         const idsWrap = document.getElementById('subs-bulk-ids');
                         const actionEl = document.getElementById('subs-bulk-action');
                         const statusWrap = document.getElementById('subs-bulk-status-wrap');
+                        const reasonWrap = document.getElementById('subs-bulk-reason-wrap');
+                        const reasonInput = document.getElementById('subs-bulk-reason');
                         const master = document.getElementById('subs-select-page');
                         const applyBtn = document.getElementById('subs-bulk-apply');
                         const selectionCount = document.getElementById('subs-bulk-selection-count');
@@ -316,8 +263,10 @@
                         const statusSelect = document.getElementById('subs-bulk-status');
 
                         function syncStatusVisibility() {
-                            const del = actionEl.value === 'delete';
+                            const del = actionEl.value === 'cancel';
                             statusWrap.classList.toggle('hidden', del);
+                            if (reasonWrap) reasonWrap.classList.toggle('hidden', del);
+                            if (reasonInput) reasonInput.required = !del;
                             if (statusSelect) {
                                 statusSelect.disabled = del;
                                 if (del) {
@@ -365,9 +314,9 @@
                                 }
                                 return;
                             }
-                            const isDelete = actionEl.value === 'delete';
+                            const isDelete = actionEl.value === 'cancel';
                             const msg = isDelete
-                                ? 'Delete ' + checked.length + ' subscription(s)? This cannot be undone.'
+                                ? 'Cancel ' + checked.length + ' subscription(s)? Billing history will be retained.'
                                 : 'Update status for ' + checked.length + ' subscription(s)?';
                             idsWrap.innerHTML = '';
                             checked.forEach(function (cb) {
@@ -383,10 +332,10 @@
                             if (window.Swal && typeof window.Swal.fire === 'function') {
                                 window.Swal.fire({
                                     icon: isDelete ? 'warning' : 'question',
-                                    title: isDelete ? 'Confirm delete' : 'Confirm update',
+                                    title: isDelete ? 'Confirm cancellation' : 'Confirm update',
                                     text: msg,
                                     showCancelButton: true,
-                                    confirmButtonText: isDelete ? 'Yes, delete' : 'Yes, apply',
+                                    confirmButtonText: isDelete ? 'Yes, cancel' : 'Yes, apply',
                                     cancelButtonText: 'Cancel',
                                 }).then(function (res) {
                                     if (res.isConfirmed) doSubmit();
@@ -407,14 +356,34 @@
             @if($cashPayments->isEmpty())
                 <p class="px-6 py-8 text-sm text-slate-500">No cash subscription payments recorded yet.</p>
             @else
-                <div class="overflow-x-auto"><table class="min-w-[860px] w-full"><thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500"><tr><th class="px-6 py-3">Agent</th><th class="px-6 py-3">Invoice</th><th class="px-6 py-3">Method</th><th class="px-6 py-3">Bank / reference</th><th class="px-6 py-3">Paid at</th><th class="px-6 py-3 text-right">Amount</th></tr></thead><tbody class="divide-y divide-slate-100">@foreach($cashPayments as $cashPayment)@php($paymentMeta = json_decode((string) $cashPayment->metadata, true) ?: [])<tr><td class="px-6 py-4"><div class="font-semibold text-slate-900">{{ $cashPayment->agent_name }}</div><div class="text-sm text-slate-500">{{ $cashPayment->agent_email }}</div></td><td class="px-6 py-4 text-sm text-slate-700">{{ $cashPayment->invoice_number }}</td><td class="px-6 py-4 text-sm text-slate-700">{{ ucfirst(str_replace('_', ' ', (string) ($paymentMeta['payment_method'] ?? $cashPayment->provider))) }}</td><td class="px-6 py-4 text-sm text-slate-700">{{ $paymentMeta['bank_name'] ?? $cashPayment->provider_reference }}</td><td class="px-6 py-4 text-sm text-slate-700">{{ $cashPayment->paid_at ? \Illuminate\Support\Carbon::parse($cashPayment->paid_at)->format('M j, Y') : '—' }}</td><td class="px-6 py-4 text-right font-semibold text-slate-900">KSh {{ number_format((float) $cashPayment->amount_ksh, 2) }}</td></tr>@endforeach</tbody></table></div>
+                <div class="overflow-x-auto"><table class="min-w-[980px] w-full"><thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500"><tr><th class="px-6 py-3">Agent</th><th class="px-6 py-3">Invoice</th><th class="px-6 py-3">Method</th><th class="px-6 py-3">Bank / reference</th><th class="px-6 py-3">Paid at</th><th class="px-6 py-3 text-right">Amount</th><th class="px-6 py-3">Status / correction</th></tr></thead><tbody class="divide-y divide-slate-100">@foreach($cashPayments as $cashPayment)@php($paymentMeta = json_decode((string) $cashPayment->metadata, true) ?: [])<tr><td class="px-6 py-4"><div class="font-semibold text-slate-900">{{ $cashPayment->agent_name }}</div><div class="text-sm text-slate-500">{{ $cashPayment->agent_email }}</div></td><td class="px-6 py-4 text-sm text-slate-700">{{ $cashPayment->invoice_number }}</td><td class="px-6 py-4 text-sm text-slate-700">{{ ucfirst(str_replace('_', ' ', (string) ($paymentMeta['payment_method'] ?? $cashPayment->provider))) }}</td><td class="px-6 py-4 text-sm text-slate-700">{{ $paymentMeta['bank_name'] ?? $cashPayment->provider_reference }}</td><td class="px-6 py-4 text-sm text-slate-700">{{ $cashPayment->paid_at ? \Illuminate\Support\Carbon::parse($cashPayment->paid_at)->format('M j, Y') : '—' }}</td><td class="px-6 py-4 text-right font-semibold text-slate-900">KSh {{ number_format((float) $cashPayment->amount_ksh, 2) }}</td><td class="px-6 py-4 text-sm"><span class="font-semibold">{{ ucfirst($cashPayment->payment_status) }}</span>@if($cashPayment->payment_status === 'succeeded')<details class="mt-2"><summary class="cursor-pointer text-rose-700">Record external refund</summary><form class="mt-2 w-64 space-y-2" method="POST" action="{{ route('superadmin.console.subscription_payments.refund', $cashPayment->id) }}" data-swal-confirm="Record a refund already completed outside this system? This does not send money.">@csrf<input name="refund_reference" required maxlength="120" class="w-full rounded border-slate-300 text-xs" placeholder="Refund transaction / receipt"><input name="refunded_at" type="date" required class="w-full rounded border-slate-300 text-xs"><textarea name="reason" required minlength="8" maxlength="1000" rows="2" class="w-full rounded border-slate-300 text-xs" placeholder="Reason for refund"></textarea><button class="rounded bg-rose-700 px-3 py-1.5 text-xs font-semibold text-white">Record confirmed refund</button></form></details>@endif</td></tr>@endforeach</tbody></table></div>
+            @endif
+        </section>
+    @endif
+
+    @if($checkoutTablesReady)
+        <section class="mt-8 overflow-hidden rounded-2xl bg-white shadow-sm" aria-labelledby="checkout-attempts-title">
+            <div class="border-b border-slate-200 px-6 py-4"><h2 id="checkout-attempts-title" class="text-lg font-bold text-slate-900">Online checkout attempts</h2><p class="mt-1 text-sm text-slate-500">Latest 40 Daraja and Paystack attempts. Successful callbacks create the billing record and activate access.</p></div>
+            @if($checkouts->isEmpty())
+                <p class="px-6 py-8 text-sm text-slate-500">No online checkout attempts found.</p>
+            @else
+                <div class="overflow-x-auto"><table class="min-w-[980px] w-full"><thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500"><tr><th class="px-5 py-3">Agent</th><th class="px-5 py-3">Plan / term</th><th class="px-5 py-3">Amount</th><th class="px-5 py-3">Reference</th><th class="px-5 py-3">Status</th><th class="px-5 py-3">Created</th><th class="px-5 py-3">Reconciliation</th></tr></thead><tbody class="divide-y divide-slate-100">
+                    @foreach($checkouts as $checkout)
+                        @php($checkoutMeta = is_array($checkout->meta) ? $checkout->meta : [])
+                        <tr><td class="px-5 py-4"><div class="font-semibold text-slate-900">{{ $checkout->user?->name ?? 'Unknown user' }}</div><div class="text-sm text-slate-500">{{ $checkout->user?->email ?? '—' }}</div></td><td class="px-5 py-4 text-sm text-slate-700">{{ $checkout->package?->name ?? 'Deleted package' }} · {{ ucfirst($checkout->billing_term) }} · {{ $checkout->units_count }} units<div class="mt-1 text-xs font-semibold uppercase text-slate-500">{{ str_replace('_', ' ', (string) $checkout->payment_method) }}</div></td><td class="px-5 py-4 text-sm font-semibold">KSh {{ number_format((float) $checkout->amount, 2) }}</td><td class="px-5 py-4 text-xs text-slate-600">{{ $checkout->paystack_reference ?: $checkout->checkout_request_id ?: $checkout->mpesa_receipt ?: 'No reference' }}</td><td class="px-5 py-4"><span class="rounded-full px-2.5 py-1 text-xs font-semibold {{ $checkout->status === 'paid' ? 'bg-emerald-100 text-emerald-800' : (in_array($checkout->status, ['failed','abandoned','cancelled']) ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800') }}">{{ ucfirst($checkout->status) }}</span></td><td class="px-5 py-4 text-sm text-slate-600">{{ $checkout->created_at?->format('M j, Y H:i') }}</td><td class="px-5 py-4"><div class="flex flex-wrap gap-2">
+                            @if($checkout->payment_method === 'paystack' && $checkout->paystack_reference && $checkout->status !== 'paid')<form method="POST" action="{{ route('superadmin.console.subscriptions.checkouts.verify', $checkout) }}">@csrf<button class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700">Verify</button></form>@endif
+                            @if($checkout->status !== 'paid' && in_array($checkout->status, ['failed','abandoned','cancelled']) || ($checkout->status !== 'paid' && ! $checkout->paystack_reference && ! $checkout->checkout_request_id))<form method="POST" action="{{ route('superadmin.console.subscriptions.checkouts.retry', $checkout) }}" data-swal-confirm="@if($checkout->payment_method === 'daraja')Send a new M-Pesa prompt to {{ $checkout->phone }}?@elseCreate a new Paystack payment attempt for this agent?@endif">@csrf<button class="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white">{{ $checkout->payment_method === 'daraja' ? 'Send M-Pesa prompt' : 'New payment link' }}</button></form>@endif
+                            @if(data_get($checkoutMeta, 'admin_retry.url'))<a href="{{ data_get($checkoutMeta, 'admin_retry.url') }}" target="_blank" rel="noopener" class="rounded-lg border border-emerald-300 px-3 py-1.5 text-xs font-semibold text-emerald-800">Open {{ ucfirst($checkout->payment_method) }}</a><a href="{{ \Illuminate\Support\Facades\URL::signedRoute('platform.checkout.status', ['checkout' => $checkout->id]) }}" target="_blank" rel="noopener" class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700">Agent status link</a>@endif
+                        </div></td></tr>
+                    @endforeach
+                </tbody></table></div>
             @endif
         </section>
     @endif
 
     <script>
     (() => {
-        const packageSelect = document.getElementById('cash-package'), units = document.getElementById('cash-units'), term = document.getElementById('cash-term'), onboarding = document.getElementById('cash-onboarding'), amount = document.getElementById('cash-amount'), message = document.getElementById('cash-quote');
+        const packageSelect = document.getElementById('cash-package'), units = document.getElementById('cash-units'), term = document.getElementById('cash-term'), onboarding = document.getElementById('cash-onboarding'), amount = document.getElementById('cash-amount'), discount = document.getElementById('cash-discount'), discountReason = document.getElementById('cash-discount-reason'), message = document.getElementById('cash-quote');
         if (!packageSelect || !units || !term || !amount) return;
         const refresh = () => {
             const option = packageSelect.selectedOptions[0];
@@ -425,13 +394,15 @@
             const extraRate = Number(option?.dataset.extra || 0);
             const isAnnual = term.value === 'annual';
             const annualBase = option?.dataset.annual;
-            const annualUnavailable = isAnnual && annualBase === '';
-            const total = (isAnnual ? Number(annualBase || 0) + extraUnits * extraRate * 10 : base + extraUnits * extraRate) + (onboarding?.checked ? 5000 : 0);
-            amount.value = annualUnavailable ? '' : total.toFixed(2);
-            message.textContent = annualUnavailable ? 'Annual price is negotiated. Record monthly cash or agree the annual quote first.' : `Expected cash: KSh ${total.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} · ${extraUnits} extra units${onboarding?.checked ? ' · includes one-time onboarding' : ''}.`;
-            amount.readOnly = !annualUnavailable;
+            const total = (isAnnual ? Number(annualBase || base * 10) + extraUnits * extraRate * 10 : base + extraUnits * extraRate) + (onboarding?.checked ? 5000 : 0);
+            const discountValue = Math.max(0, Number(discount?.value || 0));
+            const due = Math.max(0, total - discountValue);
+            amount.value = due.toFixed(2);
+            amount.readOnly = true;
+            if (discountReason) discountReason.required = discountValue > 0;
+            message.textContent = `Quote: KSh ${total.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} · payable: KSh ${due.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} · ${extraUnits} extra units${onboarding?.checked ? ' · includes one-time onboarding' : ''}.`;
         };
-        [packageSelect, units, term, onboarding].filter(Boolean).forEach(el => { el.addEventListener('input', refresh); el.addEventListener('change', refresh); });
+        [packageSelect, units, term, onboarding, discount].filter(Boolean).forEach(el => { el.addEventListener('input', refresh); el.addEventListener('change', refresh); });
         refresh();
     })();
     (() => {

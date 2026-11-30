@@ -9,6 +9,9 @@ use App\Models\PmEtimsSubmission;
 use App\Models\PmInvoice;
 use App\Models\PmLandlordCommissionInvoice;
 use App\Services\Property\Integrations\EtimsSubmissionService;
+use App\Services\Property\Integrations\EtimsProviderRegistry;
+use App\Services\Property\Integrations\DisabledEtimsProvider;
+use App\Services\Property\Integrations\LocalEtimsSandboxProvider;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -29,7 +32,31 @@ final class PropertyEtimsSubmissionController extends Controller
             ->limit(200)
             ->get();
 
-        return property_view('property.agent.revenue.etims_submissions', compact('connection', 'recent', 'invoices', 'commissionInvoices'));
+        $adapterName = (string) ($connection?->provider ?? config('etims.provider', 'disabled'));
+        $adapter = null;
+        $adapterError = null;
+        try {
+            $adapter = app(EtimsProviderRegistry::class)->resolve($adapterName);
+        } catch (\Throwable $exception) {
+            $adapterError = $exception->getMessage();
+        }
+        $readiness = [
+            ['label' => 'Workspace taxpayer connection', 'ready' => $connection !== null, 'detail' => $connection ? 'Taxpayer PIN and workspace connection are saved' : 'Save the taxpayer and device details first'],
+            ['label' => 'Taxpayer PIN format', 'ready' => $connection && preg_match('/^[A-Z][0-9]{9}[A-Z]$/i', (string) $connection->kra_pin) === 1, 'detail' => $connection ? 'Confirm the PIN against the taxpayer’s KRA certificate' : 'No taxpayer PIN configured'],
+            ['label' => 'Provider adapter', 'ready' => $adapter !== null && ! $adapter instanceof DisabledEtimsProvider, 'detail' => $adapter ? ($adapter instanceof LocalEtimsSandboxProvider ? 'Local simulator only; it cannot issue fiscal receipts' : 'Adapter registered: '.$adapter->key()) : ($adapterError ?: 'No adapter registered')],
+            ['label' => 'Production taxpayer approval', 'ready' => $connection && $connection->environment === 'production' && $connection->status === 'approved' && $connection->approved_at !== null, 'detail' => $connection?->environment === 'production' ? ($connection->status === 'approved' && $connection->approved_at ? 'Approval recorded' : 'Production submission stays blocked until KRA approval is recorded') : 'Sandbox mode; no fiscal receipt will be issued'],
+            ['label' => 'Device serial', 'ready' => filled($connection?->device_serial), 'detail' => filled($connection?->device_serial) ? 'Device serial saved' : 'Add the approved device serial'],
+            ['label' => 'Tax and item mappings', 'ready' => ! empty($connection?->tax_code_map) && ! empty($connection?->item_code_map), 'detail' => ! empty($connection?->tax_code_map) && ! empty($connection?->item_code_map) ? 'Mappings saved; each invoice is still validated separately' : 'Configure the taxpayer’s KRA tax and item code mappings'],
+        ];
+        $productionReady = $connection
+            && $connection->environment === 'production'
+            && $connection->status === 'approved'
+            && $connection->approved_at !== null
+            && $adapter !== null
+            && ! $adapter instanceof DisabledEtimsProvider
+            && ! $adapter instanceof LocalEtimsSandboxProvider;
+
+        return property_view('property.agent.revenue.etims_submissions', compact('connection', 'recent', 'invoices', 'commissionInvoices', 'readiness', 'productionReady'));
     }
 
     public function prepare(Request $request, PmInvoice $invoice, EtimsSubmissionService $service): RedirectResponse

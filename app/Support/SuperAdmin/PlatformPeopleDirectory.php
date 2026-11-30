@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Places each login in the platform structure: operator, agent company, or a person under a company.
+ * Places each login in the platform structure: operator, management workspace, or a person under a workspace.
  */
 class PlatformPeopleDirectory
 {
@@ -18,6 +18,7 @@ class PlatformPeopleDirectory
     public const CATEGORIES = [
         'platform' => 'Platform operators',
         'agent' => 'Agent companies',
+        'self_managed_landlord' => 'Self-managing landlords',
         'employee' => 'Employees',
         'landlord' => 'Landlords',
         'tenant' => 'Tenants',
@@ -40,10 +41,11 @@ class PlatformPeopleDirectory
         $query->orderByRaw(
             "CASE
                 WHEN is_super_admin = 1 THEN 0
-                WHEN property_portal_role = 'agent' THEN 1
-                WHEN property_portal_role = 'landlord' THEN 3
-                WHEN property_portal_role = 'tenant' THEN 4
-                ELSE 2
+                WHEN property_portal_role = 'agent' AND property_workspace_type = 'agency' THEN 1
+                WHEN property_portal_role = 'agent' AND property_workspace_type = 'self_managed_landlord' THEN 2
+                WHEN property_portal_role = 'landlord' THEN 4
+                WHEN property_portal_role = 'tenant' THEN 5
+                ELSE 3
             END"
         )->orderBy('name');
     }
@@ -119,7 +121,8 @@ class PlatformPeopleDirectory
 
             return [
                 'platform' => (clone $base)->where('is_super_admin', true)->count(),
-                'agent' => (clone $base)->where('is_super_admin', false)->where('property_portal_role', 'agent')->count(),
+                'agent' => (clone $base)->where('is_super_admin', false)->where('property_portal_role', 'agent')->where('property_workspace_type', 'agency')->count(),
+                'self_managed_landlord' => (clone $base)->where('is_super_admin', false)->where('property_portal_role', 'agent')->where('property_workspace_type', 'self_managed_landlord')->count(),
                 'employee' => $this->countWhereCategory('employee'),
                 'landlord' => (clone $base)->where('is_super_admin', false)->where('property_portal_role', 'landlord')->count(),
                 'tenant' => (clone $base)->where('is_super_admin', false)->where('property_portal_role', 'tenant')->count(),
@@ -131,7 +134,8 @@ class PlatformPeopleDirectory
     {
         match ($category) {
             'platform' => $query->where('is_super_admin', true),
-            'agent' => $query->where('is_super_admin', false)->where('property_portal_role', 'agent'),
+            'agent' => $query->where('is_super_admin', false)->where('property_portal_role', 'agent')->where('property_workspace_type', 'agency'),
+            'self_managed_landlord' => $query->where('is_super_admin', false)->where('property_portal_role', 'agent')->where('property_workspace_type', 'self_managed_landlord'),
             'employee' => Schema::hasTable('employees')
                 ? $query->where('is_super_admin', false)
                     ->where(function (Builder $inner): void {
@@ -332,6 +336,16 @@ class PlatformPeopleDirectory
 
         if ((string) $user->property_portal_role === 'agent') {
             $company = $companyNames[$id] ?? (string) $user->name;
+
+            if ($user->isSelfManagedLandlordWorkspace()) {
+                return [
+                    'category' => 'self_managed_landlord',
+                    'label' => 'Self-managing landlord',
+                    'company' => $company,
+                    'company_id' => $id,
+                    'note' => 'Owns and manages this property workspace directly.',
+                ];
+            }
 
             return [
                 'category' => 'agent',

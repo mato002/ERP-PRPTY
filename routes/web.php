@@ -66,9 +66,14 @@ Route::get('/', [PublicController::class, 'home'])->middleware(\App\Http\Middlew
 Route::get('/pricing', [\App\Http\Controllers\PlatformSignupController::class, 'pricing'])->name('platform.pricing');
 Route::get('/agent-signup/{package?}', [\App\Http\Controllers\PlatformSignupController::class, 'create'])->name('platform.signup');
 Route::post('/agent-signup', [\App\Http\Controllers\PlatformSignupController::class, 'store'])->middleware('throttle:5,1')->name('platform.signup.store');
+Route::get('/landlord-signup/{package?}', [\App\Http\Controllers\PlatformSignupController::class, 'createLandlord'])->name('platform.landlord_signup');
+Route::post('/landlord-signup', [\App\Http\Controllers\PlatformSignupController::class, 'storeLandlord'])->middleware('throttle:5,1')->name('platform.landlord_signup.store');
 Route::get('/subscription/checkout/{checkout}', [\App\Http\Controllers\PlatformSignupController::class, 'status'])->middleware('signed')->name('platform.checkout.status');
 Route::post('/subscription/checkout/{checkout}/retry', [\App\Http\Controllers\PlatformSignupController::class, 'retry'])->middleware(['auth', 'signed', 'throttle:5,1'])->name('platform.checkout.retry');
 Route::get('/payments/paystack/callback', [\App\Http\Controllers\PlatformSignupController::class, 'paystackCallback'])->name('platform.paystack.callback');
+Route::match(['get', 'post'], '/webhooks/subscriptions/{provider}', [\App\Http\Controllers\Integrations\SubscriptionGatewayWebhookController::class, 'handle'])
+    ->whereIn('provider', ['pesapal', 'intasend', 'flutterwave', 'tingg', 'dpo'])
+    ->withoutMiddleware([PreventRequestForgery::class])->name('webhooks.subscription_gateway');
 Route::post('/webhooks/paystack/subscriptions', [\App\Http\Controllers\Integrations\PaystackWebhookController::class, 'handle'])
     ->withoutMiddleware([PreventRequestForgery::class])->name('webhooks.paystack.subscriptions');
 Route::get('/media/unit-listings/{path}', [PublicListingMediaController::class, 'show'])
@@ -88,8 +93,8 @@ Route::post('/apply', [PublicController::class, 'applyStore'])
     ->middleware(['throttle:5,1', \App\Http\Middleware\EnsureResolvedPublicWorkspaceHost::class])
     ->name('public.apply.store');
 Route::get('/thank-you', [PublicController::class, 'thankYou'])->middleware(\App\Http\Middleware\EnsureResolvedPublicWorkspaceHost::class)->name('public.thank_you');
-Route::view('/privacy-policy', 'public.privacy')->middleware(\App\Http\Middleware\EnsureResolvedPublicWorkspaceHost::class)->name('public.privacy');
-Route::view('/terms-of-service', 'public.terms')->middleware(\App\Http\Middleware\EnsureResolvedPublicWorkspaceHost::class)->name('public.terms');
+Route::get('/privacy-policy', [PublicController::class, 'privacyPolicy'])->middleware(\App\Http\Middleware\EnsureResolvedPublicWorkspaceHost::class)->name('public.privacy');
+Route::get('/terms-of-service', [PublicController::class, 'termsOfService'])->middleware(\App\Http\Middleware\EnsureResolvedPublicWorkspaceHost::class)->name('public.terms');
 Route::get('/seo/health', function () {
     $sitemapUrl = url('/sitemap.xml');
     $robotsUrl = url('/robots.txt');
@@ -243,12 +248,16 @@ Route::middleware(['auth', 'auth.session', 'verified'])->group(function () {
             return redirect()->route(StaffModuleRedirect::destinationRouteName($user, 'property'));
         }
 
+        if ($system === 'superadmin' && $user && StaffModuleRedirect::isModuleAllowed($user, 'superadmin')) {
+            return redirect()->route('superadmin.dashboard');
+        }
+
         return redirect()->route('choose_module');
     })->name('dashboard');
 
     Route::get('/choose-module', [ChooseModuleController::class, 'show'])->name('choose_module');
     Route::get('/switch-module/{module}', [ChooseModuleController::class, 'activate'])
-        ->where('module', 'property')
+        ->whereIn('module', ['property', 'superadmin'])
         ->name('module.switch');
 
     Route::get('/subscription/required', function () {
@@ -266,6 +275,7 @@ Route::middleware(['auth', 'auth.session', 'verified'])->group(function () {
             'activeSubscription' => $activeSubscription,
             'isWorkspaceStaff' => $isWorkspaceStaff,
             'workspaceOwnerName' => $workspaceOwnerName,
+            'paymentGateway' => app(\App\Services\Payments\SubscriptionGatewayManager::class)->selected(),
         ]);
     })->name('subscription.required');
     Route::post('/subscription/checkout', [\App\Http\Controllers\PlatformSignupController::class, 'resume'])

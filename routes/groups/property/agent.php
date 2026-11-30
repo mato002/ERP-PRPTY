@@ -28,6 +28,9 @@ use App\Http\Controllers\Property\Agent\PmVendorWebController;
 use App\Http\Controllers\Property\Agent\PmVendorBillController;
 use App\Http\Controllers\Property\Agent\PropertyAdvisorWebController;
 use App\Http\Controllers\Property\Agent\PropertyAccountingController;
+use App\Http\Controllers\Property\Agent\PropertyReportingEnhancementsController;
+use App\Http\Controllers\Property\Agent\WorkspaceReportBuilderController;
+use App\Http\Controllers\Property\Agent\WorkspaceReportsHubController;
 use App\Http\Controllers\Property\Agent\PropertyBankApiConnectionController;
 use App\Http\Controllers\Property\Agent\PropertyEtimsSettingsController;
 use App\Http\Controllers\Property\Agent\PropertyConfigurationCatalogController;
@@ -76,7 +79,7 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::get('/workspace/home/metrics', [DashboardController::class, 'metricsFrame'])->name('property.dashboard.metrics');
 });
 
-Route::middleware(['property.portal:agent', 'property.module', 'property.subscription', 'property.package_feature', \App\Http\Middleware\EnsureFieldOfficerDataBoundary::class, \App\Http\Middleware\QueueReportExportRequests::class, \App\Http\Middleware\ValidateWorkspaceDynamicFields::class])->prefix('property')->name('property.')->group(function () {
+Route::middleware(['property.portal:agent', 'property.module', 'property.subscription', 'property.package_feature', \App\Http\Middleware\EnsureFieldOfficerDataBoundary::class, \App\Http\Middleware\EnsureSelfManagedWorkspaceRouteAccess::class, \App\Http\Middleware\QueueReportExportRequests::class, \App\Http\Middleware\ValidateWorkspaceDynamicFields::class])->prefix('property')->name('property.')->group(function () {
     Route::get('/dashboard', fn () => redirect()->route('property.dashboard', status: 301))->name('dashboard.legacy');
     Route::get('/dashboard/metrics', fn () => redirect()->route('property.dashboard.metrics', status: 301))->name('dashboard.metrics.legacy');
     Route::get('/search', [PropertySearchController::class, 'index'])->name('search');
@@ -147,6 +150,7 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::get('/revenue/reconciliation', [PaymentReconciliationWorkspaceController::class, 'index'])->middleware('property.permission:payments.settle')->name('revenue.reconciliation');
     Route::get('/revenue/payments/tenant-options', [PmPaymentController::class, 'tenantOptions'])->name('revenue.payments.tenant_options');
     Route::get('/revenue/payments/receipt-options', [PmPaymentController::class, 'receiptOptions'])->name('revenue.payments.receipt_options');
+    Route::get('/revenue/payments/reconciliation-tenant-options', [PmPaymentController::class, 'reconciliationTenantOptions'])->middleware('property.permission:payments.settle')->name('revenue.payments.reconciliation_tenant_options');
     Route::get('/revenue/mpesa-inbox', [PmPaymentController::class, 'mpesaInbox'])->name('revenue.mpesa_inbox');
     Route::post('/revenue/mpesa-inbox/register-c2b', [PmPaymentController::class, 'registerMpesaC2bUrls'])->middleware('property.permission:settings.manage')->name('revenue.mpesa_inbox.register_c2b');
     Route::post('/revenue/mpesa-inbox/verify-receipt', [PmPaymentController::class, 'verifyMpesaReceipt'])->middleware('property.permission:payments.record')->name('revenue.mpesa_inbox.verify_receipt');
@@ -337,8 +341,15 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::post('/tenants/notices/bulk', [PropertyTenantsOpsWebController::class, 'noticesBulk'])->middleware('property.permission:tenants.manage')->name('tenants.notices.bulk');
     Route::post('/tenants/notices/{notice}/status', [PropertyTenantsOpsWebController::class, 'updateNoticeStatus'])->middleware('property.permission:tenants.manage')->name('tenants.notices.status');
     Route::get('/tenants', fn () => PropertyWorkspaceTabs::redirectToDefaultEntry('tenants'))->name('tenants.index');
+    Route::get('/reports', [WorkspaceReportsHubController::class, 'index'])->name('reports.center');
+    Route::get('/reports/field/{report?}', [WorkspaceReportsHubController::class, 'fieldReport'])->whereIn('report', ['collections', 'water', 'daily-ops'])->name('reports.field.show');
     Route::middleware('property.permission:reports.export')->group(function () {
-    Route::get('/reports', fn () => redirect()->route('property.reports.tenant.statements'))->name('reports.center');
+    Route::get('/reports/builder', [WorkspaceReportBuilderController::class, 'index'])->name('reports.builder');
+    Route::post('/reports/builder/saved', [WorkspaceReportBuilderController::class, 'store'])->name('reports.builder.store');
+    Route::delete('/reports/builder/saved', [WorkspaceReportBuilderController::class, 'destroy'])->name('reports.builder.destroy');
+    Route::get('/reports/history', [WorkspaceReportBuilderController::class, 'history'])->name('reports.history');
+    Route::post('/reports/schedules', [WorkspaceReportBuilderController::class, 'storeSchedule'])->name('reports.schedules.store');
+    Route::delete('/reports/schedules', [WorkspaceReportBuilderController::class, 'destroySchedule'])->name('reports.schedules.destroy');
     Route::get('/exports', [ReportExportController::class, 'index'])->middleware('property.permission:reports.export')->name('exports.index');
     Route::post('/exports', [ReportExportController::class, 'queue'])->middleware(['property.permission:reports.export', 'throttle:10,1'])->name('exports.queue');
     Route::get('/exports/{export}/download', [ReportExportController::class, 'download'])->whereNumber('export')->middleware('property.permission:reports.export')->name('exports.download');
@@ -347,6 +358,7 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::get('/reports/expense', fn () => redirect()->route('property.reports.expense.income_expenses_summary'))->name('reports.expense');
     Route::get('/reports/maintenance', fn () => redirect()->route('property.reports.maintenance.history'))->name('reports.maintenance');
     Route::get('/reports/financial', fn () => redirect()->route('property.reports.financial.profit_loss_summary'))->name('reports.financial');
+    Route::get('/reports/leases/expiring', [PropertyReportingEnhancementsController::class, 'leaseExpiry'])->name('reports.leases.expiry');
     Route::get('/reports/tenant/statements', [PropertyReportsController::class, 'tenantStatements'])->name('reports.tenant.statements');
     Route::get('/reports/tenant/rent-penalties', [PropertyReportsController::class, 'reportPage'])->defaults('reportKey', 'tenant_rent_penalties')->name('reports.tenant.rent_penalties');
     Route::get('/reports/tenant/de-allocation', [PropertyReportsController::class, 'reportPage'])->defaults('reportKey', 'tenant_de_allocation')->name('reports.tenant.de_allocation');
@@ -453,9 +465,6 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::get('/hr/employees/{employee}/training/{training}/certificate', [PropertyHrEmployeeRecordsController::class, 'downloadTrainingCertificate'])->whereNumber(['employee', 'training'])->name('hr.employees.training.certificate');
     Route::post('/hr/employees/{employee}/reviews', [PropertyHrEmployeeRecordsController::class, 'storeReview'])->whereNumber('employee')->middleware('property.hr.manage')->name('hr.employees.reviews.store');
     Route::post('/hr/employees/{employee}/leave-entitlements', [PropertyHrEmployeeRecordsController::class, 'saveLeaveEntitlement'])->whereNumber('employee')->middleware('property.hr.manage')->name('hr.employees.leave_entitlements.save');
-    Route::get('/hr/leaves', [PropertyHrLeavesController::class, 'index'])->name('hr.leaves.index');
-    Route::get('/hr/leaves/create', [PropertyHrLeavesController::class, 'create'])->name('hr.leaves.create');
-    Route::post('/hr/leaves', [PropertyHrLeavesController::class, 'store'])->name('hr.leaves.store');
     Route::post('/hr/employees/{employee}/onboarding-tasks', [PropertyHrOperationsController::class, 'storeOnboardingTask'])->whereNumber('employee')->middleware('property.hr.manage')->name('hr.employees.onboarding_tasks.store');
     Route::patch('/hr/employees/{employee}/onboarding-tasks/{task}', [PropertyHrOperationsController::class, 'updateOnboardingTask'])->whereNumber(['employee','task'])->middleware('property.hr.manage')->name('hr.employees.onboarding_tasks.update');
     Route::post('/hr/employees/{employee}/pay-components', [PropertyHrOperationsController::class, 'storePayComponent'])->whereNumber('employee')->middleware('property.hr.manage')->name('hr.employees.pay_components.store');
@@ -467,6 +476,9 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::post('/hr/claims/{claim}/review', [PropertyHrOperationsController::class, 'reviewClaim'])->whereNumber('claim')->middleware('property.hr.manage')->name('hr.claims.review');
     Route::post('/hr/claims/{claim}/pay', [PropertyHrOperationsController::class, 'payClaim'])->whereNumber('claim')->middleware('property.hr.manage')->name('hr.claims.pay');
     Route::get('/hr/claims/{claim}/receipt', [PropertyHrOperationsController::class, 'receipt'])->whereNumber('claim')->name('hr.claims.receipt');
+    Route::get('/hr/leaves', [PropertyHrLeavesController::class, 'index'])->name('hr.leaves.index');
+    Route::get('/hr/leaves/create', [PropertyHrLeavesController::class, 'create'])->name('hr.leaves.create');
+    Route::post('/hr/leaves', [PropertyHrLeavesController::class, 'store'])->name('hr.leaves.store');
     Route::get('/hr/leaves/{staffLeave}/supporting-document', [PropertyHrLeavesController::class, 'downloadSupportingDocument'])->whereNumber('staffLeave')->name('hr.leaves.supporting_document');
     Route::post('/hr/leaves/{staffLeave}/status', [PropertyHrLeavesController::class, 'updateStatus'])->whereNumber('staffLeave')->middleware('property.hr.manage')->name('hr.leaves.status');
     Route::get('/hr/calendar', [PropertyHrCalendarController::class, 'index'])->middleware('property.hr.manage')->name('hr.calendar.index');
@@ -595,6 +607,7 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::get('/accounting/chart-of-accounts', [PropertyAccountingController::class, 'chartOfAccounts'])->name('accounting.gl.chart_accounts');
     Route::post('/accounting/chart-of-accounts', [PropertyAccountingController::class, 'storeChartAccount'])->name('accounting.gl.chart_accounts.store');
     Route::put('/accounting/chart-of-accounts/{account}', [PropertyAccountingController::class, 'updateChartAccount'])->whereNumber('account')->name('accounting.gl.chart_accounts.update');
+    Route::patch('/accounting/chart-of-accounts/{account}/approval-controls', [PropertyAccountingController::class, 'updateChartAccountApprovalControls'])->whereNumber('account')->name('accounting.gl.chart_accounts.approval_controls');
     Route::post('/accounting/chart-of-accounts/{account}/disable', [PropertyAccountingController::class, 'disableChartAccount'])->name('accounting.gl.chart_accounts.disable');
     Route::post('/accounting/chart-of-accounts/{account}/clone', [PropertyAccountingController::class, 'cloneChartAccount'])->name('accounting.gl.chart_accounts.clone');
     Route::post('/accounting/chart-of-accounts/{account}/usage-default', [PropertyAccountingController::class, 'setDefaultUsage'])->name('accounting.gl.chart_accounts.usage_default');
@@ -695,6 +708,10 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::get('/accounting/reports/deposit-liability', [PropertyAccountingController::class, 'depositLiabilityReport'])->name('accounting.reports.deposit_liability');
     Route::get('/accounting/reports/cash-book', [PropertyAccountingController::class, 'cashBook'])->name('accounting.reports.cash_book');
     Route::get('/accounting/reports/cash-book/export', [PropertyAccountingController::class, 'exportCashBookCsv'])->name('accounting.reports.cash_book.export');
+    Route::get('/accounting/reports/general-ledger', [PropertyReportingEnhancementsController::class, 'generalLedger'])->name('accounting.reports.general_ledger');
+    Route::get('/accounting/reports/service-charge-budget', [PropertyReportingEnhancementsController::class, 'serviceChargeBudget'])->name('accounting.reports.service_charge_budget');
+    Route::post('/accounting/reports/service-charge-budget', [PropertyReportingEnhancementsController::class, 'storeServiceChargeBudget'])->middleware('property.permission:accounting.entries.manage')->name('accounting.reports.service_charge_budget.store');
+    Route::post('/accounting/reports/service-charge-reserve', [PropertyReportingEnhancementsController::class, 'storeReserveTransaction'])->middleware('property.permission:accounting.entries.manage')->name('accounting.reports.service_charge_reserve.store');
     Route::get('/accounting/controls/reversals', [PropertyAccountingController::class, 'reversals'])->name('accounting.controls.reversals');
     Route::get('/accounting/finance-diagnostics', [FinanceDiagnosticsController::class, 'index'])->name('accounting.finance_diagnostics');
     Route::post('/accounting/finance-diagnostics/refresh-invoice-statuses', [FinanceDiagnosticsController::class, 'refreshInvoiceStatuses'])->name('accounting.finance_diagnostics.refresh_invoice_statuses');
@@ -902,9 +919,24 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::post('/settings/system-setup/access/matrix', [PropertySettingsStoreWebController::class, 'storeSystemSetupAccessMatrix'])->middleware('property.permission:settings.access.manage')->name('settings.system_setup.access.matrix.store');
     Route::post('/settings/system-setup/access/users/{user}/roles', [PropertySettingsStoreWebController::class, 'storeSystemSetupUserRoles'])->middleware('property.permission:settings.access.manage')->name('settings.system_setup.access.users.roles.store');
     Route::post('/settings/system-setup/access/users/{user}/permissions', [PropertySettingsStoreWebController::class, 'storeSystemSetupUserPermissions'])->middleware('property.permission:settings.access.manage')->name('settings.system_setup.access.users.permissions.store');
-    Route::get('/settings', fn () => property_view('property.agent.settings.index', [
-        'sections' => PropertyWorkspaceTabs::settingsHubSections(),
-    ]))->name('settings.index');
+    Route::get('/settings', function () {
+        $sections = PropertyWorkspaceTabs::settingsHubSections();
+        $section = (string) request()->query('section', 'people');
+
+        // Open a category's first available tool directly instead of making
+        // users pass through a landing page that repeats its navigation tabs.
+        $selectedSection = collect($sections)->firstWhere('key', $section);
+        $sectionItems = collect($selectedSection['items'] ?? []);
+        $destination = $section === 'people'
+            ? ($sectionItems->firstWhere('title', 'Users & roles') ?? $sectionItems->first())
+            : $sectionItems->first();
+
+        if (is_array($destination) && filled($destination['route'] ?? null)) {
+            return redirect()->route($destination['route']);
+        }
+
+        return property_view('property.agent.settings.index', ['sections' => $sections]);
+    })->name('settings.index');
 
     Route::get('/advisor', [PropertyAdvisorWebController::class, 'show'])->name('advisor');
     Route::post('/advisor/ask', [PropertyAdvisorWebController::class, 'ask'])->name('advisor.ask');

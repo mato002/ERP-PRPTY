@@ -242,32 +242,27 @@ final class PropertyWorkspaceTabs
     public static function tabsFor(string $workspaceKey, ?User $user = null): array
     {
         $tabs = self::filterTabsForUser(self::configurationTabsFor($workspaceKey), $user);
+        $tabs = self::filterTabsForWorkspaceType($workspaceKey, $tabs, $user);
 
         if ($workspaceKey !== 'settings') {
             return $tabs;
         }
 
-        // A Settings category is a navigation group, so its primary tab should
-        // open the first subsection the current user can actually access.
-        $groupsByLabel = collect(self::subTabGroupsFor('settings', $user))
-            ->keyBy(fn (array $group): string => (string) ($group['label'] ?? ''));
-
         foreach ($tabs as &$tab) {
-            $group = $groupsByLabel->get((string) ($tab['label'] ?? ''));
-            $firstSubtab = is_array($group) ? ($group['tabs'][0] ?? null) : null;
-            if (! is_array($firstSubtab) || empty($firstSubtab['route'])) {
+            if (($tab['key'] ?? null) === 'system') {
+                // System setup is a real workspace with its own clear second-level
+                // navigation. Open it directly instead of leaving users on a category card page.
+                $tab['route'] = 'property.settings.system_setup';
+                unset($tab['query'], $tab['query_exclude'], $tab['query_default']);
                 continue;
             }
 
-            $tab['route'] = $firstSubtab['route'];
-            foreach (['route_params', 'query', 'query_exclude'] as $key) {
-                if (isset($firstSubtab[$key])) {
-                    $tab[$key] = $firstSubtab[$key];
-                } else {
-                    unset($tab[$key]);
-                }
-            }
-            unset($tab['query_route'], $tab['query_default']);
+            $tab['route'] = 'property.settings.index';
+            $tab['query'] = ['section' => (string) ($tab['key'] ?? 'people')];
+            // The section query selects this category only on the Settings
+            // landing route. Detail routes (for example Branding) should use
+            // their active route patterns without requiring a section query.
+            $tab['query_route'] = 'property.settings.index';
         }
         unset($tab);
 
@@ -376,7 +371,8 @@ final class PropertyWorkspaceTabs
             'reports' => [
                 ['key' => 'tenant', 'label' => 'Tenant', 'route' => 'property.reports.tenant.statements', 'active' => ['property.reports.tenant', 'property.reports.tenant.*']],
                 ['key' => 'landlord', 'label' => 'Landlord', 'route' => 'property.reports.landlord.statements', 'active' => ['property.reports.landlord', 'property.reports.landlord.*']],
-                ['key' => 'expense', 'label' => 'Expense', 'route' => 'property.reports.expense.income_expenses_summary', 'active' => ['property.reports.expense', 'property.reports.expense.*']],
+                ['key' => 'expense', 'label' => 'Expense', 'route' => 'property.reports.expense.income_expenses_summary', 'active' => ['property.reports.expense.income_expenses_summary', 'property.reports.expense.maintenance_expense', 'property.reports.expense.utility_aging', 'property.reports.expense.vendor_expense_work', 'property.reports.expense.cash_book']],
+                ['key' => 'meters', 'label' => 'Meters', 'route' => 'property.reports.expense.utility_billing', 'active' => ['property.reports.expense.utility_billing']],
                 ['key' => 'maintenance', 'label' => 'Maintenance', 'route' => 'property.reports.maintenance.history', 'active' => ['property.reports.maintenance', 'property.reports.maintenance.*']],
                 ['key' => 'financial', 'label' => 'Financial', 'route' => 'property.reports.financial.profit_loss_summary', 'active' => ['property.reports.financial', 'property.reports.financial.*']],
                 ['key' => 'analytics', 'label' => 'Analytics', 'route' => 'property.performance.index', 'active' => ['property.performance.*']],
@@ -466,17 +462,23 @@ final class PropertyWorkspaceTabs
             'billing' => ['Fees & billing rules', 'Commission, deposits, expenses, and automated billing rules.'],
             'workspace' => ['Workspace & communications', 'Regional defaults, company identity, and SMS/email provider settings.'],
             'system' => ['System setup', 'Customize navigation, forms, workflows, templates, and fields.'],
+            'accounting' => ['Accounting controls', 'Ledger mappings, payroll posting, and accounting periods.'],
             'audit' => ['Activity & audit', 'Review changes made across the workspace.'],
         ];
         $keys = [
-            'people' => ['roles', 'permissions', 'api_tokens'],
+            'people' => ['roles', 'permissions', 'access_control', 'api_tokens'],
             'payments' => ['payments', 'bank', 'bank_api', 'etims', 'register_imports', 'forwarder'],
             'billing' => ['commission', 'deposits', 'expenses', 'rules', 'invoice_types'],
             'workspace' => ['branding', 'region', 'sms', 'email'],
             'system' => ['onboarding', 'system_setup', 'catalogs'],
+            'accounting' => ['account_mapping', 'financial_settings', 'periods', 'payroll_settings', 'chart_accounts'],
             'audit' => ['activity'],
         ];
-        $tabs = self::filterTabsForUser(self::settingsDetailCatalog(), $user);
+        $tabs = self::filterTabsForWorkspaceType(
+            'settings',
+            self::filterTabsForUser(self::settingsDetailCatalog(), $user),
+            $user,
+        );
         $byKey = [];
         foreach ($tabs as $tab) {
             $byKey[(string) ($tab['key'] ?? '')] = $tab;
@@ -524,12 +526,13 @@ final class PropertyWorkspaceTabs
     private static function settingsPrimaryTabsCatalog(): array
     {
         return [
-            ['key' => 'people', 'label' => 'People & access', 'route' => 'property.settings.index', 'active' => ['property.settings.roles', 'property.settings.roles.*', 'property.settings.team_users.*', 'property.settings.permissions', 'property.settings.api_tokens', 'property.settings.api_tokens.*'], 'requires_any_pm_permission' => ['team.users.manage', 'settings.access.manage', 'settings.manage']],
-            ['key' => 'payments', 'label' => 'Payments & imports', 'route' => 'property.settings.index', 'active' => ['property.settings.payments', 'property.settings.payments.*', 'property.settings.register_imports', 'property.settings.register_imports.*', 'property.settings.bank', 'property.settings.bank.*', 'property.settings.bank_api', 'property.settings.bank_api.*', 'property.settings.etims', 'property.settings.etims.*', 'property.settings.forwarder', 'property.settings.forwarder.*']],
-            ['key' => 'billing', 'label' => 'Fees & rules', 'route' => 'property.settings.index', 'active' => ['property.settings.commission', 'property.settings.commission.*', 'property.settings.deposits', 'property.settings.deposits.*', 'property.settings.expenses', 'property.settings.expenses.*', 'property.settings.rules', 'property.settings.rules.*']],
-            ['key' => 'workspace', 'label' => 'Workspace & messaging', 'route' => 'property.settings.index', 'active' => ['property.settings.branding', 'property.settings.branding.*', 'property.settings.region', 'property.settings.region.*', 'property.settings.sms', 'property.settings.sms.*', 'property.settings.email', 'property.settings.email.*']],
-            ['key' => 'system', 'label' => 'System setup', 'route' => 'property.settings.index', 'active' => ['property.settings.system_setup', 'property.settings.system_setup.*', 'property.settings.catalogs', 'property.settings.catalogs.*'], 'requires_any_pm_permission' => ['settings.manage']],
-            ['key' => 'audit', 'label' => 'Activity & audit', 'route' => 'property.settings.index', 'active' => ['property.settings.activity_log'], 'requires_any_pm_permission' => ['settings.manage', 'settings.access.manage']],
+            ['key' => 'people', 'label' => 'People & access', 'route' => 'property.settings.index', 'query' => ['section' => 'people'], 'active' => ['property.settings.roles', 'property.settings.roles.*', 'property.settings.team_users.*', 'property.settings.permissions', 'property.settings.system_setup.access', 'property.settings.system_setup.access.*', 'property.settings.api_tokens', 'property.settings.api_tokens.*'], 'requires_any_pm_permission' => ['team.users.manage', 'settings.access.manage', 'settings.manage']],
+            ['key' => 'payments', 'label' => 'Payments & imports', 'route' => 'property.settings.index', 'query' => ['section' => 'payments'], 'active' => ['property.settings.payments', 'property.settings.payments.*', 'property.settings.register_imports', 'property.settings.register_imports.*', 'property.settings.bank', 'property.settings.bank.*', 'property.settings.bank_api', 'property.settings.bank_api.*', 'property.settings.etims', 'property.settings.etims.*', 'property.settings.forwarder', 'property.settings.forwarder.*']],
+            ['key' => 'billing', 'label' => 'Fees & rules', 'route' => 'property.settings.index', 'query' => ['section' => 'billing'], 'active' => ['property.settings.commission', 'property.settings.commission.*', 'property.settings.deposits', 'property.settings.deposits.*', 'property.settings.expenses', 'property.settings.expenses.*', 'property.settings.rules', 'property.settings.rules.*', 'property.settings.invoice_types', 'property.settings.invoice_types.*']],
+            ['key' => 'workspace', 'label' => 'Workspace & messaging', 'route' => 'property.settings.index', 'query' => ['section' => 'workspace'], 'active' => ['property.settings.branding', 'property.settings.branding.*', 'property.settings.region', 'property.settings.region.*', 'property.settings.sms', 'property.settings.sms.*', 'property.settings.email', 'property.settings.email.*']],
+            ['key' => 'system', 'label' => 'System setup', 'route' => 'property.settings.index', 'query' => ['section' => 'system'], 'active' => ['property.settings.system_setup', 'property.settings.system_setup.*', 'property.settings.catalogs', 'property.settings.catalogs.*'], 'requires_any_pm_permission' => ['settings.manage']],
+            ['key' => 'accounting', 'label' => 'Accounting controls', 'route' => 'property.settings.index', 'query' => ['section' => 'accounting'], 'active' => ['property.accounting.settings.*', 'property.accounting.controls.periods', 'property.accounting.controls.periods.*', 'property.accounting.payroll.settings', 'property.accounting.payroll.settings.*'], 'requires_any_pm_permission' => ['accounting.entries.manage', 'accounting.payroll.manage']],
+            ['key' => 'audit', 'label' => 'Activity & audit', 'route' => 'property.settings.index', 'query' => ['section' => 'audit'], 'active' => ['property.settings.activity_log'], 'requires_any_pm_permission' => ['settings.manage', 'settings.access.manage']],
         ];
     }
 
@@ -562,6 +565,15 @@ final class PropertyWorkspaceTabs
                 'requires_any_pm_permission' => ['settings.manage'],
                 'hub_title' => 'API tokens',
                 'hub_description' => 'Create and revoke workspace API credentials.',
+            ],
+            [
+                'key' => 'access_control',
+                'label' => 'Access control',
+                'route' => 'property.settings.system_setup.access',
+                'active' => ['property.settings.system_setup.access', 'property.settings.system_setup.access.*'],
+                'requires_any_pm_permission' => ['settings.access.manage'],
+                'hub_title' => 'Access control',
+                'hub_description' => 'Review which users can reach modules and sensitive workspace actions.',
             ],
             [
                 'key' => 'onboarding',
@@ -725,6 +737,51 @@ final class PropertyWorkspaceTabs
                 'hub_title' => 'Activity log',
                 'hub_description' => 'Who changed settings, leases, invoices, and other system records.',
             ],
+            [
+                'key' => 'account_mapping',
+                'label' => 'Ledger account mapping',
+                'route' => 'property.accounting.settings.account_mapping',
+                'active' => ['property.accounting.settings.account_mapping'],
+                'requires_any_pm_permission' => ['accounting.entries.manage'],
+                'hub_title' => 'Ledger account mapping',
+                'hub_description' => 'Choose the ledger accounts used for rent, receipts, maintenance, and payables.',
+            ],
+            [
+                'key' => 'financial_settings',
+                'label' => 'Financial settings',
+                'route' => 'property.accounting.settings.financial',
+                'active' => ['property.accounting.settings.financial'],
+                'requires_any_pm_permission' => ['accounting.entries.manage', 'accounting.payroll.manage'],
+                'hub_title' => 'Financial settings',
+                'hub_description' => 'Review commission and payroll posting defaults.',
+            ],
+            [
+                'key' => 'chart_accounts',
+                'label' => 'Chart of accounts & approvals',
+                'route' => 'property.accounting.gl.chart_accounts',
+                'active' => ['property.accounting.gl.chart_accounts', 'property.accounting.gl.chart_accounts.*'],
+                'requires_any_pm_permission' => ['accounting.entries.manage'],
+                'hub_title' => 'Chart of accounts & approvals',
+                'hub_description' => 'Manage ledger accounts and account-level posting controls and approval thresholds.',
+            ],
+            [
+                'key' => 'periods',
+                'label' => 'Accounting periods',
+                'route' => 'property.accounting.controls.periods',
+                'active' => ['property.accounting.controls.periods', 'property.accounting.controls.periods.*'],
+                'requires_any_pm_permission' => ['accounting.entries.manage'],
+                'hub_title' => 'Accounting periods',
+                'hub_description' => 'Set up periods and control when ledger entries can be posted.',
+            ],
+            [
+                'key' => 'payroll_settings',
+                'label' => 'Payroll settings',
+                'route' => 'property.accounting.payroll.settings',
+                'active' => ['property.accounting.payroll.settings', 'property.accounting.payroll.settings.*'],
+                'requires_any_pm_permission' => ['accounting.payroll.manage'],
+                'hub_title' => 'Payroll settings',
+                'hub_description' => 'Configure payroll posting accounts and defaults.',
+            ],
         ];
     }
 
@@ -771,14 +828,76 @@ final class PropertyWorkspaceTabs
         };
 
         if ($workspaceKey !== 'settings') {
-            return $groups;
+            $groups = array_map(static function (array $group) use ($workspaceKey, $user): array {
+                $group['tabs'] = self::filterTabsForWorkspaceType($workspaceKey, $group['tabs'] ?? [], $user);
+
+                return $group;
+            }, $groups);
+
+            return array_values(array_filter($groups, static fn (array $group): bool => ($group['tabs'] ?? []) !== []));
         }
 
-        return array_values(array_map(static function (array $group) use ($user): array {
-            $group['tabs'] = self::filterTabsForUser($group['tabs'] ?? [], $user);
+        $groups = array_map(static function (array $group) use ($user): array {
+            $group['tabs'] = self::filterTabsForWorkspaceType(
+                'settings',
+                self::filterTabsForUser($group['tabs'] ?? [], $user),
+                $user,
+            );
 
             return $group;
-        }, $groups));
+        }, $groups);
+
+        return array_values(array_filter($groups, static fn (array $group): bool => ($group['tabs'] ?? []) !== []));
+    }
+
+    /**
+     * Keep agency-only destinations out of self-managing owners' navigation.
+     * These are navigation rules; route authorization continues to use the
+     * existing workspace permissions and account scope.
+     *
+     * @param  list<array<string, mixed>>  $tabs
+     * @return list<array<string, mixed>>
+     */
+    private static function filterTabsForWorkspaceType(string $workspaceKey, array $tabs, ?User $user): array
+    {
+        if (! $user?->isSelfManagedLandlordWorkspace()) {
+            return $tabs;
+        }
+
+        $hiddenKeys = match ($workspaceKey) {
+            'hr' => ['*'],
+            'portfolio' => ['landlords', 'landlord_links'],
+            'financials' => ['owner_balances', 'commission'],
+            'reports' => ['landlord'],
+            'accounting' => [
+                'payroll', 'commission', 'property_commissions', 'landlord_payment_fees',
+                'landlord_settlements', 'landlord_payables', 'landlord_payouts', 'landlord_advances',
+            ],
+            'settings' => ['commission', 'payroll_settings', 'financial_settings', 'landlord_fields'],
+            default => [],
+        };
+
+        if (in_array('*', $hiddenKeys, true)) {
+            return [];
+        }
+
+        $tabs = array_values(array_filter(
+            $tabs,
+            static fn (array $tab): bool => ! in_array((string) ($tab['key'] ?? ''), $hiddenKeys, true),
+        ));
+
+        // Start the Payables tab on supplier bills instead of landlord payouts.
+        if ($workspaceKey === 'accounting') {
+            foreach ($tabs as &$tab) {
+                if (($tab['key'] ?? '') === 'payables') {
+                    $tab['route'] = 'property.accounting.payables.accounts_payable';
+                    $tab['active'] = ['property.accounting.payables.accounts_payable'];
+                }
+            }
+            unset($tab);
+        }
+
+        return $tabs;
     }
 
     /**
@@ -862,6 +981,7 @@ final class PropertyWorkspaceTabs
                 'tabs' => [
                     ['key' => 'roles', 'label' => 'Users & roles', 'route' => 'property.settings.roles', 'active' => ['property.settings.roles', 'property.settings.roles.*', 'property.settings.team_users.*'], 'requires_any_pm_permission' => ['team.users.manage']],
                     ['key' => 'permissions', 'label' => 'Permissions', 'route' => 'property.settings.permissions', 'active' => ['property.settings.permissions'], 'requires_any_pm_permission' => ['settings.access.manage']],
+                    ['key' => 'access_control', 'label' => 'Module access', 'route' => 'property.settings.system_setup.access', 'active' => ['property.settings.system_setup.access', 'property.settings.system_setup.access.*'], 'requires_any_pm_permission' => ['settings.access.manage']],
                     ['key' => 'api_tokens', 'label' => 'API tokens', 'route' => 'property.settings.api_tokens', 'active' => ['property.settings.api_tokens', 'property.settings.api_tokens.*'], 'requires_any_pm_permission' => ['settings.manage']],
                 ],
             ],
@@ -883,6 +1003,7 @@ final class PropertyWorkspaceTabs
                     ['key' => 'deposits', 'label' => 'Deposits', 'route' => 'property.settings.deposits', 'active' => ['property.settings.deposits', 'property.settings.deposits.*']],
                     ['key' => 'expenses', 'label' => 'Expenses', 'route' => 'property.settings.expenses', 'active' => ['property.settings.expenses', 'property.settings.expenses.*']],
                     ['key' => 'rules', 'label' => 'Automation', 'route' => 'property.settings.rules', 'active' => ['property.settings.rules', 'property.settings.rules.*']],
+                    ['key' => 'invoice_types', 'label' => 'Invoice charge types', 'route' => 'property.settings.invoice_types', 'active' => ['property.settings.invoice_types', 'property.settings.invoice_types.*'], 'requires_any_pm_permission' => ['settings.manage']],
                 ],
             ],
             [
@@ -909,13 +1030,6 @@ final class PropertyWorkspaceTabs
                     ['key' => 'workflows', 'label' => 'Workflows', 'route' => 'property.settings.system_setup.workflows', 'active' => ['property.settings.system_setup.workflows', 'property.settings.system_setup.workflows.*']],
                     ['key' => 'templates', 'label' => 'Templates', 'route' => 'property.settings.system_setup.templates', 'active' => ['property.settings.system_setup.templates', 'property.settings.system_setup.templates.*']],
                     ['key' => 'catalogs', 'label' => 'Catalogs & SLAs', 'route' => 'property.settings.catalogs', 'active' => ['property.settings.catalogs', 'property.settings.catalogs.*'], 'requires_any_pm_permission' => ['settings.manage']],
-                    [
-                        'key' => 'access',
-                        'label' => 'Access control',
-                        'route' => 'property.settings.system_setup.access',
-                        'active' => ['property.settings.system_setup.access', 'property.settings.system_setup.access.*'],
-                        'requires_any_pm_permission' => ['settings.access.manage'],
-                    ],
                 ],
             ],
             [
@@ -949,9 +1063,8 @@ final class PropertyWorkspaceTabs
             return null;
         }
 
-        // The Settings landing route is also the section selector. Show the
-        // selected section's destination tabs immediately, without an overview
-        // card grid that repeats the primary Settings tabs.
+        // The settings hub keeps the selected category's destinations available
+        // in the same second-level navigation used by its detail pages.
         if ($routeName === 'property.settings.index') {
             $section = (string) request()->query('section', 'people');
             $labels = [
@@ -960,6 +1073,7 @@ final class PropertyWorkspaceTabs
                 'billing' => 'Fees & rules',
                 'workspace' => 'Workspace & messaging',
                 'system' => 'System setup',
+                'accounting' => 'Accounting controls',
                 'audit' => 'Activity & audit',
             ];
             $label = $labels[$section] ?? 'People & access';
@@ -968,6 +1082,8 @@ final class PropertyWorkspaceTabs
                     return $group;
                 }
             }
+
+            return null;
         }
 
         if (PropertyNavigation::routeIsActive($routeName, self::settingsAdminRoutePatterns())) {
@@ -1117,10 +1233,15 @@ final class PropertyWorkspaceTabs
                 'tabs' => [
                     ['key' => 'income_expenses_summary', 'label' => 'Income & expenses', 'route' => 'property.reports.expense.income_expenses_summary', 'active' => ['property.reports.expense.income_expenses_summary']],
                     ['key' => 'maintenance_expense', 'label' => 'Maintenance expense', 'route' => 'property.reports.expense.maintenance_expense', 'active' => ['property.reports.expense.maintenance_expense']],
-                    ['key' => 'utility_billing', 'label' => 'Utility billing', 'route' => 'property.reports.expense.utility_billing', 'active' => ['property.reports.expense.utility_billing']],
                     ['key' => 'utility_aging', 'label' => 'Utility AR aging', 'route' => 'property.reports.expense.utility_aging', 'active' => ['property.reports.expense.utility_aging']],
                     ['key' => 'vendor_expense_work', 'label' => 'Vendor expense work', 'route' => 'property.reports.expense.vendor_expense_work', 'active' => ['property.reports.expense.vendor_expense_work']],
                     ['key' => 'cash_book', 'label' => 'Cash book', 'route' => 'property.reports.expense.cash_book', 'active' => ['property.reports.expense.cash_book']],
+                ],
+            ],
+            [
+                'label' => 'Meters',
+                'tabs' => [
+                    ['key' => 'readings', 'label' => 'Readings & billing', 'route' => 'property.reports.expense.utility_billing', 'active' => ['property.reports.expense.utility_billing']],
                 ],
             ],
             [
@@ -1177,6 +1298,10 @@ final class PropertyWorkspaceTabs
         $routeName = trim((string) ($routeName ?? Route::currentRouteName() ?? ''));
         if ($routeName === '') {
             return false;
+        }
+
+        if ($routeName === 'property.settings.index' && ($tab['route'] ?? null) === 'property.settings.index') {
+            return (string) request()->query('section', 'people') === (string) data_get($tab, 'query.section', '');
         }
 
         if (! PropertyNavigation::routeIsActive($routeName, $tab['active'] ?? [])) {

@@ -17,7 +17,7 @@
 </style>
 
 <main class="wrap checkout-wrap">
-    <section class="form-card center checkout-card" aria-live="polite">
+    <section class="form-card center checkout-card reveal" aria-live="polite">
         @php($activationResult = data_get($checkout->meta, 'activation_result'))
         @php($activationIssue = data_get($checkout->meta, 'activation_issue'))
         <div class="eyebrow">{{ $checkout->package->name }} · {{ ucfirst($checkout->billing_term) }}</div>
@@ -46,9 +46,11 @@
             <div class="checkout-status-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
             <h1>Complete your payment</h1>
             <p class="checkout-amount">Amount due: <strong>KES {{ number_format((float) $checkout->amount) }}</strong></p>
-            <div class="checkout-info">Secure checkout opens in a window over this page. Choose card or M-Pesa there. @if(data_get($checkout->meta, 'purchase_type') === 'unit_capacity_topup')Your paid unit allowance increases immediately after payment confirmation.@else Your subscription activates after your payment is confirmed.@endif</div>
+            <div class="checkout-info">@if($paymentGateway === 'daraja')A Safaricom M-Pesa STK prompt was sent to {{ $checkout->phone }}. Enter your M-Pesa PIN to approve it.@elseif($paymentGateway === 'paystack')Secure Paystack checkout is ready; choose card or M-Pesa there.@else Complete payment on the {{ strtoupper($paymentGateway) }} secure checkout page.@endif @if(data_get($checkout->meta, 'purchase_type') === 'unit_capacity_topup')Your paid unit allowance increases immediately after payment confirmation.@else Your subscription activates after your payment is confirmed.@endif</div>
 
-            @if ($accessCode)
+            @if ($paymentGateway === 'daraja')
+                <div class="notice">Waiting for Daraja payment confirmation. Keep this page open while you approve the prompt.</div>
+            @elseif ($accessCode)
                 <button type="button" id="open-payment-checkout" class="button checkout-action">Continue to secure checkout</button>
                 <p id="payment-checkout-error" class="checkout-error" role="alert" hidden></p>
                 @if ($authorizationUrl)
@@ -61,6 +63,11 @@
                 <p class="notice">Checkout is still being prepared. Refresh this page in a moment.</p>
             @endif
             <p class="checkout-secondary">This page will update automatically when payment is confirmed.</p>
+        @elseif ($checkoutStatus === 'reconciliation_required')
+            <div class="checkout-status-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 8v4m0 4h.01M10.3 3.9 2.7 17a2 2 0 0 0 1.7 3h15.2a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+            <h1>Payment needs reconciliation</h1>
+            <p class="checkout-amount">Payment reference: <strong>{{ $checkout->mpesa_receipt ?: $checkout->paystack_reference ?: 'received' }}</strong></p>
+            <div class="notice">The provider reported a payment, but its details need review before access can be activated. Please contact platform support and quote checkout #{{ $checkout->id }}.</div>
         @else
             <div class="checkout-status-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 8v4m0 4h.01M10.3 3.9 2.7 17a2 2 0 0 0 1.7 3h15.2a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
             <h1>Payment needs attention</h1>
@@ -73,7 +80,7 @@
     </section>
 </main>
 
-@if ($checkoutStatus === 'pending' && $accessCode)
+@if ($checkoutStatus === 'pending' && $accessCode && $paymentGateway === 'paystack')
     <script src="https://js.paystack.co/v2/inline.js" defer></script>
     <script>
         (() => {
@@ -121,6 +128,18 @@
                 }
             }, 5000);
         })();
+    </script>
+@endif
+@if ($checkoutStatus === 'pending')
+    <script>
+        window.setInterval(async () => {
+            try {
+                const response = await fetch(window.location.href, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+                if (!response.ok) return;
+                const result = await response.json();
+                if (result.status !== 'pending') window.location.reload();
+            } catch (error) { /* Keep the page open; user can refresh if offline. */ }
+        }, 5000);
     </script>
 @endif
 @endsection

@@ -174,7 +174,9 @@ class PmMaintenanceWebController extends Controller
             'stats' => $stats,
             'columns' => ['ID', 'Unit', 'Category', 'Summary', 'Reported', 'Priority', 'Status', 'Assigned staff / vendor', 'SLA', 'Actions'],
             'tableRows' => $rows,
-            'properties' => Property::query()->orderBy('name')->get(['id', 'name']),
+            'propertyOptions' => new HtmlString(Property::query()->orderBy('name')->get(['id', 'name'])
+                ->map(fn (Property $property): string => '<option value="'.e($property->id).'">'.e($property->name).'</option>')
+                ->implode('')),
             'unitOptionsUrl' => route('property.maintenance.unit_options', absolute: false),
             'maintenanceEnabled' => $maintenanceEnabled,
             'workflowAutoAssignTickets' => $workflowAutoAssignTickets,

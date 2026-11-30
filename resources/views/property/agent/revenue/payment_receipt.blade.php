@@ -40,9 +40,15 @@
                 <form method="post" action="{{ route('property.payments.reversal.request', $payment) }}" class="absolute right-0 z-20 mt-2 w-[min(24rem,90vw)] space-y-2 rounded-xl border border-slate-200 bg-white p-4 text-left shadow-xl">
                     @csrf
                     <p class="text-sm font-semibold text-slate-900">Request a controlled reversal</p>
-                    <p class="text-xs text-slate-600">Explain the wrong tenant, reference, or allocation. A different authorised user must approve it. Then re-record the receipt with the corrected tenant/allocation. This does not refund the payer.</p>
+                    <p class="text-xs text-slate-600">Choose the correct tenant, even if it is the current one to reallocate a misapplied payment. A different authorised user must approve it. The system will apply the payment using the standard open-invoice priority and leave any remainder as tenant credit. This does not refund the payer.</p>
+                    <div x-data="{ endpoint: @js(route('property.revenue.payments.reconciliation_tenant_options', absolute: false)), q: '', options: [], async search() { if (this.q.trim().length < 2) { this.options = []; return; } const url = new URL(this.endpoint, window.location.origin); url.searchParams.set('q', this.q); const response = await fetch(url, { headers: { Accept: 'application/json' } }); const data = await response.json(); this.options = data.tenants || []; } }" class="space-y-1">
+                        <label class="block text-xs font-semibold text-slate-700" for="correction_tenant_search">Correct tenant</label>
+                        <input id="correction_tenant_search" type="search" x-model="q" @input.debounce.300ms="search()" placeholder="Search name, account or phone" class="w-full rounded-lg border border-slate-300 p-2 text-sm" autocomplete="off">
+                        <select name="correction_tenant_id" required class="w-full rounded-lg border border-slate-300 bg-white p-2 text-sm"><option value="">Select tenant…</option><option value="{{ $payment->tenant?->id }}">{{ $payment->tenant?->name ?? 'Current tenant' }} · {{ $payment->tenant?->account_number ?: $payment->tenant?->phone ?: ('Tenant #'.$payment->pm_tenant_id) }}</option><template x-for="tenant in options" :key="tenant.id"><option :value="tenant.id" x-text="tenant.label"></option></template></select>
+                        @error('correction_tenant_id')<p class="text-xs font-medium text-rose-700">{{ $message }}</p>@enderror
+                    </div>
                     <textarea name="reason" required maxlength="500" rows="3" class="w-full rounded-lg border border-slate-300 p-2 text-sm" placeholder="What needs correcting and why?"></textarea>
-                    <button type="submit" class="rounded-lg bg-amber-700 px-3 py-2 text-sm font-semibold text-white">Submit for approval</button>
+                    <button type="submit" class="rounded-lg bg-amber-700 px-3 py-2 text-sm font-semibold text-white">Submit correction for approval</button>
                 </form>
             </details>
         @endif
@@ -122,6 +128,15 @@
                 <p class="text-sm text-slate-500">Origin: {{ \App\Support\Property\PmPaymentPresentation::originLabel($payment) }}</p>
             </div>
         </div>
+
+        @foreach ((array) data_get($payment->meta, 'correction_history', []) as $correction)
+            <section class="rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-sm text-indigo-950">
+                <h2 class="font-semibold">Payment allocation corrected</h2>
+                <p class="mt-1">{{ $correction['old_tenant_name'] ?? ('Tenant #'.(int) ($correction['old_tenant_id'] ?? 0)) }} → {{ $correction['new_tenant_name'] ?? ('Tenant #'.(int) ($correction['new_tenant_id'] ?? 0)) }} · {{ ! empty($correction['corrected_at']) ? \Illuminate\Support\Carbon::parse($correction['corrected_at'])->format('d/m/Y H:i') : 'Date unavailable' }}</p>
+                <p class="mt-1 text-indigo-800">{{ $correction['reason'] ?? 'No reason recorded' }}</p>
+                <p class="mt-1 text-xs text-indigo-700">{{ $correction['allocation'] ?? 'Reallocated under the standard invoice priority.' }}</p>
+            </section>
+        @endforeach
 
         <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
             <table class="min-w-full text-sm">

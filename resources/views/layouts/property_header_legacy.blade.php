@@ -144,7 +144,7 @@
                         @if ($companyName !== '')
                             <span class="block text-[15px] sm:text-lg font-bold tracking-tight text-white truncate">{{ $companyName }}</span>
                         @elseif ($portalRole === 'agent')
-                            <span class="block text-[15px] sm:text-lg font-bold tracking-tight text-white truncate">Operations Desk</span>
+                            <span class="block text-[15px] sm:text-lg font-bold tracking-tight text-white truncate">{{ auth()->user()?->isSelfManagedLandlordWorkspace() ? 'My Properties' : 'Operations Desk' }}</span>
                         @elseif ($portalRole === 'landlord')
                             <span class="block text-[15px] sm:text-lg font-bold tracking-tight text-white truncate">Landlord portal</span>
                         @else
@@ -314,7 +314,7 @@
                         </a>
 
                         @if (Auth::user()->is_super_admin ?? false)
-                            <a href="{{ route('superadmin.dashboard') }}" data-turbo="false" class="flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-emerald-50 hover:text-emerald-800 transition-colors">
+                            <a href="{{ route('module.switch', ['module' => 'superadmin']) }}" data-staff-module-switch="1" class="flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-emerald-50 hover:text-emerald-800 transition-colors">
                                 <i class="fa-solid fa-shield-halved w-4 text-center text-emerald-700" aria-hidden="true"></i>
                                 Super Admin console
                             </a>

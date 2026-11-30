@@ -3196,6 +3196,15 @@ html[data-brand-palette='real-estate-dashboard'] .property-sidebar .property-sid
   color: #0b2148 !important;
 }
 
+/* The workspace brand card keeps its dark image overlay, so its text must stay light. */
+html[data-brand-palette='real-estate-dashboard'] .property-sidebar .property-sidebar-brand,
+html[data-brand-palette='real-estate-dashboard'] .property-sidebar .property-sidebar-brand .property-collapse-text,
+html[data-brand-palette='real-estate-dashboard'] .property-sidebar .property-sidebar-brand .property-collapse-text span,
+html[data-brand-palette='real-estate-dashboard'] .property-sidebar .property-sidebar-brand .property-brand-name,
+html[data-brand-palette='real-estate-dashboard'] .property-sidebar .property-sidebar-brand .property-sidebar-brand-logo i {
+  color: #ffffff !important;
+}
+
 /* Header-led navigation is the default agent workspace layout. */
 body[data-property-portal='agent'][data-property-nav-placement='header'] .property-topbar > .bg-gradient-to-r {
   background: #ffffff !important;

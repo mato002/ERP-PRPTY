@@ -221,11 +221,13 @@
                     <summary class="cursor-pointer text-sm font-semibold text-slate-700 dark:text-slate-200">Additional property settings</summary>
                     <div class="mt-3">
                         <div class="mb-4 grid gap-3 sm:grid-cols-2">
-                            <div>
-                                <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Commission override %</label>
-                                <input type="number" name="commission_percent" value="{{ old('commission_percent') }}" min="0" max="100" step="0.01" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="Blank uses system default" />
-                                @error('commission_percent')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
-                            </div>
+                            @unless (auth()->user()?->isSelfManagedLandlordWorkspace())
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Commission override %</label>
+                                    <input type="number" name="commission_percent" value="{{ old('commission_percent') }}" min="0" max="100" step="0.01" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="Blank uses system default" />
+                                    @error('commission_percent')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                                </div>
+                            @endunless
                             <div>
                                 <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Rent due day</label>
                                 <input type="number" name="rent_due_day" value="{{ old('rent_due_day') }}" min="1" max="31" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="Blank uses system default" />

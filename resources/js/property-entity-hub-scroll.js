@@ -113,11 +113,10 @@ function scrollActiveEntityHubTabIntoView(nav) {
         return;
     }
 
-    try {
-        active.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'instant' });
-    } catch {
-        active.scrollIntoView({ inline: 'center', block: 'nearest' });
-    }
+    const delta = activeRect.left < navRect.left + padding
+        ? activeRect.left - navRect.left - padding
+        : activeRect.right - navRect.right + padding;
+    nav.scrollLeft += delta;
 }
 
 function bindEntityHubTabNav(nav) {

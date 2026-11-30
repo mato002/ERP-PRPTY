@@ -115,7 +115,7 @@ class PropertyReportsController extends Controller
             });
         }
 
-        $tenants = $tenantsQuery->limit(500)->get();
+        $tenants = $tenantsQuery->get();
 
         $rows = [];
         $exportRows = [];
@@ -211,7 +211,7 @@ class PropertyReportsController extends Controller
             'emptyHint' => 'Tenant statement data will appear once invoices and payments are recorded.',
             'filters' => $scope,
             'reportFilterPreset' => 'tenant',
-            'tenantOptions' => PmTenant::query()->orderBy('name')->limit(500)->get(['id', 'name']),
+            'tenantOptions' => PmTenant::query()->orderBy('name')->get(['id', 'name']),
         ]));
     }
 
@@ -275,28 +275,9 @@ class PropertyReportsController extends Controller
         $landlordId = (int) $scope['landlord_id'];
         $propertySearch = $this->filterPropertySearch();
 
-        $commissionDefaultRaw = trim((string) PropertyPortalSetting::getValue('commission_default_percent', '10'));
-        $commissionDefaultPct = is_numeric($commissionDefaultRaw) ? (float) $commissionDefaultRaw : 10.0;
-        if ($commissionDefaultPct < 0) {
-            $commissionDefaultPct = 0.0;
-        }
-
-        $commissionOverridesRaw = (string) PropertyPortalSetting::getValue('commission_property_overrides_json', '[]');
-        $commissionOverrides = [];
-        $decodedOverrides = json_decode($commissionOverridesRaw, true);
-        if (is_array($decodedOverrides)) {
-            foreach ($decodedOverrides as $propertyId => $pct) {
-                $pid = (int) $propertyId;
-                if ($pid <= 0) {
-                    continue;
-                }
-                if (! is_numeric($pct)) {
-                    continue;
-                }
-                $rate = max(0.0, (float) $pct);
-                $commissionOverrides[$pid] = $rate;
-            }
-        }
+        $commissionService = app(\App\Services\Property\AgentCommissionService::class);
+        $commissionDefaultPct = $commissionService->defaultPercent();
+        $commissionOverrides = $commissionService->propertyOverrides();
 
         $collectedByPropertyQ = DB::table('pm_payment_allocations as a')
             ->join('pm_payments as pay', 'pay.id', '=', 'a.pm_payment_id')
@@ -537,7 +518,6 @@ class PropertyReportsController extends Controller
             'landlordOptions' => \App\Models\User::query()
                 ->where('property_portal_role', 'landlord')
                 ->orderBy('name')
-                ->limit(500)
                 ->get(['id', 'name']),
         ]));
     }
@@ -934,8 +914,8 @@ class PropertyReportsController extends Controller
                 'builder' => fn () => $this->buildMaintenanceExpenseReport(),
             ],
             'expense_utility_billing' => [
-                'title' => 'Utility Billing Expenses',
-                'group' => 'Expense Reports',
+                'title' => 'Meter Readings & Billing',
+                'group' => 'Meters',
                 'back_route' => 'property.reports.expense.income_expenses_summary',
                 'builder' => fn () => $this->buildUtilityBillingReport(),
             ],
@@ -1045,7 +1025,7 @@ class PropertyReportsController extends Controller
             ->where('movement_type', $movementType);
         $this->applyDateRange($query, 'scheduled_on');
         ReportScope::applyToUnitModel($query, ReportScope::fromRequest());
-        $rows = $query->latest('scheduled_on')->latest('id')->limit(2000)->get();
+        $rows = $query->latest('scheduled_on')->latest('id')->get();
 
         return [
             'stats' => [
@@ -1096,22 +1076,32 @@ class PropertyReportsController extends Controller
 
     private function buildMaintenanceExpenseReport(): array
     {
-        $query = PmMaintenanceJob::query()->with(['vendor', 'request.unit.property']);
+        $query = PmMaintenanceJob::query()->with(['vendorBill', 'vendor', 'request.unit.property']);
         $this->applyDateRange($query, 'created_at');
         ReportScope::applyToMaintenanceJob($query, ReportScope::fromRequest());
-        $jobs = $query->latest('id')->limit(2000)->get();
+        $jobs = $query->latest('id')->get();
+        $actualTotal = (float) $jobs->sum(fn (PmMaintenanceJob $job) => $job->actual_amount !== null ? (float) $job->actual_amount : 0.0);
+        $quotedTotal = (float) $jobs->sum(fn (PmMaintenanceJob $job) => (float) ($job->quote_amount ?? 0));
+        $uncostedJobs = $jobs->whereNull('actual_amount')->count();
 
         return [
             'stats' => [
-                ['label' => 'Jobs', 'value' => (string) $jobs->count(), 'hint' => 'Recent'],
-                ['label' => 'Quoted', 'value' => $this->money((float) $jobs->sum('quote_amount')), 'hint' => 'Total'],
+                ['label' => 'Jobs', 'value' => (string) $jobs->count(), 'hint' => 'All filtered jobs'],
+                ['label' => 'Quoted', 'value' => $this->money($quotedTotal), 'hint' => 'Estimate total'],
+                ['label' => 'Actual', 'value' => $this->money($actualTotal), 'hint' => 'Recorded actual costs'],
+                ['label' => 'Uncosted jobs', 'value' => (string) $uncostedJobs, 'hint' => 'Actual cost still needed'],
             ],
-            'columns' => ['Job', 'Property / Unit', 'Vendor', 'Quote', 'Status', 'Completed'],
+            'columns' => ['Job', 'Property / Unit', 'Vendor', 'Quote', 'Actual cost', 'Cost bearer', 'Landlord deduction', 'Tenant chargeback', 'Vendor bill', 'Status', 'Completed'],
             'tableRows' => $jobs->map(fn (PmMaintenanceJob $job) => [
                 '#'.$job->id,
                 trim(($job->request?->unit?->property?->name ?? '—').' / '.($job->request?->unit?->label ?? '—')),
                 (string) ($job->vendor?->name ?? '—'),
                 $this->money((float) ($job->quote_amount ?? 0)),
+                $job->actual_amount !== null ? $this->money((float) $job->actual_amount) : 'Not recorded',
+                ucfirst((string) ($job->expense_borne_by ?? 'landlord')),
+                $this->money((float) ($job->landlord_deducted_amount ?? 0)),
+                $job->tenant_charge_invoice_id ? '#'.$job->tenant_charge_invoice_id : '—',
+                $job->vendorBill?->reference ?? ($job->vendorBill ? 'Attached' : '—'),
                 ucfirst((string) ($job->status ?? '—')),
                 $this->dateTime((string) $job->completed_at),
             ])->all(),
@@ -1144,7 +1134,6 @@ class PropertyReportsController extends Controller
             ->withCount('maintenanceJobs')
             ->withSum('maintenanceJobs as quoted_total', 'quote_amount')
             ->orderBy('name')
-            ->limit(200)
             ->get();
 
         return [
@@ -1168,7 +1157,7 @@ class PropertyReportsController extends Controller
         $query = PmAccountingEntry::query()->with('property');
         $this->applyDateRange($query, 'entry_date');
         ReportScope::applyToPropertyId($query, ReportScope::fromRequest());
-        $entries = $query->latest('entry_date')->latest('id')->limit(2000)->get();
+        $entries = $query->latest('entry_date')->latest('id')->get();
 
         return [
             'stats' => [
@@ -1194,7 +1183,7 @@ class PropertyReportsController extends Controller
         $query = PmMaintenanceRequest::query()->with('unit.property');
         $this->applyDateRange($query, 'created_at');
         ReportScope::applyToMaintenanceRequest($query, ReportScope::fromRequest());
-        $requests = $query->latest('id')->limit(2000)->get();
+        $requests = $query->latest('id')->get();
 
         return [
             'stats' => [
@@ -1217,8 +1206,7 @@ class PropertyReportsController extends Controller
         $query = PmMaintenanceRequest::query()
             ->select('category', DB::raw('COUNT(*) as issues'))
             ->groupBy('category')
-            ->orderByDesc('issues')
-            ->limit(100);
+            ->orderByDesc('issues');
         $this->applyDateRange($query, 'created_at');
         ReportScope::applyToMaintenanceRequest($query, ReportScope::fromRequest());
         $rows = $query->get();
@@ -1239,7 +1227,7 @@ class PropertyReportsController extends Controller
     {
         $query = PmPortalAction::query()->with('user');
         $this->applyDateRange($query, 'created_at');
-        $actions = $query->latest('id')->limit(300)->get();
+        $actions = $query->latest('id')->get();
 
         return [
             'stats' => [
@@ -1260,7 +1248,7 @@ class PropertyReportsController extends Controller
     {
         $query = PmMessageLog::query();
         $this->applyDateRange($query, 'sent_at');
-        $logs = $query->latest('sent_at')->latest('id')->limit(300)->get();
+        $logs = $query->latest('sent_at')->latest('id')->get();
 
         return [
             'stats' => [
@@ -1290,8 +1278,7 @@ class PropertyReportsController extends Controller
             ->select('account_name', 'category', DB::raw('SUM(amount) as total_amount'))
             ->whereIn('category', [PmAccountingEntry::CATEGORY_INCOME, PmAccountingEntry::CATEGORY_EXPENSE])
             ->groupBy('account_name', 'category')
-            ->orderBy('account_name')
-            ->limit(300);
+            ->orderBy('account_name');
         $this->applyDateRange($query, 'entry_date');
         ReportScope::applyToPropertyId($query, ReportScope::fromRequest());
         $rows = $query->get();
@@ -1315,8 +1302,7 @@ class PropertyReportsController extends Controller
             ->select(DB::raw("DATE_FORMAT(entry_date, '%Y-%m') as period"), 'category', DB::raw('SUM(amount) as total_amount'))
             ->whereIn('category', [PmAccountingEntry::CATEGORY_INCOME, PmAccountingEntry::CATEGORY_EXPENSE])
             ->groupBy(DB::raw("DATE_FORMAT(entry_date, '%Y-%m')"), 'category')
-            ->orderByDesc('period')
-            ->limit(240);
+            ->orderByDesc('period');
         $this->applyDateRange($query, 'entry_date');
         ReportScope::applyToPropertyId($query, ReportScope::fromRequest());
         $rows = $query->get();
@@ -1339,8 +1325,7 @@ class PropertyReportsController extends Controller
         $query = PmAccountingEntry::query()
             ->select('account_name', 'entry_type', DB::raw('SUM(amount) as total_amount'))
             ->groupBy('account_name', 'entry_type')
-            ->orderBy('account_name')
-            ->limit(300);
+            ->orderBy('account_name');
         $this->applyDateRange($query, 'entry_date');
         ReportScope::applyToPropertyId($query, ReportScope::fromRequest());
         $rows = $query->get();

@@ -63,26 +63,41 @@
                 </thead>
                 <tbody class="divide-y divide-slate-100 dark:divide-slate-700">
                     @foreach ($customRoles as $role)
-                        <tr>
+                        <tr x-data="{ editRoleOpen: @js($errors->any() && old('_form_context') === 'edit_role_'.$role->id) }">
                             <td class="px-3 py-2 font-medium text-slate-900 dark:text-slate-100">{{ $role->name }}</td>
                             <td class="px-3 py-2 text-slate-600 dark:text-slate-300">{{ $role->slug }}</td>
                             <td class="px-3 py-2 text-slate-600 dark:text-slate-300">{{ $scopeLabels[$role->portal_scope] ?? ucfirst((string) $role->portal_scope) }}</td>
                             <td class="px-3 py-2 text-slate-600 dark:text-slate-300">{{ (int) $role->permissions_count }}</td>
                             <td class="px-3 py-2 text-slate-600 dark:text-slate-300">{{ (int) $role->users_count }}</td>
                             <td class="px-3 py-2 text-right">
-                                <details class="mb-2 text-left">
-                                    <summary class="cursor-pointer font-medium text-blue-700">Edit role</summary>
-                                    <form method="post" action="{{ route('property.settings.system_setup.access.roles.update', $role) }}" class="mt-2 grid gap-2 rounded-lg border border-slate-200 p-3 text-left dark:border-slate-700" data-turbo="false">
+                                <button type="button" @click="editRoleOpen = true" class="font-medium text-blue-700 hover:text-blue-800">Edit role</button>
+                                <x-property.modal show="editRoleOpen" close="editRoleOpen = false" name="edit-custom-role-{{ $role->id }}" title="Edit role: {{ $role->name }}" max-width="xl" :close-on-escape="true">
+                                    <form method="post" action="{{ route('property.settings.system_setup.access.roles.update', $role) }}" class="space-y-4" data-turbo="false">
                                         @csrf @method('PUT')
-                                        <input name="name" value="{{ $role->name }}" required maxlength="100" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm dark:bg-gray-900" aria-label="Role name">
-                                        <input name="slug" value="{{ $role->slug }}" required maxlength="100" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm dark:bg-gray-900" aria-label="Role slug">
-                                        <select name="portal_scope" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm dark:bg-gray-900">
-                                            @foreach ($scopeLabels as $scopeKey => $scopeLabel)<option value="{{ $scopeKey }}" @selected($role->portal_scope === $scopeKey)>{{ $scopeLabel }}</option>@endforeach
-                                        </select>
-                                        <input name="description" value="{{ $role->description }}" maxlength="500" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm dark:bg-gray-900" aria-label="Role description">
-                                        <button class="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white">Save role</button>
+                                        <input type="hidden" name="_form_context" value="edit_role_{{ $role->id }}">
+                                        @if ($errors->any() && old('_form_context') === 'edit_role_'.$role->id)
+                                            <div class="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">{{ $errors->first() }}</div>
+                                        @endif
+                                        <label class="block text-sm font-medium text-slate-700 dark:text-slate-300">Role name
+                                            <input name="name" value="{{ old('_form_context') === 'edit_role_'.$role->id ? old('name', $role->name) : $role->name }}" required maxlength="100" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:bg-gray-900" autocomplete="off">
+                                        </label>
+                                        <label class="block text-sm font-medium text-slate-700 dark:text-slate-300">Slug
+                                            <input name="slug" value="{{ old('_form_context') === 'edit_role_'.$role->id ? old('slug', $role->slug) : $role->slug }}" required maxlength="100" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:bg-gray-900" autocomplete="off">
+                                        </label>
+                                        <label class="block text-sm font-medium text-slate-700 dark:text-slate-300">Who can hold it
+                                            <select name="portal_scope" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:bg-gray-900">
+                                                @foreach ($scopeLabels as $scopeKey => $scopeLabel)<option value="{{ $scopeKey }}" @selected((old('_form_context') === 'edit_role_'.$role->id ? old('portal_scope', $role->portal_scope) : $role->portal_scope) === $scopeKey)>{{ $scopeLabel }}</option>@endforeach
+                                            </select>
+                                        </label>
+                                        <label class="block text-sm font-medium text-slate-700 dark:text-slate-300">Description <span class="font-normal text-slate-500">(optional)</span>
+                                            <input name="description" value="{{ old('_form_context') === 'edit_role_'.$role->id ? old('description', $role->description) : $role->description }}" maxlength="500" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:bg-gray-900" autocomplete="off">
+                                        </label>
+                                        <div class="flex justify-end gap-2 border-t border-slate-200 pt-3 dark:border-slate-700">
+                                            <button type="button" @click="editRoleOpen = false" class="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 dark:border-slate-600 dark:text-slate-200">Cancel</button>
+                                            <button type="submit" class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">Save role</button>
+                                        </div>
                                     </form>
-                                </details>
+                                </x-property.modal>
                                 <a href="{{ route('property.settings.roles.permissions', $role) }}" data-turbo-frame="property-main" class="font-medium text-indigo-600 hover:text-indigo-700">Set permissions</a>
                             </td>
                         </tr>

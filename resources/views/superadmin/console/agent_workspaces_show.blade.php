@@ -95,6 +95,7 @@
         @if ($packages->isNotEmpty())
             <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
                 <h2 class="text-lg font-bold text-slate-900">Change subscription package</h2>
+                <p class="mt-1 text-sm text-amber-800">This is an entitlement adjustment only; it does not collect payment or create an invoice. The previous plan and its financial records are preserved in subscription history.</p>
                 <form method="post" action="{{ route('superadmin.agent_workspaces.subscription', $agent) }}" class="mt-4 space-y-4">
                     @csrf
                     <div>
@@ -113,6 +114,7 @@
                             @endforeach
                         </select>
                     </div>
+                    <div><label class="block text-xs font-semibold text-slate-600">Reason for entitlement adjustment</label><textarea name="reason" required minlength="10" maxlength="1000" rows="2" class="mt-1 w-full rounded-lg border-slate-300 text-sm shadow-sm" placeholder="Explain why this package or status is being changed"></textarea></div>
                     <button type="submit" class="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-indigo-700">Save subscription</button>
                 </form>
             </div>

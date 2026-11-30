@@ -14,8 +14,11 @@ final class StaffModuleRedirect
      */
     public static function approvedModules(User $user): array
     {
-        // Grant access only to the retained Property workspace.
-        if (($user->is_super_admin ?? false) === true || $user->isModuleApproved('property')) {
+        if (($user->is_super_admin ?? false) === true) {
+            return ['superadmin', 'property'];
+        }
+
+        if ($user->isModuleApproved('property')) {
             return ['property'];
         }
 
@@ -40,7 +43,8 @@ final class StaffModuleRedirect
     public static function moduleShortLabel(string $module): string
     {
         return match ($module) {
-            'property' => 'Property',
+            'superadmin' => 'Platform administration',
+            'property' => 'Property workspace',
             default => ucfirst($module),
         };
     }
@@ -53,12 +57,12 @@ final class StaffModuleRedirect
     public static function preferredModule(Request $request): ?string
     {
         $fromSession = (string) $request->session()->get('active_system', '');
-        if ($fromSession === 'property') {
+        if (in_array($fromSession, ['property', 'superadmin'], true)) {
             return $fromSession;
         }
 
         $fromCookie = (string) $request->cookie(self::PREFERRED_MODULE_COOKIE, '');
-        if ($fromCookie === 'property') {
+        if (in_array($fromCookie, ['property', 'superadmin'], true)) {
             return $fromCookie;
         }
 
@@ -72,6 +76,10 @@ final class StaffModuleRedirect
 
     public static function destinationRouteName(User $user, string $activeSystem): string
     {
+        if ($activeSystem === 'superadmin') {
+            return 'superadmin.dashboard';
+        }
+
         if ($activeSystem === 'property') {
             $role = (string) ($user->property_portal_role ?? 'agent');
 

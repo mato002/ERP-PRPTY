@@ -7,10 +7,11 @@ use App\Http\Controllers\Property\Agent\DashboardController;
 use App\Support\Auth\StaffModuleRedirect;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\View\View;
 
 class ChooseModuleController extends Controller
 {
-    public function show(Request $request): RedirectResponse
+    public function show(Request $request): View|RedirectResponse
     {
         $user = $request->user();
         $approvedModules = StaffModuleRedirect::approvedModules($user);
@@ -25,12 +26,12 @@ class ChooseModuleController extends Controller
             return $this->enterModule($request, $user, $approvedModules[0]);
         }
 
-        return $this->enterModule($request, $user, $approvedModules[0]);
+        return view('auth.choose-module', ['modules' => $approvedModules]);
     }
 
     public function activate(Request $request, string $module): RedirectResponse
     {
-        abort_unless($module === 'property', 404);
+        abort_unless(in_array($module, ['property', 'superadmin'], true), 404);
 
         $user = $request->user();
         if (! $user || ! StaffModuleRedirect::isModuleAllowed($user, $module)) {

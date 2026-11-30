@@ -87,6 +87,15 @@ final class PropertyNavigation
             $ordered,
             static function (array $workspace) use ($user): bool {
                 $key = (string) ($workspace['key'] ?? '');
+                // Owners managing their own portfolio do not need the agency HR
+                // workspace; staff logins and access remain available in Settings.
+                if ($user?->isSelfManagedLandlordWorkspace() && $key === 'hr') {
+                    return false;
+                }
+                if ($key === 'caretakers' && ! $user?->isSelfManagedLandlordWorkspace()) {
+                    return false;
+                }
+                if ($key === 'reports' && $user?->isFieldOfficerOrCaretakerStaff()) return true;
                 if (! SubscriptionPackageFeatureAccess::allowsRoute($user, (string) ($workspace['route'] ?? ''))) {
                     return false;
                 }
@@ -134,6 +143,7 @@ final class PropertyNavigation
             $flyout = ($key !== '' && in_array($key, PropertyWorkspaceTabs::implementedWorkspaceKeys(), true))
                 ? PropertyWorkspaceTabs::flyoutFor($key, $user)
                 : ($workspace['flyout'] ?? []);
+            if ($key === 'reports' && $user?->isFieldOfficerOrCaretakerStaff()) $flyout = [];
             $workspace['flyout'] = array_values(array_filter(
                 $flyout,
                 static fn (array $item): bool => PropertyModuleAccess::allows($user, (string) ($item['route'] ?? ''))
@@ -191,6 +201,7 @@ final class PropertyNavigation
             'payments',
             'accounting',
             'maintenance',
+            'caretakers',
             'communications',
             'hr',
             'reports',
@@ -371,6 +382,15 @@ final class PropertyNavigation
                     ['label' => 'Expense requisitions', 'route' => 'property.vendors.expense_requisitions', 'active' => ['property.vendors.expense_requisitions', 'property.vendors.expense_requisitions.*']],
                 ],
             ],
+            'caretakers' => [
+                'key' => 'caretakers',
+                'label' => 'Caretakers',
+                'sublabel' => 'Assign a caretaker to each property',
+                'icon' => 'fa-user-gear',
+                'route' => 'property.field_officers.index',
+                'sidebar' => true,
+                'active' => ['property.field_officers.*', 'property.hr.employees.*'],
+            ],
             'hr' => [
                 'key' => 'hr',
                 'label' => 'People & HR',
@@ -416,7 +436,7 @@ final class PropertyNavigation
                 'label' => 'Insights',
                 'sublabel' => 'Reports and portfolio trends',
                 'icon' => 'fa-file-lines',
-                'route' => 'property.reports.tenant.statements',
+                'route' => 'property.reports.center',
                 'sidebar' => true,
                 'active' => [
                     'property.reports.*',

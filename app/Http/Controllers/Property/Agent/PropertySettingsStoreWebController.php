@@ -1136,6 +1136,7 @@ class PropertySettingsStoreWebController extends Controller
         if (! ($result['ok'] ?? false)) return back()->withErrors(['mpesa_test' => ($result['error'] ?? 'Daraja connection failed.').' Environment: '.($result['environment'] ?? 'unknown')]);
         $profile = json_decode((string) PropertyPortalSetting::getWorkspaceValue('agency_onboarding_profile_json', '{}'), true) ?: [];
         $profile['mpesa_tested_at'] = now()->toIso8601String();
+        $profile['mpesa_tested_environment'] = (string) ($result['environment'] ?? app(\App\Services\Integrations\MpesaDarajaService::class)->currentEnv());
         PropertyPortalSetting::setWorkspaceValue('agency_onboarding_profile_json', json_encode($profile, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE));
         return back()->with('success', 'Daraja OAuth credentials verified for '.strtoupper((string) ($result['environment'] ?? 'unknown')).'. No STK payment was initiated.');
     }
@@ -1376,6 +1377,13 @@ class PropertySettingsStoreWebController extends Controller
 
     public function storeCommission(Request $request): RedirectResponse
     {
+        if ($request->user()?->isSelfManagedLandlordWorkspace()) {
+            PropertyPortalSetting::setWorkspaceValue('commission_default_percent', '0');
+            PropertyPortalSetting::setWorkspaceValue('commission_property_overrides_json', '{}');
+
+            return back()->with('success', __('Self-managed workspaces do not have agent commission settings.'));
+        }
+
         $data = $request->validate([
             'commission_default_percent' => ['nullable', 'string', 'max:32'],
             'commission_vat_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
@@ -1401,6 +1409,10 @@ class PropertySettingsStoreWebController extends Controller
 
     public function storePropertyCommission(Request $request, int $property): RedirectResponse
     {
+        if ($request->user()?->isSelfManagedLandlordWorkspace()) {
+            return back()->with('success', __('Self-managed properties do not have agent commission.'));
+        }
+
         Property::query()->findOrFail($property);
         $data = $request->validate([
             'commission_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],

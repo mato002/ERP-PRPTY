@@ -34,6 +34,13 @@
                 <p class="mt-1 font-bold text-slate-900">{{ $user->property_portal_role ? ucfirst($user->property_portal_role) : 'Not assigned' }}</p>
                 <p class="mt-1 text-xs text-slate-500">Property module: {{ ucfirst($moduleAccess['property'] ?? 'unknown') }}</p>
             </div>
+            @if ($user->property_portal_role === 'agent')
+                <div class="rounded-xl border border-white bg-white p-4">
+                    <p class="text-xs font-bold uppercase tracking-wide text-slate-500">Workspace type</p>
+                    <p class="mt-1 font-bold text-slate-900">{{ $user->propertyWorkspaceTypeLabel() }}</p>
+                    <p class="mt-1 text-xs text-slate-500">Uses the full property-management workspace under this owner’s account.</p>
+                </div>
+            @endif
             @if ($employeePlacement)
                 <div class="rounded-xl border border-white bg-white p-4">
                     <p class="text-xs font-bold uppercase tracking-wide text-slate-500">Staff profile</p>
@@ -127,6 +134,15 @@
                                 @endforeach
                             </select>
                             @error('property_portal_role')<p class="text-sm text-red-600 mt-1">{{ $message }}</p>@enderror
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold text-slate-700 mb-2">Workspace type</label>
+                            <select name="property_workspace_type" class="w-full rounded-xl border-slate-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                                <option value="agency" @selected(old('property_workspace_type', $user->property_workspace_type ?? 'agency') === 'agency')>Agency / property manager</option>
+                                <option value="self_managed_landlord" @selected(old('property_workspace_type', $user->property_workspace_type ?? 'agency') === 'self_managed_landlord')>Self-managing landlord</option>
+                            </select>
+                            <p class="mt-1 text-xs text-slate-500">Applies when the portal role is Agent, which gives the owner the full management tools.</p>
+                            @error('property_workspace_type')<p class="text-sm text-red-600 mt-1">{{ $message }}</p>@enderror
                         </div>
                     </div>
 

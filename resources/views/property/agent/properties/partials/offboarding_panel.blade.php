@@ -16,6 +16,17 @@
         $canComplete = auth()->user()?->hasPmPermission('property.offboarding.complete');
         $canRestore = auth()->user()?->hasPmPermission('property.archive.restore');
         $canOverride = auth()->user()?->hasPmPermission('property.archive.override');
+        $statusMetrics = [
+            ['Active leases', $check['active_leases_count'] ?? 0],
+            ['Open invoices', $check['open_invoice_count'] ?? 0],
+            ['Open AR ('.$workspaceCurrency.')', number_format((float) ($check['open_ar'] ?? 0), 2)],
+            ['Pending payments', $check['pending_payments'] ?? 0],
+            ['Open maintenance', $check['open_maintenance'] ?? 0],
+            ['Active utility accounts', $check['active_utility_accounts'] ?? 0],
+            ['Pending notices', $check['pending_notices'] ?? 0],
+            ['Landlord payable ('.$workspaceCurrency.')', number_format((float) ($check['landlord_payable_balance'] ?? 0), 2)],
+            ['Unmatched bank payments', $check['unmatched_payments'] ?? 0],
+        ];
     @endphp
 
     <div class="mb-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -50,9 +61,13 @@
     </div>
 
     @if ($canStart && $property->isManagementActive())
-        <form method="post" action="{{ route('property.properties.offboarding.start', $property, false) }}" class="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-4">
+        <details class="mb-4 rounded-xl border border-amber-200 bg-amber-50">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-semibold text-amber-900">
+                <span>Start offboarding <span class="ml-2 font-normal text-amber-800">Move this property into wind-down mode</span></span>
+                <span aria-hidden="true" class="text-lg">+</span>
+            </summary>
+        <form method="post" action="{{ route('property.properties.offboarding.start', $property, false) }}" class="border-t border-amber-200 px-4 pb-4 pt-3">
             @csrf
-            <h2 class="text-sm font-semibold text-amber-900">Start offboarding</h2>
             <p class="mt-1 text-xs text-amber-800">Moves the property into wind-down mode. Existing invoices, payments, and history stay intact.</p>
             <div class="mt-3 grid gap-3 sm:grid-cols-2">
                 <div>
@@ -66,6 +81,7 @@
             </div>
             <button type="submit" class="mt-3 rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700">Start offboarding</button>
         </form>
+        </details>
     @endif
 
     <nav class="mb-6 flex w-full flex-nowrap items-center gap-1 overflow-x-auto rounded-lg border border-slate-200 bg-white p-1 shadow-sm" aria-label="Offboarding steps">
@@ -78,21 +94,11 @@
     </nav>
 
     @if ($step === 1)
-        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            @foreach ([
-                ['Active leases', $check['active_leases_count'] ?? 0],
-                ['Open invoices', $check['open_invoice_count'] ?? 0],
-                ['Open AR ({{ $workspaceCurrency }})', number_format((float) ($check['open_ar'] ?? 0), 2)],
-                ['Pending payments', $check['pending_payments'] ?? 0],
-                ['Open maintenance', $check['open_maintenance'] ?? 0],
-                ['Active utility accounts', $check['active_utility_accounts'] ?? 0],
-                ['Pending notices', $check['pending_notices'] ?? 0],
-                ['Landlord payable ({{ $workspaceCurrency }})', number_format((float) ($check['landlord_payable_balance'] ?? 0), 2)],
-                ['Unmatched bank payments', $check['unmatched_payments'] ?? 0],
-            ] as [$label, $value])
-                <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            @foreach ($statusMetrics as [$label, $value])
+                <div class="rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
                     <p class="text-xs font-medium uppercase tracking-wide text-slate-500">{{ $label }}</p>
-                    <p class="mt-1 text-2xl font-bold text-slate-900">{{ $value }}</p>
+                    <p class="mt-1 text-xl font-bold text-slate-900">{{ $value }}</p>
                 </div>
             @endforeach
         </div>
@@ -144,7 +150,7 @@
     @endif
 
     @if ($step === 3)
-        <div class="space-y-4">
+        <div class="grid gap-3 lg:grid-cols-3">
             <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
                 <h3 class="text-sm font-semibold text-slate-900">Tenant open balances</h3>
                 <p class="mt-1 text-2xl font-bold text-slate-900">{{ $workspaceCurrency }} {{ number_format((float) ($check['open_ar'] ?? 0), 2) }}</p>

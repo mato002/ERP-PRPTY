@@ -3,7 +3,9 @@
 @php
     use App\Support\Property\PropertyWorkspaceTabs;
 
-    $items = PropertyWorkspaceTabs::settingsSubNavGroupTabs('System setup');
+    $items = PropertyWorkspaceTabs::settingsPageNavIsRedundant()
+        ? []
+        : PropertyWorkspaceTabs::settingsSubNavGroupTabs('System setup');
     $activeRoute = $active ?? request()->route()?->getName();
 @endphp
 

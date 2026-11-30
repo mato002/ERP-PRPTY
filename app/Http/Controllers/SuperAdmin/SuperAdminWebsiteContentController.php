@@ -31,6 +31,8 @@ final class SuperAdminWebsiteContentController extends Controller
                 }
             }];
         }
+        $rules['public_font_family'] = ['required', 'string', \Illuminate\Validation\Rule::in(array_keys(PlatformWebsiteContent::publicFontOptions()))];
+        $rules['public_font_size'] = ['required', 'string', \Illuminate\Validation\Rule::in(array_keys(PlatformWebsiteContent::publicFontSizeOptions()))];
         $rules['walkthrough_video_url'] = ['nullable', 'string', 'max:2048', function (string $attribute, mixed $value, \Closure $fail): void {
             if ($value === null || trim((string) $value) === '') return;
             $value = trim((string) $value);
@@ -54,7 +56,7 @@ final class SuperAdminWebsiteContentController extends Controller
     {
         return [
             'Brand and search preview' => [
-                'site_name' => 'Website name', 'meta_description' => 'Search and link preview description',
+                'site_name' => 'Website name', 'public_font_family' => 'Public website font', 'public_font_size' => 'Public website text size', 'meta_description' => 'Search and link preview description',
                 'favicon_url' => 'Favicon URL or public path', 'logo_url' => 'Logo image URL (optional)',
                 'nav_platform' => 'Platform navigation label', 'nav_packages' => 'Packages navigation label', 'nav_about' => 'About navigation label',
                 'nav_demo' => 'Demo navigation label', 'nav_signin' => 'Sign in navigation label', 'nav_get_started' => 'Get started button label',
@@ -94,6 +96,20 @@ final class SuperAdminWebsiteContentController extends Controller
                 'cta_eyebrow' => 'Call to action label', 'cta_title' => 'Call to action headline', 'cta_body' => 'Call to action description', 'cta_button' => 'Call to action button',
                 'website_qr_eyebrow' => 'Website QR label', 'website_qr_title' => 'Website QR headline',
             ],
+            'Legal — Terms of Service' => [
+                'terms_intro' => 'Introduction',
+                'terms_account_title' => 'Section 1 heading', 'terms_account_body' => 'Section 1 content',
+                'terms_subscription_title' => 'Section 2 heading', 'terms_subscription_body' => 'Section 2 content',
+                'terms_records_title' => 'Section 3 heading', 'terms_records_body' => 'Section 3 content',
+                'terms_personal_data_title' => 'Section 4 heading', 'terms_personal_data_body' => 'Section 4 content',
+                'terms_acceptable_use_title' => 'Section 5 heading', 'terms_acceptable_use_body' => 'Section 5 content',
+                'terms_integrations_title' => 'Section 6 heading', 'terms_integrations_body' => 'Section 6 content',
+                'terms_service_title' => 'Section 7 heading', 'terms_service_body' => 'Section 7 content',
+                'terms_ownership_title' => 'Section 8 heading', 'terms_ownership_body' => 'Section 8 content',
+                'terms_suspension_title' => 'Section 9 heading', 'terms_suspension_body' => 'Section 9 content',
+                'terms_liability_title' => 'Section 10 heading', 'terms_liability_body' => 'Section 10 content',
+                'terms_law_title' => 'Section 11 heading', 'terms_law_body' => 'Section 11 content',
+            ],
             'About page' => [
                 'about_hero_eyebrow' => 'Hero label', 'about_hero_title' => 'Hero headline', 'about_hero_body' => 'Hero description',
                 'about_intro_eyebrow' => 'Introduction label', 'about_intro_title' => 'Introduction headline', 'about_intro_body' => 'Introduction description', 'about_intro_note' => 'Introduction note',
@@ -101,7 +117,7 @@ final class SuperAdminWebsiteContentController extends Controller
                 'about_step1_title' => 'Step 1 title', 'about_step1_body' => 'Step 1 description', 'about_step2_title' => 'Step 2 title', 'about_step2_body' => 'Step 2 description',
                 'about_step3_title' => 'Step 3 title', 'about_step3_body' => 'Step 3 description', 'about_step4_title' => 'Step 4 title', 'about_step4_body' => 'Step 4 description',
             ],
-            'Shared footer' => ['footer_description' => 'Footer description', 'footer_location' => 'Footer closing line'],
+            'Shared footer' => ['footer_description' => 'Footer description', 'footer_location' => 'Footer closing line', 'footer_phone' => 'Public contact phone (optional)', 'footer_whatsapp' => 'Public WhatsApp number (optional)', 'footer_email' => 'Public contact email (optional)', 'footer_address' => 'Public office address (optional)'],
         ];
     }
 }

@@ -32,9 +32,11 @@ class RegisteredUserController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
-        $request->validate([
+        $validated = $request->validate([
             'system' => ['required', 'string', 'in:property'],
             'property_portal_role' => ['nullable', 'string', 'in:agent,landlord,tenant'],
+            'property_workspace_type' => ['nullable', 'string', 'in:agency,self_managed_landlord'],
+            'workspace_name' => ['nullable', 'string', 'max:160'],
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:'.User::class],
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
@@ -43,12 +45,16 @@ class RegisteredUserController extends Controller
         $propertyPortalRole = $request->system === 'property'
             ? ($request->input('property_portal_role') ?: 'agent')
             : null;
+        $workspaceType = $propertyPortalRole === 'agent'
+            ? (string) ($validated['property_workspace_type'] ?? 'agency')
+            : 'agency';
 
         $user = User::create([
             'name' => $request->name,
             'email' => $request->email,
             'password' => Hash::make($request->password),
             'property_portal_role' => $propertyPortalRole,
+            'property_workspace_type' => $workspaceType,
         ]);
 
         // Registration represents initial module approval for the selected system.
@@ -68,6 +74,14 @@ class RegisteredUserController extends Controller
         event(new Registered($user));
 
         Auth::login($user);
+
+        $workspaceName = trim((string) ($validated['workspace_name'] ?? ''));
+        if ($workspaceType === 'self_managed_landlord' && $workspaceName === '') {
+            $workspaceName = $user->name.'’s Properties';
+        }
+        if ($workspaceName !== '' && $propertyPortalRole === 'agent') {
+            \App\Models\PropertyPortalSetting::setWorkspaceValue('company_name', $workspaceName);
+        }
 
         $request->session()->put('active_system', $request->system);
 

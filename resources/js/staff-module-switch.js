@@ -7,7 +7,7 @@
 import * as Turbo from '@hotwired/turbo';
 import { closeAllPropertyDropdowns } from './property-dropdown-cleanup';
 
-const MODULE_SWITCH_RE = /\/switch-module\/(property|loan)\/?$/i;
+const MODULE_SWITCH_RE = /\/switch-module\/(property|superadmin|loan)\/?$/i;
 
 function isChooseModulePage() {
     return /\/choose-module\/?$/i.test(window.location.pathname);
@@ -18,7 +18,7 @@ function isModuleSwitchLink(link) {
         return false;
     }
 
-    if (link.dataset.chooseModuleEnter === 'property' || link.dataset.chooseModuleEnter === 'loan') {
+    if (['property', 'superadmin', 'loan'].includes(link.dataset.chooseModuleEnter)) {
         return false;
     }
 
@@ -68,7 +68,7 @@ export function wireStaffModuleSwitchLinks(root = document) {
             return;
         }
 
-        if (link.dataset.chooseModuleEnter === 'property' || link.dataset.chooseModuleEnter === 'loan') {
+        if (['property', 'superadmin', 'loan'].includes(link.dataset.chooseModuleEnter)) {
             link.removeAttribute('data-turbo');
             link.removeAttribute('data-staff-module-switch');
             return;
@@ -110,6 +110,11 @@ function wireChooseModuleEntryLinks(root = document) {
         }
 
         link.dataset.chooseModuleEnterBound = '1';
+        // The chooser lives in the auth shell, while its destinations switch
+        // to separate application shells. Force a top-level navigation so a
+        // Turbo frame never tries to load the other shell into auth-main.
+        link.setAttribute('data-turbo-frame', '_top');
+        link.setAttribute('data-turbo', 'false');
         link.addEventListener('click', () => {
             showModuleSwitchLoading();
         });
@@ -155,6 +160,24 @@ function bindStaffModuleSwitchListeners() {
         hideModuleSwitchLoading();
         wireStaffModuleSwitchLinks();
         wireChooseModuleEntryLinks();
+    });
+    document.addEventListener('turbo:before-fetch-response', (event) => {
+        const response = event.detail?.fetchResponse?.response;
+        if (!response?.url) return;
+
+        let responseUrl;
+        try {
+            responseUrl = new URL(response.url, window.location.href);
+        } catch {
+            return;
+        }
+
+        if (responseUrl.pathname.replace(/\/$/, '') !== '/choose-module') return;
+
+        // A protected page can redirect a Turbo frame request to the chooser.
+        // Load the chooser as a page so its auth shell and module cards render.
+        event.preventDefault();
+        window.location.assign(responseUrl.href);
     });
     document.addEventListener('DOMContentLoaded', () => {
         wireStaffModuleSwitchLinks();

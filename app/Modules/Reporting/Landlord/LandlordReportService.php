@@ -308,24 +308,9 @@ class LandlordReportService
 	 */
 	public function buildLandlordCommissionsReport(): array
 	{
-		$commissionDefaultRaw = trim((string) PropertyPortalSetting::getValue('commission_default_percent', '10'));
-		$commissionDefaultPct = is_numeric($commissionDefaultRaw) ? (float) $commissionDefaultRaw : 10.0;
-		if ($commissionDefaultPct < 0) {
-			$commissionDefaultPct = 0.0;
-		}
-
-		$commissionOverridesRaw = (string) PropertyPortalSetting::getValue('commission_property_overrides_json', '[]');
-		$commissionOverrides = [];
-		$decodedOverrides = json_decode($commissionOverridesRaw, true);
-		if (is_array($decodedOverrides)) {
-			foreach ($decodedOverrides as $propertyId => $pct) {
-				$pid = (int) $propertyId;
-				if ($pid <= 0 || ! is_numeric($pct)) {
-					continue;
-				}
-				$commissionOverrides[$pid] = max(0.0, (float) $pct);
-			}
-		}
+		$commissionService = app(\App\Services\Property\AgentCommissionService::class);
+		$commissionDefaultPct = $commissionService->defaultPercent();
+		$commissionOverrides = $commissionService->propertyOverrides();
 
 		$collectedByPropertyQ = DB::table('pm_payment_allocations as a')
 			->join('pm_payments as pay', 'pay.id', '=', 'a.pm_payment_id')

@@ -77,18 +77,6 @@
                 @include('layouts.partials.property_workspace_status')
             </span>
         </a>
-        @if (app()->environment('local'))
-            <div class="property-db-safety-expanded property-collapse-text mt-2 rounded-lg border px-2.5 py-2 text-[11px] leading-4 {{ !empty($allowDestructiveDbCommands) ? 'border-rose-300/40 bg-rose-500/15 text-rose-100' : 'border-emerald-300/40 bg-emerald-500/15 text-emerald-100' }}">
-                <span class="font-semibold uppercase tracking-wide">DB safety</span>
-                <span class="ml-1">{{ !empty($allowDestructiveDbCommands) ? 'ON: destructive commands allowed' : 'ON: destructive commands blocked' }}</span>
-            </div>
-            <div
-                class="property-db-safety-collapsed mt-2 items-center justify-center rounded-lg border p-2 {{ !empty($allowDestructiveDbCommands) ? 'border-rose-300/40 bg-rose-500/15 text-rose-100' : 'border-emerald-300/40 bg-emerald-500/15 text-emerald-100' }}"
-                title="{{ !empty($allowDestructiveDbCommands) ? 'DB safety: destructive commands allowed' : 'DB safety: destructive commands blocked' }}"
-            >
-                <i class="fa-solid fa-shield-halved text-sm" aria-hidden="true"></i>
-            </div>
-        @endif
     </div>
 
     <nav class="flex-1 min-h-0 overflow-y-auto py-2 px-2 custom-scrollbar" aria-label="Property workspaces">

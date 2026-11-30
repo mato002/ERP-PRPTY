@@ -11,6 +11,8 @@ final class PlatformWebsiteContent
     {
         return [
             'site_name' => 'Property ERP',
+            'public_font_family' => 'dm_sans',
+            'public_font_size' => 'large',
             'meta_description' => 'Property ERP connects portfolio, leasing, collections, maintenance and finance in one workspace.',
             'favicon_url' => '/favicon.svg',
             'logo_url' => '',
@@ -87,6 +89,33 @@ final class PlatformWebsiteContent
             'about_step4_title' => 'Manage your portfolio', 'about_step4_body' => 'Start using Property ERP and publish your agent website.',
             'footer_description' => 'One connected workspace for property teams. Manage the portfolio, serve tenants and make confident operating decisions.',
             'footer_location' => 'Built for property teams across Kenya.',
+            'footer_phone' => '',
+            'footer_whatsapp' => '',
+            'footer_email' => '',
+            'footer_address' => '',
+            'terms_intro' => 'These terms explain the rules for accessing the platform, creating an agency workspace, and using the property operations tools. They apply to the account owner and every person invited into that workspace.',
+            'terms_account_title' => '1. Accounts and workspace access',
+            'terms_account_body' => 'The person who creates a workspace must provide accurate registration and billing details and must be authorized to act for the agency or business named in the account. Keep login credentials confidential, use individual accounts, and promptly remove access for people who leave your team. The workspace owner is responsible for activity carried out through its accounts and for assigning appropriate permissions.',
+            'terms_subscription_title' => '2. Packages, capacity and payment',
+            'terms_subscription_body' => 'Features, user access and unit capacity depend on the package shown at checkout or in the workspace subscription page. Package prices, billing periods, taxes and payment instructions are shown during purchase. Access may be limited when a package expires, a payment is reversed, or the workspace exceeds its paid capacity. Payment providers process transactions under their own terms; a payment is considered complete only after provider confirmation.',
+            'terms_records_title' => '3. Workspace records and customer responsibilities',
+            'terms_records_body' => 'The agency or property owner remains responsible for the accuracy, completeness and lawful use of property, landlord, tenant, employee, payment and accounting records entered into its workspace. Review imported data and generated reports before relying on them. Keep your own copies of records needed for statutory, contractual and business purposes. The platform does not replace signed leases, payment-provider statements, professional accounting advice, legal advice or required regulatory filings.',
+            'terms_personal_data_title' => '4. Personal information',
+            'terms_personal_data_body' => 'Only add personal information that you are authorized to use for the workspace purpose. Workspace owners must manage user access and handle requests concerning information they control. Our collection and use of information to provide the platform is described in the Privacy Policy. Do not use the platform to expose, sell or misuse another person’s information.',
+            'terms_acceptable_use_title' => '5. Acceptable use and security',
+            'terms_acceptable_use_body' => 'Do not use the platform to break the law, mislead users, interfere with service operation, probe or bypass security controls, upload malicious code, or access another workspace without authorization. Do not submit false payment evidence or use messaging tools for unlawful or unsolicited communications. Tell support promptly if you suspect account compromise or unauthorized access.',
+            'terms_integrations_title' => '6. Integrations and third-party services',
+            'terms_integrations_body' => 'Payment, messaging, email, identity, hosting and other integrations may be provided by third parties and may require separate setup, fees or terms. Their availability, delivery times and decisions are controlled by those providers. We do not represent that a provider will accept a transaction or deliver a message, and workspace users should reconcile important activity against provider records.',
+            'terms_service_title' => '7. Availability and changes',
+            'terms_service_body' => 'We may update, maintain or change platform features, package limits and technical requirements. We aim to keep the service available, but uninterrupted access cannot be guaranteed; maintenance, network failures, security events and provider outages may affect access. We will use reasonable efforts to communicate material service changes through the platform or the contact details on file.',
+            'terms_ownership_title' => '8. Platform materials and feedback',
+            'terms_ownership_body' => 'The platform software, design, documentation and brand materials belong to their respective owners and may be used only to access the service as permitted by these terms. You retain responsibility for the records you provide. If you send product suggestions, you allow us to use them to improve the service without compensation, provided this does not transfer ownership of your workspace records.',
+            'terms_suspension_title' => '9. Suspension, cancellation and export',
+            'terms_suspension_body' => 'You may stop using the service and manage renewal or cancellation through the subscription controls or support. We may restrict or suspend access where reasonably necessary to protect users, investigate suspected abuse, respond to non-payment, or comply with law; where practicable, we will notify the workspace owner. Before access ends, export and retain the records your business needs. Availability of records after expiry or account closure is subject to the applicable product process and legal requirements.',
+            'terms_liability_title' => '10. Limits and responsibilities',
+            'terms_liability_body' => 'The platform provides operational tools and recorded information; it is not a property, tenancy, tax, legal, investment or accounting adviser. You are responsible for reviewing records, reports and documents before relying on them or taking action. To the extent permitted by applicable law, we are not responsible for loss caused by inaccurate information entered by workspace users, decisions made from unreviewed outputs, or interruptions originating from third-party services. Nothing in these terms excludes a right or liability that applicable law does not allow to be excluded.',
+            'terms_law_title' => '11. Governing law and questions',
+            'terms_law_body' => 'These terms are governed by the laws of Kenya, subject to any mandatory rights or procedures that apply to a user. Contact us using the details below if you have a question or complaint. We will direct account, billing or technical requests to the appropriate support channel.',
         ];
     }
 
@@ -150,6 +179,58 @@ final class PlatformWebsiteContent
     public static function get(string $key): string
     {
         return self::all()[$key] ?? '';
+    }
+
+    /** @return array<string, string> */
+    public static function publicFontOptions(): array
+    {
+        return [
+            'dm_sans' => 'DM Sans',
+            'manrope' => 'Manrope',
+            'inter' => 'Inter',
+            'open_sans' => 'Open Sans',
+            'plus_jakarta_sans' => 'Plus Jakarta Sans',
+            'roboto_condensed' => 'Roboto Condensed',
+            'lato' => 'Lato',
+            'system' => 'System default',
+        ];
+    }
+
+    public static function publicFontFamily(?string $key = null): string
+    {
+        $key = $key ?? self::get('public_font_family');
+
+        return self::publicFontOptions()[$key] ?? 'DM Sans';
+    }
+
+    public static function publicFontStylesheet(?string $key = null): ?string
+    {
+        $family = self::publicFontFamily($key);
+        if ($family === 'System default') {
+            return null;
+        }
+
+        $family = str_replace(' ', '+', $family);
+        return 'https://fonts.googleapis.com/css2?family='.$family.':wght@400;500;600;700;800&display=swap';
+    }
+
+    /** @return array<string, string> */
+    public static function publicFontSizeOptions(): array
+    {
+        return [
+            'standard' => 'Standard (100%)',
+            'large' => 'Large (110%)',
+            'extra_large' => 'Extra large (120%)',
+        ];
+    }
+
+    public static function publicFontSizeScale(?string $key = null): float
+    {
+        return match ($key ?? self::get('public_font_size')) {
+            'standard' => 1.0,
+            'extra_large' => 1.2,
+            default => 1.1,
+        };
     }
 
     public static function brandNameForCurrentSite(): string

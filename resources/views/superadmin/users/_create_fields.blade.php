@@ -28,6 +28,15 @@
             </select>
             @error('property_portal_role')<p class="text-sm text-red-600 mt-1">{{ $message }}</p>@enderror
         </div>
+        <div>
+            <label class="block text-sm font-bold text-slate-700 mb-2">Workspace type</label>
+            <select name="property_workspace_type" class="w-full rounded-xl border-slate-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                <option value="agency" @selected(old('property_workspace_type', 'agency') === 'agency')>Agency / property manager</option>
+                <option value="self_managed_landlord" @selected(old('property_workspace_type') === 'self_managed_landlord')>Self-managing landlord</option>
+            </select>
+            <p class="mt-1 text-xs text-slate-500">Both use the full property workspace; this labels owners who manage their own portfolio.</p>
+            @error('property_workspace_type')<p class="text-sm text-red-600 mt-1">{{ $message }}</p>@enderror
+        </div>
     </div>
 
     <div class="flex items-end">

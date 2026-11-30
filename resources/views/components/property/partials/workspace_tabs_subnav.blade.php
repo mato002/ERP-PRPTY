@@ -1,12 +1,14 @@
 @if ($showSubTabs && $subTabs !== [])
     <nav
         class="property-workspace-tabs-sub mt-1 flex flex-nowrap items-center gap-1 overflow-x-auto custom-scrollbar border-t border-slate-100 dark:border-slate-800 pt-1"
-        aria-label="{{ $subTabGroupLabel }} sections"
+        aria-label="{{ $workspaceKey === 'settings' ? 'Settings destinations' : $subTabGroupLabel.' sections' }}"
         data-property-workspace-tabs-nav="sub"
     >
-        <span class="property-workspace-subnav-label shrink-0 rounded-md px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400 bg-slate-100/90 dark:bg-slate-800/80">
-            {{ $subTabGroupLabel }}
-        </span>
+        @if ($workspaceKey !== 'settings')
+            <span class="property-workspace-subnav-label shrink-0 rounded-md px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400 bg-slate-100/90 dark:bg-slate-800/80">
+                {{ $subTabGroupLabel }}
+            </span>
+        @endif
         @foreach ($subTabs as $subTab)
             @php $subActive = $tabIsActive($subTab); @endphp
             <a

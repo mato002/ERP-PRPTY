@@ -8,6 +8,7 @@
     empty-title="No tenants yet"
     empty-hint="Tenant risk information will appear here once profiles are available."
 >
+    @include('property.agent.performance._filters', ['filterRoute' => 'property.performance.tenant_reliability'])
     <x-slot name="footer">
         <p class="font-medium text-slate-800 dark:text-slate-200">Ethical checklist</p>
         <ul class="mt-2 list-disc list-inside space-y-1 text-sm">

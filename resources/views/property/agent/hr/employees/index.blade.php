@@ -1,7 +1,7 @@
 <x-property.workspace
-    title="{{ ($isFieldOfficerList ?? false) ? 'Field officers' : 'Employees' }}"
-    subtitle="{{ ($isFieldOfficerList ?? false) ? 'Employees with a field officer role and their assigned property portfolios.' : 'HR directory for property staff — field officers, leasing, maintenance, finance, and admin roles.' }}"
-    back-route="property.hr.index"
+    :title="($isFieldOfficerList ?? false) ? (auth()->user()?->isSelfManagedLandlordWorkspace() ? 'Caretakers' : 'Field officers') : 'Employees'"
+    :subtitle="($isFieldOfficerList ?? false) ? (auth()->user()?->isSelfManagedLandlordWorkspace() ? 'Add caretakers and assign each one to the properties they look after.' : 'Employees with a field officer role and their assigned property portfolios.') : 'HR directory for property staff — field officers, leasing, maintenance, finance, and admin roles.'"
+    :back-route="auth()->user()?->isSelfManagedLandlordWorkspace() ? 'property.field_officers.index' : 'property.hr.index'"
     :stats="$stats"
     :columns="$columns"
     :table-rows="$tableRows"
@@ -11,12 +11,12 @@
     :legacy-toolbar="false"
     :show-search="false"
     table-min-width="1100px"
-    empty-title="{{ ($isFieldOfficerList ?? false) ? 'No field officers yet' : 'No employees yet' }}"
-    empty-hint="{{ ($isFieldOfficerList ?? false) ? 'Add an employee and enable the field officer role, then assign properties from their portfolio tab.' : 'Add staff here first. Mark field officers to link them to the property portfolio workspace.' }}"
+    empty-title="{{ ($isFieldOfficerList ?? false) ? (auth()->user()?->isSelfManagedLandlordWorkspace() ? 'No caretakers added yet' : 'No field officers yet') : 'No employees yet' }}"
+    empty-hint="{{ ($isFieldOfficerList ?? false) ? (auth()->user()?->isSelfManagedLandlordWorkspace() ? 'Add a caretaker, then select the property or properties they manage.' : 'Add an employee and enable the field officer role, then assign properties from their portfolio tab.') : 'Add staff here first. Mark field officers to link them to the property portfolio workspace.' }}"
 >
     <x-slot name="actions">
         @if (\App\Support\Property\PropertyHrAccess::canManage(auth()->user()))
-            <x-property.form-modal-link :href="route('property.hr.employees.create', ($isFieldOfficerList ?? false) ? ['field_officer' => 1, 'job_title' => 'Field Officer'] : [], false)" :title="($isFieldOfficerList ?? false) ? 'Add field officer' : 'Add employee'" class="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-emerald-800">{{ ($isFieldOfficerList ?? false) ? 'Add field officer' : 'Add employee' }}</x-property.form-modal-link>
+            <x-property.form-modal-link :href="route('property.hr.employees.create', ($isFieldOfficerList ?? false) ? ['field_officer' => 1, 'job_title' => auth()->user()?->isSelfManagedLandlordWorkspace() ? 'Caretaker' : 'Field Officer'] : [], false)" :title="($isFieldOfficerList ?? false) ? (auth()->user()?->isSelfManagedLandlordWorkspace() ? 'Add caretaker' : 'Add field officer') : 'Add employee'" class="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-emerald-800">{{ ($isFieldOfficerList ?? false) ? (auth()->user()?->isSelfManagedLandlordWorkspace() ? 'Add caretaker' : 'Add field officer') : 'Add employee' }}</x-property.form-modal-link>
         @endif
     </x-slot>
 
@@ -38,7 +38,7 @@
         </div>
     @endif
 
-    @if (($bulkAgentId ?? 0) > 0 && ($bulkEmployees ?? collect())->isNotEmpty() && ($bulkProperties ?? collect())->isNotEmpty())
+    @if (! auth()->user()?->isSelfManagedLandlordWorkspace() && ($bulkAgentId ?? 0) > 0 && ($bulkEmployees ?? collect())->isNotEmpty() && ($bulkProperties ?? collect())->isNotEmpty())
         <section class="mb-5 rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-gray-800/80">
             <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Bulk assign properties to employees</h2>
             <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Every selected property will be linked to every selected employee in this company workspace.</p>

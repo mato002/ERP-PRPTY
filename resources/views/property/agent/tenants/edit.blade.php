@@ -43,7 +43,7 @@
             if ((item.label ?? '').trim() !== '') return;
             item.label = this.arrearsTypeLabels[item.type] ?? '';
         }
-    }" class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-5 shadow-sm space-y-3 max-w-2xl">
+    }" data-property-form-modal-width="2xl" class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-5 shadow-sm space-y-3 max-w-2xl">
         @csrf
         @method('PUT')
         @php

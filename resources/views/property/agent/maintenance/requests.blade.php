@@ -188,14 +188,12 @@
                         class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2"
                     >
                         <option value="">Select property...</option>
-                        @foreach ($properties as $property)
-                            <option value="{{ $property->id }}">{{ $property->name }}</option>
-                        @endforeach
+                        {!! $propertyOptions !!}
                     </select>
-                    @error('property_id')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                    <p class="empty:hidden text-xs text-red-600 mt-1">{{ $errors->first('property_id') }}</p>
                 </div>
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Units <span class="font-normal text-slate-400">(optional, select all rooms covered)</span></label>
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Units <span class="font-normal text-slate-400">(optional)</span></label>
                     <input
                         type="search"
                         x-model="unitSearch"
@@ -205,7 +203,7 @@
                         class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2 disabled:bg-slate-100"
                     />
                     <div class="mt-2 max-h-48 overflow-y-auto rounded-lg border border-slate-200 bg-white p-2 dark:border-slate-600 dark:bg-gray-900" role="group" aria-label="Select affected units">
-                        <p x-show="!loadingUnits && units.length === 0" class="px-2 py-2 text-sm text-slate-500">No matching units. Leave none selected for a whole-property request.</p>
+                        <p x-show="!loadingUnits && units.length === 0" class="px-2 py-2 text-sm text-slate-500">No matching units.</p>
                         <template x-for="unit in units" :key="unit.id">
                             <label class="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm hover:bg-slate-50 dark:hover:bg-slate-800">
                                 <input type="checkbox" :checked="isSelected(unit.id)" @change="toggleUnit(unit)" :disabled="!propertyId" class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" />
@@ -222,14 +220,12 @@
                         </template>
                     </div>
                     <p x-show="loadingUnits" class="mt-1 text-xs text-slate-500">Loading units…</p>
-                    <p x-show="!loadingUnits && units.length === 250" class="mt-1 text-xs text-slate-500">Showing the first 250 matches. Refine the search to find another unit.</p>
-                    <p class="mt-1 text-xs text-slate-500">Select multiple rooms for one shared request. Leave none selected when the job covers the whole property.</p>
-                    @error('property_unit_ids')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+                    <p class="empty:hidden mt-1 text-xs text-red-600">{{ $errors->first('property_unit_ids') }}</p>
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Category</label>
                     <select name="category" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">@foreach (($maintenanceCategories ?? config('property_maintenance.categories', [])) as $key => $label)<option value="{{ $key }}" @selected(old('category', 'other') === $key)>{{ $label }}</option>@endforeach</select>
-                    @error('category')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                        <p class="empty:hidden text-xs text-red-600 mt-1">{{ $errors->first('category') }}</p>
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Urgency</label>
@@ -238,12 +234,12 @@
                         <option value="urgent" @selected(old('urgency') === 'urgent')>Urgent</option>
                         <option value="emergency" @selected(old('urgency') === 'emergency')>Emergency</option>
                     </select>
-                    @error('urgency')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                    <p class="empty:hidden text-xs text-red-600 mt-1">{{ $errors->first('urgency') }}</p>
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Description</label>
                     <textarea name="description" rows="3" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">{{ old('description') }}</textarea>
-                    @error('description')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                    <p class="empty:hidden text-xs text-red-600 mt-1">{{ $errors->first('description') }}</p>
                 </div>
                 <div class="grid gap-3 sm:grid-cols-2">
                     <div>
@@ -273,20 +269,19 @@
                             <template x-for="staff in staffOptions" :key="staff.id"><option :value="staff.id" x-text="staff.name"></option></template>
                         </select>
                         <p x-show="propertyId && staffOptions.length === 0" class="mt-1 text-xs text-slate-500">No eligible maintenance staff are assigned to this property yet.</p>
-                        @error('assigned_user_id')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                        <p class="empty:hidden text-xs text-red-600 mt-1">{{ $errors->first('assigned_user_id') }}</p>
                     </div>
                     <div>
                         <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Estimated cost (KES) <span class="font-normal text-slate-400">(optional)</span></label>
                         <input type="number" name="estimated_cost" min="0" step="0.01" value="{{ old('estimated_cost') }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
-                        @error('estimated_cost')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                        <p class="empty:hidden text-xs text-red-600 mt-1">{{ $errors->first('estimated_cost') }}</p>
                     </div>
                     <div class="sm:col-span-2">
                         <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Access instructions / best time to visit <span class="font-normal text-slate-400">(optional)</span></label>
                         <textarea name="access_instructions" rows="2" maxlength="2000" placeholder="For example: call the tenant before entering; best time is after 2 pm." class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">{{ old('access_instructions') }}</textarea>
-                        @error('access_instructions')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                        <p class="empty:hidden text-xs text-red-600 mt-1">{{ $errors->first('access_instructions') }}</p>
                     </div>
                 </div>
-                <p class="text-xs text-slate-500">These are intake estimates only. They do not create a tenant invoice or landlord deduction. Create a maintenance job after logging the request to assign a vendor; the estimate will carry over as its initial quote.</p>
                 @include('property.partials.maintenance_attachments_field')
                 @include('property.agent.settings.system_setup.partials.record_custom_fields', ['module' => 'maintenance'])
                 <button type="submit" class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">Submit request</button>

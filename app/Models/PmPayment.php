@@ -102,6 +102,17 @@ class PmPayment extends Model
         });
 
         static::created(function (PmPayment $payment): void {
+            $actor = auth()->user();
+            $meta = (array) ($payment->meta ?? []);
+            if ($actor && empty($meta['recorded_by_user_id'])) {
+                $meta['recorded_by_user_id'] = (int) $actor->id;
+                $meta['recorded_by_name'] = (string) $actor->name;
+                $meta['recorded_by_status'] = 'captured';
+                $payment->forceFill(['meta' => $meta])->saveQuietly();
+            } elseif (empty($meta['recorded_by_user_id']) && empty($meta['recorded_by_name'])) {
+                $meta['recorded_by_status'] ??= 'unattributed';
+                $payment->forceFill(['meta' => $meta])->saveQuietly();
+            }
             $paidDate = $payment->paid_at?->toDateString();
             $createdDate = $payment->created_at?->toDateString();
             if (! $paidDate || ! $createdDate || $paidDate === $createdDate) {

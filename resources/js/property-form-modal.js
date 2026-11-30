@@ -396,6 +396,12 @@ function registerPropertyFormModalAlpine() {
                 }
 
                 host.innerHTML = source.innerHTML;
+                const modalPanel = this.$el.querySelector('[data-property-modal-panel]');
+                const contentWidth = host.querySelector('[data-property-form-modal-width]')?.getAttribute('data-property-form-modal-width');
+                const maxWidths = { sm: '24rem', md: '28rem', lg: '32rem', xl: '36rem', '2xl': '42rem', '3xl': '48rem', '4xl': '56rem' };
+                if (modalPanel instanceof HTMLElement) {
+                    modalPanel.style.maxWidth = maxWidths[contentWidth] ? `min(100%, ${maxWidths[contentWidth]})` : '';
+                }
                 const defaultFooter = this.$el.querySelector('[data-property-form-modal-default-footer]');
                 const defaultFooterContainer = defaultFooter?.parentElement;
                 if (defaultFooterContainer) {
@@ -556,6 +562,10 @@ function registerPropertyFormModalAlpine() {
                 const host = this.$refs.frameHost;
                 if (host) {
                     host.innerHTML = '';
+                }
+                const modalPanel = this.$el.querySelector('[data-property-modal-panel]');
+                if (modalPanel instanceof HTMLElement) {
+                    modalPanel.style.maxWidth = '';
                 }
                 window.PropertyModalManager?.unregister?.(PropertyFormModalConfig.HOST_MODAL_ID);
             },

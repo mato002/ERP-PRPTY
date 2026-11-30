@@ -82,6 +82,7 @@
                         @endforeach
                     </select>
                 </div>
+                <div id="workspaces-bulk-reason-wrap" class="hidden"><label for="workspaces-bulk-reason" class="sr-only">Reason for package change</label><input type="text" name="reason" id="workspaces-bulk-reason" minlength="10" maxlength="1000" placeholder="Reason for package change" class="min-w-[14rem] rounded-lg border-slate-300 text-sm shadow-sm"></div>
             @endif
             <button type="button" id="workspaces-bulk-apply" class="rounded-xl bg-slate-800 px-4 py-2.5 text-sm font-bold text-white hover:bg-slate-900">
                 Run action
@@ -283,6 +284,8 @@
             const actionSelect = document.getElementById('workspaces-bulk-action');
             const formatWrap = document.getElementById('workspaces-bulk-format-wrap');
             const packageWrap = document.getElementById('workspaces-bulk-package-wrap');
+            const reasonWrap = document.getElementById('workspaces-bulk-reason-wrap');
+            const reasonInput = document.getElementById('workspaces-bulk-reason');
             const selectionCount = document.getElementById('workspaces-bulk-selection-count');
             if (!form || !idsWrap || !master || !applyBtn || !actionSelect) return;
 
@@ -294,6 +297,8 @@
                 const action = actionSelect.value;
                 if (formatWrap) formatWrap.classList.toggle('hidden', action !== 'export');
                 if (packageWrap) packageWrap.classList.toggle('hidden', action !== 'change_package');
+                if (reasonWrap) reasonWrap.classList.toggle('hidden', action !== 'change_package');
+                if (reasonInput) reasonInput.required = action === 'change_package';
             }
 
             function syncSelectionVisibility() {

@@ -57,7 +57,8 @@ class PropertyAccountingFinalizeService
             throw new RuntimeException('Payment #'.$payment->id.' has conflicting accounting batches.');
         }
 
-        if ($this->hasPostedPaymentBatch($payment, 'payment_received')) {
+        $isCorrectionRepost = (bool) data_get($payment->meta, 'payment_correction_repost', false);
+        if ($this->hasPostedPaymentBatch($payment, 'payment_received') && ! $isCorrectionRepost) {
             $this->requireLandlordSubledgerCredits($payment);
 
             return;
