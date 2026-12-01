@@ -5,7 +5,9 @@
 <div>
     <p class="block text-xs font-medium text-slate-600 dark:text-slate-400">{{ $paletteFieldTitle ?? 'Brand color palette' }}</p>
     @unless ($compactBrandPalette ?? false)
-        <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ $paletteFieldDescription ?? 'Used on the public website, portal, and documents.' }}</p>
+        @if (filled($paletteFieldDescription ?? 'Used on the public website, portal, and documents.'))
+            <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ $paletteFieldDescription ?? 'Used on the public website, portal, and documents.' }}</p>
+        @endif
     @endunless
     @if ($compactBrandPalette ?? false)
         <label class="mt-2 block">

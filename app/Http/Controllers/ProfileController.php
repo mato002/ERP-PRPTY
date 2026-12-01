@@ -462,6 +462,10 @@ class ProfileController extends Controller
     private function resolvePropertyRoleLabel(Model $user): string
     {
         $role = trim((string) ($user->property_portal_role ?? ''));
+        if ($role === 'agent' && method_exists($user, 'isSelfManagedLandlordWorkspace') && $user->isSelfManagedLandlordWorkspace()) {
+            return 'Self-managed Landlord';
+        }
+
         if (! in_array($role, ['agent', 'landlord', 'tenant'], true)) {
             try {
                 if (method_exists($user, 'pmTenantProfile') && $user->pmTenantProfile()->exists()) {

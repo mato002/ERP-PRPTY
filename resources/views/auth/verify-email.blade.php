@@ -32,7 +32,7 @@
             @csrf
             <button
                 type="submit"
-                class="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#4d8d82] px-8 py-3.5 text-sm font-semibold text-white shadow-lg shadow-[#4d8d82]/30 transition hover:bg-[#3f7a70] sm:w-auto"
+                class="auth-button-primary inline-flex w-full items-center justify-center gap-2 rounded-full px-8 py-3.5 text-sm font-semibold sm:w-auto"
             >
                 {{ __('Resend verification email') }}
             </button>
@@ -42,7 +42,7 @@
             @csrf
             <button
                 type="submit"
-                class="w-full rounded-full border border-slate-200 py-3.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 sm:w-auto sm:px-6"
+                class="auth-button-secondary w-full rounded-full border py-3.5 text-sm font-semibold transition sm:w-auto sm:px-6"
             >
                 {{ __('Log out') }}
             </button>

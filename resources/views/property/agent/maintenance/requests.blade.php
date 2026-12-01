@@ -1,5 +1,6 @@
 @php
     $showRequestFormByDefault = $errors->hasAny(['property_id', 'property_unit_id', 'property_unit_ids', 'category', 'urgency', 'description', 'assigned_user_id', 'estimated_cost', 'cost_bearer', 'report_source', 'access_instructions', 'attachments']);
+    $oldSelectedUnitIds = array_values(array_unique(array_filter(array_map('intval', (array) old('property_unit_ids', old('property_unit_id') ? [old('property_unit_id')] : [])))));
 @endphp
 <x-property.workspace
     :legacy-toolbar="false"
@@ -30,8 +31,8 @@
         'maintenanceRequestStatus' => '',
     ]) !!}" ></x-slot>
 
-    @if ($maintenanceEnabled)
         <x-slot name="actions">
+            @if ($maintenanceEnabled)
             <button
                 type="button"
                 class="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700"
@@ -40,9 +41,11 @@
                 <i class="fa-solid fa-screwdriver-wrench" aria-hidden="true"></i>
                 <span>Add maintenance request</span>
             </button>
+            @endif
         </x-slot>
 
         <x-slot name="modals">
+            @if ($maintenanceEnabled)
             @if ($canManageRequests)
                 <x-property.modal
                     show="showAssignStaff"
@@ -124,7 +127,7 @@
                 class="space-y-3"
                 x-data="{
                     propertyId: @js((string) old('property_id')),
-                    selectedUnitIds: @js(array_values(array_unique(array_filter(array_map('intval', (array) old('property_unit_ids', old('property_unit_id') ? [old('property_unit_id')] : []))))),
+                    selectedUnitIds: @js($oldSelectedUnitIds),
                     selectedUnits: [],
                     unitSearch: '',
                     units: [],
@@ -287,10 +290,9 @@
                 <button type="submit" class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">Submit request</button>
             </form>
             </x-property.modal>
+            @endif
         </x-slot>
-    @endif
 
-    @if ($workflowAutoAssignTickets || ! $maintenanceEnabled)
         <x-slot name="secondary">
             @if ($workflowAutoAssignTickets)
                 <p class="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-200 max-w-2xl">
@@ -303,14 +305,13 @@
                 </div>
             @endif
         </x-slot>
-    @endif
 
     <x-slot name="toolbar">
         @include('property.agent.partials.filter_toolbars.maintenance_requests', ['filters' => $filters])
     </x-slot>
 
-    @if (isset($requestPager))
         <x-slot name="footer">
+            @if (isset($requestPager))
             <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <p class="text-xs text-slate-500">
                     Showing {{ $requestPager->firstItem() ?? 0 }}-{{ $requestPager->lastItem() ?? 0 }} of {{ $requestPager->total() }} requests.
@@ -319,6 +320,6 @@
                     {{ $requestPager->onEachSide(1)->links() }}
                 </div>
             </div>
+            @endif
         </x-slot>
-    @endif
 </x-property.workspace>

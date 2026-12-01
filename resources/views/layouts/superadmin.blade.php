@@ -256,6 +256,7 @@
                         Agent branding
                     </a>
                     <a href="{{ route('superadmin.website_content') }}" data-turbo-frame="superadmin-main" class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition {{ request()->routeIs('superadmin.website_content*') ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'text-slate-700 hover:bg-slate-50 border border-transparent' }}"><span aria-hidden="true">▣</span> Public website content</a>
+                    <a href="{{ route('superadmin.testimonials') }}" data-turbo-frame="superadmin-main" class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition {{ request()->routeIs('superadmin.testimonials*') ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'text-slate-700 hover:bg-slate-50 border border-transparent' }}"><span aria-hidden="true">❝</span> Customer feedback</a>
                     <div class="px-3 pt-3 pb-0.5 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Operations</div>
                     <a href="{{ route('superadmin.audit_trail') }}" data-turbo-frame="superadmin-main" class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition {{ request()->routeIs('superadmin.audit_trail') ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'text-slate-700 hover:bg-slate-50 border border-transparent' }}">
                         <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
@@ -389,6 +390,7 @@
                         <span class="sa-collapse-text">Agent branding</span>
                     </a>
                     <a href="{{ route('superadmin.website_content') }}" data-turbo-frame="superadmin-main" class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition sa-collapse-center {{ request()->routeIs('superadmin.website_content*') ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900 border border-transparent' }}"><span aria-hidden="true">▣</span><span class="sa-collapse-text">Public website content</span></a>
+                    <a href="{{ route('superadmin.testimonials') }}" data-turbo-frame="superadmin-main" class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition sa-collapse-center {{ request()->routeIs('superadmin.testimonials*') ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900 border border-transparent' }}"><span aria-hidden="true">❝</span><span class="sa-collapse-text">Customer feedback</span></a>
                     <div class="px-3 pt-3 pb-0.5 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500 sa-collapse-text">Operations</div>
                     <a href="{{ route('superadmin.audit_trail') }}" data-turbo-frame="superadmin-main" class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition sa-collapse-center {{ request()->routeIs('superadmin.audit_trail') ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900 border border-transparent' }}">
                         <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
@@ -614,6 +616,7 @@
         </div>
         @include('layouts.partials.mobile-filter-collapse')
         @include('layouts.partials.module-chooser-frame-escape')
+        @include('layouts.partials.workspace-palette-turbo-sync')
     </body>
 </html>
 

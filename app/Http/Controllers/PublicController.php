@@ -6,6 +6,7 @@ use App\Models\PmTenant;
 use App\Models\PmListingApplication;
 use App\Models\PmMessageLog;
 use App\Models\DemoBooking;
+use App\Models\PlatformTestimonial;
 use App\Models\Property;
 use App\Models\PropertyUnit;
 use App\Models\User;
@@ -40,6 +41,7 @@ class PublicController extends Controller
             return view('platform.home', [
                 'packages' => \App\Models\SubscriptionPackage::query()->active()->ordered()->get(),
                 'siteContent' => PlatformWebsiteContent::all(),
+                'testimonials' => PlatformTestimonial::query()->where('status', 'approved')->orderBy('sort_order')->orderBy('id')->limit(3)->get(),
             ]);
         }
 
@@ -401,6 +403,45 @@ class PublicController extends Controller
             'publicPageTitle' => 'Contact Us',
             'publicPageDescription' => 'Reach our property team for site visits, rental inquiries, and support with listings or applications.',
         ]);
+    }
+
+    public function feedback(): View
+    {
+        abort_unless($this->isPlatformMainHost(), 404);
+
+        return view('platform.feedback', [
+            'siteContent' => PlatformWebsiteContent::all(),
+            'testimonials' => PlatformTestimonial::query()->where('status', 'approved')->orderBy('sort_order')->orderBy('id')->paginate(9),
+        ]);
+    }
+
+    public function feedbackStore(Request $request): RedirectResponse
+    {
+        abort_unless($this->isPlatformMainHost(), 404);
+
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'role' => ['nullable', 'string', 'max:160'],
+            'company' => ['nullable', 'string', 'max:160'],
+            'portfolio_units' => ['nullable', 'integer', 'min:0', 'max:10000000'],
+            'email' => ['nullable', 'email', 'max:255'],
+            'quote' => ['required', 'string', 'min:20', 'max:1500'],
+            'consent_to_publish' => ['accepted'],
+            'website_confirm' => ['nullable', 'max:0'],
+        ]);
+
+        PlatformTestimonial::query()->create([
+            'name' => trim($data['name']),
+            'role' => filled($data['role'] ?? null) ? trim($data['role']) : null,
+            'company' => filled($data['company'] ?? null) ? trim($data['company']) : null,
+            'portfolio_units' => $data['portfolio_units'] ?? null,
+            'email' => $data['email'] ?? null,
+            'quote' => trim($data['quote']),
+            'consent_to_publish' => true,
+            'status' => 'pending',
+        ]);
+
+        return redirect()->route('public.feedback')->with('feedback_submitted', true);
     }
 
     public function demoAvailability(Request $request, GoogleDemoCalendar $calendar): \Illuminate\Http\JsonResponse

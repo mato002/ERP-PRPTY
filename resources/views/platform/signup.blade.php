@@ -7,14 +7,19 @@
     .signup-page { background: linear-gradient(180deg, #f5faf7 0, #fff 340px); }
     .signup-wrap { max-width: 1180px; padding-top: 34px; padding-bottom: 44px; }
     .signup-heading { max-width: 680px; margin-bottom: 20px; }
+    .signup-audience-switch { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; width: fit-content; max-width: 100%; margin: -8px 0 22px; padding: 10px 12px 10px 15px; border: 1px solid #e8d29a; border-radius: 12px; background: linear-gradient(105deg, #fff7e5, #fffdf8); color: #604b22; font-size: 14px; box-shadow: 0 6px 18px #8a6a2410; }
+    .signup-audience-switch a { display: inline-flex; align-items: center; gap: 7px; padding: 8px 12px; border: 1px solid #0ea5e9; border-radius: 9px; background: #38bdf8; color: #07334d; font-weight: 800; text-decoration: none; box-shadow: 0 5px 14px #0ea5e933; transition: background .18s, transform .18s, box-shadow .18s; }
+    .signup-audience-switch a:hover { background: #7dd3fc; transform: translateY(-1px); box-shadow: 0 7px 17px #0ea5e944; }
+    .signup-section:nth-of-type(2) .signup-number { background: #fff2d2; color: #895900; }
     .signup-heading h1 { font-size: clamp(34px, 4vw, 48px); margin: 12px 0; }
     .signup-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(280px, .8fr); gap: 24px; align-items: start; }
     .signup-card, .summary-card { border: 1px solid var(--line); border-radius: 16px; background: #fff; box-shadow: var(--shadow); }
     .signup-card { padding: clamp(18px, 2.5vw, 26px); }
     .summary-card { padding: 20px; position: sticky; top: 102px; }
     .signup-section + .signup-section { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 19px; }
-    .signup-section-heading { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 13px; }
-    .signup-number { width: 30px; height: 30px; border-radius: 50%; flex: 0 0 30px; display: grid; place-items: center; background: #e8f5ef; color: var(--green-dark); font-weight: 800; font-size: 13px; }
+    .signup-section-heading { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 13px; padding: 10px 12px; border-radius: 12px; background: #eaf8ff; }
+    .signup-section:nth-of-type(2) .signup-section-heading { background: #fff6df; }
+    .signup-number { width: 30px; height: 30px; border-radius: 50%; flex: 0 0 30px; display: grid; place-items: center; background: #38bdf8; color: #07334d; font-weight: 800; font-size: 13px; }
     .signup-section-heading h2 { font-size: 19px; margin: 0 0 3px; }
     .signup-section-heading p { margin: 0; font-size: 13px; }
     .signup-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
@@ -38,12 +43,14 @@
     .summary-line { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; padding: 10px 0; border-bottom: 1px solid #edf2ef; font-size: 13px; }
     .summary-line span:first-child { color: var(--muted); }
     .summary-line strong { text-align: right; color: var(--ink); }
-    .summary-total { margin-top: 10px; padding: 14px; border-radius: 12px; background: #f1f8f4; }
+    .summary-total { margin-top: 10px; padding: 14px; border: 1px solid #efd99f; border-radius: 12px; background: #fff8e9; }
     .summary-total div { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
     .summary-total strong { font: 800 23px Manrope, sans-serif; color: var(--ink); }
     .summary-total small { display: block; margin-top: 5px; color: var(--muted); }
-    .summary-note { display: flex; align-items: flex-start; gap: 9px; margin-top: 12px; padding: 10px; border-radius: 10px; background: #f8faf9; color: #526a62; font-size: 12px; }
+    .summary-note { display: flex; align-items: flex-start; gap: 9px; margin-top: 12px; padding: 10px; border: 1px solid #bae6fd; border-left: 3px solid #0ea5e9; border-radius: 10px; background: #eaf8ff; color: #164e63; font-size: 12px; }
     .summary-note svg { width: 16px; height: 16px; color: var(--green); flex: 0 0 16px; margin-top: 1px; }
+    .signup-field input:focus, .signup-field select:focus { border-color: #0ea5e9; outline: 3px solid #bae6fd; outline-offset: 1px; box-shadow: none; }
+    .signup-field .notice:not(.error) { border: 1px solid #7dd3fc; border-left: 4px solid #0ea5e9; background: #eaf8ff; color: #164e63; }
     @media (max-width: 820px) { .signup-grid { grid-template-columns: 1fr; } .summary-card { position: static; grid-row: 1; } }
     @media (max-width: 560px) { .signup-wrap { padding-top: 34px; } .signup-fields { grid-template-columns: 1fr; } .signup-field.full { grid-column: auto; } }
 </style>
@@ -54,6 +61,13 @@
         <span class="eyebrow">{{ $isSelfManagedSignup ? 'Landlord onboarding' : 'Property manager onboarding' }}</span>
         <h1>{{ $isSelfManagedSignup ? 'Manage your properties directly' : 'Create your property management workspace' }}</h1>
         <p class="lead">{{ $isSelfManagedSignup ? 'Set up a workspace for the properties you own and manage. Your subscription belongs to you; no managing agent is required.' : 'Set up your agency, select unit capacity and continue to secure checkout. Each package lists its included tools.' }}</p>
+        <p class="signup-audience-switch">
+            @if ($isSelfManagedSignup)
+                Managing properties for other owners? <a href="{{ route('platform.signup', $package) }}">Property manager signup <span aria-hidden="true">→</span></a>
+            @else
+                Managing your own properties? <a href="{{ route('platform.landlord_signup', $package) }}">Landlord signup <span aria-hidden="true">→</span></a>
+            @endif
+        </p>
     </div>
 
     @if (session('error'))

@@ -6,7 +6,6 @@
     <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
             <h1 class="text-2xl font-black tracking-tight text-slate-900">People</h1>
-            <p class="text-sm text-slate-600 mt-1">Platform operators sit outside the agent companies. Everyone else is an agent company, or an employee, landlord, or tenant of one company.</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
             <x-superadmin.export-dropdown route-name="superadmin.users.index" label="Export" :formats="['csv' => 'Export CSV', 'xls' => 'Export Excel', 'pdf' => 'Export PDF']" />
@@ -21,7 +20,6 @@
             <div class="mb-5 flex items-start justify-between gap-4">
                 <div>
                     <h2 id="user-create-modal-title" class="text-xl font-black tracking-tight text-slate-900">Add user</h2>
-                    <p class="mt-1 text-sm text-slate-600">Create a staff account and configure roles and module access.</p>
                 </div>
                 <button type="button" @click="userCreateModalOpen = false" class="rounded-lg px-3 py-2 text-slate-500 hover:bg-slate-100" aria-label="Close">✕</button>
             </div>

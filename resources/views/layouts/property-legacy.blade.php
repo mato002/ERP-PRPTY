@@ -358,5 +358,6 @@
         </script>
         @stack('scripts')
         @include('layouts.partials.mobile-filter-collapse')
+        @include('layouts.partials.workspace-palette-turbo-sync')
     </body>
 </html>

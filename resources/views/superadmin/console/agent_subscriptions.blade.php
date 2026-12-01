@@ -4,7 +4,7 @@
 @section('content')
     <div class="mb-6">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-            <div><h1 class="text-2xl font-black tracking-tight text-slate-900">Agent Subscriptions</h1><p class="mt-1 text-sm text-slate-600">Manage agent subscriptions and payment records.</p></div>
+            <div><h1 class="text-2xl font-black tracking-tight text-slate-900">Agent Subscriptions</h1></div>
             <a href="{{ route('superadmin.console.payment_gateways') }}" class="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50">Payment gateways</a>
             @if($tablesReady && $cashPaymentTablesReady)
                 <div x-data="{ cashModalOpen: @js($errors->any()) }" @keydown.escape.window="cashModalOpen = false">
@@ -12,18 +12,18 @@
                     <div x-show="cashModalOpen" x-cloak class="fixed inset-0 z-[7100] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="cash-payment-title">
                         <button type="button" class="absolute inset-0 bg-slate-950/60" aria-label="Close dialog" @click="cashModalOpen = false"></button>
                         <div class="relative max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
-                            <div class="mb-5 flex items-start justify-between gap-4"><div><h2 id="cash-payment-title" class="text-lg font-bold text-slate-900">Record subscription payment</h2><p class="mt-1 text-sm text-slate-500">Choose a payment method; the form will show only the details needed for it.</p></div><button type="button" @click="cashModalOpen = false" class="rounded-lg px-3 py-2 text-slate-500 hover:bg-slate-100" aria-label="Close">✕</button></div>
+                            <div class="mb-5 flex items-start justify-between gap-4"><div><h2 id="cash-payment-title" class="text-lg font-bold text-slate-900">Record subscription payment</h2></div><button type="button" @click="cashModalOpen = false" class="rounded-lg px-3 py-2 text-slate-500 hover:bg-slate-100" aria-label="Close">✕</button></div>
                             @if($errors->any())<div class="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700" role="alert">{{ $errors->first() }}</div>@endif
                             <form action="{{ route('superadmin.console.subscriptions.manual_payment.store') }}" method="POST" class="space-y-4" id="cash-subscription-form">
                                 @csrf
                                 <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-                                    <div><label class="mb-1 block text-sm font-medium text-slate-700">Agent</label><select name="user_id" id="cash-agent" required class="w-full rounded-lg border border-slate-300 px-3 py-2"><option value="">Select agent</option>@foreach($agents as $agent)<option value="{{ $agent->id }}" data-units="{{ $applicantUnitCounts[$agent->id] ?? '' }}" @selected(old('user_id') == $agent->id)>{{ $agent->name }} ({{ $agent->email }})</option>@endforeach</select><small id="cash-applicant-units" class="mt-1 block text-slate-500">Select an applicant to load their submitted managed unit count.</small></div>
+                                    <div><label class="mb-1 block text-sm font-medium text-slate-700">Agent</label><select name="user_id" id="cash-agent" required class="w-full rounded-lg border border-slate-300 px-3 py-2"><option value="">Select agent</option>@foreach($agents as $agent)<option value="{{ $agent->id }}" data-units="{{ $applicantUnitCounts[$agent->id] ?? '' }}" @selected(old('user_id') == $agent->id)>{{ $agent->name }} ({{ $agent->email }})</option>@endforeach</select><small id="cash-applicant-units" class="mt-1 block text-slate-500"></small></div>
                                     <div><label class="mb-1 block text-sm font-medium text-slate-700">Package</label><select name="subscription_package_id" id="cash-package" required class="w-full rounded-lg border border-slate-300 px-3 py-2"><option value="">Select package</option>@foreach($cashPackages as $cashPackage)<option value="{{ $cashPackage->id }}" data-name="{{ $cashPackage->name }}" data-included="{{ $cashPackage->included_units ?? $cashPackage->max_units ?? 1 }}" data-monthly="{{ $cashPackage->monthly_price_ksh }}" data-annual="{{ $cashPackage->annual_price_ksh ?? '' }}" data-extra="{{ $cashPackage->extra_unit_price_ksh ?? 0 }}" @selected(old('subscription_package_id') == $cashPackage->id)>{{ $cashPackage->name }} (includes {{ $cashPackage->included_units ?? $cashPackage->max_units ?? 1 }})</option>@endforeach</select></div>
-                                    <div><label class="mb-1 block text-sm font-medium text-slate-700">Managed units, vacant and occupied</label><input type="number" name="units_count" id="cash-units" min="1" value="{{ old('units_count', old('user_id') ? ($applicantUnitCounts[old('user_id')] ?? 1) : 1) }}" required class="w-full rounded-lg border border-slate-300 px-3 py-2"><small class="mt-1 block text-slate-500">Prefilled from the applicant’s latest subscription request; you can adjust it if needed.</small></div>
+                                    <div><label class="mb-1 block text-sm font-medium text-slate-700">Managed units, vacant and occupied</label><input type="number" name="units_count" id="cash-units" min="1" value="{{ old('units_count', old('user_id') ? ($applicantUnitCounts[old('user_id')] ?? 1) : 1) }}" required class="w-full rounded-lg border border-slate-300 px-3 py-2"></div>
                                     <div><label class="mb-1 block text-sm font-medium text-slate-700">Billing term</label><select name="billing_term" id="cash-term" required class="w-full rounded-lg border border-slate-300 px-3 py-2"><option value="monthly" @selected(old('billing_term') !== 'annual')>Monthly</option><option value="annual" @selected(old('billing_term') === 'annual')>Annual · two months free</option></select></div>
                                     <div><label class="mb-1 block text-sm font-medium text-slate-700">Payment method</label><select name="payment_method" id="cash-payment-method" required class="w-full rounded-lg border border-slate-300 px-3 py-2"><option value="cash" @selected(old('payment_method', 'cash') === 'cash')>Cash</option><option value="mpesa" @selected(old('payment_method') === 'mpesa')>M-Pesa</option><option value="bank_transfer" @selected(old('payment_method') === 'bank_transfer')>Bank transfer</option></select></div>
-                                    <div><label class="mb-1 block text-sm font-medium text-slate-700">Amount received (KSh)</label><input type="number" name="amount_ksh" id="cash-amount" min="0.01" step="0.01" value="{{ old('amount_ksh') }}" required class="w-full rounded-lg border border-slate-300 px-3 py-2"><small id="cash-quote" class="mt-1 block text-slate-500">Select a package to calculate the expected amount.</small></div>
-                                    <div><label class="mb-1 block text-sm font-medium text-slate-700">Approved discount (KSh, optional)</label><input type="number" name="discount_ksh" id="cash-discount" min="0" step="0.01" value="{{ old('discount_ksh', '0') }}" class="w-full rounded-lg border border-slate-300 px-3 py-2"><small class="mt-1 block text-slate-500">The discount is recorded on the invoice and audit trail.</small></div>
+                                    <div><label class="mb-1 block text-sm font-medium text-slate-700">Amount received (KSh)</label><input type="number" name="amount_ksh" id="cash-amount" min="0.01" step="0.01" value="{{ old('amount_ksh') }}" required class="w-full rounded-lg border border-slate-300 px-3 py-2"><small id="cash-quote" class="mt-1 block text-slate-500"></small></div>
+                                    <div><label class="mb-1 block text-sm font-medium text-slate-700">Approved discount (KSh, optional)</label><input type="number" name="discount_ksh" id="cash-discount" min="0" step="0.01" value="{{ old('discount_ksh', '0') }}" class="w-full rounded-lg border border-slate-300 px-3 py-2"></div>
                                     <div><label class="mb-1 block text-sm font-medium text-slate-700">Discount reason</label><input type="text" name="discount_reason" id="cash-discount-reason" value="{{ old('discount_reason') }}" maxlength="500" class="w-full rounded-lg border border-slate-300 px-3 py-2"></div>
                                     <div><label class="mb-1 block text-sm font-medium text-slate-700">Payment date</label><input type="date" name="paid_at" value="{{ old('paid_at', now()->toDateString()) }}" required class="w-full rounded-lg border border-slate-300 px-3 py-2"></div>
                                     <div id="cash-bank-field" hidden><label class="mb-1 block text-sm font-medium text-slate-700">Bank</label><select name="bank_name" id="cash-bank-name" class="w-full rounded-lg border border-slate-300 px-3 py-2"><option value="">Select bank</option>@foreach(\App\Support\Payments\KenyanCommercialBanks::options() as $bankCode => $bankName)<option value="{{ $bankCode }}" @selected(old('bank_name') === $bankCode)>{{ $bankName }}</option>@endforeach</select></div>
@@ -38,7 +38,7 @@
                     </div>
                 </div>
                 <details class="relative"><summary class="cursor-pointer list-none rounded-xl border border-indigo-300 bg-white px-4 py-2.5 text-sm font-bold text-indigo-700">Grant complimentary</summary><form method="POST" action="{{ route('superadmin.console.subscriptions.complimentary.store') }}" class="absolute right-0 z-30 mt-2 w-[min(92vw,28rem)] space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl">@csrf
-                    <div><h2 class="font-bold text-slate-900">Complimentary subscription</h2><p class="mt-1 text-xs text-amber-800">Creates an active plan and a waived invoice; no payment is recorded. A reason is required.</p></div>
+                    <div><h2 class="font-bold text-slate-900">Complimentary subscription</h2></div>
                     <label class="block text-sm">Agent<select name="user_id" required class="mt-1 w-full rounded-lg border-slate-300"><option value="">Select agent</option>@foreach($agents as $agent)<option value="{{ $agent->id }}">{{ $agent->name }} · {{ $agent->email }}</option>@endforeach</select></label>
                     <label class="block text-sm">Package<select name="subscription_package_id" required class="mt-1 w-full rounded-lg border-slate-300"><option value="">Select package</option>@foreach($cashPackages as $cashPackage)<option value="{{ $cashPackage->id }}">{{ $cashPackage->name }}</option>@endforeach</select></label>
                     <div class="grid grid-cols-2 gap-3"><label class="block text-sm">Units<input type="number" name="units_count" min="1" value="1" required class="mt-1 w-full rounded-lg border-slate-300"></label><label class="block text-sm">Term<select name="billing_term" class="mt-1 w-full rounded-lg border-slate-300"><option value="monthly">Monthly</option><option value="annual">Annual</option></select></label></div>
@@ -111,7 +111,6 @@
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
                     </svg>
                     <h3 class="mt-2 text-sm font-medium text-slate-900">No subscriptions found</h3>
-                    <p class="mt-1 text-sm text-slate-500">Get started by creating your first agent subscription.</p>
                 </div>
             @else
                 <form id="subs-bulk-form" method="post" action="{{ route('superadmin.console.subscriptions.bulk') }}" class="hidden border-b border-slate-200 bg-slate-50/60 px-4 py-2">
@@ -228,7 +227,6 @@
                                             <label class="block text-xs font-semibold text-slate-600">Ends</label><input type="date" name="ends_at" value="{{ $subscription->ends_at?->format('Y-m-d') }}" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm">
                                             <label class="block text-xs font-semibold text-slate-600">Reason for change</label><textarea name="notes" required minlength="5" maxlength="1000" rows="2" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm" placeholder="Required audit note"></textarea>
                                             <button class="w-full rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white">Save adjustment</button>
-                                            <p class="text-xs text-slate-500">This does not rewrite paid invoices or payments.</p>
                                         </form>
                                         <form action="{{ route('superadmin.console.subscriptions.delete', $subscription) }}" method="POST" class="mt-3 border-t border-slate-100 pt-3" data-swal-confirm="Cancel this subscription? Billing history will be retained.">
                                             @csrf
@@ -352,7 +350,7 @@
 
     @if($cashPaymentTablesReady)
         <section class="mt-8 overflow-hidden rounded-2xl bg-white shadow-sm" aria-labelledby="cash-payment-history-title">
-            <div class="border-b border-slate-200 px-6 py-4"><h2 id="cash-payment-history-title" class="text-lg font-bold text-slate-900">Recent manual subscription payments</h2><p class="mt-1 text-sm text-slate-500">Latest 30 manually recorded receipts.</p></div>
+            <div class="border-b border-slate-200 px-6 py-4"><h2 id="cash-payment-history-title" class="text-lg font-bold text-slate-900">Recent manual subscription payments</h2></div>
             @if($cashPayments->isEmpty())
                 <p class="px-6 py-8 text-sm text-slate-500">No cash subscription payments recorded yet.</p>
             @else
@@ -363,7 +361,7 @@
 
     @if($checkoutTablesReady)
         <section class="mt-8 overflow-hidden rounded-2xl bg-white shadow-sm" aria-labelledby="checkout-attempts-title">
-            <div class="border-b border-slate-200 px-6 py-4"><h2 id="checkout-attempts-title" class="text-lg font-bold text-slate-900">Online checkout attempts</h2><p class="mt-1 text-sm text-slate-500">Latest 40 Daraja and Paystack attempts. Successful callbacks create the billing record and activate access.</p></div>
+            <div class="border-b border-slate-200 px-6 py-4"><h2 id="checkout-attempts-title" class="text-lg font-bold text-slate-900">Online checkout attempts</h2></div>
             @if($checkouts->isEmpty())
                 <p class="px-6 py-8 text-sm text-slate-500">No online checkout attempts found.</p>
             @else

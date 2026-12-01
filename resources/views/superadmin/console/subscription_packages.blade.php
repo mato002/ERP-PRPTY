@@ -31,7 +31,6 @@
                     <div class="mb-5 flex items-start justify-between gap-4">
                         <div>
                             <h2 id="package-modal-title" class="text-lg font-bold tracking-tight text-slate-900">Add new package</h2>
-                            <p class="mt-1 text-sm text-slate-500">Set the unit capacity and subscription prices.</p>
                         </div>
                         <button type="button" @click="packageModalOpen = false" class="rounded-lg px-3 py-2 text-slate-500 hover:bg-slate-100" aria-label="Close">✕</button>
                     </div>
@@ -97,7 +96,6 @@
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path>
                     </svg>
                     <h3 class="mt-2 text-sm font-medium text-slate-900">No packages found</h3>
-                    <p class="mt-1 text-sm text-slate-500">Get started by creating your first subscription package.</p>
                 </div>
             @else
                 <form id="packages-bulk-form" method="post" action="{{ route('superadmin.console.packages.bulk') }}" class="hidden border-b border-slate-200 bg-slate-50/60 px-4 py-2">
@@ -296,7 +294,6 @@
                     <div class="mb-5 flex items-start justify-between gap-4">
                         <div>
                             <h2 id="edit-package-title-{{ $package->id }}" class="text-lg font-bold tracking-tight text-slate-900">Edit {{ $package->name }}</h2>
-                            <p class="mt-1 text-sm text-slate-500">Update unit limits and subscription prices.</p>
                         </div>
                         <button type="button" @click="editingPackageId = 0" class="rounded-lg px-3 py-2 text-slate-500 hover:bg-slate-100" aria-label="Close">✕</button>
                     </div>

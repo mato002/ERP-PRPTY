@@ -4,9 +4,6 @@
 @section('content')
     <div class="mb-6">
         <h1 class="text-2xl font-black tracking-tight text-slate-900">{{ $tab === 'maintenance' ? 'System maintenance' : ($tab === 'property-assignment' ? 'Assign a property' : 'Operations console') }}</h1>
-        <p class="mt-1 text-sm text-slate-600 max-w-3xl">
-            {{ $tab === 'maintenance' ? 'Copy a command and run it from the application server.' : ($tab === 'property-assignment' ? 'Move one property and its connected records from your Super Admin workspace to an agent workspace.' : 'Super-admin tools for assigning landlords, moving properties, and system operations.') }}
-        </p>
     </div>
 
     <div class="mb-6 flex flex-wrap gap-2">
@@ -40,7 +37,6 @@
         @if ($tab === 'maintenance')
             <div class="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600">
                 <span>Commands run on the app server. Review repair or backfill commands before running.</span>
-                <span class="font-semibold text-slate-500">Select Copy to place a command on your clipboard.</span>
             </div>
 
             <div class="space-y-4">
@@ -294,7 +290,6 @@
 
                 <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                     <h2 class="text-lg font-black text-slate-900">Landlords not assigned to an agent</h2>
-                    <p class="text-sm text-slate-500 mt-1">Only you can access these accounts until you assign them or link them to a property.</p>
 
                     @if ($orphans->isEmpty())
                         <p class="mt-4 text-sm text-slate-600">There are no unassigned landlords.</p>

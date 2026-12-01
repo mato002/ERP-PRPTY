@@ -69,6 +69,61 @@
         #public-main .privacy-rail a[aria-current="location"]{color:#07664e;font-weight:800;background:#ecfdf5;box-shadow:inset 3px 0 #0d7a5f}
         @media(prefers-reduced-motion:reduce){.button,button,.card,.plan-card,.estimator,.extra-panel,.legal-nav,.legal-note,#public-main .reveal,#public-main .hero-slide,#public-main [data-hero-title],#public-main [data-hero-caption]{animation:none!important;transition:none!important;transform:none!important}html.public-motion-ready #public-main .reveal{opacity:1!important}}
     </style>
+    <style id="public-accent-palette">
+        :root{--accent-blue:#0ea5e9;--accent-blue-soft:#e0f2fe;--accent-gold:#fbbf24;--accent-gold-soft:#fff4cc;--accent-coral:#fb7185;--accent-coral-soft:#fff1f2;--accent-red:#dc2626;--accent-red-hover:#b91c1c;--accent-blue-ink:#075985;--accent-gold-ink:#805b17;--accent-coral-ink:#9f1239}
+        .main-nav .button,#public-main .button:not(.outline):not(.secondary),#public-main .button.light,#public-main .signup-submit{background:var(--accent-red);border-color:var(--accent-red);color:#fff!important;box-shadow:0 8px 20px #dc262633}
+        .main-nav .button:hover,#public-main .button:not(.outline):not(.secondary):hover,#public-main .button.light:hover,#public-main .signup-submit:hover{background:var(--accent-red-hover);border-color:var(--accent-red-hover);color:#fff!important;box-shadow:0 10px 24px #dc262644}
+        #public-main .hero-actions .button.secondary{background:var(--accent-blue);border-color:var(--accent-blue);color:#07334d!important;box-shadow:0 8px 20px #0ea5e933}
+        #public-main .hero-actions .button.secondary:hover{background:#38bdf8;border-color:#38bdf8;color:#07334d!important}
+        .audience-tabs>.button:not(.outline){background:var(--accent-red);border-color:var(--accent-red)}
+        .audience-tabs>.button:not(.outline):hover{background:var(--accent-red-hover);border-color:var(--accent-red-hover)}
+        .popular-badge{background:#ffe4e8;color:#9f1239}
+        .slide-dot.is-active{background:#fb7185}
+        .hero-arrow:hover{background:#fb7185;border-color:#fb7185}
+        .badge{background:#fff1f2;color:#be123c}
+        .button.outline{background:var(--accent-blue-soft);color:#075985!important;border-color:#7dd3fc}
+        .button.outline:hover{background:#7dd3fc;border-color:#0ea5e9;color:#07334d!important}
+        .module-pill:nth-child(4n + 2){background:var(--accent-blue-soft);border-color:#7dd3fc;color:#075985}
+        .module-pill:nth-child(4n + 3){background:var(--accent-gold-soft);border-color:#efdfbb;color:#805b17}
+        .module-pill:nth-child(4n + 4){background:var(--accent-coral-soft);border-color:#fecdd3;color:#9f2944}
+        .pricing-band{background:linear-gradient(120deg,#effbf6 0%,#f0f8ff 56%,#fff8ec 100%)}
+        .checks .check-row:nth-child(3n + 2) .icon-box{background:#e0f2fe;color:#0284c7}
+        .checks .check-row:nth-child(3n) .icon-box{background:#fff1f2;color:#e11d48}
+        .capabilities .card:nth-child(3n + 1){border-top:3px solid #34d399}
+        .capabilities .card:nth-child(3n + 2){border-top:3px solid #38bdf8}
+        .capabilities .card:nth-child(3n){border-top:3px solid #fb7185}
+        .wide-cta{background:linear-gradient(110deg,#dff6ff 0%,#e7fff3 52%,#fff1d6 100%);color:var(--ink)}
+        .wide-cta:before{background:radial-gradient(ellipse at 82% 18%,#ffffffb8 0%,transparent 35%),radial-gradient(ellipse at 8% 90%,#ffffffa8 0%,transparent 36%);opacity:1}
+        .wide-cta h2{color:var(--ink)}
+        .wide-cta p{color:#405650}
+        .wide-cta .button.light{background:#fb7185;border-color:#fb7185;color:#fff!important;box-shadow:0 8px 20px #fb718544}
+        .wide-cta .button.light:hover{background:#f43f5e;border-color:#f43f5e}
+        .site-footer{background:linear-gradient(115deg,#e0f2fe 0%,#effcf5 52%,#fff4d6 100%);color:#173b35}
+        .site-footer .brand{color:#173b35}
+        .site-footer p{color:#526a63}
+        .site-footer .footer-title{color:#173b35}
+        .site-footer .footer-links a,.site-footer .footer-contact a,.site-footer .footer-contact span,.site-footer .footer-bottom{color:#405c68}
+        .site-footer .footer-links a:hover,.site-footer .footer-contact a:hover{color:#be3451}
+        .site-footer .footer-bottom{border-color:#315a8620}
+        .site-footer .footer-qr{border-color:#315a8622;background:#ffffff9c}
+        .site-footer .footer-qr-copy strong{color:#173b35}
+        .site-footer .footer-qr-copy span{color:#526a63}
+        .site-footer .footer-qr-actions a,.site-footer .footer-qr-actions button{color:#075985}
+        .site-footer .footer-qr-actions a:hover,.site-footer .footer-qr-actions button:hover{color:#be3451}
+        #public-main a:not(.button){text-decoration-color:#7dd3fc;text-underline-offset:3px}
+        #public-main a:not(.button):hover{color:var(--accent-blue-ink)}
+        #public-main input:focus,#public-main select:focus,#public-main textarea:focus{outline:3px solid #bae6fd;border-color:var(--accent-blue);box-shadow:0 0 0 4px #0ea5e91a}
+        #public-main input[type="checkbox"],#public-main input[type="radio"]{accent-color:var(--green)}
+        #public-main .notice{border:1px solid #bae6fd;background:#eff8ff;color:#164e63}
+        #public-main .notice.error,#public-main [role="alert"]{border-color:#fecdd3;background:#fff1f2;color:#9f1239}
+        #public-main .notice.success,[role="status"]{border-color:#a7f3d0;background:#ecfdf5;color:#065f46}
+        #public-main .form-card,#public-main .card,#public-main .plan-card,#public-main .legal-content{box-shadow:0 12px 32px #24526d0c}
+        #public-main .form-card{border-top:3px solid #38bdf8}
+        #public-main .section-head h1,#public-main .section-head h2{color:var(--ink)}
+        #public-main .eyebrow{color:#087e61}
+        #public-main .badge{background:var(--accent-coral-soft);color:var(--accent-coral-ink)}
+        @media(prefers-reduced-motion:reduce){.button.outline{transition:none!important}}
+    </style>
 </head>
 <body>
 <header class="site-header"><div class="header-inner">
@@ -92,8 +147,16 @@
                 @if(trim($platformSite['logo_url']) !== '')<img src="{{ $platformSite['logo_url'] }}" alt="{{ $platformSite['site_name'] }}" style="max-height:44px;max-width:220px;width:auto;object-fit:contain">@else<span class="brand-mark" style="color:#fff" aria-hidden="true">{{ mb_strtoupper(mb_substr(trim($platformSite['site_name']), 0, 1)) }}</span><span>{{ $platformSite['site_name'] }}</span>@endif
             </a>
             <p>{{ $platformSite['footer_description'] }}</p>
-            @php($footerWebsiteQrUrl = rtrim((string) config('app.url'), '/') ?: route('public.home'))
-            @php($footerWebsiteQrCode = (new \chillerlan\QRCode\QRCode())->render($footerWebsiteQrUrl))
+            @php
+                $footerWebsiteQrUrl = rtrim((string) config('app.url'), '/') ?: route('public.home');
+                $footerWebsiteQrCode = (new \chillerlan\QRCode\QRCode())->render($footerWebsiteQrUrl);
+                $footerPhone = trim((string) ($platformSite['footer_phone'] ?? ''));
+                $footerPhoneHref = preg_replace('/[^0-9+]/', '', $footerPhone);
+                $footerWhatsapp = trim((string) ($platformSite['footer_whatsapp'] ?? ''));
+                $footerWhatsappDigits = preg_replace('/\D+/', '', $footerWhatsapp);
+                $footerEmail = trim((string) ($platformSite['footer_email'] ?? ''));
+                $footerAddress = trim((string) ($platformSite['footer_address'] ?? ''));
+            @endphp
             <div class="footer-qr">
                 <img src="{{ $footerWebsiteQrCode }}" alt="QR code linking to the {{ $platformSite['site_name'] }} website">
                 <div class="footer-qr-copy">
@@ -105,14 +168,6 @@
                     </div>
                 </div>
             </div>
-            @php
-                $footerPhone = trim((string) ($platformSite['footer_phone'] ?? ''));
-                $footerPhoneHref = preg_replace('/[^0-9+]/', '', $footerPhone);
-                $footerWhatsapp = trim((string) ($platformSite['footer_whatsapp'] ?? ''));
-                $footerWhatsappDigits = preg_replace('/\D+/', '', $footerWhatsapp);
-                $footerEmail = trim((string) ($platformSite['footer_email'] ?? ''));
-                $footerAddress = trim((string) ($platformSite['footer_address'] ?? ''));
-            @endphp
             @if($footerPhone !== '' || $footerWhatsappDigits !== '' || $footerEmail !== '' || $footerAddress !== '')
                 <div class="footer-contact" aria-label="Contact details">
                     @if($footerPhone !== '')<a href="tel:{{ $footerPhoneHref }}">Call {{ $footerPhone }}</a>@endif

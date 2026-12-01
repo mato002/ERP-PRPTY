@@ -493,6 +493,7 @@
 
         <x-public.pwa-install-prompt context="portal" position="left" />
         @include('layouts.partials.mobile-filter-collapse')
+        @include('layouts.partials.workspace-palette-turbo-sync')
 
         {{-- Centered Global Loading Overlay --}}
         <div id="global-loading-overlay" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/20 backdrop-blur-[1px]">

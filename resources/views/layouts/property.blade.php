@@ -474,5 +474,6 @@
         @include('layouts.partials.mobile-filter-collapse')
         @include('layouts.partials.subscription-expired-gate')
         @include('layouts.partials.module-chooser-frame-escape')
+        @include('layouts.partials.workspace-palette-turbo-sync')
     </body>
 </html>

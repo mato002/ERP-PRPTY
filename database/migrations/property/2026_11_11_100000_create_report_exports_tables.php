@@ -8,9 +8,28 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('report_exports', function (Blueprint $table): void {
+        $isMysql = in_array(Schema::getConnection()->getDriverName(), ['mysql', 'mariadb'], true);
+        $userIdDefinition = strtolower(Schema::getColumnType('users', 'id', true));
+        $userIdIsBig = str_contains($userIdDefinition, 'bigint');
+        $userIdIsUnsigned = str_contains($userIdDefinition, 'unsigned');
+        $addUserId = static function (Blueprint $table, string $column, bool $nullable = false) use ($isMysql, $userIdIsBig, $userIdIsUnsigned): void {
+            $definition = $isMysql
+                ? ($userIdIsBig ? $table->bigInteger($column, false, $userIdIsUnsigned) : $table->integer($column, false, $userIdIsUnsigned))
+                : $table->foreignId($column);
+
+            if ($nullable) {
+                $definition->nullable();
+            }
+        };
+
+        Schema::create('report_exports', function (Blueprint $table) use ($isMysql): void {
+            if ($isMysql) {
+                $table->engine = 'InnoDB';
+            }
+
             $table->id();
-            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+            $addUserId($table, 'user_id');
+            $table->foreign('user_id')->references('id')->on('users')->cascadeOnDelete();
             $table->string('title');
             $table->string('format', 12);
             $table->json('filters')->nullable();
@@ -27,10 +46,15 @@ return new class extends Migration
             $table->index(['user_id', 'created_at']);
         });
 
-        Schema::create('report_export_audits', function (Blueprint $table): void {
+        Schema::create('report_export_audits', function (Blueprint $table) use ($isMysql): void {
+            if ($isMysql) {
+                $table->engine = 'InnoDB';
+            }
+
             $table->id();
             $table->foreignId('report_export_id')->nullable()->constrained('report_exports')->nullOnDelete();
-            $table->foreignId('user_id')->nullable()->constrained()->nullOnDelete();
+            $addUserId($table, 'user_id', nullable: true);
+            $table->foreign('user_id')->references('id')->on('users')->nullOnDelete();
             $table->string('action', 40);
             $table->string('ip_address', 45)->nullable();
             $table->json('details')->nullable();

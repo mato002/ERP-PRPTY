@@ -4,7 +4,6 @@
 @section('content')
     <div class="mb-6">
         <h1 class="text-2xl font-black tracking-tight text-slate-900">Access approvals</h1>
-        <p class="mt-1 text-sm text-slate-600">Property module access records stay listed here so you can approve, revoke, or set back to pending at any time.</p>
     </div>
 
     @if (! $tablesReady)
@@ -77,7 +76,6 @@
                     </form>
                 </div>
             </div>
-            <p class="text-xs text-slate-500">“All pending (filtered)” affects every <span class="font-semibold text-slate-700">pending</span> row matching search/module or portal (not status filter). Use checkboxes for actions on <span class="font-semibold text-slate-700">this page only</span>.</p>
         </div>
 
         <form id="access-approvals-selected-bulk" method="post" action="{{ route('superadmin.access_approvals.bulk') }}" class="hidden" aria-hidden="true">

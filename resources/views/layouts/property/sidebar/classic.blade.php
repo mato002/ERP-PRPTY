@@ -303,6 +303,7 @@
             'kicker' => 'Incoming, matching and payouts',
             'items' => [
                 ['label' => 'Payment activity', 'route' => 'property.revenue.payments', 'active' => ['property.revenue.payments', 'property.revenue.payments.*', 'property.payments.*'], 'badge' => null],
+                ['label' => 'Payment reconciliation', 'route' => 'property.revenue.reconciliation', 'active' => ['property.revenue.reconciliation'], 'badge' => null],
                 ['label' => 'Receipts / eTIMS', 'route' => 'property.revenue.receipts', 'active' => ['property.revenue.receipts'], 'badge' => null],
                 ['label' => 'eTIMS submissions', 'route' => 'property.revenue.etims', 'active' => ['property.revenue.etims', 'property.revenue.etims.*'], 'badge' => null],
                 ['label' => 'Matched payments', 'route' => 'property.equity.matched', 'active' => ['property.equity.matched', 'property.equity.matched.*'], 'badge' => null],

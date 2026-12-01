@@ -16,7 +16,6 @@
         <div class="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
             <div>
                 <h2 id="account-placement-title" class="text-lg font-black text-slate-900">Account placement & access</h2>
-                <p class="mt-1 text-sm text-slate-600">Where this login sits in the platform and which agent workspace it is connected to.</p>
             </div>
             <span class="inline-flex w-fit items-center rounded-full border border-indigo-200 bg-white px-3 py-1 text-xs font-bold text-indigo-800">
                 {{ $user->directory_label ?? 'Not classified' }}
@@ -27,18 +26,15 @@
             <div class="rounded-xl border border-white bg-white p-4">
                 <p class="text-xs font-bold uppercase tracking-wide text-slate-500">Company / workspace</p>
                 <p class="mt-1 font-bold text-slate-900">{{ $user->directory_company ?? '—' }}</p>
-                <p class="mt-1 text-xs text-slate-500">{{ $user->directory_note ?? 'No placement information available.' }}</p>
             </div>
             <div class="rounded-xl border border-white bg-white p-4">
                 <p class="text-xs font-bold uppercase tracking-wide text-slate-500">Portal role</p>
                 <p class="mt-1 font-bold text-slate-900">{{ $user->property_portal_role ? ucfirst($user->property_portal_role) : 'Not assigned' }}</p>
-                <p class="mt-1 text-xs text-slate-500">Property module: {{ ucfirst($moduleAccess['property'] ?? 'unknown') }}</p>
             </div>
             @if ($user->property_portal_role === 'agent')
                 <div class="rounded-xl border border-white bg-white p-4">
                     <p class="text-xs font-bold uppercase tracking-wide text-slate-500">Workspace type</p>
                     <p class="mt-1 font-bold text-slate-900">{{ $user->propertyWorkspaceTypeLabel() }}</p>
-                    <p class="mt-1 text-xs text-slate-500">Uses the full property-management workspace under this owner’s account.</p>
                 </div>
             @endif
             @if ($employeePlacement)
@@ -57,7 +53,6 @@
                 <div class="rounded-xl border border-white bg-white p-4">
                     <p class="text-xs font-bold uppercase tracking-wide text-slate-500">Landlord properties</p>
                     <p class="mt-1 font-bold text-slate-900">{{ number_format($landlordPropertyCount) }} linked</p>
-                    <p class="mt-1 text-xs text-slate-500">Property ownership records connected to this login.</p>
                 </div>
             @else
                 <div class="rounded-xl border border-white bg-white p-4">
@@ -68,25 +63,22 @@
             @endif
         </div>
 
+        @if ($agentLinks->isNotEmpty())
         <div class="mt-4 rounded-xl border border-indigo-100 bg-white p-4">
             <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                     <h3 class="text-sm font-black text-slate-800">Agent relationship</h3>
-                    @if ($agentLinks->isEmpty())
-                        <p class="mt-1 text-sm text-slate-600">No agent workspace is linked to this account yet.</p>
-                    @else
-                        <div class="mt-2 flex flex-wrap gap-2">
-                            @foreach ($agentLinks as $agentLink)
-                                <div class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
-                                    <p class="font-bold text-slate-900">{{ $agentLink['company'] }}</p>
-                                    <p class="text-xs text-slate-600">{{ $agentLink['is_self'] ? 'Workspace owner' : 'Agent account' }}: {{ $agentLink['name'] }} · {{ $agentLink['email'] ?: 'email unavailable' }}</p>
-                                    @if ($agentLink['property_count'] > 0)
-                                        <p class="mt-1 text-xs text-slate-500">{{ number_format($agentLink['property_count']) }} linked property/properties</p>
-                                    @endif
-                                </div>
-                            @endforeach
-                        </div>
-                    @endif
+                    <div class="mt-2 flex flex-wrap gap-2">
+                        @foreach ($agentLinks as $agentLink)
+                            <div class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
+                                <p class="font-bold text-slate-900">{{ $agentLink['company'] }}</p>
+                                <p class="text-xs text-slate-600">{{ $agentLink['is_self'] ? 'Workspace owner' : 'Agent account' }}: {{ $agentLink['name'] }} · {{ $agentLink['email'] ?: 'email unavailable' }}</p>
+                                @if ($agentLink['property_count'] > 0)
+                                    <p class="mt-1 text-xs text-slate-500">{{ number_format($agentLink['property_count']) }} linked property/properties</p>
+                                @endif
+                            </div>
+                        @endforeach
+                    </div>
                 </div>
                 @if ($agentLinks->contains(fn ($link) => $link['is_self']))
                     <a href="{{ route('superadmin.agent_workspaces.show', $user) }}" data-turbo-frame="superadmin-main" class="inline-flex w-fit items-center rounded-lg border border-indigo-200 px-3 py-2 text-xs font-bold text-indigo-800 hover:bg-indigo-50">Open agent workspace</a>
@@ -95,6 +87,7 @@
                 @endif
             </div>
         </div>
+        @endif
     </section>
 
     <form method="post" action="{{ route('superadmin.users.update', $user) }}" class="space-y-8">
@@ -141,7 +134,6 @@
                                 <option value="agency" @selected(old('property_workspace_type', $user->property_workspace_type ?? 'agency') === 'agency')>Agency / property manager</option>
                                 <option value="self_managed_landlord" @selected(old('property_workspace_type', $user->property_workspace_type ?? 'agency') === 'self_managed_landlord')>Self-managing landlord</option>
                             </select>
-                            <p class="mt-1 text-xs text-slate-500">Applies when the portal role is Agent, which gives the owner the full management tools.</p>
                             @error('property_workspace_type')<p class="text-sm text-red-600 mt-1">{{ $message }}</p>@enderror
                         </div>
                     </div>
@@ -154,7 +146,6 @@
 
                 <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-5">
                     <h2 class="text-lg font-black text-slate-900">Module approvals</h2>
-                    <p class="text-sm text-slate-600">Set this user’s Property module access. A revoked status always blocks access.</p>
 
                     @php($statuses = ['approved' => 'Approved', 'pending' => 'Pending', 'revoked' => 'Revoked'])
                     <div class="grid grid-cols-1 gap-4">
@@ -172,7 +163,6 @@
 
                 <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-5">
                     <h2 class="text-lg font-black text-slate-900">Property RBAC</h2>
-                    <p class="text-sm text-slate-600">Assign Property module roles and/or direct permissions. When <span class="font-semibold text-slate-800">Property module</span> is Approved and this user has no roles saved yet, common roles for their <span class="font-semibold text-slate-800">Property portal role</span> are pre-selected (agents: Property Manager, Leasing Officer, Finance Clerk; landlords/tenants: their portal role).</p>
 
                     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
                         <div>
@@ -205,7 +195,6 @@
 
                         <div>
                             <h3 class="text-sm font-black text-slate-800 mb-1">Permissions</h3>
-                            <p class="text-xs text-slate-500 mb-3">Permissions granted by selected roles are checked automatically. You can also assign extra permissions directly.</p>
                             @if ($pmPermissions->isEmpty())
                                 <p class="text-sm text-slate-500">No permissions found.</p>
                             @else
@@ -237,7 +226,6 @@
             <div class="space-y-6">
                 <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
                     <h2 class="text-lg font-black text-slate-900">Save</h2>
-                    <p class="text-sm text-slate-600 mt-1">Apply approvals, roles and permissions.</p>
                     <button class="mt-4 w-full rounded-xl bg-indigo-600 px-6 py-3 text-sm font-bold text-white hover:bg-indigo-700">Save changes</button>
                 </div>
             </div>

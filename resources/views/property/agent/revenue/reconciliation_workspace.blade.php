@@ -1,5 +1,5 @@
 <x-property.workspace
-    workspace="collections"
+    workspace="payments"
     title="Payment reconciliation"
     subtitle="Review incoming payments, confirm tenant matches, and reconcile imported statement lines."
     back-route="property.revenue.payments"

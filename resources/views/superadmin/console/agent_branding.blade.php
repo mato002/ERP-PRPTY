@@ -6,7 +6,6 @@
         <div class="mt-4 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
             <div>
                 <h1 class="text-2xl font-black tracking-tight text-slate-900">Workspace branding</h1>
-                <p class="mt-1 text-sm text-slate-600">Editing branding for <span class="font-semibold text-slate-900">{{ $agent->name }}</span> ({{ $agent->email }}). You stay logged in as Super Admin — no impersonation.</p>
             </div>
             <a href="{{ route('superadmin.agent_workspaces.show', $agent) }}" class="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Workspace details</a>
         </div>
@@ -49,7 +48,6 @@
             <div>
                 <label class="block text-xs font-semibold text-slate-600">Company name</label>
                 <input type="text" name="company_name" value="{{ old('company_name', $companyName) }}" class="mt-1 w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500" placeholder="e.g. Acme Properties Ltd" />
-                <p class="mt-1 text-xs text-slate-500">Shown on invoices, receipts, prints, and this agent’s portal.</p>
                 @error('company_name')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
             </div>
 
@@ -156,7 +154,6 @@
 
         <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <h2 class="text-sm font-bold text-slate-900">Current preview</h2>
-            <p class="mt-1 text-xs text-slate-500">What this agent’s documents will show after save.</p>
             <div class="mt-4 rounded-xl border border-slate-200 p-4">
                 <p class="text-sm font-semibold text-slate-900">{{ $companyName !== '' ? $companyName : 'Company name not set' }}</p>
                 @if ($companyLogoUrl)

@@ -4,7 +4,6 @@
 @section('content')
     <div class="mb-6">
         <h1 class="text-2xl font-black tracking-tight text-slate-900">Audit trail</h1>
-        <p class="mt-1 text-sm text-slate-600">Recent portal actions and authentication activity across users.</p>
     </div>
 
     @if (! $tablesReady)
@@ -42,7 +41,7 @@
         @if ($loginEvents->isNotEmpty())
             <section class="mb-4 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                 <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-4">
-                    <div><h2 class="font-black text-slate-900">Recent sign-ins</h2><p class="mt-1 text-xs text-slate-500">Includes existing login records and new authentication events.</p></div>
+                    <div><h2 class="font-black text-slate-900">Recent sign-ins</h2></div>
                     <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600">{{ $loginEvents->count() }} shown</span>
                 </div>
                 <div class="overflow-x-auto"><table class="min-w-[720px] w-full text-sm">

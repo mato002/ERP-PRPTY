@@ -7,6 +7,7 @@ use App\Http\Controllers\SuperAdmin\SuperAdminOpsConsoleController;
 use App\Http\Controllers\SuperAdmin\SuperAdminUserController;
 use App\Http\Controllers\SuperAdmin\SuperAdminMobileNavigationController;
 use App\Http\Controllers\SuperAdmin\SuperAdminWebsiteContentController;
+use App\Http\Controllers\SuperAdmin\SuperAdminTestimonialController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('superadmin')->prefix('superadmin')->name('superadmin.')->group(function () {
@@ -25,6 +26,9 @@ Route::middleware('superadmin')->prefix('superadmin')->name('superadmin.')->grou
     Route::post('/mobile-navigation', [SuperAdminMobileNavigationController::class, 'update'])->name('mobile_navigation.update');
     Route::get('/website-content', [SuperAdminWebsiteContentController::class, 'index'])->name('website_content');
     Route::put('/website-content', [SuperAdminWebsiteContentController::class, 'update'])->name('website_content.update');
+    Route::get('/testimonials', [SuperAdminTestimonialController::class, 'index'])->name('testimonials');
+    Route::patch('/testimonials/{testimonial}', [SuperAdminTestimonialController::class, 'update'])->name('testimonials.update');
+    Route::delete('/testimonials/{testimonial}', [SuperAdminTestimonialController::class, 'destroy'])->name('testimonials.destroy');
     Route::get('/agent-workspaces', [SuperAdminAgentWorkspaceController::class, 'index'])->name('agent_workspaces');
     Route::post('/agent-workspaces/bulk', [SuperAdminAgentWorkspaceController::class, 'bulk'])->name('agent_workspaces.bulk');
     Route::get('/agent-branding', [SuperAdminAgentWorkspaceController::class, 'brandingIndex'])->name('agent_branding');

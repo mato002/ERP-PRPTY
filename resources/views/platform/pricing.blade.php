@@ -95,6 +95,39 @@
     .pricing-wrap .plan-card p,.pricing-wrap .plan-features,.pricing-wrap .plan-features-toggle,.pricing-wrap .extra-panel p,.pricing-wrap .extra-panel label,.pricing-wrap .estimate-line{font-size:calc(14px * var(--pricing-font-scale))}
     .pricing-wrap .plan-card>.button,.pricing-wrap .pricing-foot,.pricing-wrap .pricing-fine-print{font-size:calc(13px * var(--pricing-font-scale))}
 </style>
+<style id="pricing-accent-palette">
+    .pricing-wrap{background:radial-gradient(ellipse at 3% 13%,#dff6ff 0,transparent 27%),radial-gradient(ellipse at 97% 19%,#fff1d6 0,transparent 28%)}
+    .audience-tabs,.billing-toggle{border-color:#bae6fd;background:linear-gradient(100deg,#f0faff,#fffdf4)}
+    .billing-toggle button[aria-pressed="true"]{background:#38bdf8;color:#07334d}
+    .billing-toggle .save-note{padding:5px 8px;border-radius:999px;background:#fff1f2;color:#be3451}
+    .plan-card:nth-child(4n + 1){background:linear-gradient(155deg,#fff 72%,#e8faf3)}
+    .plan-card:nth-child(4n + 2){background:linear-gradient(155deg,#fff 72%,#eaf8ff)}
+    .plan-card:nth-child(4n + 3){background:linear-gradient(155deg,#fff 72%,#fff7df)}
+    .plan-card:nth-child(4n + 4){background:linear-gradient(155deg,#fff 72%,#fff0f2)}
+    .plan-card:not(.is-popular){border-color:#d5e6e3}
+    .plan-card.is-popular{border-color:#fb7185;box-shadow:0 14px 34px #fb71853d}
+    .popular-badge{background:#ffe4e8;color:#9f1239}
+    .plan-card>.button{background:#dc2626;border-color:#dc2626}
+    .plan-card>.button:hover{background:#b91c1c;border-color:#b91c1c}
+    .plan-tag{display:inline-flex;width:fit-content;padding:4px 8px;border-radius:999px;background:#e0f2fe;color:#075985}
+    .plan-card:nth-child(4n + 3) .plan-tag{background:#fff1c2;color:#805b17}
+    .plan-card:nth-child(4n + 4) .plan-tag{background:#ffe4e8;color:#9f2944}
+    .plan-features-toggle{border-color:#bae6fd;color:#075985}
+    .plan-features-toggle summary:after,.extra-panel summary:after{color:#fb7185}
+    .plan-features svg{color:#0ea5e9}
+    .plan-card:nth-child(4n + 1) .plan-features svg{color:#10b981}
+    .plan-card:nth-child(4n + 3) .plan-features svg{color:#e9a400}
+    .plan-card:nth-child(4n + 4) .plan-features svg{color:#f43f5e}
+    .pricing-extras .extra-panel:nth-child(3n + 1){background:#eaf8ff;border-color:#bae6fd}
+    .pricing-extras .extra-panel:nth-child(3n + 2){background:#fff8e5;border-color:#f4dda2}
+    .pricing-extras .extra-panel:nth-child(3n){background:#fff1f2;border-color:#fecdd3}
+    .pricing-extras .extra-panel summary{color:#173b35}
+    .pricing-trust-item:nth-child(4n + 1){background:#eafaf2;border-color:#a7f3d0}
+    .pricing-trust-item:nth-child(4n + 2){background:#eaf8ff;border-color:#bae6fd}
+    .pricing-trust-item:nth-child(4n + 3){background:#fff8e5;border-color:#f4dda2}
+    .pricing-trust-item:nth-child(4n + 4){background:#fff1f2;border-color:#fecdd3}
+    .pricing-fine-print a{color:#0284c7;font-weight:800}
+</style>
 <script>
 (() => {
  const brandName=@json($siteContent['site_name']);

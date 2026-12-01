@@ -340,6 +340,7 @@ final class PropertyNavigation
                     'property.revenue.etims.*',
                     'property.payments.*',
                     'property.equity.*',
+                    'property.revenue.reconciliation',
                     'property.revenue.receipts',
                     'property.revenue.mpesa_inbox',
                     'property.revenue.mpesa_inbox.*',
@@ -347,6 +348,7 @@ final class PropertyNavigation
                 ],
                 'flyout' => [
                     ['label' => 'Payment activity', 'route' => 'property.revenue.payments', 'active' => ['property.revenue.payments', 'property.revenue.payments.*', 'property.payments.*']],
+                    ['label' => 'Payment reconciliation', 'route' => 'property.revenue.reconciliation', 'active' => ['property.revenue.reconciliation']],
                     ['label' => 'Receipts', 'route' => 'property.revenue.receipts', 'active' => ['property.revenue.receipts']],
                     ['label' => 'eTIMS', 'route' => 'property.revenue.etims', 'active' => ['property.revenue.etims', 'property.revenue.etims.*']],
                     ['label' => 'Matched payments', 'route' => 'property.equity.matched', 'active' => ['property.equity.matched', 'property.equity.matched.*']],

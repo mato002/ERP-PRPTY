@@ -4,7 +4,6 @@
     <div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
             <h1 class="text-2xl font-black tracking-tight text-slate-900">Mobile navigation</h1>
-            <p class="mt-1 max-w-3xl text-sm text-slate-600">Choose which workspaces and sections appear in agent phone navigation. This only changes phone menus; it does not change desktop menus or user permissions.</p>
         </div>
         <a href="{{ route('superadmin.agent_workspaces') }}" class="text-sm font-semibold text-emerald-700 hover:underline">Agent workspaces</a>
     </div>
@@ -13,7 +12,6 @@
         @csrf
         <section class="rounded-2xl border border-amber-200 bg-amber-50 p-5">
             <h2 class="font-bold text-slate-900">Who does this apply to?</h2>
-            <p class="mt-1 text-sm text-slate-600">Super Administrators are not affected. Choose all agents or select specific agent accounts.</p>
             <div class="mt-4 flex flex-col gap-3 sm:flex-row">
                 <label class="flex items-center gap-2 text-sm font-semibold text-slate-700"><input type="radio" name="scope" value="all_agents" @checked(($settings['scope'] ?? 'all_agents') === 'all_agents') data-mobile-scope> All agents</label>
                 <label class="flex items-center gap-2 text-sm font-semibold text-slate-700"><input type="radio" name="scope" value="selected_agents" @checked(($settings['scope'] ?? 'all_agents') === 'selected_agents') data-mobile-scope> Selected agents</label>
@@ -31,7 +29,6 @@
                         <p class="px-3 py-4 text-sm text-slate-500">No agent accounts found.</p>
                     @endforelse
                 </div>
-                <p class="mt-1 text-xs text-slate-500" data-mobile-agent-count>Select the agents who should receive these mobile navigation settings. No selection means no agents.</p>
             </div>
         </section>
         @foreach ($workspaces as $workspace)
@@ -48,7 +45,6 @@
                         </span>
                         <div class="min-w-0">
                             <h2 class="font-bold text-slate-900">{{ $workspace['label'] ?? $workspaceKey }}</h2>
-                            <p class="text-xs text-slate-500">{{ $workspace['sublabel'] ?? '' }}</p>
                         </div>
                     </div>
                     <label class="inline-flex cursor-pointer items-center gap-2 text-sm font-semibold text-slate-700">
@@ -71,7 +67,6 @@
                         </div>
                     </details>
                 @else
-                    <p class="border-t border-slate-100 px-5 py-3 text-xs text-slate-500">This workspace has no section tabs to configure.</p>
                 @endif
             </section>
         @endforeach

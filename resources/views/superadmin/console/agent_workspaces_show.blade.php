@@ -46,7 +46,6 @@
             <div class="flex flex-wrap items-start justify-between gap-3">
                 <div>
                     <h2 class="text-lg font-bold text-slate-900">Property module permissions</h2>
-                    <p class="mt-1 text-sm text-slate-600">The workspace owner account has full property access. Scoped staff access is managed separately through Roles &amp; permissions.</p>
                 </div>
                 <span class="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">{{ $agent->isScopedStaffLogin() ? 'Staff permissions' : 'Workspace owner · full access' }}</span>
             </div>
@@ -95,7 +94,6 @@
         @if ($packages->isNotEmpty())
             <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
                 <h2 class="text-lg font-bold text-slate-900">Change subscription package</h2>
-                <p class="mt-1 text-sm text-amber-800">This is an entitlement adjustment only; it does not collect payment or create an invoice. The previous plan and its financial records are preserved in subscription history.</p>
                 <form method="post" action="{{ route('superadmin.agent_workspaces.subscription', $agent) }}" class="mt-4 space-y-4">
                     @csrf
                     <div>
@@ -122,7 +120,6 @@
 
         <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm lg:col-span-2">
             <h2 class="text-lg font-bold text-slate-900">Transfer ownership</h2>
-            <p class="mt-2 text-sm text-slate-600">Bulk reassign properties, tenants, and other agent-scoped records to another workspace.</p>
             <form method="post" action="{{ route('superadmin.agent_workspaces.transfer', $agent) }}" class="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end" data-swal-confirm="Transfer all scoped records to the selected agent?">
                 @csrf
                 <div class="flex-1">

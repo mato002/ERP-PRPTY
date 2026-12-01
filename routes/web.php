@@ -85,6 +85,8 @@ Route::get('/media/branding/{path}', [\App\Http\Controllers\PublicBrandingMediaC
 Route::get('/properties', [PublicController::class, 'properties'])->middleware(\App\Http\Middleware\EnsureResolvedPublicWorkspaceHost::class)->name('public.properties');
 Route::get('/properties/{id}', [PublicController::class, 'propertyDetails'])->middleware(\App\Http\Middleware\EnsureResolvedPublicWorkspaceHost::class)->name('public.property_details');
 Route::get('/about', [PublicController::class, 'about'])->middleware(\App\Http\Middleware\EnsureResolvedPublicWorkspaceHost::class)->name('public.about');
+Route::get('/feedback', [PublicController::class, 'feedback'])->name('public.feedback');
+Route::post('/feedback', [PublicController::class, 'feedbackStore'])->middleware('throttle:5,1')->name('public.feedback.store');
 Route::get('/contact', [PublicController::class, 'contact'])->middleware(\App\Http\Middleware\EnsureResolvedPublicWorkspaceHost::class)->name('public.contact');
 Route::get('/demo-booking/availability', [PublicController::class, 'demoAvailability'])->middleware('throttle:30,1')->name('public.demo_booking.availability');
 Route::post('/contact', [PublicController::class, 'contactStore'])->middleware(['throttle:10,1', \App\Http\Middleware\EnsureResolvedPublicWorkspaceHost::class])->name('public.contact.store');

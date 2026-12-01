@@ -4,7 +4,6 @@
     <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
             <h1 class="text-2xl font-black tracking-tight text-slate-900">Agent workspaces</h1>
-            <p class="mt-1 text-sm text-slate-600">Manage agent footprints, subscriptions, and workspace access from one table.</p>
         </div>
         <div class="flex flex-wrap gap-2">
             <a href="{{ route('superadmin.agent_branding') }}" class="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-bold text-slate-700 hover:bg-slate-50">
@@ -219,13 +218,6 @@
                                             <svg class="h-7 w-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1"/></svg>
                                         </div>
                                         <h3 class="mt-4 text-base font-bold text-slate-900">No agent workspaces found</h3>
-                                        <p class="mt-2 text-sm text-slate-500">
-                                            @if (($q ?? '') !== '' || ($workspace ?? 'all') !== 'all' || ($statusFilter ?? '') !== '')
-                                                Try clearing your filters or invite a new agent account.
-                                            @else
-                                                Get started by inviting your first property agent.
-                                            @endif
-                                        </p>
                                         <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
                                             @if (($q ?? '') !== '' || ($workspace ?? 'all') !== 'all' || ($statusFilter ?? '') !== '')
                                                 <a href="{{ route('superadmin.agent_workspaces') }}" class="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Clear filters</a>
@@ -250,7 +242,6 @@
                         <i class="fa-solid fa-xmark" aria-hidden="true"></i>
                     </button>
                 </div>
-                <p class="mt-2 text-sm text-slate-600">Move all properties, units, and scoped records from <span class="font-semibold text-slate-900" x-text="transferAgentName"></span> to another agent.</p>
                 <form method="post" :action="`{{ url('/superadmin/agent-workspaces') }}/${transferAgentId}/transfer`" class="mt-5 space-y-4" data-swal-confirm="Transfer all scoped records to the selected agent?">
                     @csrf
                     <div>

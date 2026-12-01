@@ -4,7 +4,7 @@
 @section('content')
 <div class="mx-auto max-w-5xl space-y-6">
     <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div><h1 class="text-2xl font-black tracking-tight text-slate-900">Subscription payment gateways</h1><p class="mt-1 text-sm text-slate-600">Choose the online provider used for new subscriptions and renewals. Manual cash, M-Pesa receipt, and bank-transfer recording remains available to Super Admins.</p></div>
+        <div><h1 class="text-2xl font-black tracking-tight text-slate-900">Subscription payment gateways</h1></div>
         <a href="{{ route('superadmin.console.subscriptions') }}" class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700">Subscription ledger</a>
     </div>
     @if(session('success'))<div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">{{ session('success') }}</div>@endif
@@ -12,7 +12,6 @@
 
     <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <h2 class="text-lg font-bold text-slate-900">Select active online gateway</h2>
-        <p class="mt-1 text-sm text-slate-600">Only providers with a working adapter and detected credentials can be selected. Switching affects newly created checkouts; open checkouts keep their original provider.</p>
         <form method="POST" action="{{ route('superadmin.console.payment_gateways.update') }}" class="mt-5 space-y-3">@csrf
             @foreach(['daraja', 'paystack', 'pesapal', 'intasend', 'flutterwave', 'tingg', 'dpo'] as $key)
                 @php($provider = $catalog[$key])
@@ -34,7 +33,6 @@
 
     <section class="rounded-2xl border border-sky-200 bg-sky-50 p-6">
         <h2 class="font-bold text-sky-950">Daraja callback setup</h2>
-        <p class="mt-2 text-sm text-sky-900">Use this public HTTPS endpoint in the Daraja STK callback configuration:</p>
         <code class="mt-2 block break-all rounded-lg bg-white px-3 py-2 text-sm text-slate-800">{{ url('/webhooks/mpesa/stk-callback') }}</code>
         <p class="mt-2 text-xs text-sky-900">Provider credentials and sandbox/production mode are set in the server environment. Test each provider’s callback with its sandbox before switching production traffic.</p>
     </section>

@@ -4,7 +4,6 @@
 @section('content')
     <div class="mb-5">
         <h1 class="text-2xl font-black tracking-tight text-slate-900">Roles &amp; permissions</h1>
-        <p class="mt-1 text-sm text-slate-600">Choose a role to review or update its permissions. The platform administrator role is protected.</p>
     </div>
 
     @if (! $tablesReady)
@@ -74,7 +73,6 @@
                                 </div>
                             </div>
                             <div class="sticky bottom-0 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-white/95 px-5 py-3 backdrop-blur">
-                                <p class="text-xs text-slate-500">Scroll inside this panel to review permission groups; the page stays on the selected role.</p>
                                 <button class="rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-800">Save permissions</button>
                             </div>
                         </form>

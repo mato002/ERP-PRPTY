@@ -306,6 +306,7 @@ final class PropertyWorkspaceTabs
             ],
             'payments' => [
                 ['key' => 'payments', 'label' => 'Payment activity', 'route' => 'property.revenue.payments', 'active' => ['property.revenue.payments', 'property.revenue.payments.*', 'property.payments.*']],
+                ['key' => 'reconciliation', 'label' => 'Reconciliation', 'route' => 'property.revenue.reconciliation', 'active' => ['property.revenue.reconciliation']],
                 ['key' => 'receipts', 'label' => 'Receipts', 'route' => 'property.revenue.receipts', 'active' => ['property.revenue.receipts']],
                 ['key' => 'etims', 'label' => 'eTIMS', 'route' => 'property.revenue.etims', 'active' => ['property.revenue.etims', 'property.revenue.etims.*']],
                 ['key' => 'matched', 'label' => 'Matched', 'route' => 'property.equity.matched', 'active' => ['property.equity.matched', 'property.equity.matched.*']],
