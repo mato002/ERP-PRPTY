@@ -9,7 +9,10 @@ return new class extends Migration
     public function up(): void
     {
         $isMysql = in_array(Schema::getConnection()->getDriverName(), ['mysql', 'mariadb'], true);
-        $userIdDefinition = strtolower(Schema::getColumnType('users', 'id', true));
+        $hasUserIdReference = Schema::hasTable('users') && Schema::hasColumn('users', 'id');
+        $userIdDefinition = $isMysql && $hasUserIdReference
+            ? strtolower(Schema::getColumnType('users', 'id', true))
+            : 'bigint unsigned';
         $userIdIsBig = str_contains($userIdDefinition, 'bigint');
         $userIdIsUnsigned = str_contains($userIdDefinition, 'unsigned');
         $addUserId = static function (Blueprint $table, string $column, bool $nullable = false) use ($isMysql, $userIdIsBig, $userIdIsUnsigned): void {
@@ -22,14 +25,16 @@ return new class extends Migration
             }
         };
 
-        Schema::create('report_exports', function (Blueprint $table) use ($isMysql): void {
+        Schema::create('report_exports', function (Blueprint $table) use ($isMysql, $hasUserIdReference): void {
             if ($isMysql) {
                 $table->engine = 'InnoDB';
             }
 
             $table->id();
             $addUserId($table, 'user_id');
-            $table->foreign('user_id')->references('id')->on('users')->cascadeOnDelete();
+            if ($hasUserIdReference) {
+                $table->foreign('user_id')->references('id')->on('users')->cascadeOnDelete();
+            }
             $table->string('title');
             $table->string('format', 12);
             $table->json('filters')->nullable();
@@ -46,7 +51,7 @@ return new class extends Migration
             $table->index(['user_id', 'created_at']);
         });
 
-        Schema::create('report_export_audits', function (Blueprint $table) use ($isMysql): void {
+        Schema::create('report_export_audits', function (Blueprint $table) use ($isMysql, $hasUserIdReference): void {
             if ($isMysql) {
                 $table->engine = 'InnoDB';
             }
@@ -54,7 +59,9 @@ return new class extends Migration
             $table->id();
             $table->foreignId('report_export_id')->nullable()->constrained('report_exports')->nullOnDelete();
             $addUserId($table, 'user_id', nullable: true);
-            $table->foreign('user_id')->references('id')->on('users')->nullOnDelete();
+            if ($hasUserIdReference) {
+                $table->foreign('user_id')->references('id')->on('users')->nullOnDelete();
+            }
             $table->string('action', 40);
             $table->string('ip_address', 45)->nullable();
             $table->json('details')->nullable();
