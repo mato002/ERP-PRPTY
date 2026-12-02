@@ -1334,6 +1334,148 @@ SQL;
             ->orderBy('property_id');
     }
 
+    public function transferForm(PmLease $lease): View
+    {
+        $lease->load(['pmTenant', 'units.property']);
+        abort_unless($lease->status === PmLease::STATUS_ACTIVE && $lease->pmTenant, 422, 'Only an active tenant lease can be transferred.');
+
+        return property_view('property.agent.tenants.lease_transfer', [
+            'lease' => $lease,
+            'units' => $this->trulyVacantUnits()
+                ->where(fn ($query) => $query->whereNull('available_from')->orWhereDate('available_from', '<=', now()->toDateString()))
+                ->get(),
+        ]);
+    }
+
+    public function transfer(Request $request, PmLease $lease): RedirectResponse|Response
+    {
+        $lease->load(['pmTenant', 'units.property']);
+        abort_unless($lease->status === PmLease::STATUS_ACTIVE && $lease->pmTenant, 422, 'Only an active tenant lease can be transferred.');
+
+        $data = $request->validate([
+            'destination_unit_id' => ['required', 'integer', 'exists:property_units,id'],
+            'transfer_date' => ['required', 'date', 'after:'.$lease->start_date->toDateString(), 'before_or_equal:today'],
+            'monthly_rent' => ['required', 'numeric', 'min:0'],
+            'end_date' => ['nullable', 'date', 'after_or_equal:transfer_date'],
+            'rent_due_day' => ['nullable', 'integer', 'min:1', 'max:31'],
+            'terms_summary' => ['nullable', 'string', 'max:5000'],
+            'notes' => ['nullable', 'string', 'max:1000'],
+        ]);
+        if ($lease->end_date && $data['transfer_date'] > $lease->end_date->toDateString()) {
+            throw ValidationException::withMessages(['transfer_date' => 'The transfer date cannot be after the current lease end date.']);
+        }
+
+        $transferDate = \Illuminate\Support\Carbon::parse($data['transfer_date'])->startOfDay();
+        $oldEndDate = $transferDate->copy()->subDay()->toDateString();
+        $destinationUnitId = (int) $data['destination_unit_id'];
+        $newLease = DB::transaction(function () use ($request, $lease, $data, $transferDate, $oldEndDate, $destinationUnitId) {
+            $source = PmLease::query()->with(['pmTenant', 'units.property'])->lockForUpdate()->findOrFail($lease->id);
+            if ($source->status !== PmLease::STATUS_ACTIVE || ! $source->pmTenant) {
+                throw ValidationException::withMessages(['lease' => 'This lease is no longer active. Refresh and review the tenant’s current lease.']);
+            }
+
+            $sourceUnitIds = $source->units->pluck('id')->map(fn ($id) => (int) $id)->all();
+            if ($sourceUnitIds === []) {
+                throw ValidationException::withMessages(['lease' => 'The current lease has no linked unit, so it cannot be transferred.']);
+            }
+
+            $destination = PropertyUnit::query()->with('property')->lockForUpdate()->findOrFail($destinationUnitId);
+            if (! $destination->property) {
+                throw ValidationException::withMessages(['destination_unit_id' => 'The selected unit is not linked to a property.']);
+            }
+            if ((string) $destination->status !== PropertyUnit::STATUS_VACANT) {
+                throw ValidationException::withMessages(['destination_unit_id' => 'Choose a vacant destination unit.']);
+            }
+            if ($destination->available_from && $destination->available_from->toDateString() > $transferDate->toDateString()) {
+                throw ValidationException::withMessages(['transfer_date' => 'The destination unit is not available until '.$destination->available_from->toDateString().'.']);
+            }
+
+            $guard = app(\App\Services\Property\PropertyManagementGuardService::class);
+            $guard->assertCanCreateLease($destination->property);
+
+            $before = [
+                'status' => (string) $source->status,
+                'end_date' => $source->end_date?->toDateString(),
+            ];
+            $source->update([
+                'status' => PmLease::STATUS_TERMINATED,
+                'end_date' => $oldEndDate,
+            ]);
+            $this->vacateUnitsIfNotInAnotherActiveLease($sourceUnitIds, excludeLeaseId: $source->id, vacantSince: $transferDate->toDateString());
+
+            $this->assertActiveLeaseRules((int) $source->pm_tenant_id, [$destinationUnitId], null);
+
+            $payload = [
+                'pm_tenant_id' => (int) $source->pm_tenant_id,
+                'start_date' => $transferDate->toDateString(),
+                'end_date' => $data['end_date'] ?? null,
+                'monthly_rent' => round((float) $data['monthly_rent'], 2),
+                'deposit_amount' => 0,
+                'utility_expense_type' => $source->utility_expense_type,
+                'utility_expense_amount' => $source->utility_expense_amount,
+                'status' => PmLease::STATUS_ACTIVE,
+                'terms_summary' => ($data['terms_summary'] ?? '') !== ''
+                    ? $data['terms_summary']
+                    : ($source->terms_summary ?: PropertyPortalSetting::getWorkspaceValue('template_lease_text', null)),
+                'rent_due_day' => ($data['rent_due_day'] ?? '') !== '' ? (int) $data['rent_due_day'] : $source->rent_due_day,
+                'penalty_grace_days' => $source->penalty_grace_days,
+                'max_occupants' => $source->max_occupants,
+                'max_adults' => $source->max_adults,
+                'max_children' => $source->max_children,
+                'guarantor_name' => $source->guarantor_name,
+                'guarantor_phone' => $source->guarantor_phone,
+                'witness_name' => $source->witness_name,
+                'witness_phone' => $source->witness_phone,
+            ];
+            if (Schema::hasColumn('pm_leases', 'utility_expenses')) {
+                $payload['utility_expenses'] = $source->utility_expenses ?? [];
+            }
+            if (Schema::hasColumn('pm_leases', 'additional_deposits')) {
+                $payload['additional_deposits'] = [];
+            }
+            if (Schema::hasColumn('pm_leases', 'transfer_from_lease_id')) {
+                $payload['transfer_from_lease_id'] = (int) $source->id;
+            }
+            $payload = array_filter($payload, fn ($value, $column) => Schema::hasColumn('pm_leases', (string) $column), ARRAY_FILTER_USE_BOTH);
+
+            $successor = PmLease::query()->create($payload);
+            $successor->units()->sync([$destinationUnitId]);
+            PropertyUnit::query()->whereKey($destinationUnitId)->update([
+                'status' => PropertyUnit::STATUS_OCCUPIED,
+                'vacant_since' => null,
+            ]);
+
+            if (Schema::hasColumn('pm_leases', 'transfer_to_lease_id')) {
+                $source->update(['transfer_to_lease_id' => (int) $successor->id]);
+            }
+
+            $this->ensureMovementLogged($source, $sourceUnitIds, 'move_out', $transferDate->toDateString(), $data['notes'] ?? null);
+            $successor->load('pmTenant');
+            $this->ensureMovementLogged($successor, [$destinationUnitId], 'move_in', $transferDate->toDateString(), $data['notes'] ?? null);
+            app(\App\Services\Property\PropertyHrWorkflowService::class)->logLeaseCreated(
+                (int) $successor->id,
+                (int) $successor->pm_tenant_id,
+                $request->user(),
+            );
+
+            $this->syncLeaseRevenuePostings($source->fresh(['units.property']) ?? $source);
+            app(\App\Services\Property\LeaseBillingRentSync::class)->syncFromLeaseRent($source->fresh(['units']) ?? $source);
+            $this->syncLeaseRevenuePostings($successor->fresh(['units.property']) ?? $successor);
+            app(\App\Services\Property\LeaseBillingRentSync::class)->syncFromLeaseRent($successor->fresh(['units']) ?? $successor);
+            $after = ['status' => (string) $source->status, 'end_date' => $source->end_date?->toDateString()];
+            PropertyActivityLogger::leaseUpdated($source, [
+                'status' => ['from' => $before['status'], 'to' => $after['status']],
+                'end_date' => ['from' => $before['end_date'], 'to' => $after['end_date']],
+                'transfer_to_lease_id' => ['from' => null, 'to' => (int) $successor->id],
+            ], $request->user());
+
+            return $successor;
+        });
+
+        return redirect()->route('property.leases.show', $newLease, absolute: false)
+            ->with('success', 'Tenant transferred. The previous lease is closed through '.$oldEndDate.'. Tenant credit and existing invoices remain attached to the tenant and their original lease; review any invoices billed beyond the transfer date. The old deposit remains on the previous lease for separate closeout.');
+    }
+
     private function leaseAssignableUnits(?PmLease $lease = null)
     {
         return PropertyUnit::query()
@@ -1355,7 +1497,7 @@ SQL;
             ->orderBy('label');
     }
 
-    private function ensureMovementLogged(PmLease $lease, array $unitIds, string $movementType, ?string $date): void
+    private function ensureMovementLogged(PmLease $lease, array $unitIds, string $movementType, ?string $date, ?string $extraNotes = null): void
     {
         $unitIds = array_values(array_unique(array_map('intval', $unitIds)));
         if ($unitIds === [] || !$date) {
@@ -1364,7 +1506,7 @@ SQL;
 
         $tenantName = $lease->pmTenant?->name ?? '—';
         $needle = 'Lease #'.$lease->id;
-        $notes = 'Auto: '.$needle.' (Tenant: '.$tenantName.')';
+        $notes = 'Auto: '.$needle.' (Tenant: '.$tenantName.')'.(trim((string) $extraNotes) !== '' ? ' · Transfer: '.trim((string) $extraNotes) : '');
 
         foreach ($unitIds as $unitId) {
             $exists = PmUnitMovement::query()
@@ -1388,7 +1530,7 @@ SQL;
         }
     }
 
-    private function vacateUnitsIfNotInAnotherActiveLease(array $unitIds, ?int $excludeLeaseId = null): void
+    private function vacateUnitsIfNotInAnotherActiveLease(array $unitIds, ?int $excludeLeaseId = null, ?string $vacantSince = null): void
     {
         $unitIds = array_values(array_unique(array_map('intval', $unitIds)));
         if ($unitIds === []) {
@@ -1414,7 +1556,7 @@ SQL;
 
         PropertyUnit::query()->whereIn('id', $toVacate)->update([
             'status' => PropertyUnit::STATUS_VACANT,
-            'vacant_since' => now()->toDateString(),
+            'vacant_since' => $vacantSince ?: now()->toDateString(),
         ]);
     }
 

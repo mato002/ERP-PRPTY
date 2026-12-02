@@ -2,6 +2,7 @@
     'eyebrow' => null,
     'title',
     'subtitle' => null,
+    'icon' => null,
     'compact' => false,
     'dark' => true,
 ])
@@ -26,6 +27,12 @@
                     'text-xs sm:text-sm font-bold uppercase tracking-[0.18em] sm:tracking-[0.2em] mb-3 sm:mb-4',
                     $dark ? 'text-emerald-200' : 'text-emerald-700',
                 ])>{{ $eyebrow }}</p>
+            @endif
+            @if ($icon)
+                <span @class([
+                    'inline-flex h-11 w-11 items-center justify-center rounded-2xl text-lg mb-3',
+                    $dark ? 'bg-white/15 text-white' : 'bg-emerald-50 text-emerald-700',
+                ]) aria-hidden="true"><i class="fa-solid {{ $icon }}"></i></span>
             @endif
             <h1 @class([
                 'text-3xl sm:text-5xl md:text-6xl font-black tracking-tight mb-3 sm:mb-6',

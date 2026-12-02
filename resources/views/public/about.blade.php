@@ -13,6 +13,7 @@
 >
     <x-public.page-hero
         eyebrow="Property management + marketplace"
+        icon="fa-building"
         :title="$brandName"
         subtitle="We combine rental discovery with hands-on property operations — so landlords earn with less stress and tenants find verified homes faster."
     >

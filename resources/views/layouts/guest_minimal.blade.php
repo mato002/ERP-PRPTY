@@ -6,12 +6,13 @@
                 ? (\App\Models\PropertyPortalSetting::getValue('company_name', '') ?: config('app.name'))
                 : (\App\Support\Property\PropertyWorkspaceBranding::forGuestPage('company_name') ?: config('app.name'));
             $resolvedTitle = str_replace(config('app.name'), $companyName, $title);
+            $faviconHref = route('platform.favicon', ['brand' => $companyName]);
         @endphp
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="csrf-token" content="{{ csrf_token() }}">
         <title>{{ $resolvedTitle }}</title>
-        <link rel="icon" href="{{ asset('favicon.ico') }}" />
+        <link rel="icon" href="{{ $faviconHref }}" />
         @vite(['resources/css/app.css', 'resources/js/guest-minimal.js'])
         <style>[x-cloak]{display:none!important}</style>
     </head>

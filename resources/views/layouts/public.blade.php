@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="scroll-smooth" data-system-font="{{ \App\Support\Property\PlatformWebsiteContent::get('public_font_family') ?: 'dm_sans' }}" data-public-font-size="{{ \App\Support\Property\PlatformWebsiteContent::get('public_font_size') ?: 'large' }}" data-pwa-context="public" data-pwa-sw="{{ asset('sw.js') }}" {!! \App\Support\Property\PropertyBrandPalette::htmlRootAttributes('public') !!}>
 <head>
+    <link rel="stylesheet" data-fontawesome-free href="{{ asset('vendor/fontawesome/css/all.min.css') }}">
     <style>
         html[data-public-font-size="standard"]{font-size:100%}
         html[data-public-font-size="large"]{font-size:110%}
@@ -24,7 +25,7 @@
         $contactMapEmbedUrl = $publicBrand['contact_map_embed_url'];
         $whatsAppDigits = PropertyWorkspaceBranding::whatsappDigitsForWeb($contactWhatsapp, $contactPhone);
         $phoneHref = preg_replace('/[^0-9\+]/', '', $contactPhone);
-        $faviconHref = $siteFaviconUrl !== '' ? $siteFaviconUrl : asset('favicon.ico');
+        $faviconHref = $siteFaviconUrl !== '' ? $siteFaviconUrl : route('platform.favicon', ['brand' => $companyName]);
         $faviconVersioned = $faviconHref.'?v='.rawurlencode(substr(md5($faviconHref), 0, 12));
         $brandThemeColor = \App\Support\Property\PropertyBrandPalette::color(\App\Support\Property\PropertyBrandPalette::resolve('public'), 'cta');
         $currentUrl = url()->current();

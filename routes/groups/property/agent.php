@@ -309,6 +309,8 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
         ->name('leases.index');
     Route::post('/leases', [PmLeaseWebController::class, 'store'])->middleware('property.permission:leases.manage')->name('leases.store');
     Route::post('/leases/bulk', [PmLeaseWebController::class, 'bulk'])->middleware('property.permission:leases.manage')->name('leases.bulk');
+    Route::get('/leases/{lease}/transfer', [PmLeaseWebController::class, 'transferForm'])->middleware('property.permission:leases.manage')->name('leases.transfer');
+    Route::post('/leases/{lease}/transfer', [PmLeaseWebController::class, 'transfer'])->middleware('property.permission:leases.manage')->name('leases.transfer.store');
     Route::get('/leases/{lease}', [PmLeaseWebController::class, 'show'])->name('leases.show');
     Route::get('/leases/{lease}/agreement.pdf', [PmLeaseWebController::class, 'downloadAgreementPdf'])->name('leases.agreement.pdf');
     Route::get('/leases/{lease}/agreement/preview', [PmLeaseWebController::class, 'previewAgreement'])->name('leases.agreement.preview');

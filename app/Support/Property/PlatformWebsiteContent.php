@@ -14,7 +14,7 @@ final class PlatformWebsiteContent
             'public_font_family' => 'dm_sans',
             'public_font_size' => 'large',
             'meta_description' => 'Property ERP connects portfolio, leasing, collections, maintenance and finance in one workspace.',
-            'favicon_url' => '/favicon.svg',
+            'favicon_url' => '',
             'logo_url' => '',
             'nav_platform' => 'Platform', 'nav_packages' => 'Packages', 'nav_about' => 'About us', 'nav_demo' => 'Book a demo', 'nav_signin' => 'Sign in', 'nav_get_started' => 'Get started',
             'footer_explore' => 'Explore', 'footer_for_agents' => 'For agents', 'footer_subscription' => 'Your subscription', 'footer_legal' => 'Legal',

@@ -37,7 +37,7 @@
         <style>[x-cloak]{display:none!important}</style>
         @php
             $siteFaviconUrl = \App\Models\PropertyPortalSetting::getValue('site_favicon_url', '');
-            $faviconHref = $siteFaviconUrl !== '' ? $siteFaviconUrl : asset('favicon.ico');
+            $faviconHref = $siteFaviconUrl !== '' ? $siteFaviconUrl : route('platform.favicon', ['brand' => $companyName]);
             $faviconVersioned = $faviconHref.'?v='.rawurlencode(substr(md5($faviconHref), 0, 12));
         @endphp
         <link rel="icon" href="{{ $faviconVersioned }}" />

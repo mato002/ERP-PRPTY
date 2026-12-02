@@ -1,5 +1,5 @@
             @php
-                $showInvoiceFormByDefault = $errors->hasAny(['pm_lease_id','property_unit_id','pm_tenant_id','issue_date','due_date','amount','items','status','delivery_channel','description']);
+                $showInvoiceFormByDefault = $errors->any();
             @endphp
 <x-property.workspace
     title="Invoices & billing"
@@ -52,6 +52,40 @@
         >
         <form method="post" action="{{ route('property.invoices.store') }}" class="space-y-3" data-lease-info-url="{{ route('property.invoices.lease_info', ['lease' => 'LEASE_ID'], false) }}" data-initial-tenant-id="{{ old('pm_tenant_id') }}">
             @csrf
+            @if($errors->any())
+                <div role="alert" class="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200">
+                    @foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach
+                </div>
+            @endif
+            <div class="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-gray-900">
+                <label class="block text-xs font-semibold text-slate-700 dark:text-slate-200" for="invoice-creation-mode">Create invoices for</label>
+                <select id="invoice-creation-mode" name="creation_mode" data-invoice-creation-mode class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-gray-800">
+                    <option value="single" @selected(old('creation_mode', 'single') !== 'bulk')>One tenant</option>
+                    <option value="bulk" @selected(old('creation_mode') === 'bulk')>Selected tenants — same charge for each</option>
+                </select>
+                <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Bulk mode creates a separate invoice for each selected tenant, using the same charge lines and dates.</p>
+            </div>
+            <div data-bulk-invoice-targets class="hidden rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 dark:border-emerald-900 dark:bg-emerald-950/20">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div><h4 class="text-sm font-semibold text-slate-800 dark:text-slate-100">Select active tenant accounts</h4><p class="text-xs text-slate-600 dark:text-slate-300">Choose one unit per tenant. Each selected tenant gets their own invoice.</p></div>
+                    <input type="search" data-bulk-target-search placeholder="Filter tenants or units…" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-gray-900" />
+                </div>
+                <div class="mt-3 max-h-56 space-y-1 overflow-y-auto rounded-lg border border-emerald-100 bg-white p-2 dark:border-slate-700 dark:bg-gray-900" data-bulk-target-list>
+                    @forelse(($bulkInvoiceTargets ?? collect()) as $lease)
+                        @foreach($lease->units as $targetUnit)
+                            @php($targetValue = $lease->id.':'.$targetUnit->id)
+                            <label data-bulk-target-row data-search="{{ mb_strtolower(($lease->pmTenant?->name ?? 'Unknown tenant').' '.($lease->pmTenant?->phone ?? '').' '.($lease->pmTenant?->email ?? '').' '.($targetUnit->property?->name ?? '').' '.$targetUnit->label) }}" class="flex cursor-pointer items-start gap-2 rounded-md px-2 py-2 text-sm hover:bg-slate-50 dark:hover:bg-gray-800">
+                                <input type="checkbox" name="targets[]" value="{{ $targetValue }}" @checked(in_array($targetValue, (array) old('targets', []), true)) class="mt-0.5 rounded border-slate-300 text-emerald-700 focus:ring-emerald-600" />
+                                <span><strong>{{ $lease->pmTenant?->name ?? 'Unknown tenant' }}</strong><span class="block text-xs text-slate-500">{{ $targetUnit->property?->name ?? 'Property' }} / {{ $targetUnit->label }}{{ $lease->pmTenant?->phone ? ' · '.$lease->pmTenant->phone : '' }}</span></span>
+                            </label>
+                        @endforeach
+                    @empty
+                        <p class="p-2 text-sm text-slate-500">No active tenant leases are available for bulk invoicing.</p>
+                    @endforelse
+                </div>
+                @error('targets')<p class="mt-2 text-xs text-rose-700">{{ $message }}</p>@enderror
+                <p class="mt-2 text-xs text-slate-600 dark:text-slate-300"><span data-bulk-target-count>0</span> tenant(s) selected.</p>
+            </div>
             @php
                 $invoiceDefaultIssueDate = (string) old('issue_date', now()->startOfMonth()->toDateString());
                 $invoiceDefaultDueDate = old('due_date');
@@ -64,7 +98,7 @@
                 }
             @endphp
             <div class="grid gap-3 sm:grid-cols-2">
-                <div class="sm:col-span-2">
+                <div class="sm:col-span-2" data-single-target>
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Lease (required when billing Rent)</label>
                     @php
                         $leaseSelectOptions = collect($leases)->map(function ($l) {
@@ -108,7 +142,7 @@
                     />
                     @error('pm_lease_id')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                 </div>
-                <div>
+                <div data-single-target>
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Unit</label>
                     <x-property.quick-create-select
                         selectId="invoice-unit"
@@ -122,7 +156,7 @@
                     />
                     @error('property_unit_id')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                 </div>
-                <div>
+                <div data-single-target>
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Tenant</label>
                     <x-property.quick-create-select
                         selectId="invoice-tenant"
@@ -218,6 +252,44 @@
                     <input type="month" name="billing_period" value="{{ old('billing_period') }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
                 </div>
             </div>
+            <script>
+                (() => {
+                    const form = document.querySelector('[data-lease-info-url]');
+                    const mode = form?.querySelector('[data-invoice-creation-mode]');
+                    const bulkPanel = form?.querySelector('[data-bulk-invoice-targets]');
+                    const selectedCount = form?.querySelector('[data-bulk-target-count]');
+                    const submitButton = form?.querySelector('[data-invoice-submit]');
+                    const syncMode = () => {
+                        const bulk = mode?.value === 'bulk';
+                        if (bulkPanel) bulkPanel.classList.toggle('hidden', !bulk);
+                        form?.querySelectorAll('[data-single-target]').forEach((section) => {
+                            section.classList.toggle('hidden', bulk);
+                            section.querySelectorAll('input,select,textarea').forEach((control) => { control.disabled = bulk; });
+                        });
+                        if (bulk) {
+                            form?.querySelectorAll('[data-line-type]').forEach((select) => {
+                                if (select.value === 'rent' && select.querySelector('option[value="service"]')) {
+                                    select.value = 'service';
+                                    select.dispatchEvent(new Event('change', { bubbles: true }));
+                                }
+                            });
+                        }
+                        if (submitButton) submitButton.textContent = bulk ? 'Create invoices for selected tenants' : 'Create invoice';
+                    };
+                    const syncBulkCount = () => {
+                        if (selectedCount) selectedCount.textContent = String(form?.querySelectorAll('[data-bulk-invoice-targets] input[name="targets[]"]:checked').length ?? 0);
+                    };
+                    mode?.addEventListener('change', syncMode);
+                    form?.querySelectorAll('[data-bulk-invoice-targets] input[name="targets[]"]').forEach((checkbox) => checkbox.addEventListener('change', syncBulkCount));
+                    const search = form?.querySelector('[data-bulk-target-search]');
+                    search?.addEventListener('input', () => {
+                        const term = search.value.trim().toLocaleLowerCase();
+                        form.querySelectorAll('[data-bulk-target-row]').forEach((row) => { row.hidden = term !== '' && !row.dataset.search.includes(term); });
+                    });
+                    syncMode();
+                    syncBulkCount();
+                })();
+            </script>
             <script>
                 (() => {
                     const form = document.querySelector('[data-lease-info-url]');
@@ -353,7 +425,7 @@
             </div>
             <input type="hidden" name="idempotency_key" value="{{ (string) \Illuminate\Support\Str::uuid() }}">
             @include('property.agent.settings.system_setup.partials.record_custom_fields', ['module' => 'invoice'])
-            <button type="submit" class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">Create invoice</button>
+            <button type="submit" data-invoice-submit class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">Create invoice</button>
         </form>
         </x-property.modal>
     </x-slot>

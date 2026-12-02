@@ -3,7 +3,11 @@
 <head>
     @php
         $platformSite = \App\Support\Property\PlatformWebsiteContent::all();
-        $platformFavicon = $platformSite['favicon_url'] !== '' ? $platformSite['favicon_url'] : asset('favicon.svg');
+        $platformFavicon = trim((string) $platformSite['favicon_url']) !== ''
+            ? $platformSite['favicon_url']
+            : route('platform.favicon', ['brand' => $platformSite['site_name']]);
+        $platformFavicon .= (str_contains($platformFavicon, '?') ? '&' : '?')
+            .'v='.rawurlencode(substr(md5($platformSite['site_name'].'|'.$platformSite['favicon_url']), 0, 12));
         $platformFontFamily = \App\Support\Property\PlatformWebsiteContent::publicFontFamily($platformSite['public_font_family'] ?? null);
     @endphp
     <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -13,8 +17,9 @@
         html[data-public-font-size="large"]{font-size:110%}
         html[data-public-font-size="extra_large"]{font-size:120%}
     </style>
-    <link rel="icon" type="image/svg+xml" href="{{ $platformFavicon }}"><link rel="alternate icon" href="{{ asset('favicon.ico') }}">
+    <link rel="icon" href="{{ $platformFavicon }}"><link rel="shortcut icon" href="{{ $platformFavicon }}">
     <title>@yield('title', $platformSite['site_name'])</title>
+    <link rel="stylesheet" data-fontawesome-free href="{{ asset('vendor/fontawesome/css/all.min.css') }}">
     <link rel="preconnect" href="https://images.unsplash.com"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     @if(\App\Support\Property\PlatformWebsiteContent::publicFontStylesheet($platformSite['public_font_family'] ?? null))<link href="{{ \App\Support\Property\PlatformWebsiteContent::publicFontStylesheet($platformSite['public_font_family'] ?? null) }}" rel="stylesheet">@endif
     @vite(['resources/js/public-site.js'])
@@ -59,15 +64,29 @@
         .button:hover,button:hover{transform:translateY(-1px)}
         .card:hover,.plan-card:hover,.estimator:hover,.extra-panel:hover{transform:translateY(-2px);box-shadow:0 14px 32px #102e2a16}
         .button:focus-visible,button:focus-visible,a:focus-visible,.legal-nav a:focus-visible{outline:3px solid #0d7a5f;outline-offset:3px}
-        #public-main .reveal{opacity:1;transform:none}
-        html.public-motion-ready:not(.public-reduced-motion) #public-main .reveal:not(.is-visible){opacity:0;transform:translateY(14px)}
-        #public-main .reveal.is-visible{opacity:1;transform:translateY(0);transition:opacity .42s ease,transform .42s cubic-bezier(.2,.7,.2,1)}
+        #public-main .reveal,#public-main .public-animate-in{opacity:1;transform:none;filter:none}
+        html.public-motion-ready:not(.public-reduced-motion) #public-main .reveal:not(.is-visible),html.public-motion-ready:not(.public-reduced-motion) #public-main .public-animate-in:not(.is-visible){opacity:0;transform:translate3d(0,42px,0) scale(.985);filter:blur(5px)}
+        html.public-motion-ready:not(.public-reduced-motion) #public-main .split>.reveal:first-child:not(.is-visible){transform:translate3d(-42px,0,0) scale(.985)}
+        html.public-motion-ready:not(.public-reduced-motion) #public-main .split>.reveal:last-child:not(.is-visible){transform:translate3d(42px,0,0) scale(.985)}
+        #public-main .reveal.is-visible,#public-main .public-animate-in.is-visible{opacity:1;transform:translate3d(0,0,0) scale(1);filter:blur(0);transition:opacity .82s ease,transform .82s cubic-bezier(.18,.72,.22,1),filter .82s ease;transition-delay:var(--reveal-delay,0ms)}
+        #public-main .has-motion-orbs{position:relative;isolation:isolate;overflow:hidden}
+        #public-main .public-motion-orb{position:absolute;z-index:-1;display:block;width:clamp(170px,25vw,390px);aspect-ratio:1;border-radius:50%;pointer-events:none;opacity:.56;filter:blur(1px);animation:publicOrbDrift 11s cubic-bezier(.45,0,.55,1) infinite alternate;animation-delay:calc(var(--orb-index,0)*-3.7s);will-change:transform}
+        #public-main .public-motion-orb-blue{top:-24%;right:-6%;background:radial-gradient(circle at 34% 34%,#7dd3fcbb 0%,#38bdf855 38%,#0ea5e900 72%)}
+        #public-main .public-motion-orb-coral{bottom:-34%;left:14%;width:clamp(120px,18vw,280px);background:radial-gradient(circle at 40% 35%,#fda4afaa 0%,#fb718544 42%,#fb718500 72%);animation-duration:15s}
+        #public-main .hero .public-motion-orb{z-index:1;opacity:.32;mix-blend-mode:screen}
+        #public-main .hero .public-motion-orb-blue{top:7%;right:9%}
+        #public-main .hero .public-motion-orb-coral{bottom:6%;left:56%}
+        #public-main .privacy-orbit-one{animation:publicOrbit 24s linear infinite}
+        #public-main .privacy-orbit-two{animation:publicOrbit 32s linear infinite reverse}
+        #public-main .card:hover,#public-main .plan-card:hover{transform:translateY(-7px) scale(1.01);box-shadow:0 20px 42px #102e2a20}
+        @keyframes publicOrbDrift{0%{transform:translate3d(-8px,12px,0) scale(.92)}100%{transform:translate3d(32px,-34px,0) scale(1.12)}}
+        @keyframes publicOrbit{to{rotate:335deg}}
         #public-main .hero-slide{transform:none;transition:opacity .7s ease}
         #public-main [data-hero-title],#public-main [data-hero-caption]{transition:opacity .18s ease,transform .18s ease}
         #public-main [data-hero-title].is-changing,#public-main [data-hero-caption].is-changing{opacity:.4;transform:translateY(4px)}
         #public-main .privacy-rail a{transition:color .18s ease,background-color .18s ease,box-shadow .18s ease}
         #public-main .privacy-rail a[aria-current="location"]{color:#07664e;font-weight:800;background:#ecfdf5;box-shadow:inset 3px 0 #0d7a5f}
-        @media(prefers-reduced-motion:reduce){.button,button,.card,.plan-card,.estimator,.extra-panel,.legal-nav,.legal-note,#public-main .reveal,#public-main .hero-slide,#public-main [data-hero-title],#public-main [data-hero-caption]{animation:none!important;transition:none!important;transform:none!important}html.public-motion-ready #public-main .reveal{opacity:1!important}}
+        @media(prefers-reduced-motion:reduce){.button,button,.card,.plan-card,.estimator,.extra-panel,.legal-nav,.legal-note,#public-main .reveal,#public-main .public-animate-in,#public-main .hero-slide,#public-main .public-motion-orb,#public-main .privacy-orbit-one,#public-main .privacy-orbit-two,#public-main [data-hero-title],#public-main [data-hero-caption]{animation:none!important;transition:none!important;transform:none!important;filter:none!important}html.public-motion-ready #public-main .reveal,html.public-motion-ready #public-main .public-animate-in{opacity:1!important}}
     </style>
     <style id="public-accent-palette">
         :root{--accent-blue:#0ea5e9;--accent-blue-soft:#e0f2fe;--accent-gold:#fbbf24;--accent-gold-soft:#fff4cc;--accent-coral:#fb7185;--accent-coral-soft:#fff1f2;--accent-red:#dc2626;--accent-red-hover:#b91c1c;--accent-blue-ink:#075985;--accent-gold-ink:#805b17;--accent-coral-ink:#9f1239}
@@ -121,6 +140,21 @@
         #public-main .form-card{border-top:3px solid #38bdf8}
         #public-main .section-head h1,#public-main .section-head h2{color:var(--ink)}
         #public-main .eyebrow{color:#087e61}
+        .icon-box .fa-solid{font-size:19px}
+        .main-nav a .fa-solid{font-size:13px;color:#0b8b69}.main-nav .button .fa-solid{font-size:14px;color:inherit}
+        #public-main .fa-solid{line-height:1}
+        #public-main .button .fa-solid{margin-right:2px}
+        #public-main .public-content-hero{position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 90% 14%,#bae6fdc9 0,transparent 27%),radial-gradient(ellipse at 12% 100%,#fde68a70 0,transparent 28%),linear-gradient(112deg,#f0f9ff 0%,#fff 52%,#f0fdf4 100%)}
+        #public-main .public-content-hero:after{content:"";position:absolute;inset:auto 0 0;height:1px;background:linear-gradient(90deg,#38bdf855,#fbbf2480,#34d39955)}
+        .public-content-hero-inner{position:relative;z-index:1;max-width:1280px;min-height:310px;margin:auto;padding:52px 34px;display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:38px;align-items:center}
+        .public-content-hero-copy{max-width:800px}.public-content-hero .eyebrow{display:flex;align-items:center;gap:12px;font-size:11px;letter-spacing:.16em;font-weight:850;text-transform:uppercase}.public-content-hero .eyebrow>span{width:28px;height:2px;background:var(--accent-gold);display:inline-block}
+        .public-content-hero h1{max-width:790px;margin:18px 0 13px;color:#102e2a;font-size:clamp(42px,6vw,72px);line-height:1.02;letter-spacing:-.055em}.public-content-hero-copy>p{max-width:720px;margin:0;color:#334155;font-size:clamp(17px,2vw,20px);line-height:1.65}
+        .public-content-hero-meta{display:flex;align-items:center;gap:10px;margin-top:22px;color:#526a63;font-size:13px;font-weight:650}.public-content-hero-meta i{width:9px;height:9px;border-radius:50%;background:var(--accent-blue);box-shadow:0 0 0 5px #0ea5e91c}
+        .public-content-hero-art{position:relative;width:340px;height:260px;justify-self:center}.public-content-orbit{position:absolute;display:block;border:1px solid #38bdf87a;border-radius:50%;top:50%;left:50%;transform:translate(-50%,-50%) rotate(-28deg)}.public-content-orbit-one{width:300px;height:178px;border-color:#38bdf88c}.public-content-orbit-two{width:214px;height:280px;border-color:#fbbf248f;transform:translate(-50%,-50%) rotate(38deg)}.public-content-orbit-dot{position:absolute;top:35px;right:48px;width:18px;height:18px;border-radius:50%;background:linear-gradient(135deg,#38bdf8,#34d399);box-shadow:0 0 0 9px #38bdf81c,0 10px 30px #0ea5e955}
+        .public-content-hero-card{position:absolute;top:calc(50% - 31px);left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;min-width:232px;padding:15px 18px;border:1px solid #fff;background:#ffffffed;border-radius:17px;box-shadow:0 18px 46px #24526d1c;animation:publicHeroCardFloat 5s ease-in-out infinite}.public-content-hero-icon{width:40px;height:40px;display:grid;place-items:center;border-radius:14px;background:linear-gradient(145deg,#dcfce7,#dbeafe);color:#07845f;font-size:21px;font-weight:900}.public-content-hero-card b,.public-content-hero-card small{display:block}.public-content-hero-card b{color:#102e2a;font-size:15px}.public-content-hero-card small{margin-top:3px;color:#526a63;font-size:12px}
+        @keyframes publicHeroCardFloat{0%,100%{translate:0 0}50%{translate:0 -9px}}
+        @media(max-width:760px){.public-content-hero-inner{min-height:0;padding:43px 22px 39px;grid-template-columns:minmax(0,1fr) 170px;gap:0}.public-content-hero h1{font-size:clamp(39px,9vw,58px)}.public-content-hero-art{width:170px;height:200px;transform:scale(.75);transform-origin:center right;margin-right:-10px}.public-content-orbit-one{width:250px;height:150px}.public-content-orbit-two{height:240px}.public-content-hero-card{min-width:210px;padding:12px 14px}}
+        @media(max-width:520px){.public-content-hero-inner{display:block;padding:42px 22px 30px}.public-content-hero-art{height:124px;width:100%;transform:scale(.7);transform-origin:top center;margin:14px 0 -52px}.public-content-hero h1{font-size:clamp(38px,11vw,52px)}.public-content-hero-meta{font-size:12px}}
         #public-main .badge{background:var(--accent-coral-soft);color:var(--accent-coral-ink)}
         @media(prefers-reduced-motion:reduce){.button.outline{transition:none!important}}
     </style>
@@ -135,7 +169,7 @@
         @endif
     </a>
     <button class="menu-toggle" id="menu-toggle" aria-label="Open navigation" aria-expanded="false"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16" stroke-linecap="round"/></svg></button>
-    <nav class="main-nav" id="main-nav" aria-label="Main navigation"><a href="{{ route('public.home') }}#platform" @if(request()->routeIs('public.home')) aria-current="page" @endif>{{ $platformSite['nav_platform'] }}</a><a href="{{ route('platform.pricing') }}" @if(request()->routeIs('platform.pricing')) aria-current="page" @endif>{{ $platformSite['nav_packages'] }}</a><a href="{{ route('public.about') }}" @if(request()->routeIs('public.about')) aria-current="page" @endif>{{ $platformSite['nav_about'] }}</a><a href="{{ route('public.contact', ['intent' => 'platform_demo']) }}">{{ $platformSite['nav_demo'] }}</a><a href="{{ route('login') }}" @if(request()->routeIs('login')) aria-current="page" @endif>{{ $platformSite['nav_signin'] }}</a><a class="button" href="{{ route('platform.signup') }}">{{ $platformSite['nav_get_started'] }} <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg></a></nav>
+    <nav class="main-nav" id="main-nav" aria-label="Main navigation"><a href="{{ route('public.home') }}#platform" @if(request()->routeIs('public.home')) aria-current="page" @endif><i class="fa-solid fa-layer-group" aria-hidden="true"></i> {{ $platformSite['nav_platform'] }}</a><a href="{{ route('platform.pricing') }}" @if(request()->routeIs('platform.pricing')) aria-current="page" @endif><i class="fa-solid fa-tags" aria-hidden="true"></i> {{ $platformSite['nav_packages'] }}</a><a href="{{ route('public.about') }}" @if(request()->routeIs('public.about')) aria-current="page" @endif><i class="fa-solid fa-circle-info" aria-hidden="true"></i> {{ $platformSite['nav_about'] }}</a><a href="{{ route('public.contact', ['intent' => 'platform_demo']) }}"><i class="fa-solid fa-calendar-check" aria-hidden="true"></i> {{ $platformSite['nav_demo'] }}</a><a href="{{ route('login') }}" @if(request()->routeIs('login')) aria-current="page" @endif><i class="fa-solid fa-arrow-right-to-bracket" aria-hidden="true"></i> {{ $platformSite['nav_signin'] }}</a><a class="button" href="{{ route('platform.signup') }}">{{ $platformSite['nav_get_started'] }} <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></nav>
 </div></header>
 <turbo-frame id="public-main" data-turbo-action="advance">
     @yield('content')
@@ -178,24 +212,25 @@
             @endif
         </div>
         <div class="footer-column">
-            <div class="footer-title">{{ $platformSite['footer_explore'] }}</div>
+            <div class="footer-title"><i class="fa-solid fa-compass" aria-hidden="true"></i> {{ $platformSite['footer_explore'] }}</div>
             <div class="footer-links"><a href="{{ route('public.home') }}#platform">{{ $platformSite['footer_platform_link'] }}</a><a href="{{ route('platform.pricing') }}">{{ $platformSite['footer_packages_link'] }}</a><a href="{{ route('public.about') }}">{{ $platformSite['footer_about_link'] }}</a></div>
         </div>
         <div class="footer-column">
-            <div class="footer-title">{{ $platformSite['footer_for_agents'] }}</div>
+            <div class="footer-title"><i class="fa-solid fa-people-group" aria-hidden="true"></i> {{ $platformSite['footer_for_agents'] }}</div>
             <div class="footer-links"><a href="{{ route('platform.signup') }}">{{ $platformSite['footer_signup_link'] }}</a><a href="{{ route('login') }}">{{ $platformSite['footer_signin_link'] }}</a><a href="{{ route('platform.pricing') }}">{{ $platformSite['footer_compare_link'] }}</a></div>
         </div>
         <div class="footer-column">
-            <div class="footer-title">Plan details</div>
+            <div class="footer-title"><i class="fa-solid fa-list-check" aria-hidden="true"></i> Plan details</div>
             <div class="footer-links"><a href="{{ route('platform.pricing') }}">Features vary by package</a><a href="{{ route('platform.pricing') }}">Unit capacity by plan</a><a href="{{ route('platform.pricing') }}">M-Pesa and card checkout</a></div>
         </div>
         <div class="footer-column">
-            <div class="footer-title">{{ $platformSite['footer_legal'] }}</div>
+            <div class="footer-title"><i class="fa-solid fa-scale-balanced" aria-hidden="true"></i> {{ $platformSite['footer_legal'] }}</div>
             <div class="footer-links"><a href="{{ route('public.terms') }}">{{ $platformSite['footer_terms_link'] }}</a><a href="{{ route('public.privacy') }}">{{ $platformSite['footer_privacy_link'] }}</a></div>
         </div>
     </div>
     <div class="footer-bottom">
         <span>© {{ date('Y') }} {{ $platformSite['site_name'] }}. All rights reserved.</span>
+        <a href="https://fontawesome.com" target="_blank" rel="noopener noreferrer">Icons by Font Awesome</a>
         <span>{{ $platformSite['footer_location'] }}</span>
     </div>
 </footer>

@@ -15,4 +15,15 @@
     @media(max-width:800px){.auth-stage{padding:18px}.auth-shell{grid-template-columns:1fr;min-height:calc(100vh - 36px);max-width:560px}.auth-panel{padding:23px clamp(22px,7vw,42px);overflow:visible}.auth-content{padding:35px 0 24px}.auth-visual{min-height:175px;grid-row:1}.auth-visual-copy{left:25px;right:25px;bottom:20px}.auth-visual-copy h2{font-size:23px;margin:5px 0}.auth-visual-copy p{font-size:12px}.auth-visual-copy .eyebrow{font-size:9px}.auth-panel-footer{padding-bottom:4px}}
     @media(max-width:430px){.auth-stage{padding:0;display:block}.auth-shell{border:0;border-radius:0;min-height:100vh;box-shadow:none}.auth-panel{padding:20px 22px 24px}.auth-visual{min-height:145px}.auth-content{padding:28px 0 22px}.auth-content h1{font-size:26px}}
     @media(prefers-reduced-motion:reduce){.auth-shell{animation:none}}
+    /* Shared typography and controls across sign-in, registration, recovery and MFA. */
+    .auth-content h1{font-family:inherit;font-size:clamp(25px,3vw,33px)!important;font-weight:700;line-height:1.2}
+    .auth-content form label{font-family:inherit;font-size:13px!important;line-height:1.4;font-weight:600;color:#52635e}
+    .auth-content form input:not([type=checkbox]):not([type=hidden]){min-height:48px!important;padding:10px 14px!important;border-radius:8px!important;font-family:inherit;font-size:16px!important;line-height:1.4;color:var(--auth-ink)}
+    .auth-content form input:not([type=checkbox]):not([type=hidden]):not(.border-0){border:1px solid var(--auth-line)!important;background:#fff!important;box-shadow:none!important;outline:0}
+    .auth-content form input:not([type=checkbox]):not([type=hidden]):not(.border-0):focus{border-color:#6ea998!important;box-shadow:0 0 0 3px #087d6015!important}
+    .auth-content form input.border-0{padding:9px 0!important;border:0!important;background:transparent!important;box-shadow:none!important;outline:0!important}
+    .auth-content form input[name=code]{text-align:center;letter-spacing:.2em;font-size:18px!important}
+    .auth-content form button[type=submit]:not(.auth-button-secondary),.auth-content form button.rounded-full:not(.auth-button-secondary){min-height:48px;border:1px solid var(--auth-green)!important;border-radius:8px!important;background:var(--auth-green)!important;color:#fff!important;font-family:inherit;font-size:15px!important;font-weight:700;box-shadow:none!important;transition:background .18s,border-color .18s}
+    .auth-content form button[type=submit]:not(.auth-button-secondary):hover,.auth-content form button.rounded-full:not(.auth-button-secondary):hover{border-color:var(--auth-green-deep)!important;background:var(--auth-green-deep)!important;box-shadow:none!important;transform:none}
+    .auth-content form button.auth-button-secondary{min-height:48px;border:1px solid var(--auth-line)!important;border-radius:8px!important;background:#fff!important;color:#334155!important;font-family:inherit;font-size:15px!important;font-weight:700;box-shadow:none!important}
 </style>

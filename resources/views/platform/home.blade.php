@@ -34,7 +34,8 @@
     [$siteContent['feature7_title'],$siteContent['feature7_body'],'M3 5h18v14H3zM3 10h18m-12 9 3-5 3 3 2-2 4 4'],
     [$siteContent['feature8_title'],$siteContent['feature8_body'],'M4 19V5m0 14h16M8 15l3-4 3 2 5-7'],
 ])
-@foreach($capabilities as $index => [$name,$description,$path])<article class="card reveal reveal-delay-{{ ($index % 3)+1 }}"><span class="icon-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="{{ $path }}"/></svg></span><h3>{{ $name }}</h3><p>{{ $description }}</p></article>@endforeach
+@php($capabilityIcons = ['fa-building', 'fa-users', 'fa-money-bill-transfer', 'fa-screwdriver-wrench', 'fa-file-invoice-dollar', 'fa-user-group', 'fa-chart-pie', 'fa-chart-line'])
+@foreach($capabilities as $index => [$name,$description,$path])<article class="card reveal reveal-delay-{{ ($index % 3)+1 }}"><span class="icon-box"><i class="fa-solid {{ $capabilityIcons[$index % count($capabilityIcons)] }}" aria-hidden="true"></i></span><h3>{{ $name }}</h3><p>{{ $description }}</p></article>@endforeach
 </div></div></section>
 
 <section class="wrap" style="padding-top:0;padding-bottom:34px"><div style="display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;border:1px solid var(--line);border-radius:14px;background:var(--wash);padding:20px 24px"><div style="min-width:240px;flex:1"><div class="eyebrow">{{ $siteContent['import_eyebrow'] }}</div><h2 style="font-size:clamp(21px,2.5vw,28px);margin:6px 0">{{ $siteContent['import_title'] }}</h2><p style="font-size:13px;line-height:1.5;margin:0;max-width:790px">{{ $siteContent['import_body'] }}</p></div><a class="button outline" href="{{ route('public.contact', ['intent' => 'platform_demo']) }}">{{ $siteContent['import_button'] }}</a></div></section>

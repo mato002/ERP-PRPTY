@@ -5,7 +5,7 @@
             $companyName = \App\Support\Property\PropertyWorkspaceBranding::forGuestPage('company_name') ?: config('app.name');
             $companyLogoUrl = trim((string) (\App\Support\Property\PropertyWorkspaceBranding::forGuestPage('company_logo_url', '') ?? ''));
             $siteFaviconUrl = \App\Support\Property\PropertyWorkspaceBranding::forGuestPage('site_favicon_url', '') ?? '';
-            $faviconHref = $siteFaviconUrl !== '' ? $siteFaviconUrl : asset('favicon.ico');
+            $faviconHref = $siteFaviconUrl !== '' ? $siteFaviconUrl : route('platform.favicon', ['brand' => $companyName]);
             $faviconVersioned = $faviconHref.'?v='.rawurlencode(substr(md5($faviconHref), 0, 12));
             $resolvedTitle = str_replace(config('app.name'), $companyName, $title);
             $heroImage = \App\Support\Property\PlatformWebsiteContent::get('hero_image')

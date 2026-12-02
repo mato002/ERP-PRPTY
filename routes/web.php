@@ -49,6 +49,7 @@ Route::post('/vendor-quotes/respond/{token}', [\App\Http\Controllers\Property\Ve
     ->middleware('throttle:10,1')->name('property.vendors.rfq.respond.store');
 
 Route::get('/manifest.webmanifest', [\App\Http\Controllers\PwaManifestController::class, 'public'])->name('pwa.manifest');
+Route::get('/brand/favicon.svg', \App\Http\Controllers\PlatformFaviconController::class)->name('platform.favicon');
 Route::get('/property/manifest.webmanifest', [\App\Http\Controllers\PwaManifestController::class, 'portal'])->name('pwa.manifest.portal');
 Route::get('/property/field/manifest.webmanifest', [\App\Http\Controllers\PwaManifestController::class, 'field'])->name('pwa.manifest.field');
 

@@ -575,6 +575,10 @@ class PmInvoiceController extends Controller
 
     public function store(Request $request, InvoiceTenantDeliveryService $delivery): RedirectResponse
     {
+        if ((string) $request->input('creation_mode', 'single') === 'bulk') {
+            return $this->storeBulkTenantInvoices($request, $delivery);
+        }
+
         $itemTypes = implode(',', array_keys(PmInvoice::createTypeOptions()));
         $data = $request->validate([
             'pm_lease_id' => ['nullable', 'exists:pm_leases,id'],
@@ -922,6 +926,224 @@ class PmInvoiceController extends Controller
             ->with('success', $successMessage);
     }
 
+    private function storeBulkTenantInvoices(Request $request, InvoiceTenantDeliveryService $delivery): RedirectResponse
+    {
+        $itemTypes = array_keys(PmInvoice::createTypeOptions());
+        $data = $request->validate([
+            'targets' => ['required', 'array', 'min:1', 'max:100'],
+            'targets.*' => ['required', 'string', 'distinct', 'regex:/^\d+:\d+$/'],
+            'issue_date' => ['required', 'date'],
+            'due_date' => ['required', 'date', 'after_or_equal:issue_date'],
+            'items' => ['required', 'array', 'min:1', 'max:30'],
+            'items.*.type' => ['required', 'string', 'in:'.implode(',', $itemTypes)],
+            'items.*.description' => ['nullable', 'string', 'max:255'],
+            'items.*.quantity' => ['required', 'numeric', 'gt:0', 'max:1000000'],
+            'items.*.unit_price' => ['required', 'numeric', 'min:0', 'max:1000000000'],
+            'items.*.water_reading_id' => ['nullable'],
+            'items.*.tax_type' => ['nullable', 'in:vat_16,exempt,zero_rated,pass_through'],
+            'description' => ['nullable', 'string', 'max:500'],
+            'notes' => ['nullable', 'string', 'max:5000'],
+            'status' => ['required', 'in:draft,sent'],
+            'delivery_channel' => ['nullable', 'in:none,email,sms,both'],
+            'billing_period' => ['nullable', 'date_format:Y-m'],
+            'idempotency_key' => ['nullable', 'string', 'max:120'],
+        ]);
+
+        $deliveryChannel = (string) ($data['delivery_channel'] ?? 'none');
+        if ($data['status'] === PmInvoice::STATUS_DRAFT && $deliveryChannel !== 'none') {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'delivery_channel' => 'Issue the invoices before sending them to tenants.',
+            ]);
+        }
+
+        $targets = collect($data['targets'])->map(function (string $value): array {
+            [$leaseId, $unitId] = array_map('intval', explode(':', $value, 2));
+            return ['lease_id' => $leaseId, 'unit_id' => $unitId];
+        });
+        $leaseIds = $targets->pluck('lease_id')->unique()->values();
+        $leases = PmLease::query()
+            ->where('status', PmLease::STATUS_ACTIVE)
+            ->whereIn('id', $leaseIds)
+            ->with(['pmTenant:id,name', 'units.property:id,name,agent_user_id'])
+            ->get()
+            ->keyBy('id');
+
+        if ($leases->count() !== $leaseIds->count()) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'targets' => 'One or more selected tenancies are no longer active or are outside your workspace. Refresh and try again.',
+            ]);
+        }
+
+        $tenantIds = [];
+        foreach ($targets as $target) {
+            $lease = $leases->get($target['lease_id']);
+            $unit = $lease?->units->firstWhere('id', $target['unit_id']);
+            if (! $lease?->pmTenant || ! $unit) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'targets' => 'A selected tenant/unit is no longer linked to an active tenancy. Refresh and try again.',
+                ]);
+            }
+            if (in_array((int) $lease->pm_tenant_id, $tenantIds, true)) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'targets' => 'Select only one unit per tenant in a bulk invoice batch.',
+                ]);
+            }
+            $tenantIds[] = (int) $lease->pm_tenant_id;
+            if ($unit->property) {
+                app(\App\Services\Property\PropertyManagementGuardService::class)
+                    ->assertCanCreateInvoice($unit->property);
+            }
+        }
+
+        $lineItems = [];
+        $subtotal = 0.0;
+        $taxTotal = 0.0;
+        foreach (array_values($data['items']) as $index => $line) {
+            $type = (string) $line['type'];
+            if ($type === PmInvoice::TYPE_RENT) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'items.'.$index.'.type' => 'Bulk mode is for one-off charges. Create rent invoices from the rent billing workflow.',
+                ]);
+            }
+            if (! empty($line['water_reading_id'])) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'items.'.$index.'.water_reading_id' => 'Meter readings must be invoiced from the utility billing workflow.',
+                ]);
+            }
+
+            $quantity = (float) $line['quantity'];
+            $unitPrice = (float) $line['unit_price'];
+            $lineSubtotal = round($quantity * $unitPrice, 2);
+            $taxType = (string) ($line['tax_type'] ?? 'pass_through');
+            $taxPct = $taxType === 'vat_16' ? 16.0 : 0.0;
+            $taxAmount = round($lineSubtotal * $taxPct / 100, 2);
+            $lineTotal = round($lineSubtotal + $taxAmount, 2);
+            if ($lineTotal <= 0) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'items.'.$index.'.unit_price' => 'Each bulk charge line must have an amount greater than zero.',
+                ]);
+            }
+            $lineItems[] = [
+                'line_no' => $index + 1,
+                'type' => $type,
+                'description' => trim((string) ($line['description'] ?? '')) ?: (PmInvoice::createTypeOptions()[$type] ?? ucfirst(str_replace('_', ' ', $type))),
+                'quantity' => $quantity,
+                'unit_price' => $unitPrice,
+                'line_subtotal' => $lineSubtotal,
+                'discount_pct' => 0,
+                'discount_amount' => 0,
+                'tax_pct' => in_array($taxType, ['exempt', 'pass_through'], true) ? null : $taxPct,
+                'tax_amount' => $taxAmount,
+                'line_total' => $lineTotal,
+                'source_type' => $type,
+                'tax_type' => $taxType,
+                'source_id' => null,
+                'amount' => $lineTotal,
+            ];
+            $subtotal += $lineSubtotal;
+            $taxTotal += $taxAmount;
+        }
+        $invoiceTotal = round($subtotal + $taxTotal, 2);
+        $invoiceType = count(array_unique(array_column($lineItems, 'type'))) === 1
+            ? (string) $lineItems[0]['type']
+            : PmInvoice::TYPE_MIXED;
+
+        $userId = (int) ($request->user()?->id ?? 0);
+        $idempotencyKey = trim((string) ($data['idempotency_key'] ?? ''));
+        $cacheKey = $idempotencyKey !== '' ? 'pm_invoice_bulk_idem:'.$userId.':'.$idempotencyKey : '';
+        if ($cacheKey !== '') {
+            $cached = Cache::get($cacheKey);
+            if (is_array($cached) && (int) ($cached['count'] ?? 0) > 0) {
+                return redirect()->route('property.revenue.invoices')
+                    ->with('success', 'This bulk batch was already created ('.$cached['count'].' invoice(s)); no duplicates were added.');
+            }
+            if (! Cache::add($cacheKey.':processing', true, now()->addMinutes(5))) {
+                return back()->with('info', 'This bulk invoice batch is already being processed. Wait a moment and refresh the invoice list.');
+            }
+        }
+
+        $invoices = DB::transaction(function () use ($targets, $leases, $lineItems, $invoiceTotal, $subtotal, $taxTotal, $invoiceType, $data, $request): array {
+            $created = [];
+            foreach ($targets as $target) {
+                $lease = $leases->get($target['lease_id']);
+                $unit = $lease->units->firstWhere('id', $target['unit_id']);
+                $property = $unit->property;
+                $status = (string) $data['status'];
+                $invoice = PmInvoice::query()->create([
+                    'pm_lease_id' => $lease->id,
+                    'property_unit_id' => $unit->id,
+                    'pm_tenant_id' => $lease->pm_tenant_id,
+                    'agent_user_id' => $property?->agent_user_id ?? $request->user()?->id,
+                    'created_by_user_id' => $request->user()?->id,
+                    'issue_date' => $data['issue_date'],
+                    'due_date' => $data['due_date'],
+                    'amount' => $invoiceTotal,
+                    'subtotal_amount' => round($subtotal, 2),
+                    'tax_amount' => round($taxTotal, 2),
+                    'total_amount' => $invoiceTotal,
+                    'amount_paid' => 0,
+                    'invoice_no' => PmInvoice::nextInvoiceNumber(),
+                    'status' => $status,
+                    'sent_at' => $status === PmInvoice::STATUS_SENT ? now() : null,
+                    'sent_by_user_id' => $status === PmInvoice::STATUS_SENT ? $request->user()?->id : null,
+                    'invoice_type' => $invoiceType,
+                    'billing_period' => $data['billing_period'] ?? null,
+                    'description' => $data['description'] ?? null,
+                    'notes' => $data['notes'] ?? null,
+                ]);
+                foreach ($lineItems as $itemData) {
+                    if (! Schema::hasColumn('pm_invoice_items', 'type')) {
+                        unset($itemData['type']);
+                    }
+                    if (! Schema::hasColumn('pm_invoice_items', 'amount')) {
+                        unset($itemData['amount']);
+                    }
+                    $invoice->items()->create($itemData);
+                }
+                $created[] = $invoice;
+            }
+            return $created;
+        });
+
+        $deliveryFailures = 0;
+        foreach ($invoices as $invoice) {
+            $invoice->syncAmountPaidFromAllocations();
+            if ((string) $invoice->status === PmInvoice::STATUS_SENT) {
+                try {
+                    PropertyAccountingPostingService::postInvoiceIssued($invoice, $request->user());
+                    app(TenantCreditService::class)->autoApplyForTenant((int) $invoice->pm_tenant_id, $request->user());
+                } catch (\Throwable $exception) {
+                    report($exception);
+                }
+            }
+            PmInvoiceEvent::record((int) $invoice->id, PmInvoiceEvent::EVENT_ISSUED, $request->user()?->id, 'Bulk one-off invoice created', [
+                'source' => 'bulk_manual', 'amount' => (float) $invoice->amount, 'status' => (string) $invoice->status,
+            ]);
+            if ($deliveryChannel !== 'none' && (string) $invoice->status === PmInvoice::STATUS_SENT) {
+                try {
+                    $deliveryResult = $delivery->deliver($invoice, $request->user(), ['channel' => $deliveryChannel]);
+                    if ($deliveryResult->errors !== []) {
+                        $deliveryFailures++;
+                    }
+                } catch (\Throwable $exception) {
+                    report($exception);
+                    $deliveryFailures++;
+                }
+            }
+        }
+
+        if ($cacheKey !== '') {
+            Cache::forget($cacheKey.':processing');
+            Cache::put($cacheKey, ['count' => count($invoices)], now()->addMinutes(30));
+        }
+
+        $message = count($invoices).' separate invoice(s) created, one for each selected tenant. Total billed: '.PropertyMoney::kes($invoiceTotal * count($invoices)).'.';
+        if ($deliveryFailures > 0) {
+            $message .= ' '.$deliveryFailures.' invoice(s) could not be sent; open them individually to retry delivery.';
+        }
+        return redirect()->route('property.revenue.invoices')->with('success', $message);
+    }
+
     public function invoices(Request $request): View|StreamedResponse
     {
         [$rangeMonths, $rangeEndYm, $rangeFrom, $rangeTo, $billingRangeLabel] = $this->resolveInvoiceBillingRange($request);
@@ -1163,6 +1385,13 @@ class PmInvoiceController extends Controller
                     'units.property:id,name',
                 ])
                 ->get(['id', 'pm_tenant_id', 'monthly_rent', 'start_date']),
+            'bulkInvoiceTargets' => PmLease::query()
+                ->where('status', PmLease::STATUS_ACTIVE)
+                ->whereNotNull('pm_tenant_id')
+                ->with(['pmTenant:id,name,phone,email', 'units:id,label,property_id', 'units.property:id,name'])
+                ->orderByDesc('start_date')
+                ->limit(500)
+                ->get(['id', 'pm_tenant_id', 'start_date']),
             'invoiceFormUnits' => PropertyUnit::query()
                 ->when((int) old('property_unit_id') > 0, fn ($query) => $query->whereKey((int) old('property_unit_id')))
                 ->when((int) old('property_unit_id') <= 0, fn ($query) => $query->whereRaw('1 = 0'))

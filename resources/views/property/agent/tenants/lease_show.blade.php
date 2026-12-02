@@ -33,6 +33,9 @@
     <x-slot name="actions">
         @include('property.agent.partials.hub_quick_actions', ['actions' => $quickActions ?? []])
         <a href="{{ route('property.leases.rent_terms', $lease, false) }}" data-turbo-frame="property-main" class="inline-flex items-center rounded-lg border border-indigo-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-indigo-700">Rent terms & parties</a>
+        @if (! $isTerminated && $tenantId > 0)
+            <a href="{{ route('property.leases.transfer', $lease, false) }}" data-turbo-frame="property-main" class="inline-flex items-center rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100">Transfer tenant</a>
+        @endif
         @if ($isTerminated)
             <form method="post" action="{{ route('property.leases.restore', $lease, false) }}" class="inline" data-swal-confirm="Restore this lease to active?">
                 @csrf
@@ -47,6 +50,17 @@
     </x-slot>
 
     @include('property.agent.settings.system_setup.partials.record_custom_fields_display', ['module' => 'lease', 'record' => $lease])
+
+    @if ($lease->transfer_from_lease_id || $lease->transfer_to_lease_id)
+        <div class="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-950 dark:border-blue-500/40 dark:bg-blue-500/10 dark:text-blue-100">
+            @if ($lease->transfer_from_lease_id)
+                This lease began as a tenant transfer from <a class="font-semibold underline" href="{{ route('property.leases.show', ['lease' => $lease->transfer_from_lease_id], false) }}" data-turbo-frame="property-main">lease #{{ $lease->transfer_from_lease_id }}</a>.
+            @endif
+            @if ($lease->transfer_to_lease_id)
+                This lease was transferred to <a class="font-semibold underline" href="{{ route('property.leases.show', ['lease' => $lease->transfer_to_lease_id], false) }}" data-turbo-frame="property-main">lease #{{ $lease->transfer_to_lease_id }}</a>.
+            @endif
+        </div>
+    @endif
 
     <x-property.entity-hub
         entity="lease"

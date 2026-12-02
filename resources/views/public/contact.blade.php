@@ -27,6 +27,7 @@
     <x-public.page-hero
         :eyebrow="$brandName"
         :title="$intentLabel"
+        :icon="$intent === 'platform_demo' ? 'fa-calendar-check' : 'fa-envelope-open-text'"
         subtitle="{{ $intent === 'platform_demo' ? 'Tell us about your portfolio and the workflows you want to see. Our team will follow up to arrange a walkthrough.' : 'Our property team responds within 24 hours. Reach us by form, phone, or WhatsApp.' }}"
     >
         <x-slot:background>

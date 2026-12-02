@@ -11,7 +11,7 @@
                 <p class="privacy-lead">This policy explains what personal information {{ $siteContent['site_name'] }} handles, why it is used, and the choices available to you when you visit our site or use a workspace.</p>
                 <div class="privacy-meta"><span class="privacy-meta-dot"></span> Last updated 30 November 2026 <span class="privacy-meta-divider">·</span> About 8 min read</div>
             </div>
-            <div class="privacy-hero-art" aria-hidden="true"><div class="privacy-orbit privacy-orbit-one"></div><div class="privacy-orbit privacy-orbit-two"></div><div class="privacy-art-card"><span class="privacy-art-icon">✓</span><span><b>Your data</b><small>Handled with care</small></span></div></div>
+            <div class="privacy-hero-art" aria-hidden="true"><div class="privacy-orbit privacy-orbit-one"></div><div class="privacy-orbit privacy-orbit-two"></div><div class="privacy-art-card"><span class="privacy-art-icon"><i class="fa-solid fa-shield-heart" aria-hidden="true"></i></span><span><b>Your data</b><small>Handled with care</small></span></div></div>
         </section>
 
         <section class="privacy-content wrap">

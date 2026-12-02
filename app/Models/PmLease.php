@@ -52,6 +52,8 @@ class PmLease extends Model
         'witness_name',
         'witness_phone',
         'terms_summary',
+        'transfer_from_lease_id',
+        'transfer_to_lease_id',
     ];
 
     protected function casts(): array
@@ -106,6 +108,16 @@ class PmLease extends Model
     public function pmTenant(): BelongsTo
     {
         return $this->belongsTo(PmTenant::class, 'pm_tenant_id');
+    }
+
+    public function transferSource(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'transfer_from_lease_id');
+    }
+
+    public function transferSuccessor(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'transfer_to_lease_id');
     }
 
     public function units(): BelongsToMany

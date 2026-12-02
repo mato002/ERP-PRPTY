@@ -4,6 +4,20 @@ import Alpine from 'alpinejs';
 
 Turbo.start();
 
+function ensureFontAwesomeStylesheet() {
+    if (document.querySelector('link[data-fontawesome-free]')) return;
+
+    const stylesheet = document.createElement('link');
+    stylesheet.rel = 'stylesheet';
+    stylesheet.href = new URL('/vendor/fontawesome/css/all.min.css', window.location.origin).href;
+    stylesheet.dataset.fontawesomeFree = 'true';
+    document.head.append(stylesheet);
+}
+
+ensureFontAwesomeStylesheet();
+document.addEventListener('turbo:load', ensureFontAwesomeStylesheet);
+document.addEventListener('turbo:frame-load', ensureFontAwesomeStylesheet);
+
 function targetPublicNavigation() {
     // Footer links should perform a normal page navigation. Loading them into
     // the marketing content frame can make a click look like it did nothing
@@ -88,17 +102,6 @@ function initializePlatformPage() {
             if (event.key === 'Escape' && menu.classList.contains('is-open')) setMenuOpen(false);
         });
     }
-
-    const revealItems = document.querySelectorAll('.reveal:not(.is-visible)');
-    if ('IntersectionObserver' in window) {
-        const observer = new IntersectionObserver((entries) => entries.forEach((entry) => {
-            if (entry.isIntersecting) {
-                entry.target.classList.add('is-visible');
-                observer.unobserve(entry.target);
-            }
-        }), { threshold: 0.12 });
-        revealItems.forEach((item) => observer.observe(item));
-    } else revealItems.forEach((item) => item.classList.add('is-visible'));
 
     if (window.__platformHeroInterval) window.clearInterval(window.__platformHeroInterval);
     window.__platformHeroInterval = null;
@@ -443,14 +446,37 @@ if (!window.Alpine?.started) {
     Alpine.start();
 }
 
-/** Brief, optional scroll reveals. Content stays visible without JavaScript or IO support. */
+/** Scroll reveals and decorative motion, reinitialized after Turbo navigation. */
 const observeFadeIns = () => {
     const root = document.documentElement;
     const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false;
+    window.__publicRevealObserver?.disconnect();
+    window.__publicRevealObserver = null;
     root.classList.toggle('public-reduced-motion', reducedMotion);
     root.classList.add('public-motion-ready');
 
-    const nodes = document.querySelectorAll('.public-animate-in');
+    const surfaces = document.querySelectorAll(
+        '#public-main .hero, #public-main .capabilities, #public-main .pricing-band, #public-main .wide-cta, #public-main .privacy-hero, #public-main .public-content-hero, #public-main .legal-wrap'
+    );
+    surfaces.forEach((surface) => {
+        surface.classList.add('has-motion-orbs');
+        if (surface.querySelector('.public-motion-orb')) return;
+        ['blue', 'coral'].forEach((tone, index) => {
+            const orb = document.createElement('span');
+            orb.className = `public-motion-orb public-motion-orb-${tone}`;
+            orb.setAttribute('aria-hidden', 'true');
+            orb.style.setProperty('--orb-index', String(index));
+            surface.prepend(orb);
+        });
+    });
+
+    document.querySelectorAll(
+        '#public-main > section:not(.hero), #public-main .card, #public-main .plan-card, #public-main .form-card, #public-main .legal-nav, #public-main .legal-content, #public-main .legal-section, #public-main .privacy-callout, #public-main .privacy-info-card, #public-main .signup-section, #public-main .summary-card, #public-main .checkout-card'
+    ).forEach((node) => {
+        if (!node.classList.contains('reveal')) node.classList.add('public-animate-in');
+    });
+
+    const nodes = document.querySelectorAll('#public-main .reveal, #public-main .public-animate-in');
     if (!nodes.length) return;
     if (reducedMotion || !('IntersectionObserver' in window)) {
         nodes.forEach((node) => node.classList.add('is-visible'));
@@ -467,10 +493,13 @@ const observeFadeIns = () => {
                 }
             });
         },
-        { rootMargin: '0px 0px -24px 0px', threshold: 0.04 }
+        { rootMargin: '0px 0px -7% 0px', threshold: 0.12 }
     );
 
     nodes.forEach((el) => {
+        const siblingReveals = [...(el.parentElement?.querySelectorAll('.reveal, .public-animate-in') ?? [])];
+        const stagger = siblingReveals.indexOf(el);
+        el.style.setProperty('--reveal-delay', `${Math.min(Math.max(stagger, 0), 5) * 90}ms`);
         if (!el.classList.contains('is-visible')) observer.observe(el);
     });
     window.__publicRevealObserver = observer;

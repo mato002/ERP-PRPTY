@@ -83,6 +83,7 @@
             <div class="flex gap-4">
                 <a href="{{ route('public.privacy') }}" class="hover:text-white transition-colors">Privacy</a>
                 <a href="{{ route('public.terms') }}" class="hover:text-white transition-colors">Terms</a>
+                <a href="https://fontawesome.com" target="_blank" rel="noopener noreferrer" class="hover:text-white transition-colors">Icons by Font Awesome</a>
             </div>
         </div>
     </div>

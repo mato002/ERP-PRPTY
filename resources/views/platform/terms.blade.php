@@ -20,9 +20,7 @@
     @endphp
     <style>
         body:has(.legal-wrap){background:#f4f7f6}
-        .legal-wrap{padding-top:64px;padding-bottom:88px}
-        .legal-heading{max-width:850px;margin-bottom:34px}
-        .legal-heading h1{margin:16px 0 18px}
+        .legal-wrap{padding-top:42px;padding-bottom:88px}
         .legal-lead{font-size:18px;line-height:1.8;max-width:790px;color:#334155}
         .legal-layout{display:grid;grid-template-columns:minmax(210px,270px) minmax(0,820px);gap:44px;align-items:start}
         .legal-nav{position:sticky;top:104px;padding:20px;border:1px solid #e2e8f0;border-radius:14px;background:#fff;box-shadow:0 8px 24px #102e2a0a;isolation:isolate}
@@ -40,15 +38,11 @@
         .legal-contact h2{font-size:23px;color:#173b35;margin:0 0 8px}
         .legal-contact p{color:#405650;margin-bottom:14px}
         .legal-contact a{color:#075985;text-underline-offset:3px}
-        @media(max-width:760px){.legal-wrap{padding:44px 22px 64px}.legal-heading{margin-bottom:24px}.legal-layout{grid-template-columns:1fr;gap:18px}.legal-nav{position:static}.legal-nav:before{display:none}.legal-nav a[aria-current="location"]{box-shadow:inset 3px 0 #0d7a5f}.legal-content{padding:20px 18px}.legal-nav-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:8px}.legal-section{padding:20px 0 16px}.legal-section h2{font-size:20px}}
+        @media(max-width:760px){.legal-wrap{padding:34px 22px 64px}.legal-layout{grid-template-columns:1fr;gap:18px}.legal-nav{position:static}.legal-nav:before{display:none}.legal-nav a[aria-current="location"]{box-shadow:inset 3px 0 #0d7a5f}.legal-content{padding:20px 18px}.legal-nav-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:8px}.legal-section{padding:20px 0 16px}.legal-section h2{font-size:20px}}
         @media(max-width:420px){.legal-nav-links{grid-template-columns:1fr}}
     </style>
+    @include('platform.partials.public-content-hero', ['eyebrow' => $siteContent['site_name'].' · SERVICE TERMS', 'title' => 'Clear terms for using the platform', 'lead' => $siteContent['terms_intro'], 'meta' => 'Last updated '.now()->format('j F Y').' · Service information', 'cardTitle' => 'Straightforward terms', 'cardText' => 'Know what to expect'])
     <main class="wrap legal-wrap">
-        <header class="legal-heading">
-            <div class="eyebrow">{{ $siteContent['site_name'] }} · Service terms</div>
-            <h1>Terms of Service</h1>
-            <p class="legal-lead">{{ $siteContent['terms_intro'] }}</p>
-        </header>
 
         <div class="legal-layout">
             <nav class="legal-nav reveal" aria-label="Terms contents">

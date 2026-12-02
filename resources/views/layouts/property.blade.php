@@ -9,7 +9,8 @@
         @include('layouts.partials.property-portal-theme')
         @php
             $siteFaviconUrl = \App\Models\PropertyPortalSetting::getValue('site_favicon_url', '');
-            $faviconHref = $siteFaviconUrl !== '' ? $siteFaviconUrl : asset('favicon.svg');
+            $workspaceName = \App\Support\Property\PropertyWorkspaceBranding::documentSnapshot()['company_name'] ?? config('app.name');
+            $faviconHref = $siteFaviconUrl !== '' ? $siteFaviconUrl : route('platform.favicon', ['brand' => $workspaceName]);
             $faviconVersioned = $faviconHref.'?v='.rawurlencode(substr(md5($faviconHref), 0, 12));
         @endphp
         <meta charset="utf-8">

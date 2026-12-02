@@ -26,7 +26,7 @@ let propertyPortalShellRecoveryInFlight = false;
 
 /** Delay before dimming the frame — keep high so fast Turbo swaps feel instant. */
 const FRAME_LOADING_DELAY_MS = 600;
-const WORKSPACE_LOADING_FAILSAFE_MS = 120_000;
+const WORKSPACE_LOADING_FAILSAFE_MS = 30_000;
 const WORKSPACE_LOADING_DELAY_MS = 120;
 let frameLoadingTimer = null;
 let workspaceLoadingFailsafeTimer = null;
@@ -190,8 +190,10 @@ function activateWorkspaceLoading() {
     getGlobalProgressEl()?.setAttribute('data-active', '');
     window.clearTimeout(workspaceLoadingFailsafeTimer);
     workspaceLoadingFailsafeTimer = window.setTimeout(() => {
-        hideWorkspaceLoading();
-        clearPropertyFrameLoading();
+        showWorkspaceError(
+            'This page is taking longer than expected. Check your connection and try again.',
+            window.location.href,
+        );
     }, WORKSPACE_LOADING_FAILSAFE_MS);
 }
 
@@ -796,6 +798,10 @@ document.addEventListener('turbo:frame-request-finished', (event) => {
     const frame = event.target;
     if (frame instanceof HTMLElement && frame.id === PROPERTY_MAIN_FRAME_ID) {
         clearPropertyFrameLoading();
+        // A finished request is terminal even when Turbo cannot render a frame
+        // (for example, a server error or an unexpected response). Do not leave
+        // the global progress bar active waiting for turbo:frame-render.
+        hideWorkspaceLoading();
         const fetchResponse = event.detail?.fetchResponse;
         const status = fetchResponse?.response?.status;
         if (!fetchResponse || (typeof status === 'number' && status >= 200 && status < 400)) {
