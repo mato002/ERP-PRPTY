@@ -83,6 +83,14 @@ try {
     echo "Database migration failed (SQLSTATE {$sqlState}): {$driverMessage}\n";
     echo "Review the Laravel production log before retrying migrations.\n";
     error_log('Deployment migration database failure (SQLSTATE '.$sqlState.'): '.$driverMessage);
+} catch (ErrorException $exception) {
+    http_response_code(500);
+    $message = trim(preg_replace('/[\r\n\t]+/', ' ', $exception->getMessage()) ?? 'PHP warning or notice during migration.');
+    $message = substr($message, 0, 500);
+    $source = basename($exception->getFile()).':'.$exception->getLine();
+    echo 'Migration runner failed: '.get_class($exception)." (severity {$exception->getSeverity()}): {$message}\n";
+    echo "Source: {$source}\n";
+    error_log('Deployment migration runner failed: '.$exception->getMessage().' at '.$exception->getFile().':'.$exception->getLine());
 } catch (Throwable $exception) {
     http_response_code(500);
     echo "Migration runner failed: ".get_class($exception)."\n";
