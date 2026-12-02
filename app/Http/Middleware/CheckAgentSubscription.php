@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Models\AgentSubscription;
 use App\Models\AgentSubscriptionCheckout;
+use App\Models\User;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -31,6 +32,14 @@ class CheckAgentSubscription
         $activeSubscription = AgentSubscription::getActiveSubscriptionForUser($subscriptionOwnerId);
 
         if (!$activeSubscription) {
+            $trialEndsAtValue = User::query()->whereKey($subscriptionOwnerId)->value('property_trial_ends_at');
+            $trialEndsAt = $trialEndsAtValue ? \Illuminate\Support\Carbon::parse($trialEndsAtValue) : null;
+            if ($trialEndsAt && $trialEndsAt->isFuture()) {
+                $request->attributes->set('property_trial_ends_at', $trialEndsAt);
+
+                return $next($request);
+            }
+
             if ($user->isScopedStaffLogin()) {
                 return redirect()->route('subscription.required')
                     ->with('error', 'Your workspace needs an active subscription. Ask the workspace owner to activate or renew its plan.')
@@ -70,6 +79,12 @@ class CheckAgentSubscription
                 return redirect()->route('subscription.required')
                     ->with('error', $packageName.' ended on '.$latestSubscription->ends_at->format('F j, Y').'. Choose a package to renew and restore access.')
                     ->with('subscription_type', 'expired');
+            }
+
+            if ($trialEndsAt) {
+                return redirect()->route('subscription.required')
+                    ->with('error', 'Your one-hour free trial has ended. Choose a package to continue using your workspace.')
+                    ->with('subscription_type', 'trial_expired');
             }
 
             // Redirect to subscription page or show subscription required message

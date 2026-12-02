@@ -277,6 +277,13 @@ Route::middleware(['auth', 'auth.session', 'verified'])->group(function () {
             'activeSubscription' => $activeSubscription,
             'isWorkspaceStaff' => $isWorkspaceStaff,
             'workspaceOwnerName' => $workspaceOwnerName,
+            'trialPackageId' => $user?->property_trial_package_id,
+            'trialUnits' => $user?->property_trial_units,
+            'trialBillingTerm' => $user?->property_trial_billing_term,
+            'trialOnboarding' => $user?->property_trial_onboarding,
+            'trialOnboarding' => $user?->property_trial_onboarding,
+            'trialEndsAt' => $user?->property_trial_ends_at,
+            'trialActive' => $user?->property_trial_ends_at?->isFuture() ?? false,
             'paymentGateway' => app(\App\Services\Payments\SubscriptionGatewayManager::class)->selected(),
         ]);
     })->name('subscription.required');

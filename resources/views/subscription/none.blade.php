@@ -48,11 +48,11 @@
 <main class="wrap resume-page resume-wrap">
     <header class="resume-intro">
         <span class="eyebrow">Welcome to {{ \App\Support\Property\PlatformWebsiteContent::brandNameForCurrentSite() }}</span>
-            <h1>{{ ($isWorkspaceStaff ?? false) ? 'Workspace subscription' : ($activeSubscription ? 'Choose your next package.' : 'Choose a plan to open your workspace.') }}</h1>
+            <h1>{{ ($isWorkspaceStaff ?? false) ? 'Workspace subscription' : ($activeSubscription ? 'Choose your next package.' : (($trialActive ?? false) ? 'Your trial is active.' : (session('subscription_type') === 'trial_expired' ? 'Your free trial has ended.' : 'Choose a plan to open your workspace.'))) }}</h1>
             @if ($isWorkspaceStaff ?? false)
                 <p class="lead">Subscription access is managed by your workspace owner. Employee accounts do not need a separate plan.</p>
             @else
-                <p class="lead">{{ $activeSubscription ? 'Your current '.$activeSubscription->subscriptionPackage?->name.' plan remains active until '.($activeSubscription->ends_at?->format('F j, Y') ?? 'its end date').'. A plan purchased here starts after that period ends. For more units right now, purchase an immediate prorated capacity top-up.' : 'Your account is ready. Select a package and paid unit capacity to finish setup. Higher packages include additional tools for growing property teams.' }}</p>
+                <p class="lead">{{ $activeSubscription ? 'Your current '.$activeSubscription->subscriptionPackage?->name.' plan remains active until '.($activeSubscription->ends_at?->format('F j, Y') ?? 'its end date').'. A plan purchased here starts after that period ends. For more units right now, purchase an immediate prorated capacity top-up.' : (($trialActive ?? false) ? 'Your workspace is open during its one-hour trial, which ends at '.($trialEndsAt?->format('F j, Y g:i A') ?? 'the time shown in your workspace').'. You can start a paid plan now or continue using the trial.' : (session('subscription_type') === 'trial_expired' ? 'Your one-hour trial is over. Select a package and paid unit capacity to restore workspace access.' : 'Your account is ready. Select a package and paid unit capacity to open your workspace. Higher packages include additional tools for growing property teams.')) }}</p>
             @endif
             @if($activeSubscription)<a class="checkout-secondary" href="{{ route('platform.capacity') }}">Add paid unit capacity now →</a>@endif
     </header>
@@ -90,7 +90,7 @@
                             <label for="resume-package">Package</label>
                             <select id="resume-package" name="package_id" required>
                                 @foreach ($packages as $package)
-                                    <option value="{{ $package->id }}" data-name="{{ $package->name }}" data-range="{{ $package->unit_range }}" data-min="{{ (int) $package->min_units }}" data-max="{{ $package->max_units !== null ? (int) $package->max_units : '' }}" data-monthly="{{ (float) $package->monthly_price_ksh }}" data-annual="{{ (float) $package->annual_price_ksh }}" @selected(old('package_id', request('package_id')) == $package->id)>
+                                    <option value="{{ $package->id }}" data-name="{{ $package->name }}" data-range="{{ $package->unit_range }}" data-min="{{ (int) $package->min_units }}" data-max="{{ $package->max_units !== null ? (int) $package->max_units : '' }}" data-monthly="{{ (float) $package->monthly_price_ksh }}" data-annual="{{ (float) $package->annual_price_ksh }}" @selected(old('package_id', request('package_id', $trialPackageId ?? null)) == $package->id)>
                                         {{ $package->name }} · {{ $package->unit_range }} · KES {{ number_format((float) $package->monthly_price_ksh) }}/month
                                     </option>
                                 @endforeach
@@ -98,16 +98,17 @@
                         </div>
                         <div class="resume-field">
                             <label for="resume-units">Portfolio unit count</label>
-                            <input id="resume-units" name="units" type="number" min="1" value="{{ old('units', request('units', 1)) }}" required inputmode="numeric" placeholder="e.g. 46">
+                            <input id="resume-units" name="units" type="number" min="1" value="{{ old('units', request('units', $trialUnits ?? 1)) }}" required inputmode="numeric" placeholder="e.g. 46">
                             <small>We use this to confirm your package capacity.</small>
                         </div>
                         <div class="resume-field">
                             <label for="resume-billing">Billing term</label>
                             <select id="resume-billing" name="billing_term" required>
-                                <option value="monthly" @selected(old('billing_term', request('billing_term', 'monthly')) === 'monthly')>Monthly</option>
-                                <option value="annual" @selected(old('billing_term', request('billing_term')) === 'annual')>Annual</option>
+                                <option value="monthly" @selected(old('billing_term', request('billing_term', $trialBillingTerm ?? 'monthly')) === 'monthly')>Monthly</option>
+                                <option value="annual" @selected(old('billing_term', request('billing_term', $trialBillingTerm ?? 'monthly')) === 'annual')>Annual</option>
                             </select>
                         </div>
+                        <div class="resume-field full"><label style="display:flex;align-items:center;gap:9px"><input type="checkbox" name="onboarding" value="1" @checked(old('onboarding', request('onboarding', $trialOnboarding ?? false))) style="width:auto"> Add one-time onboarding for KSh 5,000</label></div>
                         @if(in_array(($paymentGateway ?? 'daraja'), ['daraja', 'tingg'], true))<div class="resume-field full"><label for="resume-phone">Mobile money phone number</label><input id="resume-phone" name="phone" type="tel" value="{{ old('phone') }}" required autocomplete="tel" placeholder="07xx xxx xxx"><small>{{ $paymentGateway === 'daraja' ? 'We’ll send a Daraja STK prompt to this number.' : 'Tingg uses this number to prefill secure checkout.' }}</small></div>@endif
                         <div class="resume-field full">
                             <div class="resume-payment-note">
@@ -155,7 +156,9 @@
     const updateSummary = () => {
         const selected = packageSelect.selectedOptions[0];
         const annual = billingSelect.value === 'annual';
-        const price = Number(selected?.dataset[annual ? 'annual' : 'monthly'] || 0);
+        const onboarding = document.querySelector('input[name="onboarding"]')?.checked ? 5000 : 0;
+        const basePrice = Number(selected?.dataset[annual ? 'annual' : 'monthly'] || 0);
+        const price = basePrice + onboarding;
         const units = Number.parseInt(unitsInput.value, 10);
         const minUnits = Number.parseInt(selected?.dataset.min || '1', 10);
         const maxUnits = selected?.dataset.max ? Number.parseInt(selected.dataset.max, 10) : Number.POSITIVE_INFINITY;
@@ -166,7 +169,7 @@
         document.querySelector('[data-resume-units]').textContent = Number.isFinite(units) && units > 0 ? units.toLocaleString() : 'Enter units';
         document.querySelector('[data-resume-billing]').textContent = annual ? 'Annual' : 'Monthly';
         document.querySelector('[data-resume-total]').textContent = price > 0 ? `KES ${price.toLocaleString(undefined, { maximumFractionDigits: 2 })}` : '—';
-        document.querySelector('[data-resume-frequency]').textContent = price > 0 ? (annual ? 'Billed annually' : 'Billed monthly') : 'Price not configured for this term.';
+        document.querySelector('[data-resume-frequency]').textContent = price > 0 ? (annual ? 'Billed annually' : 'Billed monthly') + (onboarding ? ' · includes one-time onboarding' : '') : 'Price not configured for this term.';
 
         capacityAlert.hidden = fitsPackage;
         submitButton.disabled = !fitsPackage;
@@ -199,6 +202,7 @@
     packageSelect.addEventListener('change', updateSummary);
     billingSelect.addEventListener('change', updateSummary);
     unitsInput.addEventListener('input', updateSummary);
+    document.querySelector('input[name="onboarding"]')?.addEventListener('change', updateSummary);
     updateSummary();
 })();
 </script>

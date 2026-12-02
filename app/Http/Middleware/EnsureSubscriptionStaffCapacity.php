@@ -2,7 +2,7 @@
 
 namespace App\Http\Middleware;
 
-use App\Models\AgentSubscription;
+use App\Support\Property\SubscriptionPackageFeatureAccess;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -33,15 +33,14 @@ final class EnsureSubscriptionStaffCapacity
                 return $next($request);
             }
         }
-        $subscription = AgentSubscription::getActiveSubscriptionForUser($ownerId);
-        if (! $subscription) {
+        $package = SubscriptionPackageFeatureAccess::packageForUser($user);
+        if (! $package) {
             return $next($request); // CheckAgentSubscription owns the renewal gate.
         }
         if (! Schema::hasTable('employees') || ! Schema::hasColumn('employees', 'agent_user_id') || ! Schema::hasColumn('employees', 'user_id')) {
             return response()->json(['message' => 'Staff seat enforcement is unavailable until employee workspace-link migrations are applied.'], 503);
         }
 
-        $package = $subscription->subscriptionPackage;
         $seatLimit = $package?->included_staff_users;
         if ($seatLimit === null && $package && Schema::hasColumn('subscription_packages', 'included_staff_users')) {
             // Null is the Enterprise unlimited value; a missing package is closed.

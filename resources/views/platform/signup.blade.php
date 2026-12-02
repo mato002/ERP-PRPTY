@@ -60,7 +60,7 @@
     <div class="signup-heading">
         <span class="eyebrow">{{ $isSelfManagedSignup ? 'Landlord onboarding' : 'Property manager onboarding' }}</span>
         <h1>{{ $isSelfManagedSignup ? 'Manage your properties directly' : 'Create your property management workspace' }}</h1>
-        <p class="lead">{{ $isSelfManagedSignup ? 'Set up a workspace for the properties you own and manage. Your subscription belongs to you; no managing agent is required.' : 'Set up your agency, select unit capacity and continue to secure checkout. Each package lists its included tools.' }}</p>
+        <p class="lead">{{ $isSelfManagedSignup ? 'Set up a workspace for the properties you own and manage. Your subscription belongs to you; no managing agent is required.' : 'Set up your agency workspace and choose the package that fits your portfolio. Each package lists its included tools.' }} Start with a one-hour free trial; no payment is taken during signup.</p>
         <p class="signup-audience-switch">
             @if ($isSelfManagedSignup)
                 Managing properties for other owners? <a href="{{ route('platform.signup', $package) }}">Property manager signup <span aria-hidden="true">→</span></a>
@@ -96,14 +96,13 @@
                         <div class="signup-field full"><label for="signup-email">Work email</label><input id="signup-email" type="email" name="email" value="{{ old('email') }}" required autocomplete="email" placeholder="you@company.com"></div>
                         <div class="signup-field"><label for="signup-password">Password</label><input id="signup-password" type="password" name="password" required minlength="10" autocomplete="new-password" placeholder="At least 10 characters"></div>
                         <div class="signup-field"><label for="signup-password-confirm">Confirm password</label><input id="signup-password-confirm" type="password" name="password_confirmation" required minlength="10" autocomplete="new-password" placeholder="Enter password again"></div>
-                        @if(in_array(($paymentGateway ?? 'daraja'), ['daraja', 'tingg'], true))<div class="signup-field full"><label for="signup-phone">Mobile money phone number</label><input id="signup-phone" name="phone" type="tel" value="{{ old('phone') }}" required autocomplete="tel" placeholder="07xx xxx xxx"><small>{{ $paymentGateway === 'daraja' ? 'We’ll send a Daraja STK prompt to this number.' : 'Tingg uses this number to prefill the secure checkout.' }}</small></div>@endif
                     </div>
                 </section>
 
                 <section class="signup-section" aria-labelledby="signup-plan-heading">
                     <div class="signup-section-heading">
                         <span class="signup-number" aria-hidden="true">2</span>
-                        <div><h2 id="signup-plan-heading">Plan &amp; billing</h2><p>Select a package that covers your portfolio.</p></div>
+                        <div><h2 id="signup-plan-heading">Plan &amp; billing</h2><p>Choose the package you want after the trial.</p></div>
                     </div>
                     <div class="signup-fields">
                         <div class="signup-field"><label for="signup-units">Portfolio unit count</label><input id="signup-units" type="number" min="1" name="units" value="{{ old('units', '') }}" required inputmode="numeric" placeholder="Number of units"><small>Include all registered rentable units, vacant or occupied.</small></div>
@@ -114,7 +113,7 @@
                         </select></div>
                         <div class="signup-field"><label for="signup-billing">Billing term</label><select id="signup-billing" name="billing_term"><option value="monthly" @selected(old('billing_term') !== 'annual')>Monthly</option><option value="annual" @selected(old('billing_term') === 'annual')>Annual</option></select></div>
                         <div class="signup-field full"><label style="display:flex;align-items:center;gap:9px"><input type="checkbox" name="onboarding" value="1" @checked(old('onboarding')) style="width:auto"> Add one-time onboarding for KSh 5,000</label></div>
-                        <div class="signup-field full"><div class="notice" style="margin:0"><strong>{{ ($paymentGateway ?? 'daraja') === 'daraja' ? 'M-Pesa Daraja STK' : strtoupper($paymentGateway ?? 'daraja').' secure checkout' }}</strong><br>{{ ($paymentGateway ?? 'daraja') === 'daraja' ? 'Approve the payment prompt sent to your phone. Your workspace activates after Daraja confirms payment.' : 'Complete payment on the secure provider checkout page. Your workspace activates after payment is verified.' }}</div></div>
+                        <div class="signup-field full"><div class="notice" style="margin:0"><strong>One-hour free trial</strong><br>Your workspace opens as soon as the account is created. We’ll ask you to choose a paid plan when the hour ends. You can open the subscription page and pay sooner if you prefer.</div></div>
                     </div>
                     <div id="unit-capacity-error" class="signup-capacity-error" role="alert" hidden>
                         <span data-capacity-message></span>
@@ -122,9 +121,9 @@
                     </div>
                 </section>
 
-                <button class="button signup-submit" id="signup-submit" type="submit">Create account and continue to payment</button>
+                <button class="button signup-submit" id="signup-submit" type="submit">Create account and start free trial</button>
                 <div class="signup-trust">
-                    <span><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 2 3.5 5v4.5c0 4 2.7 6.7 6.5 8.5 3.8-1.8 6.5-4.5 6.5-8.5V5L10 2Z"/><path d="m7 10 2 2 4-4"/></svg>Secure payment handoff</span>
+                    <span><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 2 3.5 5v4.5c0 4 2.7 6.7 6.5 8.5 3.8-1.8 6.5-4.5 6.5-8.5V5L10 2Z"/><path d="m7 10 2 2 4-4"/></svg>Trial starts immediately</span>
                     <span><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m4 10 4 4 8-8"/></svg>Features depend on your package</span>
                 </div>
             </form>
@@ -132,14 +131,14 @@
 
         <aside class="summary-card reveal reveal-delay-1" aria-labelledby="signup-summary-heading" aria-live="polite">
             <h2 id="signup-summary-heading">Order summary</h2>
-            <p>Review your package before continuing to payment.</p>
+            <p>Review the package that will apply after your one-hour trial.</p>
             <div class="summary-line"><span>Package</span><strong data-summary-package>—</strong></div>
             <div class="summary-line"><span>Included units</span><strong data-summary-capacity>—</strong></div>
             <div class="summary-line"><span>Your units</span><strong data-summary-units>Not entered</strong></div>
             <div class="summary-line"><span>Additional units</span><strong data-summary-extra>—</strong></div>
             <div class="summary-line"><span>Billing cycle</span><strong data-summary-billing>Monthly</strong></div>
-            <div class="summary-total"><div><span>Total due today</span><strong data-summary-total>—</strong></div><small data-summary-frequency>Choose a package to see the price.</small></div>
-            <div class="summary-note"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M10 9v5m0-8h.01" stroke-linecap="round"/></svg><span>Your subscription starts after your payment is securely confirmed.</span></div>
+            <div class="summary-total"><div><span>Due after trial</span><strong data-summary-total>—</strong></div><small data-summary-frequency>Choose a package to estimate the cost after your trial.</small></div>
+            <div class="summary-note"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M10 9v5m0-8h.01" stroke-linecap="round"/></svg><span>No payment now. Your one-hour trial starts when the account is created.</span></div>
         </aside>
     </div>
 </main>

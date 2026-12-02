@@ -2,7 +2,6 @@
 
 namespace App\Http\Middleware;
 
-use App\Models\AgentSubscription;
 use App\Services\Property\PropertyRegisterImportService;
 use App\Support\Property\SubscriptionPackageFeatureAccess;
 use Closure;
@@ -40,8 +39,7 @@ final class EnsureSubscriptionPackageFeature
                 && strtolower((string) $request->input('channel')) === 'whatsapp')
             || $whatsappSettingsSubmitted;
         if ($whatsappAction) {
-            $subscription = AgentSubscription::getActiveSubscriptionForUser($user->subscriptionOwnerId());
-            $package = $subscription?->subscriptionPackage;
+            $package = SubscriptionPackageFeatureAccess::packageForUser($user);
             if (! $package || (int) ($package->min_units ?? 0) < 51) {
                 $message = 'WhatsApp messaging is included from the Business package (51+ managed units).';
                 if ($request->expectsJson()) {
@@ -59,8 +57,7 @@ final class EnsureSubscriptionPackageFeature
         // agency\'s own tax-invoice compliance and is not used as a paid tier lock.
 
         if (in_array($routeName, ['property.properties.store', 'property.properties.store_json', 'property.properties.register_import.store'], true)) {
-            $subscription = AgentSubscription::getActiveSubscriptionForUser($user->subscriptionOwnerId());
-            $package = $subscription?->subscriptionPackage;
+            $package = SubscriptionPackageFeatureAccess::packageForUser($user);
             if ($package && (int) ($package->min_units ?? 0) < 51 && DB::getSchemaBuilder()->hasTable('properties')) {
                 $existingProperties = (int) DB::table('properties')->where('agent_user_id', $user->subscriptionOwnerId())->count();
                 if (in_array($routeName, ['property.properties.store', 'property.properties.store_json'], true) && $existingProperties >= 1) {

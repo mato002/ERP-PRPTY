@@ -3,6 +3,7 @@
 namespace App\Support\Property;
 
 use App\Models\AgentSubscription;
+use App\Models\SubscriptionPackage;
 use App\Models\User;
 
 /** Keeps package feature visibility aligned with the route middleware. */
@@ -68,10 +69,30 @@ final class SubscriptionPackageFeatureAccess
 
         $ownerId = $user->subscriptionOwnerId();
         if (! array_key_exists($ownerId, self::$unitThresholdByOwner)) {
-            $package = AgentSubscription::getActiveSubscriptionForUser($ownerId)?->subscriptionPackage;
+            $package = self::packageForUser($user);
             self::$unitThresholdByOwner[$ownerId] = (int) ($package?->min_units ?? 0);
         }
 
         return self::$unitThresholdByOwner[$ownerId] >= $feature['minimum_units'];
+    }
+
+    public static function packageForUser(?User $user): ?SubscriptionPackage
+    {
+        if (! $user || $user->property_portal_role !== 'agent') {
+            return null;
+        }
+
+        $ownerId = $user->subscriptionOwnerId();
+        $subscription = AgentSubscription::getActiveSubscriptionForUser($ownerId);
+        if ($subscription?->subscriptionPackage) {
+            return $subscription->subscriptionPackage;
+        }
+
+        $owner = (int) $user->id === $ownerId ? $user : User::query()->find($ownerId);
+        if (! $owner?->property_trial_ends_at?->isFuture() || ! $owner->property_trial_package_id) {
+            return null;
+        }
+
+        return SubscriptionPackage::query()->find((int) $owner->property_trial_package_id);
     }
 }

@@ -298,7 +298,7 @@ class SuperAdminConsoleController extends Controller
     {
         $q = trim((string) $request->query('q', ''));
         $module = strtolower(trim((string) $request->query('module', '')));
-        if (! in_array($module, ['', 'property', 'property_agent', 'property_landlord', 'property_tenant'], true)) {
+        if (! in_array($module, ['', 'property', 'property_agent', 'property_self_managed_landlord', 'property_landlord', 'property_tenant'], true)) {
             $module = '';
         }
         $perPage = \App\Support\ListPageSize::resolve($request->query('per_page'), 25);
@@ -309,7 +309,7 @@ class SuperAdminConsoleController extends Controller
         $query = Schema::hasTable('user_module_accesses')
             ? UserModuleAccess::query()
                 ->where('module', 'property')
-                ->with('user:id,name,email,property_portal_role')
+                ->with('user:id,name,email,property_portal_role,property_workspace_type')
                 ->when($status !== '', fn ($builder) => $builder->where('status', $status))
                 ->when($module !== '', fn (EloquentBuilder $builder) => $this->filterAccessModule($builder, $module))
                 ->when($q !== '', function ($builder) use ($q) {
@@ -337,7 +337,7 @@ class SuperAdminConsoleController extends Controller
                             'property' => 'Property — '.match ($portalRole) {
                                 'landlord' => 'Landlord portal',
                                 'tenant' => 'Tenant portal',
-                                'agent' => 'Agent workspace',
+                                'agent' => $item->user?->isSelfManagedLandlordWorkspace() ? 'Self-managed landlord workspace' : 'Agent workspace',
                                 default => 'Workspace role not set',
                             },
                             default => strtoupper((string) $item->module),
@@ -427,7 +427,7 @@ class SuperAdminConsoleController extends Controller
             : UserModuleAccess::STATUS_REVOKED;
         $q = trim((string) ($data['q'] ?? ''));
         $module = strtolower(trim((string) ($data['module'] ?? '')));
-        if (! in_array($module, ['', 'property', 'property_agent', 'property_landlord', 'property_tenant'], true)) {
+        if (! in_array($module, ['', 'property', 'property_agent', 'property_self_managed_landlord', 'property_landlord', 'property_tenant'], true)) {
             $module = '';
         }
 
@@ -469,6 +469,7 @@ class SuperAdminConsoleController extends Controller
 
         $portalRole = match ($module) {
             'property_agent' => 'agent',
+            'property_self_managed_landlord' => 'agent',
             'property_landlord' => 'landlord',
             'property_tenant' => 'tenant',
             default => null,
@@ -476,6 +477,15 @@ class SuperAdminConsoleController extends Controller
 
         if ($portalRole !== null) {
             $query->whereHas('user', fn (EloquentBuilder $userQuery) => $userQuery->where('property_portal_role', $portalRole));
+        }
+
+        if ($module === 'property_agent') {
+            $query->whereHas('user', fn (EloquentBuilder $userQuery) => $userQuery
+                ->where(function (EloquentBuilder $workspaceQuery) {
+                    $workspaceQuery->whereNull('property_workspace_type')->orWhere('property_workspace_type', 'agency');
+                }));
+        } elseif ($module === 'property_self_managed_landlord') {
+            $query->whereHas('user', fn (EloquentBuilder $userQuery) => $userQuery->where('property_workspace_type', 'self_managed_landlord'));
         }
 
         return $query;

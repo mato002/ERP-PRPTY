@@ -453,6 +453,7 @@
                             <div id="property-main-route" data-route-name="{{ Route::currentRouteName() ?? '' }}" data-page-title="{{ trim((string) ($header ?? '')) }}" hidden></div>
                             <x-property.next-steps-modal />
                             <x-swal-flash />
+                            @include('layouts.partials.subscription-trial-banner')
                             {{ $slot }}
                         </turbo-frame>
                     </div>

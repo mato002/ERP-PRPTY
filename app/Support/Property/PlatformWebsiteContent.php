@@ -85,7 +85,7 @@ final class PlatformWebsiteContent
             'about_steps_title' => 'From package to property workspace.',
             'about_step1_title' => 'Choose your capacity', 'about_step1_body' => 'Compare plans by unit count and billing term.',
             'about_step2_title' => 'Create your account', 'about_step2_body' => 'Register your agency and set up its workspace.',
-            'about_step3_title' => 'Complete checkout', 'about_step3_body' => 'Pay securely; access activates after payment confirmation.',
+            'about_step3_title' => 'Start your workspace', 'about_step3_body' => 'Explore your workspace for one hour, then choose a paid plan to continue.',
             'about_step4_title' => 'Manage your portfolio', 'about_step4_body' => 'Start using Property ERP and publish your agent website.',
             'footer_description' => 'One connected workspace for property teams. Manage the portfolio, serve tenants and make confident operating decisions.',
             'footer_location' => 'Built for property teams across Kenya.',

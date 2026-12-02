@@ -819,6 +819,8 @@ class User extends Authenticatable implements MustVerifyEmailContract
             'password' => 'hashed',
             'is_super_admin' => 'boolean',
             'mfa_enabled_at' => 'datetime',
+            'property_trial_ends_at' => 'datetime',
+            'property_trial_onboarding' => 'boolean',
             'mfa_recovery_codes' => 'array',
         ];
     }

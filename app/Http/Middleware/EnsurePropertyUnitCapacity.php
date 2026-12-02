@@ -4,6 +4,8 @@ namespace App\Http\Middleware;
 
 use App\Models\AgentSubscription;
 use App\Models\AgentSubscriptionCheckout;
+use App\Models\SubscriptionPackage;
+use App\Models\User;
 use App\Services\Property\PropertyRegisterImportService;
 use Closure;
 use Illuminate\Http\Request;
@@ -20,34 +22,43 @@ class EnsurePropertyUnitCapacity
         }
         $workspaceOwnerId = $user->subscriptionOwnerId();
         $subscription = AgentSubscription::getActiveSubscriptionForUser($workspaceOwnerId);
-        if (! $subscription) {
+        $workspaceOwner = (int) $user->id === $workspaceOwnerId ? $user : User::query()->find($workspaceOwnerId);
+        $trialActive = $workspaceOwner?->property_trial_ends_at?->isFuture() ?? false;
+        if (! $subscription && ! $trialActive) {
             return $next($request); // The subscription middleware provides the access gate.
         }
 
         $allowance = null;
-        if (Schema::hasTable('subscription_usage')) {
-            $usage = DB::table('subscription_usage')
-                ->where('agent_subscription_id', $subscription->id)
-                ->where('metric', 'rentable_units')
-                ->orderByDesc('period_end')
-                ->first(['quantity']);
-            if ($usage) {
-                $allowance = (int) $usage->quantity;
+        if (! $subscription && $trialActive) {
+            $trialPackage = $workspaceOwner?->property_trial_package_id
+                ? SubscriptionPackage::query()->find((int) $workspaceOwner->property_trial_package_id)
+                : null;
+            $allowance = (int) ($workspaceOwner?->property_trial_units ?? $trialPackage?->included_units ?? $trialPackage?->max_units ?? 0);
+        } else {
+            if (Schema::hasTable('subscription_usage')) {
+                $usage = DB::table('subscription_usage')
+                    ->where('agent_subscription_id', $subscription->id)
+                    ->where('metric', 'rentable_units')
+                    ->orderByDesc('period_end')
+                    ->first(['quantity']);
+                if ($usage) {
+                    $allowance = (int) $usage->quantity;
+                }
             }
-        }
-        if ($allowance === null && $subscription->payment_reference && Schema::hasTable('agent_subscription_checkouts')) {
-            $checkout = AgentSubscriptionCheckout::query()
-                ->where('user_id', $workspaceOwnerId)
-                ->where('paystack_reference', $subscription->payment_reference)
-                ->where('status', 'paid')
-                ->first(['units_count']);
-            if ($checkout) {
-                $allowance = (int) $checkout->units_count;
+            if ($allowance === null && $subscription->payment_reference && Schema::hasTable('agent_subscription_checkouts')) {
+                $checkout = AgentSubscriptionCheckout::query()
+                    ->where('user_id', $workspaceOwnerId)
+                    ->where('paystack_reference', $subscription->payment_reference)
+                    ->where('status', 'paid')
+                    ->first(['units_count']);
+                if ($checkout) {
+                    $allowance = (int) $checkout->units_count;
+                }
             }
-        }
-        if ($allowance === null) {
-            $package = $subscription->subscriptionPackage;
-            $allowance = (int) ($package?->included_units ?? $package?->max_units ?? 0);
+            if ($allowance === null) {
+                $package = $subscription->subscriptionPackage;
+                $allowance = (int) ($package?->included_units ?? $package?->max_units ?? 0);
+            }
         }
         if (! Schema::hasTable('properties') || ! Schema::hasTable('property_units')) {
             return $next($request);

@@ -23,6 +23,7 @@
                     <option value="">All Property access</option>
                     <option value="property" @selected(($module ?? '') === 'property')>Property — all access</option>
                     <option value="property_agent" @selected(($module ?? '') === 'property_agent')>Property — agent workspace</option>
+                    <option value="property_self_managed_landlord" @selected(($module ?? '') === 'property_self_managed_landlord')>Property — self-managed landlord</option>
                     <option value="property_landlord" @selected(($module ?? '') === 'property_landlord')>Property — landlord portal</option>
                     <option value="property_tenant" @selected(($module ?? '') === 'property_tenant')>Property — tenant portal</option>
                 </select>
@@ -145,7 +146,7 @@
                                         {{ match ($portalRole) {
                                             'landlord' => 'Landlord portal',
                                             'tenant' => 'Tenant portal',
-                                            'agent' => 'Agent workspace',
+                                            'agent' => $item->user?->isSelfManagedLandlordWorkspace() ? 'Self-managed landlord workspace' : 'Agent workspace',
                                             default => 'Workspace role not set',
                                         } }}
                                     </div>

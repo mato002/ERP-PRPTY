@@ -111,17 +111,17 @@ class PlatformSignupController extends Controller
         return view('platform.signup', ['package' => $package, 'paymentGateway' => $gateways->selected(), 'workspaceType' => 'self_managed_landlord']);
     }
 
-    public function store(Request $request, PaystackSubscriptionService $paystack, MpesaDarajaService $daraja, SubscriptionGatewayManager $gateways): RedirectResponse
+    public function store(Request $request): RedirectResponse
     {
-        return $this->storeWorkspace($request, $paystack, $daraja, $gateways, 'agency');
+        return $this->storeWorkspace($request, 'agency');
     }
 
-    public function storeLandlord(Request $request, PaystackSubscriptionService $paystack, MpesaDarajaService $daraja, SubscriptionGatewayManager $gateways): RedirectResponse
+    public function storeLandlord(Request $request): RedirectResponse
     {
-        return $this->storeWorkspace($request, $paystack, $daraja, $gateways, 'self_managed_landlord');
+        return $this->storeWorkspace($request, 'self_managed_landlord');
     }
 
-    private function storeWorkspace(Request $request, PaystackSubscriptionService $paystack, MpesaDarajaService $daraja, SubscriptionGatewayManager $gateways, string $workspaceType): RedirectResponse
+    private function storeWorkspace(Request $request, string $workspaceType): RedirectResponse
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:160'],
@@ -132,29 +132,29 @@ class PlatformSignupController extends Controller
             'billing_term' => ['required', 'in:monthly,annual'],
             'units' => ['required', 'integer', 'min:1'],
             'onboarding' => ['nullable', 'boolean'],
-            'phone' => [Rule::requiredIf(in_array($gateways->selected(), ['daraja', 'tingg'], true)), 'nullable', 'string', 'max:32'],
+            'phone' => ['nullable', 'string', 'max:32'],
         ]);
         $package = SubscriptionPackage::query()->active()->findOrFail($data['package_id']);
         if ($data['billing_term'] === 'annual' && $package->annual_price_ksh === null) {
             throw ValidationException::withMessages(['billing_term' => 'Annual pricing for this package is negotiated. Contact the platform team for a quote.']);
         }
-        $gateway = $gateways->selected();
-        if (! $gateways->isReady($gateway)) throw ValidationException::withMessages(['payment' => 'The configured subscription payment gateway is not ready. Please contact the platform team.']);
-        $quote = app(HybridPricing::class)->quote($package, (int) $data['units'], $data['billing_term'], (bool) ($data['onboarding'] ?? false));
-        $amount = $quote['first_payment'];
-        if ($gateway === 'daraja' && abs($amount - round($amount)) >= 0.005) throw ValidationException::withMessages(['payment' => 'Daraja STK supports whole-shilling amounts only. Contact the platform team to adjust this quote or select another configured gateway.']);
-        if ($amount <= 0) {
-            throw ValidationException::withMessages(['package_id' => 'This package does not have a valid price for the selected billing term.']);
-        }
-        $user = DB::transaction(function () use ($data, $package, $amount, $workspaceType): User {
+        app(HybridPricing::class)->quote($package, (int) $data['units'], $data['billing_term'], (bool) ($data['onboarding'] ?? false));
+        $user = DB::transaction(function () use ($data, $workspaceType): User {
             $user = User::create([
                 'name' => $data['name'], 'email' => $data['email'],
                 'password' => Hash::make($data['password']), 'property_portal_role' => 'agent',
                 'property_workspace_type' => $workspaceType,
             ]);
+            $user->forceFill([
+                'property_trial_ends_at' => now()->addHour(),
+                'property_trial_package_id' => (int) $data['package_id'],
+                'property_trial_units' => (int) $data['units'],
+                'property_trial_billing_term' => $data['billing_term'],
+                'property_trial_onboarding' => (bool) ($data['onboarding'] ?? false),
+            ])->save();
             UserModuleAccess::query()->updateOrCreate(
                 ['user_id' => $user->id, 'module' => 'property'],
-                ['status' => UserModuleAccess::STATUS_PENDING, 'approved_at' => null]
+                ['status' => UserModuleAccess::STATUS_APPROVED, 'approved_at' => now()]
             );
             $slug = Str::slug($data['company_name']).'-'.$user->id;
             $mainHost = PropertyWorkspaceBranding::normalizePublicHost((string) parse_url((string) config('app.url'), PHP_URL_HOST));
@@ -166,23 +166,11 @@ class PlatformSignupController extends Controller
             return $user;
         });
 
-        $checkout = AgentSubscriptionCheckout::query()->create([
-            'user_id' => $user->id, 'subscription_package_id' => $package->id,
-            'billing_term' => $data['billing_term'], 'payment_method' => $gateway,
-            'amount' => $amount, 'units_count' => (int) $data['units'],
-            'status' => 'initiating',
-            'phone' => $data['phone'] ?? null,
-            'meta' => ['gateway' => $gateway, 'workspace_type' => $workspaceType, 'pricing_snapshot' => $quote + ['package_name' => $package->name, 'package_id' => $package->id, 'billing_term' => $data['billing_term'], 'quoted_at' => now()->toIso8601String()]],
-        ]);
-        $started = $this->startGatewayCheckout($checkout, $gateway, $paystack, $daraja, $gateways);
-        if (! $started['ok']) {
-            Auth::login($user);
-            return redirect(URL::signedRoute('platform.checkout.status', ['checkout' => $checkout->id]))
-                ->with('error', $started['message'] ?: 'We could not start secure checkout. Please try again or contact support.');
-        }
         Auth::login($user);
+        $request->session()->regenerate();
+        StaffModuleRedirect::rememberModule($request, 'property');
 
-        return redirect(URL::signedRoute('platform.checkout.status', ['checkout' => $checkout->id]));
+        return redirect()->route('property.dashboard')->with('status', 'Your one-hour free trial has started. Choose a plan before it ends to keep using your workspace.');
     }
 
     public function status(Request $request, AgentSubscriptionCheckout $checkout): View|\Illuminate\Http\JsonResponse
