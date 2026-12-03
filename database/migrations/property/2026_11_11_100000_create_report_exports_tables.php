@@ -25,7 +25,7 @@ return new class extends Migration
             }
         };
 
-        Schema::create('report_exports', function (Blueprint $table) use ($isMysql, $hasUserIdReference): void {
+        Schema::create('report_exports', function (Blueprint $table) use ($isMysql, $hasUserIdReference, $addUserId): void {
             if ($isMysql) {
                 $table->engine = 'InnoDB';
             }
@@ -51,7 +51,7 @@ return new class extends Migration
             $table->index(['user_id', 'created_at']);
         });
 
-        Schema::create('report_export_audits', function (Blueprint $table) use ($isMysql, $hasUserIdReference): void {
+        Schema::create('report_export_audits', function (Blueprint $table) use ($isMysql, $hasUserIdReference, $addUserId): void {
             if ($isMysql) {
                 $table->engine = 'InnoDB';
             }
