@@ -52,6 +52,17 @@ try {
     ));
     echo 'Existing framework tables: '.($existingFrameworkTables === [] ? 'none' : implode(', ', $existingFrameworkTables))."\n\n";
 
+    $missingFrameworkTables = array_values(array_diff(
+        ['users', 'password_reset_tokens', 'sessions'],
+        $existingFrameworkTables,
+    ));
+    if ($missingFrameworkTables !== []) {
+        http_response_code(500);
+        echo 'Migration stopped: missing framework tables: '.implode(', ', $missingFrameworkTables)."\n";
+        echo "The migrations ledger already exists, so Laravel will skip older migrations recorded as complete. Restore these tables from the matching database backup or reconcile the schema and migration ledger before retrying; do not delete migration history on a live database.\n";
+        exit;
+    }
+
     $migrateCode = $kernel->call('migrate', [
         '--force' => true,
         '--no-ansi' => true,
