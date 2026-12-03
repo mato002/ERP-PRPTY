@@ -19,7 +19,8 @@
     </style>
     <link rel="icon" href="{{ $platformFavicon }}"><link rel="shortcut icon" href="{{ $platformFavicon }}">
     <title>@yield('title', $platformSite['site_name'])</title>
-    <link rel="stylesheet" data-fontawesome-free href="{{ asset('vendor/fontawesome/css/all.min.css') }}">
+    <link rel="stylesheet" data-fontawesome-free href="{{ asset('vendor/fontawesome/css/all.min.css') }}?v=20261202">
+    <link rel="stylesheet" href="{{ asset('vendor/fontawesome/css/app-icons.css') }}?v=20261202">
     <link rel="preconnect" href="https://images.unsplash.com"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     @if(\App\Support\Property\PlatformWebsiteContent::publicFontStylesheet($platformSite['public_font_family'] ?? null))<link href="{{ \App\Support\Property\PlatformWebsiteContent::publicFontStylesheet($platformSite['public_font_family'] ?? null) }}" rel="stylesheet">@endif
     @vite(['resources/js/public-site.js'])

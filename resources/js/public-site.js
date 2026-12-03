@@ -9,7 +9,7 @@ function ensureFontAwesomeStylesheet() {
 
     const stylesheet = document.createElement('link');
     stylesheet.rel = 'stylesheet';
-    stylesheet.href = new URL('/vendor/fontawesome/css/all.min.css', window.location.origin).href;
+    stylesheet.href = new URL('/vendor/fontawesome/css/all.min.css?v=20261202', window.location.origin).href;
     stylesheet.dataset.fontawesomeFree = 'true';
     document.head.append(stylesheet);
 }

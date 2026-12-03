@@ -1,0 +1,20 @@
+/* Keep the public site's solid icons reliable across browsers and Turbo visits. */
+@font-face {
+    font-family: "Boma Font Awesome Solid";
+    font-style: normal;
+    font-weight: 900;
+    font-display: swap;
+    src: url("../webfonts/fa-solid-900.woff2?v=20261202") format("woff2");
+}
+
+.fa-solid,
+.fas {
+    font-family: "Boma Font Awesome Solid", sans-serif !important;
+    font-style: normal !important;
+    font-weight: 900 !important;
+}
+
+.fa-solid::before,
+.fas::before {
+    content: var(--fa) !important;
+}

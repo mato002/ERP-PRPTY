@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="scroll-smooth" data-system-font="{{ \App\Support\Property\PlatformWebsiteContent::get('public_font_family') ?: 'dm_sans' }}" data-public-font-size="{{ \App\Support\Property\PlatformWebsiteContent::get('public_font_size') ?: 'large' }}" data-pwa-context="public" data-pwa-sw="{{ asset('sw.js') }}" {!! \App\Support\Property\PropertyBrandPalette::htmlRootAttributes('public') !!}>
 <head>
-    <link rel="stylesheet" data-fontawesome-free href="{{ asset('vendor/fontawesome/css/all.min.css') }}">
+    <link rel="stylesheet" data-fontawesome-free href="{{ asset('vendor/fontawesome/css/all.min.css') }}?v=20261202">
+    <link rel="stylesheet" href="{{ asset('vendor/fontawesome/css/app-icons.css') }}?v=20261202">
     <style>
         html[data-public-font-size="standard"]{font-size:100%}
         html[data-public-font-size="large"]{font-size:110%}
