@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Database\Migrations\Migration;
+use App\Support\MigrationForeignKey;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
@@ -11,13 +12,15 @@ return new class extends Migration
         if (! Schema::hasTable('staff_holidays')) {
             Schema::create('staff_holidays', function (Blueprint $table): void {
                 $table->id();
-                $table->foreignId('agent_user_id')->constrained('users')->cascadeOnDelete();
+                MigrationForeignKey::idColumn($table, 'agent_user_id', 'users');
+                MigrationForeignKey::constrain($table, 'agent_user_id', 'users', 'staff_holidays_owner_fk');
                 $table->date('holiday_date');
                 $table->string('name', 160);
                 $table->string('holiday_type', 24)->default('public');
                 $table->string('county', 100)->nullable();
                 $table->boolean('is_enabled')->default(true);
-                $table->foreignId('created_by_user_id')->nullable()->constrained('users')->nullOnDelete();
+                MigrationForeignKey::idColumn($table, 'created_by_user_id', 'users', nullable: true);
+                MigrationForeignKey::constrain($table, 'created_by_user_id', 'users', 'staff_holidays_creator_fk', 'set null');
                 $table->timestamps();
                 $table->index(['agent_user_id', 'holiday_date', 'is_enabled']);
                 $table->unique(['agent_user_id', 'holiday_date', 'name']);
@@ -30,6 +33,7 @@ return new class extends Migration
                 $table->date('accrual_start_date')->nullable();
             });
         }
+
     }
 
     public function down(): void

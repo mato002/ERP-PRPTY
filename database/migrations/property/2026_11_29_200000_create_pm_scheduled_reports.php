@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Database\Migrations\Migration;
+use App\Support\MigrationForeignKey;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
@@ -12,9 +13,12 @@ return new class extends Migration
 
         Schema::create('pm_scheduled_reports', function (Blueprint $table): void {
             $table->id();
-            $table->foreignId('agent_user_id')->constrained('users')->cascadeOnDelete();
-            $table->foreignId('user_id')->constrained('users')->cascadeOnDelete();
-            $table->foreignId('saved_report_id')->constrained('pm_saved_report_definitions')->cascadeOnDelete();
+            MigrationForeignKey::idColumn($table, 'agent_user_id', 'users');
+            MigrationForeignKey::constrain($table, 'agent_user_id', 'users', 'pm_scheduled_agent_fk');
+            MigrationForeignKey::idColumn($table, 'user_id', 'users');
+            MigrationForeignKey::constrain($table, 'user_id', 'users', 'pm_scheduled_user_fk');
+            MigrationForeignKey::idColumn($table, 'saved_report_id', 'pm_saved_report_definitions');
+            MigrationForeignKey::constrain($table, 'saved_report_id', 'pm_saved_report_definitions', 'pm_scheduled_report_fk');
             $table->string('frequency', 16);
             $table->string('recipient_email', 190);
             $table->boolean('active')->default(true);

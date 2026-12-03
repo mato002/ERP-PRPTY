@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Database\Migrations\Migration;
+use App\Support\MigrationForeignKey;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
@@ -12,7 +13,8 @@ return new class extends Migration
 
         Schema::create('pm_landlord_report_runs', function (Blueprint $table): void {
             $table->id();
-            $table->foreignId('landlord_user_id')->constrained('users')->cascadeOnDelete();
+            MigrationForeignKey::idColumn($table, 'landlord_user_id', 'users');
+            MigrationForeignKey::constrain($table, 'landlord_user_id', 'users', 'pm_landlord_runs_owner_fk');
             $table->unsignedBigInteger('saved_report_id')->nullable();
             $table->string('dataset', 50);
             $table->string('action', 20);
