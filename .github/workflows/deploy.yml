@@ -5,6 +5,12 @@ on:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      full_upload:
+        description: Upload the complete application to a new or empty server
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   actions: read
@@ -50,6 +56,7 @@ jobs:
           npm run build
 
       - name: Restore last successful deployment commit
+        if: ${{ github.event_name != 'workflow_dispatch' || !inputs.full_upload }}
         uses: actions/cache/restore@v4
         with:
           path: .last-successful-deploy-sha
@@ -58,6 +65,7 @@ jobs:
             namecheap-deploy-commit-${{ github.ref_name }}-
 
       - name: Find deployment baseline
+        if: ${{ github.event_name != 'workflow_dispatch' || !inputs.full_upload }}
         env:
           GH_TOKEN: ${{ github.token }}
           EVENT_BEFORE: ${{ github.event.before }}
@@ -89,6 +97,7 @@ jobs:
           FTP_SERVER: ${{ secrets.FTP_SERVER }}
           FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          DEPLOY_FULL_UPLOAD: ${{ github.event_name == 'workflow_dispatch' && inputs.full_upload || false }}
 
       - name: Save successful deployment commit
         if: success()
