@@ -49,7 +49,9 @@ return new class extends Migration
                 $table->string('normal_balance', 10)->nullable()->after('type');
             }
             if (! Schema::hasColumn('accounting_chart_accounts', 'agent_user_id')) {
-                $table->foreignId('agent_user_id')->nullable()->after('parent_id')->constrained('users')->nullOnDelete();
+                // parent_id belongs to an optional loan-module migration and may not
+                // exist in a property-only installation.
+                $table->foreignId('agent_user_id')->nullable()->after('id')->constrained('users')->nullOnDelete();
             }
             if (! Schema::hasColumn('accounting_chart_accounts', 'is_control_account')) {
                 $table->boolean('is_control_account')->default(false)->after('normal_balance');
