@@ -22,8 +22,18 @@ return new class extends Migration
             $table->timestamp('paid_at')->nullable();
             $table->text('raw_message')->nullable();
             $table->json('payload')->nullable();
-            $table->foreignId('loan_book_loan_id')->nullable()->constrained('loan_book_loans')->nullOnDelete();
-            $table->foreignId('loan_book_payment_id')->nullable()->constrained('loan_book_payments')->nullOnDelete();
+            // The loan module is an optional migration group in this application. Keep
+            // the references usable without requiring its tables in Property ERP installs.
+            $table->unsignedBigInteger('loan_book_loan_id')->nullable();
+            $table->unsignedBigInteger('loan_book_payment_id')->nullable();
+            if (Schema::hasTable('loan_book_loans')) {
+                $table->foreign('loan_book_loan_id', 'lbpsi_loan_fk')
+                    ->references('id')->on('loan_book_loans')->nullOnDelete();
+            }
+            if (Schema::hasTable('loan_book_payments')) {
+                $table->foreign('loan_book_payment_id', 'lbpsi_payment_fk')
+                    ->references('id')->on('loan_book_payments')->nullOnDelete();
+            }
             $table->string('match_status', 24)->default('unmatched');
             $table->text('match_note')->nullable();
             $table->timestamps();
