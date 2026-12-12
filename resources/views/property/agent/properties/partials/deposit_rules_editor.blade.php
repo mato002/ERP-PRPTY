@@ -55,6 +55,16 @@
         slugKey(value) {
             return String(value || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
         },
+        generatedKey(label, exceptIndex = null) {
+            const base = this.slugKey(label) || 'deposit';
+            const used = new Set(this.deposits
+                .filter((_, index) => index !== exceptIndex)
+                .map((row) => String(row.deposit_key || '').toLowerCase()));
+            if (!used.has(base)) return base;
+            let suffix = 2;
+            while (used.has(`${base}_${suffix}`)) suffix += 1;
+            return `${base}_${suffix}`;
+        },
         scopeLabel(row) {
             const unitId = String(row?.property_unit_id || '');
             if (unitId === '') return 'Property default';
@@ -76,10 +86,12 @@
         },
         addOrUpdate() {
             const label = String(this.draft.label || '').trim();
-            let key = this.slugKey(this.draft.deposit_key || label);
+            const key = this.editingIndex === null
+                ? this.generatedKey(label)
+                : (String(this.draft.deposit_key || '').trim() || this.generatedKey(label, this.editingIndex));
             if (!label || !key) {
                 if (window.Swal) {
-                    window.Swal.fire({ icon: 'warning', title: 'Label required', text: 'Enter a deposit label (and key if you want a custom code).' });
+                    window.Swal.fire({ icon: 'warning', title: 'Label required', text: 'Enter a deposit label.' });
                 }
                 return;
             }
@@ -165,7 +177,6 @@
             <thead class="sticky top-0 z-10 bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 border-b border-slate-200">
                 <tr>
                     <th class="px-4 py-3">Scope</th>
-                    <th class="px-4 py-3">Key</th>
                     <th class="px-4 py-3">Label</th>
                     <th class="px-4 py-3">Amount</th>
                     <th class="px-4 py-3">Required</th>
@@ -177,7 +188,6 @@
                 <template x-for="(deposit, index) in deposits" :key="'deposit-row-'+index+'-'+(deposit.deposit_key || '')">
                     <tr class="border-t border-slate-100 hover:bg-slate-50/70">
                         <td class="px-4 py-3 text-slate-700" x-text="scopeLabel(deposit)"></td>
-                        <td class="px-4 py-3 font-mono text-xs text-slate-700" x-text="deposit.deposit_key || '—'"></td>
                         <td class="px-4 py-3 font-medium text-slate-900" x-text="deposit.label || '—'"></td>
                         <td class="px-4 py-3 tabular-nums text-slate-700" x-text="amountLabel(deposit)"></td>
                         <td class="px-4 py-3 text-slate-700" x-text="deposit.is_required ? 'Yes' : 'No'"></td>
@@ -212,10 +222,6 @@
             <div>
                 <label class="block text-xs font-medium text-slate-600">Label <span class="text-red-600">*</span></label>
                 <input x-model="draft.label" type="text" class="mt-1 w-full rounded-lg border border-slate-200 bg-white text-sm px-3 py-2" placeholder="Water deposit" />
-            </div>
-            <div>
-                <label class="block text-xs font-medium text-slate-600">Deposit key</label>
-                <input x-model="draft.deposit_key" type="text" class="mt-1 w-full rounded-lg border border-slate-200 bg-white text-sm px-3 py-2" placeholder="water_deposit" />
             </div>
             <div class="grid gap-2 sm:grid-cols-2">
                 <div>
