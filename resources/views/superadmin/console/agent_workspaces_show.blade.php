@@ -91,6 +91,30 @@
             </div>
         </div>
 
+        <div class="rounded-2xl border border-emerald-200 bg-white p-6 shadow-sm">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                    <h2 class="text-lg font-bold text-slate-900">Adjust trial access</h2>
+                    <p class="mt-1 text-sm text-slate-600">Set a new trial window for this agency or self-managed landlord workspace. This updates the trial expiry; it does not create or record a payment.</p>
+                </div>
+                <span class="rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-800">Current expiry: {{ $agent->property_trial_ends_at?->format('M j, Y g:i A') ?? 'No trial scheduled' }}</span>
+            </div>
+            <form method="post" action="{{ route('superadmin.agent_workspaces.subscription', $agent) }}" class="mt-4 space-y-4">
+                @csrf
+                <div class="grid gap-4 sm:grid-cols-[minmax(0,220px)_1fr]">
+                    <div>
+                        <label for="trial-duration-hours" class="block text-xs font-semibold text-slate-600">Trial duration from now (hours)</label>
+                        <input id="trial-duration-hours" name="trial_duration_hours" type="number" min="1" max="8760" step="1" required class="mt-1 w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-emerald-600 focus:ring-emerald-600" placeholder="e.g. 24">
+                    </div>
+                    <div>
+                        <label for="trial-adjustment-reason" class="block text-xs font-semibold text-slate-600">Reason (required for audit)</label>
+                        <input id="trial-adjustment-reason" name="reason" type="text" minlength="10" maxlength="1000" required class="mt-1 w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-emerald-600 focus:ring-emerald-600" placeholder="Why are you extending this trial?">
+                    </div>
+                </div>
+                <button type="submit" class="rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-800">Set trial period</button>
+            </form>
+        </div>
+
         @if ($packages->isNotEmpty())
             <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
                 <h2 class="text-lg font-bold text-slate-900">Change subscription package</h2>

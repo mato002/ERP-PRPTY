@@ -309,4 +309,108 @@
         .footer-brand { grid-column: 1 / -1; }
     }
 </style>
+<style id="public-site-design-system">
+    :root {
+        --public-primary: #087f5b;
+        --public-primary-hover: #066747;
+        --public-accent: #c99a45;
+        --public-ink: #15332d;
+        --public-muted: #60756e;
+        --public-border: #dce8e2;
+    }
+    body { color: var(--public-ink); }
+    .site-header { box-shadow: 0 5px 22px #15332d0a; }
+    .brand { color: var(--public-ink); }
+    .brand-mark { background: var(--public-primary); border-radius: 13px; }
+    .brand span { color: var(--public-primary); }
+    .main-nav { gap: clamp(16px, 2.2vw, 30px); }
+    .main-nav a:not(.button) { color: #405b53; }
+    .main-nav a:not(.button):hover,
+    .main-nav a[aria-current="page"]:not(.button) { color: var(--public-primary); }
+    .eyebrow, .capacity, .feature-list svg, .icon-box { color: var(--public-primary); }
+    .icon-box { background: #eaf5ef; }
+    #public-main a:not(.button):hover { color: var(--public-primary); }
+    #public-main .form-card { border-top-color: var(--public-primary) !important; }
+    #public-main .public-content-hero {
+        background: radial-gradient(ellipse at 90% 14%, #d9f1e6 0, transparent 27%),
+                    radial-gradient(ellipse at 12% 100%, #f7ecd5 0, transparent 28%),
+                    linear-gradient(112deg, #eff8f3 0%, #fff 52%, #f1f8f3 100%) !important;
+    }
+    .capabilities .card:nth-child(3n + 1),
+    .capabilities .card:nth-child(3n + 2),
+    .capabilities .card:nth-child(3n) { border-top-color: var(--public-primary); }
+    .price-card[style*="accent-coral"] { border-color: var(--public-primary) !important; box-shadow: 0 18px 42px #087f5b20 !important; }
+    .price-card > span[style*="position:absolute"] { background: #eaf5ef !important; color: var(--public-primary) !important; }
+    .button,
+    #public-main .button,
+    .main-nav .button {
+        background: var(--public-primary) !important;
+        border-color: var(--public-primary) !important;
+        color: #fff !important;
+        border-radius: 10px;
+        box-shadow: 0 8px 20px #087f5b24;
+        transition: transform .18s ease, background-color .18s ease, box-shadow .18s ease;
+    }
+    .button:hover,
+    #public-main .button:hover,
+    .main-nav .button:hover {
+        background: var(--public-primary-hover) !important;
+        border-color: var(--public-primary-hover) !important;
+        box-shadow: 0 11px 24px #087f5b30;
+        transform: translateY(-1px);
+    }
+    .button.secondary,
+    #public-main .button.secondary {
+        background: #ffffff16 !important;
+        border-color: #ffffff9c !important;
+        color: #fff !important;
+        box-shadow: none;
+    }
+    .button.outline,
+    #public-main .button.outline {
+        background: #fff !important;
+        border-color: #b8d6ca !important;
+        color: var(--public-primary) !important;
+        box-shadow: none;
+    }
+    .button.outline:hover,
+    #public-main .button.outline:hover { background: #f0f8f4 !important; }
+    .button.light,
+    #public-main .button.light {
+        background: #fff !important;
+        border-color: #fff !important;
+        color: var(--public-ink) !important;
+        box-shadow: 0 8px 20px #092d2918;
+    }
+    .hero { min-height: 590px; height: min(720px, calc(100svh - 82px)); }
+    .hero-slide:after {
+        background: linear-gradient(90deg, #071e19e8 0%, #092d29b8 48%, #092d2945 100%),
+                    linear-gradient(0deg, #071e19a6 0%, transparent 52%);
+    }
+    .hero-content { padding-top: 64px; padding-bottom: 82px; }
+    .hero h1 {
+        max-width: 760px;
+        font-size: clamp(42px, 5.25vw, 68px);
+        line-height: 1.04;
+        letter-spacing: -.052em;
+    }
+    .hero p { max-width: 660px; font-size: clamp(17px, 1.6vw, 19px); }
+    .hero-note { max-width: 850px; margin-top: 28px; }
+    .hero-controls { bottom: 30px; }
+    .hero-index { bottom: 78px; }
+    .card, .form-card, #public-main .legal-content {
+        border-color: var(--public-border);
+        border-radius: 16px;
+        box-shadow: 0 10px 30px #15332d0b;
+    }
+    .card:hover { border-color: #b8d6ca; box-shadow: 0 18px 38px #15332d14; }
+    .wide-cta .button.light { background: #fff !important; border-color: #fff !important; color: var(--public-ink) !important; }
+    .site-footer { border-top: 1px solid var(--public-border); }
+    @media (max-width: 760px) {
+        .hero { height: auto; min-height: min(72svh, 610px); }
+        .hero h1 { font-size: clamp(39px, 9.5vw, 58px); }
+        .hero-content { padding-top: 44px; padding-bottom: 84px; }
+        .hero-note { max-width: 620px; }
+    }
+</style>
 </body></html>

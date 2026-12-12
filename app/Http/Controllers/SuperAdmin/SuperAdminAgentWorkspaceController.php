@@ -433,6 +433,37 @@ class SuperAdminAgentWorkspaceController extends Controller
     {
         abort_unless((string) ($agent->property_portal_role ?? '') === 'agent', 404);
 
+        if ($request->exists('trial_duration_hours')) {
+            $data = $request->validate([
+                'trial_duration_hours' => ['required', 'integer', 'min:1', 'max:8760'],
+                'reason' => ['required', 'string', 'min:10', 'max:1000'],
+            ]);
+
+            $newEnd = now()->addHours((int) $data['trial_duration_hours']);
+            DB::transaction(function () use ($agent, $data, $newEnd): void {
+                $agent->forceFill(['property_trial_ends_at' => $newEnd])->save();
+
+                if (Schema::hasTable('subscription_events')) {
+                    DB::table('subscription_events')->insert([
+                        'user_id' => $agent->id,
+                        'agent_subscription_id' => null,
+                        'event_type' => 'admin_trial_extended',
+                        'payload' => json_encode([
+                            'trial_ends_at' => $newEnd->toIso8601String(),
+                            'duration_hours' => (int) $data['trial_duration_hours'],
+                            'reason' => trim($data['reason']),
+                            'recorded_by' => auth()->id(),
+                        ], JSON_THROW_ON_ERROR),
+                        'occurred_at' => now(),
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                }
+            });
+
+            return back()->with('success', 'Trial access updated for '.$agent->name.'. It now ends '.$newEnd->format('M j, Y g:i A').'.');
+        }
+
         $data = $request->validate([
             'subscription_package_id' => ['required', 'integer', Rule::exists('subscription_packages', 'id')->where('is_active', true)],
             'status' => ['nullable', Rule::in(['active', 'inactive', 'suspended', 'cancelled'])],
