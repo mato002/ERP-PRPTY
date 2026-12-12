@@ -286,7 +286,8 @@
         },
         amountText(charge) {
             if (this.billingLabel(charge) === 'Per unit') {
-                return Number(charge.rate_per_unit || 0).toFixed(2) + ' per unit';
+                const unit = String(charge?.charge_type || '').toLowerCase() === 'electricity' ? 'kWh' : 'unit';
+                return Number(charge.rate_per_unit || 0).toFixed(2) + ' per ' + unit;
             }
             if (String(charge?.charge_type || '').toLowerCase() === 'water' && String(charge?.amount_mode || '') === 'variable') {
                 const rate = Number(charge.rate_per_unit || charge.water_amount || 0);
@@ -613,9 +614,10 @@
                 <label class="block text-xs font-medium text-slate-600">Billing</label>
                 <select :value="draft.amount_mode" x-effect="if ($el.value !== String(draft.amount_mode || '')) $el.value = String(draft.amount_mode || '')" @change="draft.amount_mode = $event.target.value" data-utility-billing-select data-property-searchable="false" class="mt-1 w-full rounded-lg border border-slate-200 bg-white text-sm px-3 py-2">
                     <option value="fixed">Fixed</option>
-                    <option value="per_unit" :hidden="isWaterType()" :disabled="isWaterType()">Per unit</option>
+                    <option value="per_unit" :hidden="isWaterType()" :disabled="isWaterType()" x-text="isElectricityType() ? 'Per kWh' : 'Per unit'"></option>
                     <option value="variable" x-text="isWaterType() ? 'Meter reading' : 'Enter each month'"></option>
                 </select>
+                <p class="mt-1 text-xs text-slate-500" x-show="isElectricityType()" x-text="draft.amount_mode === 'per_unit' ? 'Enter the rate charged for each kilowatt-hour (kWh) used.' : (draft.amount_mode === 'fixed' ? 'Charge the same flat amount each billing cycle.' : 'Enter the total electricity charge manually each month.')"></p>
             </div>
             <div x-show="showUnitGrid()" class="rounded-xl border border-slate-200">
                 <div class="flex flex-wrap items-end gap-2 border-b border-slate-100 bg-slate-50 px-3 py-2">
@@ -623,7 +625,7 @@
                     <button type="button" @click="setAllMode('variable')" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50" x-text="isWaterType() ? 'All meter reading' : 'All variable'"></button>
                     <button type="button" @click="setAllMode('exclude')" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">All excluded</button>
                     <div x-show="anyFixed()">
-                        <label class="block text-[11px] font-medium text-slate-500" x-text="isWaterType() ? 'Amount / rate for included units' : (isElectricityType() ? 'Charge per unit for every unit' : 'Amount for every fixed unit')"></label>
+                        <label class="block text-[11px] font-medium text-slate-500" x-text="isWaterType() ? 'Amount / rate for included units' : (isElectricityType() ? 'Rate per kWh for every included unit' : 'Amount for every fixed unit')"></label>
                         <input x-model="fillAllAmount" @input="applyFillAll()" type="number" min="0" step="0.01" class="mt-1 w-28 rounded-lg border border-slate-200 bg-white text-sm px-2 py-1.5" />
                     </div>
                     <div x-show="isWaterType() && units.some((unit) => unitDrafts[unit.id]?.mode === 'variable')">
@@ -637,7 +639,7 @@
                             <tr>
                                 <th class="px-3 py-2">Unit</th>
                                 <th class="px-3 py-2" x-text="isWaterType() ? 'Billing method' : 'Billing'"></th>
-                                <th class="px-3 py-2" x-text="isWaterType() ? 'Fixed amount / meter rate' : (isElectricityType() ? 'Charge / unit' : 'Amount')"></th>
+                                <th class="px-3 py-2" x-text="isWaterType() ? 'Fixed amount / meter rate' : (isElectricityType() ? 'Rate / kWh' : 'Amount')"></th>
                                 <th class="px-3 py-2" x-show="isWaterType()">Fee</th>
                             </tr>
                         </thead>
@@ -648,7 +650,7 @@
                                     <td class="px-3 py-2">
                                         <select x-model="unitDrafts[unit.id].mode" @change="onUnitModeChange(unit.id)" class="rounded-lg border border-slate-200 bg-white text-sm px-2 py-1.5">
                                             <option value="exclude">Excluded</option>
-                                            <option value="fixed">Fixed amount</option>
+                                            <option value="fixed" x-text="isElectricityType() ? 'Per kWh' : 'Fixed amount'"></option>
                                             <option value="variable" x-text="isWaterType() ? 'Meter reading' : 'Variable'"></option>
                                         </select>
                                     </td>
@@ -685,8 +687,9 @@
                 <p class="sm:col-span-2 text-xs tabular-nums text-slate-700" x-text="'Example at 3 m³: 3 × ' + Number(draft.water_amount || 0).toFixed(2) + ' + ' + Number(draft.maintenance_fee || 0).toFixed(2) + ' = ' + waterPreview().total"></p>
             </div>
             <div x-show="isPerUnit() && !showUnitGrid() && !isWaterType()">
-                <label class="block text-xs font-medium text-slate-600">Charge per unit <span class="text-red-600">*</span></label>
-                <input x-model="draft.rate_per_unit" type="number" min="0" step="0.01" class="mt-1 w-full rounded-lg border border-slate-200 bg-white text-sm px-3 py-2" />
+                <label class="block text-xs font-medium text-slate-600" x-text="isElectricityType() ? 'Rate per kilowatt-hour (kWh) *' : 'Charge per unit *'"></label>
+                <input x-model="draft.rate_per_unit" type="number" min="0" step="0.01" class="mt-1 w-full rounded-lg border border-slate-200 bg-white text-sm px-3 py-2" placeholder="e.g. KES per kWh" />
+                <p class="mt-1 text-xs text-slate-500" x-show="isElectricityType()">The tenant’s charge is calculated from the kWh consumed × this rate.</p>
             </div>
             <div x-show="draft.amount_mode === 'fixed' && !showUnitGrid() && !isWaterFixed()">
                 <label class="block text-xs font-medium text-slate-600">Fixed charge <span class="text-red-600">*</span></label>
