@@ -484,7 +484,7 @@
                 const result = await window.Swal.fire({
                     icon: 'warning',
                     title: 'Delete utility charge?',
-                    text: `Delete "${chargeName}" from the saved utility templates?`,
+                    text: 'Delete ' + chargeName + ' from the saved utility templates?',
                     showCancelButton: true,
                     confirmButtonText: 'Yes, delete',
                     cancelButtonText: 'Cancel',
@@ -492,7 +492,7 @@
                     reverseButtons: true,
                 });
                 if (!result.isConfirmed) return;
-            } else if (!window.confirm(`Delete "${chargeName}" utility charge?`)) {
+            } else if (!window.confirm('Delete ' + chargeName + ' utility charge?')) {
                 return;
             }
             if (this.editingIndex === index) this.resetDraft();
