@@ -607,9 +607,16 @@
 
                 {{-- Footer --}}
                 <footer class="border-t border-slate-200 bg-white shrink-0">
-                    <div class="px-4 sm:px-6 lg:px-8 py-3 text-xs text-slate-500 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-0">
+                    <div class="px-4 sm:px-6 lg:px-8 py-3 text-xs text-slate-500 flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
                         <span class="break-words">© {{ date('Y') }} {{ $displayName }}</span>
-                        <span class="font-medium text-slate-400 shrink-0">Platform administration</span>
+                        <span class="flex flex-wrap items-center gap-x-3 gap-y-1 font-medium text-slate-500">
+                            <span class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2 py-1">
+                                <span class="h-1.5 w-1.5 rounded-full {{ app()->environment('production') ? 'bg-emerald-500' : 'bg-amber-500' }}" aria-hidden="true"></span>
+                                {{ app()->environment('production') ? 'Production' : ucfirst(app()->environment()) }}
+                            </span>
+                            <span>Version {{ config('app.version', '1.0.0') }}</span>
+                            <span class="text-slate-400">Platform administration</span>
+                        </span>
                     </div>
                 </footer>
             </div>
