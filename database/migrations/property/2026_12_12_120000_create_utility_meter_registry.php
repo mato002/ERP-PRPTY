@@ -64,11 +64,31 @@ return new class extends Migration
                 Schema::table('pm_water_readings', fn (Blueprint $table) => $table->foreignId('utility_meter_assignment_id')->nullable()->after('utility_meter_id')->constrained('utility_meter_assignments')->nullOnDelete());
             }
             $indexNames = collect(Schema::getIndexes('pm_water_readings'))->pluck('name')->all();
+            $legacyUnitMonthIndex = 'pm_water_readings_property_unit_id_billing_month_unique';
+            if (in_array($legacyUnitMonthIndex, $indexNames, true)) {
+                // MySQL may keep the legacy unique index attached to the unit
+                // foreign key even after another supporting index is added.
+                // Temporarily remove that FK, replace the unique index, then
+                // restore the FK with its original cascade behavior.
+                $unitForeignKey = collect(Schema::getForeignKeys('pm_water_readings'))
+                    ->first(fn (array $foreignKey): bool => in_array('property_unit_id', $foreignKey['columns'] ?? [], true));
+                if ($unitForeignKey) {
+                    Schema::table('pm_water_readings', fn (Blueprint $table) => $table->dropForeign($unitForeignKey['name']));
+                }
+            }
+            $indexNames = collect(Schema::getIndexes('pm_water_readings'))->pluck('name')->all();
             if (! in_array('water_readings_unit_fk_idx', $indexNames, true)) {
                 Schema::table('pm_water_readings', fn (Blueprint $table) => $table->index('property_unit_id', 'water_readings_unit_fk_idx'));
             }
-            if (in_array('pm_water_readings_property_unit_id_billing_month_unique', $indexNames, true)) {
-                Schema::table('pm_water_readings', fn (Blueprint $table) => $table->dropUnique('pm_water_readings_property_unit_id_billing_month_unique'));
+            if (in_array($legacyUnitMonthIndex, $indexNames, true)) {
+                Schema::table('pm_water_readings', fn (Blueprint $table) => $table->dropUnique($legacyUnitMonthIndex));
+            }
+            $unitForeignKeyAfterIndexChange = collect(Schema::getForeignKeys('pm_water_readings'))
+                ->first(fn (array $foreignKey): bool => in_array('property_unit_id', $foreignKey['columns'] ?? [], true));
+            if (! $unitForeignKeyAfterIndexChange) {
+                Schema::table('pm_water_readings', function (Blueprint $table): void {
+                    $table->foreign('property_unit_id')->references('id')->on('property_units')->cascadeOnDelete();
+                });
             }
             $indexNames = collect(Schema::getIndexes('pm_water_readings'))->pluck('name')->all();
             if (! in_array('water_readings_unit_month_idx', $indexNames, true)) {

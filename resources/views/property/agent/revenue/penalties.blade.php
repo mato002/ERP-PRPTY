@@ -1,5 +1,5 @@
 @php
-    $showPenaltyFormByDefault = $errors->hasAny(['name','scope','trigger_event','grace_days','formula','base_scope','percent','amount','cap','minimum_balance','effective_from','is_active']) || old('editing_rule_id') !== null;
+    $showPenaltyFormByDefault = $errors->any() || old('editing_rule_id') !== null;
     $defaultPenaltyForm = [
         'name' => old('name', 'Late payment penalty'),
         'propertyId' => old('property_id', ''),
@@ -60,6 +60,9 @@ $penaltyModalState = [
             :action="editingPenaltyRuleId ? @js(route('property.revenue.penalties.update', ['penalty_rule' => '__RULE__'])).replace('__RULE__', editingPenaltyRuleId) : @js(route('property.revenue.penalties.store'))"
             class="space-y-4"
         >
+            @if ($errors->any())
+                <div class="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800" role="alert">{{ $errors->first() }}</div>
+            @endif
             @csrf
             <input type="hidden" name="_method" value="PUT" :disabled="!editingPenaltyRuleId" />
             <input type="hidden" name="editing_rule_id" x-model="editingPenaltyRuleId" :disabled="!editingPenaltyRuleId" />
@@ -88,16 +91,16 @@ $penaltyModalState = [
                     @error('unit_id')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
                 </div>
                 <div class="sm:col-span-2">
-                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Rule name *</label>
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Rule name</label>
                     <input type="text" name="name" x-model="penaltyForm.name" required placeholder="Late payment penalty" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
                 </div>
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Days to wait after the due date *</label>
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Days to wait after the due date</label>
                     <input type="number" name="grace_days" x-model="penaltyForm.graceDays" required min="0" max="365" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
                     <p class="mt-1 text-[11px] text-slate-500">5 days means a rent payment due on the 5th can be charged from the 10th.</p>
                 </div>
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">How to calculate *</label>
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">How to calculate</label>
                     <select name="formula" x-model="penaltyForm.formula" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
                         @foreach (\App\Models\PmPenaltyRule::formulaOptions() as $value => $label)
                             <option value="{{ $value }}">{{ $label }}</option>
@@ -105,7 +108,7 @@ $penaltyModalState = [
                     </select>
                 </div>
                 <div x-show="penaltyForm.formula !== 'flat'" x-cloak>
-                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Percentage applies to *</label>
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Percentage applies to</label>
                     <select name="base_scope" x-model="penaltyForm.baseScope" :required="penaltyForm.formula !== 'flat'" :disabled="penaltyForm.formula === 'flat'" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
                         @foreach (\App\Models\PmPenaltyRule::baseScopeOptions() as $value => $label)
                             <option value="{{ $value }}">{{ $label }}</option>
@@ -113,16 +116,16 @@ $penaltyModalState = [
                     </select>
                 </div>
                 <div x-show="penaltyForm.formula !== 'flat'" x-cloak>
-                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400" x-text="(penaltyForm.baseScope === 'invoice_balance' ? 'Percent of total unpaid invoice' : 'Percent of unpaid rent') + ' *'"></label>
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400" x-text="penaltyForm.baseScope === 'invoice_balance' ? 'Percent of total unpaid invoice' : 'Percent of unpaid rent'"></label>
                     <input type="number" name="percent" x-model="penaltyForm.percent" :required="penaltyForm.formula !== 'flat'" :disabled="penaltyForm.formula === 'flat'" step="0.01" min="0" max="100" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
                     <p class="mt-1 text-[11px] text-slate-500">The calculation uses the remaining unpaid balance after payments.</p>
                 </div>
                 <div x-show="penaltyForm.formula === 'flat' || penaltyForm.formula === 'percent_plus_flat'" x-cloak>
-                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Fixed amount ({{ $workspaceCurrency }}) *</label>
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Fixed amount ({{ $workspaceCurrency }})</label>
                     <input type="number" name="amount" x-model="penaltyForm.amount" :required="penaltyForm.formula === 'flat' || penaltyForm.formula === 'percent_plus_flat'" step="0.01" min="0" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
                 </div>
                 <div>
-                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">When to charge *</label>
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">When to charge</label>
                     <select name="compounding_mode" x-model="penaltyForm.compoundingMode" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
                         @foreach (\App\Models\PmPenaltyRule::compoundingOptions() as $value => $label)
                             <option value="{{ $value }}">{{ $label }}</option>
