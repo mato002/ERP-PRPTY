@@ -8,10 +8,12 @@
         || (old('reading_form') !== 'bulk' && $waterReadingErrors->contains(static fn ($key) => in_array($key, ['property_id', 'property_unit_id', 'billing_month', 'previous_reading', 'current_reading', 'rate_per_unit', 'fixed_charge'], true)));
     $bulkWaterReadingHasErrors = old('reading_form') === 'bulk'
         || (old('reading_form') !== 'single' && $waterReadingErrors->contains(static fn ($key) => $key === 'current_readings' || str_starts_with($key, 'current_readings.') || str_starts_with($key, 'previous_readings.')));
+    $utilityChargeFormHasErrors = old('utility_charge_form') === '1';
 @endphp
 <div
             x-data="{
                 activeTab: @js($utilityActiveTab),
+                showAddChargeForm: @js($utilityChargeFormHasErrors),
                 showWaterReadingForm: @js($singleWaterReadingHasErrors),
                 showBulkWaterReadingForm: @js($bulkWaterReadingHasErrors),
                 penaltyModalOpen: false,
@@ -385,9 +387,16 @@
             @endif
             @if ($utilityActiveTab === 'charges')
             <div class="space-y-4">
-                <form method="post" action="{{ route('property.revenue.utilities.store') }}" x-ref="addChargeForm" class="property-compact-panel rounded-xl sm:rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 shadow-sm space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Utility charges</h3>
+                    <button type="button" @click="showAddChargeForm = true" class="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">
+                        <i class="fa-solid fa-plus" aria-hidden="true"></i> Add utility charge
+                    </button>
+                </div>
+                <x-property.modal show="showAddChargeForm" close="showAddChargeForm = false" name="utility-charge-create" title="Add utility charge" max-width="2xl">
+                <form method="post" action="{{ route('property.revenue.utilities.store') }}" x-ref="addChargeForm" class="space-y-3">
             @csrf
-            <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Add utility charge</h3>
+            <input type="hidden" name="utility_charge_form" value="1" />
             <div class="grid gap-3 sm:grid-cols-2">
                 <div>
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Charge type</label>
@@ -468,6 +477,7 @@
             </div>
             <button type="submit" class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">Save charge</button>
         </form>
+                </x-property.modal>
                 @include('property.agent.revenue.utilities._charges_list')
             </div>
             @endif
