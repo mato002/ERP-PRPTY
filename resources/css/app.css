@@ -3584,3 +3584,18 @@ html[data-pwa-context='portal'][data-brand-palette='real-estate-dashboard'] .pro
 html[data-pwa-context='portal'][data-brand-palette='real-estate-dashboard'] .property-topbar .text-white\/70 {
   color: #334155 !important;
 }
+
+/* Give workspace tabs the full desktop row while retaining horizontal scrolling on small screens. */
+@media (min-width: 1024px) {
+  .property-workspace-tabs-primary,
+  .property-workspace-tabs-sub {
+    width: 100%;
+  }
+
+  .property-workspace-tabs-primary > .property-workspace-tab,
+  .property-workspace-tabs-sub > .property-workspace-subtab {
+    flex: 1 1 0%;
+    min-width: max-content;
+    text-align: center;
+  }
+}
