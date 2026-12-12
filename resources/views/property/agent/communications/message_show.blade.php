@@ -10,6 +10,7 @@
     ]"
     :columns="[]"
 >
+    <span hidden data-notification-unread-count="{{ (int) ($unreadNotificationCount ?? 0) }}"></span>
     @php
         $parsedStage = app(\App\Services\Property\TenantCommunicationStageService::class)->parseStaffSubject($log->subject);
         $internalStage = $log->internal_stage ?: ($parsedStage['internal_stage'] ?? '—');

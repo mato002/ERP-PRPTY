@@ -217,9 +217,7 @@
                         aria-label="Notifications"
                     >
                         <i class="fa-regular fa-bell text-lg sm:text-xl" aria-hidden="true"></i>
-                        @if ($notificationUnread > 0)
-                            <span class="absolute -top-0.5 -right-0.5 min-w-[1.05rem] h-[1.05rem] px-1 rounded-full bg-rose-500 text-white text-[10px] leading-[1.05rem] text-center font-bold">{{ $notificationUnread > 99 ? '99+' : $notificationUnread }}</span>
-                        @endif
+                        <span data-notification-unread-badge class="absolute -top-0.5 -right-0.5 min-w-[1.05rem] h-[1.05rem] px-1 rounded-full bg-rose-500 text-white text-[10px] leading-[1.05rem] text-center font-bold {{ $notificationUnread > 0 ? '' : 'hidden' }}">{{ $notificationUnread > 99 ? '99+' : $notificationUnread }}</span>
                     </button>
 
                     <div
@@ -260,9 +258,7 @@
                     aria-label="Notifications"
                 >
                     <i class="fa-regular fa-bell text-lg" aria-hidden="true"></i>
-                    @if ($notificationUnread > 0)
-                        <span class="absolute -top-0.5 -right-0.5 min-w-[1rem] h-[1rem] px-1 rounded-full bg-rose-500 text-white text-[9px] leading-[1rem] text-center font-bold">{{ $notificationUnread > 99 ? '99+' : $notificationUnread }}</span>
-                    @endif
+                    <span data-notification-unread-badge class="absolute -top-0.5 -right-0.5 min-w-[1rem] h-[1rem] px-1 rounded-full bg-rose-500 text-white text-[9px] leading-[1rem] text-center font-bold {{ $notificationUnread > 0 ? '' : 'hidden' }}">{{ $notificationUnread > 99 ? '99+' : $notificationUnread }}</span>
                 </a>
 
                 <div class="hidden sm:block w-px h-8 bg-white/20 mx-0.5" aria-hidden="true"></div>

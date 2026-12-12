@@ -87,6 +87,7 @@ class PropertyCommunicationsWebController extends Controller
             'stats' => $stats,
             'logs' => $logs,
             'readLookup' => $readLookup,
+            'unreadNotificationCount' => $this->unreadSystemNotificationCount($uid),
             'filters' => $filters,
             'perPage' => $perPage,
             'canManageCommunications' => $this->canManageCommunications($request),
@@ -798,6 +799,7 @@ class PropertyCommunicationsWebController extends Controller
             'log' => $log,
             'backRoute' => $backRoute,
             'backLabel' => $backLabel,
+            'unreadNotificationCount' => $this->unreadSystemNotificationCount((int) auth()->id()),
             'canManageCommunications' => $this->canManageCommunications(request()),
             'resendAction' => $resendAction ?? [],
         ]);
@@ -2705,6 +2707,27 @@ class PropertyCommunicationsWebController extends Controller
         }
 
         return $q->orderBy($sort, $dir)->orderByDesc('id');
+    }
+
+    private function unreadSystemNotificationCount(int $userId): int
+    {
+        $query = PmMessageLog::query()->where('channel', 'system');
+        if (auth()->user()?->is_super_admin ?? false) {
+            $query->where('user_id', $userId);
+        }
+
+        if (! Schema::hasTable('pm_message_reads')) {
+            return (int) $query->count();
+        }
+
+        return (int) $query
+            ->whereNotExists(function ($reads) use ($userId): void {
+                $reads->selectRaw('1')
+                    ->from('pm_message_reads as pmr')
+                    ->whereColumn('pmr.pm_message_log_id', 'pm_message_logs.id')
+                    ->where('pmr.user_id', $userId);
+            })
+            ->count();
     }
 
     private function canManageCommunications(Request $request): bool

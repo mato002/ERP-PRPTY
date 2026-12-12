@@ -7,6 +7,7 @@
     empty-title="No notifications yet"
     empty-hint="New alerts will appear here automatically."
 >
+    <span hidden data-notification-unread-count="{{ (int) ($unreadNotificationCount ?? 0) }}"></span>
     <x-slot name="toolbar">
         @include('property.agent.partials.filter_toolbars.notifications', [
             'filters' => $filters ?? [],
