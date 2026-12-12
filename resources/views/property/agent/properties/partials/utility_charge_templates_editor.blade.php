@@ -477,7 +477,24 @@
             if (type && !this.chargeTypeOptions.includes(type)) this.chargeTypeOptions.push(type);
             this.formOpen = true;
         },
-        removeCharge(index) {
+        async removeCharge(index) {
+            const charge = this.charges[index];
+            const chargeName = String(charge?.label || this.typeLabel(charge?.charge_type) || 'utility charge').trim();
+            if (window.Swal && typeof window.Swal.fire === 'function') {
+                const result = await window.Swal.fire({
+                    icon: 'warning',
+                    title: 'Delete utility charge?',
+                    text: `Delete "${chargeName}" from the saved utility templates?`,
+                    showCancelButton: true,
+                    confirmButtonText: 'Yes, delete',
+                    cancelButtonText: 'Cancel',
+                    confirmButtonColor: '#dc2626',
+                    reverseButtons: true,
+                });
+                if (!result.isConfirmed) return;
+            } else if (!window.confirm(`Delete "${chargeName}" utility charge?`)) {
+                return;
+            }
             if (this.editingIndex === index) this.resetDraft();
             else if (this.editingIndex !== null && this.editingIndex > index) this.editingIndex -= 1;
             this.charges.splice(index, 1);
