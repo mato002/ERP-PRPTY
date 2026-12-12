@@ -54,7 +54,7 @@
                         <template x-for="(row, index) in rows" :key="index">
                             <tr class="border-t border-slate-100 dark:border-slate-700/80">
                                 <td class="px-3 py-2 align-top">
-                                    <input :name="`fields[${index}][key]`" x-model="row.key" type="text" class="w-full min-w-0 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 px-2 py-1.5 text-sm" placeholder="e.g. rent_amount" />
+                                    <input :name="`fields[${index}][key]`" :value="row.key || String(row.label || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '')" type="text" readonly class="w-full min-w-0 rounded-lg border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-gray-800 px-2 py-1.5 text-sm" placeholder="Generated from label" />
                                 </td>
                                 <td class="px-3 py-2 align-top">
                                     <input :name="`fields[${index}][label]`" x-model="row.label" type="text" class="w-full min-w-0 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 px-2 py-1.5 text-sm" placeholder="Rent amount" />

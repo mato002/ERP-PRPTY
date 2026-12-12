@@ -736,6 +736,7 @@ class PropertySettingsStoreWebController extends Controller
         ]);
 
         $rows = [];
+        $usedKeys = [];
         foreach (($data['fields'] ?? []) as $row) {
             $label = trim((string) ($row['label'] ?? ''));
             $keyInput = trim((string) ($row['key'] ?? ''));
@@ -750,6 +751,13 @@ class PropertySettingsStoreWebController extends Controller
             if ($label === '' || $key === '') {
                 continue;
             }
+
+            $baseKey = $key;
+            $suffix = 2;
+            while (isset($usedKeys[$key])) {
+                $key = $baseKey.'_'.$suffix++;
+            }
+            $usedKeys[$key] = true;
 
             $rows[] = [
                 'key' => $key,
@@ -1917,7 +1925,7 @@ class PropertySettingsStoreWebController extends Controller
             'definitions' => ['nullable', 'array', 'max:200'],
             'definitions.*.property_id' => ['required', 'integer', 'exists:properties,id'],
             'definitions.*.property_unit_id' => ['nullable', 'integer', 'exists:property_units,id'],
-            'definitions.*.deposit_key' => ['required', 'string', 'max:64'],
+            'definitions.*.deposit_key' => ['nullable', 'string', 'max:64'],
             'definitions.*.label' => ['required', 'string', 'max:120'],
             'definitions.*.is_required' => ['nullable', 'in:0,1'],
             'definitions.*.amount_mode' => ['required', Rule::in([DepositDefinition::MODE_FIXED, DepositDefinition::MODE_PERCENT_RENT])],
@@ -1930,13 +1938,28 @@ class PropertySettingsStoreWebController extends Controller
 
         $scopedPropertyId = $request->input('property_id');
 
+        $usedDepositKeys = [];
         $rows = collect($data['definitions'] ?? [])
-            ->map(function (array $row): array {
+            ->map(function (array $row) use (&$usedDepositKeys): array {
+                $label = trim((string) ($row['label'] ?? ''));
+                $propertyId = (int) ($row['property_id'] ?? 0);
+                $unitId = isset($row['property_unit_id']) && $row['property_unit_id'] !== '' ? (int) $row['property_unit_id'] : 0;
+                $scope = $propertyId.':'.$unitId;
+                $baseKey = (string) Str::of((string) ($row['deposit_key'] ?? $label))->lower()->replaceMatches('/[^a-z0-9_]+/i', '_')->trim('_');
+                $baseKey = Str::limit($baseKey !== '' ? $baseKey : 'deposit', 64, '');
+                $depositKey = $baseKey;
+                $suffix = 2;
+                while (isset($usedDepositKeys[$scope][$depositKey])) {
+                    $tail = '_'.$suffix++;
+                    $depositKey = Str::limit($baseKey, 64 - strlen($tail), '').$tail;
+                }
+                $usedDepositKeys[$scope][$depositKey] = true;
+
                 return [
-                    'property_id' => (int) $row['property_id'],
-                    'property_unit_id' => isset($row['property_unit_id']) && $row['property_unit_id'] !== '' ? (int) $row['property_unit_id'] : null,
-                    'deposit_key' => Str::of((string) ($row['deposit_key'] ?? ''))->lower()->replaceMatches('/[^a-z0-9_]+/i', '_')->trim('_')->toString(),
-                    'label' => trim((string) ($row['label'] ?? '')),
+                    'property_id' => $propertyId,
+                    'property_unit_id' => $unitId > 0 ? $unitId : null,
+                    'deposit_key' => $depositKey,
+                    'label' => $label,
                     'is_required' => (string) ($row['is_required'] ?? '0') === '1',
                     'amount_mode' => (string) ($row['amount_mode'] ?? DepositDefinition::MODE_FIXED),
                     'amount_value' => (float) ($row['amount_value'] ?? 0),

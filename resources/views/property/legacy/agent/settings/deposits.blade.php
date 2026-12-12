@@ -24,7 +24,7 @@
                                     <option value="{{ $unit->id }}" @selected((int) ($row['property_unit_id'] ?? 0) === (int) $unit->id)>{{ $unit->property?->name }} / {{ $unit->label }}</option>
                                 @endforeach
                             </select>
-                            <input type="text" name="definitions[{{ $idx }}][deposit_key]" value="{{ $row['deposit_key'] ?? '' }}" placeholder="water_deposit" class="rounded-lg border border-slate-200 px-2 py-2 text-sm" />
+                            <input type="hidden" name="definitions[{{ $idx }}][deposit_key]" value="{{ $row['deposit_key'] ?? '' }}" />
                             <input type="text" name="definitions[{{ $idx }}][label]" value="{{ $row['label'] ?? '' }}" placeholder="Water deposit" class="rounded-lg border border-slate-200 px-2 py-2 text-sm" />
                             <label class="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-2 text-xs"><input type="checkbox" name="definitions[{{ $idx }}][is_required]" value="1" @checked((bool) ($row['is_required'] ?? false))>Req</label>
                             <select name="definitions[{{ $idx }}][amount_mode]" class="rounded-lg border border-slate-200 px-2 py-2 text-sm">
@@ -62,7 +62,7 @@
                 <div class="grid gap-2 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 deposit-rule-row rounded-lg border border-slate-200 p-2">
                     <select name="definitions[${idx}][property_id]" class="rounded-lg border border-slate-200 px-2 py-2 text-sm">${properties.map((p) => `<option value="${p.id}">${p.name}</option>`).join('')}</select>
                     <select name="definitions[${idx}][property_unit_id]" class="rounded-lg border border-slate-200 px-2 py-2 text-sm"><option value="">Property default</option>${units.map((u) => `<option value="${u.id}">${u.label}</option>`).join('')}</select>
-                    <input type="text" name="definitions[${idx}][deposit_key]" placeholder="deposit_key" class="rounded-lg border border-slate-200 px-2 py-2 text-sm" />
+                    <input type="hidden" name="definitions[${idx}][deposit_key]" value="" />
                     <input type="text" name="definitions[${idx}][label]" placeholder="Deposit label" class="rounded-lg border border-slate-200 px-2 py-2 text-sm" />
                     <label class="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-2 text-xs"><input type="checkbox" name="definitions[${idx}][is_required]" value="1">Req</label>
                     <select name="definitions[${idx}][amount_mode]" class="rounded-lg border border-slate-200 px-2 py-2 text-sm"><option value="fixed">Fixed</option><option value="percent_rent">% Rent</option></select>

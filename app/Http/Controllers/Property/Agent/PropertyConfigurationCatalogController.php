@@ -7,6 +7,7 @@ use App\Models\PropertyPortalSetting;
 use App\Services\Property\PropertyWorkspaceCatalogService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 final class PropertyConfigurationCatalogController extends Controller
@@ -41,13 +42,16 @@ final class PropertyConfigurationCatalogController extends Controller
             ->map(static fn ($v) => trim((string) $v))->filter()->unique(fn ($v) => mb_strtolower($v))->values()->all();
         $unitTypes = [];
         foreach ((array) ($data['unit_types'] ?? []) as $row) {
-            $key = trim((string) ($row['key'] ?? '')); $label = trim((string) ($row['label'] ?? ''));
-            if ($key !== '' && $label !== '') $unitTypes[$key] = $label;
+            $label = trim((string) ($row['label'] ?? ''));
+            if ($label === '') continue;
+            $key = $this->uniqueCatalogKey(trim((string) ($row['key'] ?? '')) ?: $label, $unitTypes);
+            $unitTypes[$key] = $label;
         }
         $maintenance = [];
         foreach ((array) ($data['maintenance_categories'] ?? []) as $row) {
-            $key = trim((string) ($row['key'] ?? '')); $label = trim((string) ($row['label'] ?? ''));
-            if ($key === '' || $label === '') continue;
+            $label = trim((string) ($row['label'] ?? ''));
+            if ($label === '') continue;
+            $key = $this->uniqueCatalogKey(trim((string) ($row['key'] ?? '')) ?: $label, $maintenance);
             $maintenance[$key] = [
                 'label' => $label,
                 'response_hours' => (int) ($row['response_hours'] ?? 24),
@@ -67,5 +71,19 @@ final class PropertyConfigurationCatalogController extends Controller
         }
 
         return back()->with('success', 'Agency catalogs and maintenance service levels saved.');
+    }
+
+    /** Generate stable, unique internal keys for catalog labels. */
+    private function uniqueCatalogKey(string $source, array $existing): string
+    {
+        $base = Str::limit(Str::slug($source, '_') ?: 'item', 64, '');
+        $key = $base;
+        $suffix = 2;
+        while (array_key_exists($key, $existing)) {
+            $tail = '_'.$suffix++;
+            $key = Str::limit($base, 64 - strlen($tail), '').$tail;
+        }
+
+        return $key;
     }
 }
