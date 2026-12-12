@@ -65,7 +65,7 @@
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-slate-700 mb-1">Annual Price (KSH) <span class="text-rose-600">*</span></label>
-                        <input type="number" name="annual_price_ksh" value="{{ old('annual_price_ksh') }}" min="0" step="0.01" placeholder="Leave blank for negotiated" class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <input type="number" name="annual_price_ksh" value="{{ old('annual_price_ksh') }}" min="0" step="0.01" class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
                     </div>
                     <div><label class="block text-sm font-medium text-slate-700 mb-1">Included units <span class="text-rose-600">*</span></label><input type="number" name="included_units" value="{{ old('included_units', old('max_units', 1)) }}" required min="1" class="w-full rounded-lg border border-slate-300 px-3 py-2"></div>
                     <div><label class="block text-sm font-medium text-slate-700 mb-1">Extra unit price/month (KSH) <span class="text-rose-600">*</span></label><input type="number" name="extra_unit_price_ksh" value="{{ old('extra_unit_price_ksh', 0) }}" required min="0" step="0.01" class="w-full rounded-lg border border-slate-300 px-3 py-2"></div>
@@ -324,7 +324,7 @@
                             </div>
                             <div>
                                 <label class="mb-1 block text-sm font-medium text-slate-700">Annual Price (KSH) *</label>
-                                <input type="number" name="annual_price_ksh" value="{{ $editOld['annual_price_ksh'] ?? $package->annual_price_ksh }}" min="0" step="0.01" placeholder="Leave blank for negotiated" class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                <input type="number" name="annual_price_ksh" value="{{ $editOld['annual_price_ksh'] ?? $package->annual_price_ksh }}" min="0" step="0.01" class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
                             </div>
                             <div><label class="mb-1 block text-sm font-medium text-slate-700">Included units *</label><input type="number" name="included_units" value="{{ $editOld['included_units'] ?? $package->included_units }}" required min="1" class="w-full rounded-lg border border-slate-300 px-3 py-2"></div>
                             <div><label class="mb-1 block text-sm font-medium text-slate-700">Extra unit price/month (KSH) *</label><input type="number" name="extra_unit_price_ksh" value="{{ $editOld['extra_unit_price_ksh'] ?? $package->extra_unit_price_ksh }}" required min="0" step="0.01" class="w-full rounded-lg border border-slate-300 px-3 py-2"></div>

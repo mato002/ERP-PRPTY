@@ -14,7 +14,7 @@
             <span class="sr-only">Choose a brand color palette</span>
             <select name="brand_palette" class="min-h-[44px] w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 dark:border-slate-600 dark:bg-gray-900 dark:text-slate-100">
                 @foreach ($brandPaletteOptions as $paletteKey => $palette)
-                    <option value="{{ $paletteKey }}" @selected($selectedPalette === $paletteKey)>{{ $palette['label'] }} — {{ $palette['hint'] }}</option>
+                    <option value="{{ $paletteKey }}" @selected($selectedPalette === $paletteKey)>{{ $palette['label'] }}@if ($showPaletteHints ?? true) — {{ $palette['hint'] }}@endif</option>
                 @endforeach
             </select>
         </label>
@@ -36,7 +36,9 @@
                         @endif
                     </span>
                     <span class="mt-1.5 block text-sm font-semibold text-slate-900 dark:text-white">{{ $palette['label'] }}</span>
-                    <span class="mt-0.5 block text-[11px] leading-4 text-slate-500 dark:text-slate-400">{{ $palette['hint'] }}</span>
+                    @if ($showPaletteHints ?? true)
+                        <span class="mt-0.5 block text-[11px] leading-4 text-slate-500 dark:text-slate-400">{{ $palette['hint'] }}</span>
+                    @endif
                     <span class="mt-2 flex items-center gap-1.5">
                         @foreach (($palette['chart_colors'] ?? []) as $paletteColor)
                             <span class="h-3 w-3 rounded-full ring-1 ring-black/10" style="background: {{ $paletteColor }}"></span>

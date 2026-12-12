@@ -254,13 +254,14 @@ final class AgentWorkspaceAdminService
 
         return TabularExport::stream(
             'superadmin-agent-workspaces-'.now()->format('Ymd_His'),
-            ['Agent', 'Email', 'Status', 'Subscription', 'Properties', 'Units'],
+            ['Workspace owner', 'Email', 'Workspace type', 'Status', 'Subscription', 'Properties', 'Units'],
             function () use ($agents, $propertyCounts, $unitCounts, $meta) {
                 foreach ($agents as $agent) {
                     $row = $meta[(int) $agent->id] ?? [];
                     yield [
                         (string) $agent->name,
                         (string) $agent->email,
+                        (string) $agent->propertyWorkspaceTypeLabel(),
                         (string) ($row['status']['label'] ?? ''),
                         (string) ($row['subscription'] ?? ''),
                         (string) ((int) ($propertyCounts[$agent->id] ?? 0)),

@@ -54,21 +54,39 @@ document.addEventListener('DOMContentLoaded', refreshSuperAdminCharts);
 document.addEventListener('turbo:load', refreshSuperAdminCharts);
 document.addEventListener('turbo:frame-load', refreshSuperAdminCharts);
 
-let superAdminFrameLoadingTimer = null;
+let superAdminFrameLoadingDelay = null;
+let superAdminFrameLoadingFailsafe = null;
 
 function setSuperAdminFrameLoading(isLoading) {
     const indicator = document.getElementById('superadmin-frame-loading');
-    if (superAdminFrameLoadingTimer !== null) {
-        window.clearTimeout(superAdminFrameLoadingTimer);
-        superAdminFrameLoadingTimer = null;
+    if (superAdminFrameLoadingDelay !== null) {
+        window.clearTimeout(superAdminFrameLoadingDelay);
+        superAdminFrameLoadingDelay = null;
+    }
+    if (superAdminFrameLoadingFailsafe !== null) {
+        window.clearTimeout(superAdminFrameLoadingFailsafe);
+        superAdminFrameLoadingFailsafe = null;
     }
     if (!indicator) return;
-    indicator.classList.toggle('hidden', !isLoading);
-    indicator.classList.toggle('flex', isLoading);
+
+    if (!isLoading) {
+        indicator.classList.add('hidden');
+        indicator.classList.remove('flex');
+        return;
+    }
+
+    // Ignore fast frame visits and preloads so the blocking layer does not flash
+    // over a page that is already usable.
+    superAdminFrameLoadingDelay = window.setTimeout(() => {
+        indicator.classList.remove('hidden');
+        indicator.classList.add('flex');
+        superAdminFrameLoadingDelay = null;
+    }, 180);
 
     // A canceled/failed Turbo request must never leave the blocking overlay on screen.
+    // Start the failsafe at request time, including while the short delay is pending.
     if (isLoading) {
-        superAdminFrameLoadingTimer = window.setTimeout(() => setSuperAdminFrameLoading(false), 15000);
+        superAdminFrameLoadingFailsafe = window.setTimeout(() => setSuperAdminFrameLoading(false), 15000);
     }
 }
 
@@ -90,6 +108,11 @@ document.addEventListener('turbo:frame-missing', (event) => {
 document.addEventListener('turbo:fetch-request-error', (event) => {
     if (event.target instanceof HTMLElement && event.target.closest('turbo-frame#superadmin-main')) setSuperAdminFrameLoading(false);
 });
+// A full-page Turbo visit replaces the frame shell; any pending frame request
+// belongs to the page being left and must not keep its overlay visible.
+document.addEventListener('turbo:before-visit', () => setSuperAdminFrameLoading(false));
+document.addEventListener('turbo:load', () => setSuperAdminFrameLoading(false));
+window.addEventListener('pagehide', () => setSuperAdminFrameLoading(false));
 
 /** Sidebar accordion groups: survives Turbo navigations (sessionStorage). */
 function persistedSidebarAccordion(storageKey) {

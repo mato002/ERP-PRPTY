@@ -41,6 +41,10 @@ class SuperAdminAgentWorkspaceController extends Controller
         if (! in_array($statusFilter, ['', 'active', 'suspended', 'pending'], true)) {
             $statusFilter = '';
         }
+        $workspaceType = trim((string) $request->query('workspace_type', ''));
+        if (! in_array($workspaceType, ['', 'agency', 'self_managed_landlord'], true)) {
+            $workspaceType = '';
+        }
         $q = trim((string) $request->query('q', ''));
         $perPage = \App\Support\ListPageSize::resolve($request->query('per_page'), 25);
 
@@ -49,13 +53,14 @@ class SuperAdminAgentWorkspaceController extends Controller
         $agents = User::query()
             ->with(['moduleAccesses' => fn ($q) => $q->where('module', 'property')])
             ->where('property_portal_role', 'agent')
+            ->when($workspaceType !== '' && Schema::hasColumn('users', 'property_workspace_type'), fn ($builder) => $builder->where('property_workspace_type', $workspaceType))
             ->when($staffIds !== [], fn ($builder) => $builder->whereNotIn('id', $staffIds))
             ->when($q !== '', fn ($builder) => $builder->where(function ($b) use ($q) {
                 $b->where('name', 'like', '%'.$q.'%')
                     ->orWhere('email', 'like', '%'.$q.'%');
             }))
             ->orderBy('name')
-            ->get(['id', 'name', 'email', 'created_at']);
+            ->get(['id', 'name', 'email', 'created_at', 'property_workspace_type']);
 
         [$propertyCounts, $unitCounts] = $this->countFootprints($agents->pluck('id')->all());
 
@@ -100,7 +105,7 @@ class SuperAdminAgentWorkspaceController extends Controller
             ->where('property_portal_role', 'agent')
             ->when($staffIds !== [], fn ($builder) => $builder->whereNotIn('id', $staffIds))
             ->orderBy('name')
-            ->get(['id', 'name', 'email']);
+            ->get(['id', 'name', 'email', 'property_workspace_type']);
 
         return view('superadmin.console.agent_workspaces', [
             'agents' => $pagedAgents,
@@ -108,6 +113,7 @@ class SuperAdminAgentWorkspaceController extends Controller
             'unitCounts' => $unitCounts,
             'summaries' => $summaries,
             'workspace' => $workspace,
+            'workspaceType' => $workspaceType,
             'statusFilter' => $statusFilter,
             'q' => $q,
             'perPage' => $perPage,
@@ -139,7 +145,7 @@ class SuperAdminAgentWorkspaceController extends Controller
             ->where('id', '!=', $agent->id)
             ->when($staffIds !== [], fn ($builder) => $builder->whereNotIn('id', $staffIds))
             ->orderBy('name')
-            ->get(['id', 'name', 'email']);
+            ->get(['id', 'name', 'email', 'property_workspace_type']);
 
         $packages = Schema::hasTable('subscription_packages')
             ? SubscriptionPackage::query()->ordered()->pluck('name', 'id')

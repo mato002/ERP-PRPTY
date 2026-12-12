@@ -1,33 +1,38 @@
-@extends('layouts.superadmin', ['title' => 'Agent Workspaces — Super Admin'])
+@extends('layouts.superadmin', ['title' => 'Property Workspaces — Super Admin'])
 
 @section('content')
     <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-            <h1 class="text-2xl font-black tracking-tight text-slate-900">Agent workspaces</h1>
+            <h1 class="text-2xl font-black tracking-tight text-slate-900">Property workspaces</h1>
         </div>
         <div class="flex flex-wrap gap-2">
             <a href="{{ route('superadmin.agent_branding') }}" class="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-bold text-slate-700 hover:bg-slate-50">
-                Agent branding
+                Workspace branding
             </a>
             <a href="{{ route('superadmin.users.create') }}" class="inline-flex items-center justify-center rounded-xl bg-[#2f4f4f] px-5 py-3 text-sm font-bold text-white hover:bg-[#264040]">
-                Invite agent
+                Invite property manager
             </a>
         </div>
     </div>
 
     <div class="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end">
-    <form method="get" data-sa-auto-filter class="min-w-0 flex-1 grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
+    <form method="get" data-sa-auto-filter class="min-w-0 flex-1 grid gap-2 sm:grid-cols-2 lg:grid-cols-7">
         <input
             type="text"
             name="q"
             value="{{ $q ?? '' }}"
-            placeholder="Search agent by name/email..."
+            placeholder="Search workspace owner by name/email..."
             class="w-full rounded-xl border-slate-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 lg:col-span-2"
         />
         <select name="workspace" class="w-full rounded-xl border-slate-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
             <option value="all" @selected(($workspace ?? 'all') === 'all')>All workspaces</option>
             <option value="active" @selected(($workspace ?? 'all') === 'active')>Active workspaces</option>
             <option value="empty" @selected(($workspace ?? 'all') === 'empty')>Empty workspaces</option>
+        </select>
+        <select name="workspace_type" class="w-full rounded-xl border-slate-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500" aria-label="Filter by workspace type">
+            <option value="" @selected(($workspaceType ?? '') === '')>All workspace types</option>
+            <option value="agency" @selected(($workspaceType ?? '') === 'agency')>Agency / property manager</option>
+            <option value="self_managed_landlord" @selected(($workspaceType ?? '') === 'self_managed_landlord')>Self-managing landlord</option>
         </select>
         <select name="status" class="w-full rounded-xl border-slate-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
             <option value="" @selected(($statusFilter ?? '') === '')>All statuses</option>
@@ -109,9 +114,10 @@
                         <tr>
                             <th class="w-10 px-3 py-3 text-left font-bold" scope="col">
                                 <span class="sr-only">Select</span>
-                                <input type="checkbox" id="workspaces-select-page" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" title="Select all on this page" aria-label="Select all agents on this page">
+                                <input type="checkbox" id="workspaces-select-page" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" title="Select all on this page" aria-label="Select all property workspaces on this page">
                             </th>
-                            <th class="px-5 py-3 text-left font-bold">Agent</th>
+                            <th class="px-5 py-3 text-left font-bold">Workspace owner</th>
+                            <th class="px-5 py-3 text-left font-bold">Workspace type</th>
                             <th class="px-5 py-3 text-left font-bold">Status</th>
                             <th class="px-5 py-3 text-left font-bold">Subscription</th>
                             <th class="px-5 py-3 text-right font-bold">Properties</th>
@@ -124,7 +130,7 @@
                             @php
                                 $meta = $summaries[(int) $agent->id] ?? [];
                                 $status = $meta['status'] ?? ['label' => 'Pending', 'tone' => 'orange', 'key' => 'pending'];
-                                $detailUrl = route('superadmin.agent_workspaces.show', $agent);
+                                $detailUrl = route('superadmin.agent_workspaces.show', ['agent' => $agent] + request()->only(['q', 'workspace', 'workspace_type', 'status', 'per_page']));
                             @endphp
                             <tr
                                 class="group cursor-pointer transition hover:bg-gray-50/50"
@@ -138,6 +144,7 @@
                                     <div class="font-semibold text-slate-900 group-hover:text-[#2f4f4f]">{{ $agent->name }}</div>
                                     <div class="text-slate-500">{{ $agent->email }}</div>
                                 </td>
+                                <td class="px-5 py-4"><span class="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold {{ $agent->isSelfManagedLandlordWorkspace() ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-800' }}">{{ $agent->propertyWorkspaceTypeLabel() }}</span></td>
                                 <td class="px-5 py-4">
                                     @include('superadmin.console.partials.workspace_status_badge', ['status' => $status])
                                 </td>
@@ -186,7 +193,7 @@
                                             >
                                             <form method="post" action="{{ route('superadmin.agent_workspaces.impersonate', $agent) }}" data-turbo="false">
                                                 @csrf
-                                                <button type="submit" class="block w-full px-4 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50">View / impersonate dashboard</button>
+                                                <button type="submit" class="block w-full px-4 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50">View / impersonate workspace</button>
                                             </form>
                                             <a href="{{ route('superadmin.agent_workspaces.branding', $agent) }}" class="block px-4 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50">Edit branding</a>
                                             <a href="{{ $detailUrl }}" class="block px-4 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50">Workspace details</a>
@@ -199,7 +206,7 @@
                                                     <button type="submit" class="block w-full px-4 py-2 text-left text-xs font-semibold text-emerald-700 hover:bg-emerald-50">Activate workspace</button>
                                                 </form>
                                             @else
-                                                <form method="post" action="{{ route('superadmin.agent_workspaces.toggle_status', $agent) }}" data-swal-confirm="Suspend this agent workspace? They will lose property module access.">
+                                                <form method="post" action="{{ route('superadmin.agent_workspaces.toggle_status', $agent) }}" data-swal-confirm="Suspend this property workspace? It will lose property module access.">
                                                     @csrf
                                                     <input type="hidden" name="intent" value="suspend">
                                                     <button type="submit" class="block w-full px-4 py-2 text-left text-xs font-semibold text-rose-700 hover:bg-rose-50">Suspend workspace</button>
@@ -212,17 +219,17 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="7" class="px-5 py-16">
+                                <td colspan="8" class="px-5 py-16">
                                     <div class="mx-auto max-w-md text-center">
                                         <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#eef5f3] text-[#2f4f4f]">
                                             <svg class="h-7 w-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1"/></svg>
                                         </div>
-                                        <h3 class="mt-4 text-base font-bold text-slate-900">No agent workspaces found</h3>
+                                        <h3 class="mt-4 text-base font-bold text-slate-900">No property workspaces found</h3>
                                         <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
-                                            @if (($q ?? '') !== '' || ($workspace ?? 'all') !== 'all' || ($statusFilter ?? '') !== '')
+                                            @if (($q ?? '') !== '' || ($workspace ?? 'all') !== 'all' || ($workspaceType ?? '') !== '' || ($statusFilter ?? '') !== '')
                                                 <a href="{{ route('superadmin.agent_workspaces') }}" class="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Clear filters</a>
                                             @endif
-                                            <a href="{{ route('superadmin.users.create') }}" class="rounded-xl bg-[#2f4f4f] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#264040]">Invite agent</a>
+                                            <a href="{{ route('superadmin.users.create') }}" class="rounded-xl bg-[#2f4f4f] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#264040]">Invite property manager</a>
                                         </div>
                                     </div>
                                 </td>
@@ -242,14 +249,14 @@
                         <i class="fa-solid fa-xmark" aria-hidden="true"></i>
                     </button>
                 </div>
-                <form method="post" :action="`{{ url('/superadmin/agent-workspaces') }}/${transferAgentId}/transfer`" class="mt-5 space-y-4" data-swal-confirm="Transfer all scoped records to the selected agent?">
+                <form method="post" :action="`{{ url('/superadmin/agent-workspaces') }}/${transferAgentId}/transfer`" class="mt-5 space-y-4" data-swal-confirm="Transfer all scoped records to the selected workspace owner?">
                     @csrf
                     <div>
-                        <label class="block text-xs font-semibold text-slate-600">Receiving agent</label>
+                        <label class="block text-xs font-semibold text-slate-600">Receiving workspace owner</label>
                         <select name="target_agent_id" required class="mt-1 w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
-                            <option value="">Select agent…</option>
+                            <option value="">Select workspace owner…</option>
                             @foreach ($otherAgents as $peer)
-                                <option value="{{ $peer->id }}">{{ $peer->name }} ({{ $peer->email }})</option>
+                                <option value="{{ $peer->id }}">{{ $peer->name }} · {{ $peer->propertyWorkspaceTypeLabel() }} ({{ $peer->email }})</option>
                             @endforeach
                         </select>
                     </div>

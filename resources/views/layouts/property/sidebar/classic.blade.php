@@ -962,7 +962,7 @@
         </button>
     </div>
 
-    <div class="shrink-0 px-3 py-3.5 border-b border-[#264040] bg-[#243d3d]/30">
+    <div class="property-sidebar-workspace shrink-0 px-3 py-3.5 border-b border-[#264040] bg-[#243d3d]/30">
         <div class="property-sidebar-collapse-toggle-wrap mb-2 hidden lg:flex justify-end">
             <button
                 type="button"
@@ -979,7 +979,7 @@
             data-turbo-frame="property-main"
             data-property-nav="property.dashboard"
             @if ($navActive(['property.dashboard'])) aria-current="page" @endif
-            class="property-sidebar-brand relative isolate min-h-[104px] overflow-hidden rounded-2xl border border-white/20 px-3 py-3 flex items-center gap-3 min-w-0 group property-collapse-center shadow-lg before:absolute before:inset-0 before:z-0 before:bg-gradient-to-r before:from-slate-950/90 before:via-slate-950/60 before:to-slate-950/40"
+            class="property-sidebar-brand relative isolate min-h-[104px] overflow-hidden rounded-2xl border border-white/20 px-3 py-3 flex items-center gap-3 min-w-0 group property-collapse-center shadow-lg before:absolute before:inset-0 before:z-0 before:bg-gradient-to-r before:from-slate-950/85 before:via-slate-950/55 before:to-slate-950/35"
             style="background-image: url('https://images.unsplash.com/photo-1760235674447-fe0cc115b697?auto=format&fit=crop&w=720&q=72'); background-size: cover; background-position: center 42%;"
             :title="sidebarDesktopOpen ? '' : '{{ $companyName !== '' ? $companyName : 'Home' }}'"
             @click="if (window.innerWidth < 1024) sidebarOpen = false"
@@ -998,7 +998,7 @@
         </a>
     </div>
 
-    <nav class="flex-1 min-h-0 overflow-y-auto py-2 px-2 custom-scrollbar">
+    <nav aria-label="Property module navigation" class="property-sidebar-navigation flex-1 min-h-0 overflow-y-auto py-3 px-2.5 custom-scrollbar">
         @foreach ($sections as $si => $section)
             @php
                 $secActive = $sectionAnyActive($section['items']);
@@ -1008,7 +1008,7 @@
 
             @if ($itemCount === 1)
                 @php $item = $section['items'][0]; $active = $navActive($item['active']); @endphp
-                <div class="{{ $si > 0 ? 'mt-2 pt-2 border-t border-[#406866]/40' : '' }}">
+                <div class="{{ $si > 0 ? 'mt-2 pt-2 border-t border-white/10' : '' }}">
                     <a
                         href="{{ PropertyNavigation::workspaceHref($item) }}"
                         data-turbo-frame="property-main"
@@ -1040,7 +1040,7 @@
                     }
                 @endphp
                 <div
-                    class="{{ $si > 0 ? 'mt-2 pt-2 border-t border-[#406866]/40' : '' }} group"
+                    class="{{ $si > 0 ? 'mt-2 pt-2 border-t border-white/10' : '' }} group"
                     data-property-nav-section
                     data-property-nav-aggregate="{{ $sectionPatterns }}"
                     @if ($secActive) data-section-active @endif
@@ -1162,18 +1162,9 @@
             @endif
         @endforeach
 
-        <div class="pt-4 mt-3 border-t border-[#406866]/40">
-            <form method="POST" action="{{ route('logout') }}" data-turbo="false">
-                @csrf
-                <button type="submit" class="w-full flex items-center gap-3 px-3 py-3 rounded-xl text-base font-medium text-[#d4e4e3] hover:bg-[#406866]/50 hover:text-white border-l-[3px] border-transparent transition-all text-left group property-collapse-center property-collapse-compact" :title="sidebarDesktopOpen ? '' : 'Log out'">
-                    <i class="fa-solid fa-right-from-bracket w-5 shrink-0 text-center text-[#8db1af] group-hover:text-red-400 transition-colors" aria-hidden="true"></i>
-                    <span class="property-collapse-text">Log out</span>
-                </button>
-            </form>
-        </div>
     </nav>
 
-    <div class="p-3 border-t border-[#264040] bg-[#243d3d]/40 shrink-0">
+    <div class="property-sidebar-account p-3 border-t border-[#264040] bg-[#243d3d]/55 shrink-0">
         <a
             href="{{ route('profile.edit') }}"
             data-turbo-frame="property-main"
@@ -1190,8 +1181,17 @@
             </div>
             <div class="property-collapse-text flex flex-col overflow-hidden min-w-0">
                 <span class="text-base font-medium text-white truncate">{{ Auth::user()->name ?? 'User' }}</span>
+                <span class="text-xs text-white/60 truncate">{{ Auth::user()->email ?? '' }}</span>
             </div>
         </a>
+
+        <form method="POST" action="{{ route('logout') }}" data-turbo="false" class="mt-1.5">
+            @csrf
+            <button type="submit" class="property-sidebar-footer-link group w-full flex items-center gap-3 p-2.5 rounded-xl text-[#d4e4e3] hover:bg-white/10 hover:text-white transition-colors property-collapse-center property-collapse-compact text-left" :title="sidebarDesktopOpen ? '' : 'Log out'">
+                <i class="property-collapse-icon-only fa-solid fa-right-from-bracket w-5 text-center text-white/60 group-hover:text-white" aria-hidden="true"></i>
+                <span class="property-collapse-text text-sm font-medium">Log out</span>
+            </button>
+        </form>
 
         <a
             href="{{ route('public.home') }}"
@@ -1206,4 +1206,36 @@
         </a>
     </div>
 </aside>
+
+<style>
+    .property-sidebar { --sidebar-surface: rgb(255 255 255 / .045); }
+    .property-sidebar-workspace { padding-inline: .875rem; }
+    .property-sidebar-brand {
+        min-height: 96px;
+        border-radius: 1rem;
+        box-shadow: 0 12px 28px rgb(0 0 0 / .16);
+        transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease;
+    }
+    .property-sidebar-brand:hover { border-color: rgb(255 255 255 / .38); box-shadow: 0 16px 34px rgb(0 0 0 / .2); }
+    .property-sidebar-brand-logo { width: 2.75rem; height: 2.75rem; border-radius: .9rem; }
+    .property-sidebar-navigation { scrollbar-gutter: stable; overscroll-behavior: contain; }
+    .property-sidebar-navigation > div[data-property-nav-section] { padding-bottom: .25rem; }
+    .property-sidebar-navigation .property-section-toggle { min-height: 3.25rem; border-radius: .8rem; }
+    .property-sidebar-navigation [data-property-nav-section] > a,
+    .property-sidebar-navigation .property-nav-single-link { min-height: 2.75rem; border-radius: .75rem; }
+    .property-sidebar-navigation [data-property-nav-section] > button:focus-visible,
+    .property-sidebar-navigation a:focus-visible,
+    .property-sidebar-navigation button:focus-visible,
+    .property-sidebar-account a:focus-visible,
+    .property-sidebar-account button:focus-visible { outline: 2px solid rgb(167 243 208 / .9); outline-offset: 2px; }
+    .property-sidebar-navigation [data-section-active] > .property-section-toggle { box-shadow: inset 0 0 0 1px rgb(255 255 255 / .08); }
+    .property-sidebar-account { box-shadow: 0 -8px 24px rgb(0 0 0 / .08); }
+    @media (max-height: 760px) {
+        .property-sidebar-workspace { padding-block: .55rem; }
+        .property-sidebar-brand { min-height: 76px; }
+        .property-sidebar-navigation { padding-top: .4rem; padding-bottom: .4rem; }
+        .property-sidebar-navigation .property-section-toggle { min-height: 2.8rem; }
+        .property-sidebar-account { padding: .55rem; }
+    }
+</style>
 

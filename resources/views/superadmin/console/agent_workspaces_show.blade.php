@@ -1,8 +1,8 @@
-@extends('layouts.superadmin', ['title' => $agent->name.' — Agent Workspace — Super Admin'])
+@extends('layouts.superadmin', ['title' => $agent->name.' — Property Workspace — Super Admin'])
 
 @section('content')
     <div class="mb-6">
-        <a href="{{ route('superadmin.agent_workspaces', request()->only(['q', 'workspace', 'status', 'per_page'])) }}" class="text-sm font-semibold text-[#2f4f4f] hover:underline">&larr; Back to agent workspaces</a>
+        <a href="{{ route('superadmin.agent_workspaces', request()->only(['q', 'workspace', 'workspace_type', 'status', 'per_page'])) }}" class="text-sm font-semibold text-[#2f4f4f] hover:underline">&larr; Back to property workspaces</a>
         <div class="mt-4 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
             <div>
                 <div class="flex flex-wrap items-center gap-3">
@@ -10,7 +10,7 @@
                     @include('superadmin.console.partials.workspace_status_badge', ['status' => $summary['status'] ?? ['label' => 'Pending', 'tone' => 'orange']])
                 </div>
                 <p class="mt-1 text-sm text-slate-600">{{ $agent->email }}</p>
-                <p class="mt-1 text-xs text-slate-500">Agent user #{{ $agent->id }} · Joined {{ optional($agent->created_at)->format('M j, Y') ?? '—' }}</p>
+                <p class="mt-1 text-xs text-slate-500">{{ $agent->propertyWorkspaceTypeLabel() }} · Account #{{ $agent->id }} · Joined {{ optional($agent->created_at)->format('M j, Y') ?? '—' }}</p>
             </div>
             <div class="flex flex-wrap gap-2">
                 <a href="{{ route('superadmin.agent_workspaces.branding', $agent) }}" class="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Edit branding</a>
@@ -144,14 +144,14 @@
 
         <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm lg:col-span-2">
             <h2 class="text-lg font-bold text-slate-900">Transfer ownership</h2>
-            <form method="post" action="{{ route('superadmin.agent_workspaces.transfer', $agent) }}" class="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end" data-swal-confirm="Transfer all scoped records to the selected agent?">
+            <form method="post" action="{{ route('superadmin.agent_workspaces.transfer', $agent) }}" class="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end" data-swal-confirm="Transfer all scoped records to the selected workspace owner?">
                 @csrf
                 <div class="flex-1">
-                    <label class="block text-xs font-semibold text-slate-600">Receiving agent</label>
+                    <label class="block text-xs font-semibold text-slate-600">Receiving workspace owner</label>
                     <select name="target_agent_id" required class="mt-1 w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
-                        <option value="">Select agent…</option>
+                        <option value="">Select workspace owner…</option>
                         @foreach ($otherAgents as $peer)
-                            <option value="{{ $peer->id }}">{{ $peer->name }} ({{ $peer->email }})</option>
+                            <option value="{{ $peer->id }}">{{ $peer->name }} · {{ $peer->propertyWorkspaceTypeLabel() }} ({{ $peer->email }})</option>
                         @endforeach
                     </select>
                 </div>
@@ -165,7 +165,7 @@
             <h2 class="text-lg font-bold text-slate-900">Properties in workspace</h2>
         </div>
         @if ($properties->isEmpty())
-            <div class="px-5 py-12 text-center text-sm text-slate-500">No properties assigned to this agent yet.</div>
+            <div class="px-5 py-12 text-center text-sm text-slate-500">No properties assigned to this workspace yet.</div>
         @else
             <div class="overflow-x-auto">
                 <table class="min-w-full text-sm">

@@ -161,12 +161,35 @@
                 saSidebarOpen: false,
                 saProfileOpen: false,
                 saNotificationsOpen: false,
+                saSearchOpen: false,
+                saSearchQuery: '',
+                saSearchItems: [],
                 saSidebarDesktopOpen: true,
                 init() {
                     const saved = window.localStorage.getItem('superadmin.sidebar.desktop.open');
                     if (saved !== null) {
                         this.saSidebarDesktopOpen = saved === '1';
                     }
+                },
+                openSaSearch() {
+                    this.saSearchItems = Array.from(document.querySelectorAll('.superadmin-sidebar nav a, aside.lg\\:hidden nav a'))
+                        .map((link) => ({
+                            label: (link.innerText || link.textContent || '').replace(/\s+/g, ' ').trim(),
+                            href: link.getAttribute('href'),
+                            frame: link.getAttribute('data-turbo-frame')
+                        }))
+                        .filter((item) => item.label && item.href && item.href !== '#')
+                        .filter((item, index, items) => items.findIndex((match) => match.href === item.href) === index);
+                    this.saSearchQuery = '';
+                    this.saSearchOpen = true;
+                    this.$nextTick(() => this.$refs.saSearchInput?.focus());
+                },
+                get saSearchResults() {
+                    const query = this.saSearchQuery.trim().toLowerCase();
+                    const items = query
+                        ? this.saSearchItems.filter((item) => item.label.toLowerCase().includes(query))
+                        : this.saSearchItems;
+                    return items.slice(0, 12);
                 },
                 toggleSaDesktopSidebar() {
                     this.saSidebarDesktopOpen = !this.saSidebarDesktopOpen;
@@ -244,7 +267,7 @@
                     <div class="px-3 pt-3 pb-0.5 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Workspace management</div>
                     <a href="{{ route('superadmin.agent_workspaces') }}" data-turbo-frame="superadmin-main" class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition {{ request()->routeIs('superadmin.agent_workspaces') || request()->routeIs('superadmin.agent_workspaces.show') ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'text-slate-700 hover:bg-slate-50 border border-transparent' }}">
                         <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7H4m16 0l-2 12H6L4 7m5 0V5a3 3 0 016 0v2" /></svg>
-                        Agent workspaces
+                        Property workspaces
                     </a>
                     <div class="px-3 pt-3 pb-0.5 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Website &amp; experience</div>
                     <a href="{{ route('superadmin.mobile_navigation') }}" data-turbo-frame="superadmin-main" data-turbo-preload @click="saSidebarOpen = false" class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition {{ request()->routeIs('superadmin.mobile_navigation*') ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'text-slate-700 hover:bg-slate-50 border border-transparent' }}">
@@ -289,7 +312,7 @@
                     
                     <a href="{{ route('superadmin.console.subscriptions') }}" data-turbo-frame="superadmin-main" class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition {{ request()->routeIs('superadmin.console.subscriptions*') ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'text-slate-700 hover:bg-slate-50 border border-transparent' }}">
                         <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"></path></svg>
-                        Agent Subscriptions
+                        Workspace Subscriptions
                     </a>
 
                     <a
@@ -378,7 +401,7 @@
                     <div class="px-3 pt-3 pb-0.5 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500 sa-collapse-text">Workspace management</div>
                     <a href="{{ route('superadmin.agent_workspaces') }}" data-turbo-frame="superadmin-main" class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition sa-collapse-center {{ request()->routeIs('superadmin.agent_workspaces') || request()->routeIs('superadmin.agent_workspaces.show') ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900 border border-transparent' }}">
                         <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7H4m16 0l-2 12H6L4 7m5 0V5a3 3 0 016 0v2" /></svg>
-                        <span class="sa-collapse-text">Agent workspaces</span>
+                        <span class="sa-collapse-text">Property workspaces</span>
                     </a>
                     <div class="px-3 pt-3 pb-0.5 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500 sa-collapse-text">Website &amp; experience</div>
                     <a href="{{ route('superadmin.mobile_navigation') }}" data-turbo-frame="superadmin-main" data-turbo-preload class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition sa-collapse-center {{ request()->routeIs('superadmin.mobile_navigation*') ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900 border border-transparent' }}">
@@ -423,7 +446,7 @@
                     
                     <a href="{{ route('superadmin.console.subscriptions') }}" data-turbo-frame="superadmin-main" class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition sa-collapse-center {{ request()->routeIs('superadmin.console.subscriptions*') ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900 border border-transparent' }}">
                         <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"></path></svg>
-                        <span class="sa-collapse-text">Agent Subscriptions</span>
+                        <span class="sa-collapse-text">Workspace Subscriptions</span>
                     </a>
 
                     <a
@@ -488,6 +511,16 @@
 
                         <div class="ml-auto flex items-center gap-1.5 sm:gap-2 shrink-0">
                             <span class="hidden 2xl:inline-flex rounded-lg bg-slate-50 px-2.5 py-2 text-xs font-semibold text-slate-600" title="Application timezone">{{ now()->format('T') }}</span>
+                            <button type="button" @click="openSaSearch()" @keydown.window.prevent.meta.k="openSaSearch()" @keydown.window.prevent.ctrl.k="openSaSearch()" aria-label="Search platform administration" title="Search pages (Ctrl/⌘ K)" class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-600 shadow-sm transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-800">
+                                <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" stroke-width="2"/><path d="m16 16 4.5 4.5" stroke-width="2" stroke-linecap="round"/></svg>
+                                <span class="hidden md:inline">Search</span>
+                                <kbd class="hidden 2xl:inline rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-medium text-slate-400">Ctrl K</kbd>
+                            </button>
+                            <a href="{{ route('public.home') }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-bold text-emerald-800 shadow-sm transition hover:border-emerald-300 hover:bg-emerald-100" aria-label="Open public website in a new tab" title="Open public website">
+                                <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M3 10.5 12 3l9 7.5M5.5 9v11h13V9M9 20v-6h6v6"/></svg>
+                                <span class="hidden sm:inline">Website</span>
+                                <svg class="hidden sm:block h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M14 4h6v6m0-6-9 9M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5"/></svg>
+                            </a>
                             <a href="{{ route('superadmin.roles_permissions') }}" data-turbo-frame="superadmin-main" aria-label="System settings" title="System settings" class="hidden sm:inline-flex rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-50">
                                     <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="m19.4 15 .1.1a1.7 1.7 0 0 1-2.4 2.4l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a1.7 1.7 0 0 1-3.4 0v-.2a1.7 1.7 0 0 0-2.9-1.2l-.1.1a1.7 1.7 0 0 1-2.4-2.4l.1-.1a1.7 1.7 0 0 0-1.2-2.9H4a1.7 1.7 0 0 1 0-3.4h.2a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a1.7 1.7 0 0 1 2.4-2.4l.1.1a1.7 1.7 0 0 0 2.9-1.2V2a1.7 1.7 0 0 1 3.4 0v.2a1.7 1.7 0 0 0 2.9 1.2l.1-.1a1.7 1.7 0 0 1 2.4 2.4l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a1.7 1.7 0 0 1 0 3.4h-.2a1.7 1.7 0 0 0-1.2 2.9Z"/></svg>
                             </a>
@@ -582,6 +615,27 @@
                         </div>
                     </div>
                 </header>
+
+                <div x-show="saSearchOpen" x-cloak @click.self="saSearchOpen = false" @keydown.escape.window="saSearchOpen = false" class="fixed inset-0 z-[100] flex items-start justify-center bg-slate-950/40 px-4 pt-[12vh] backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Search platform administration">
+                    <section class="w-full max-w-xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+                        <div class="flex items-center gap-3 border-b border-slate-100 px-4 py-3 sm:px-5">
+                            <svg class="h-5 w-5 shrink-0 text-emerald-700" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" stroke-width="2"/><path d="m16 16 4.5 4.5" stroke-width="2" stroke-linecap="round"/></svg>
+                            <input x-ref="saSearchInput" x-model="saSearchQuery" @keydown.escape="saSearchOpen = false" type="search" placeholder="Search admin pages…" class="min-w-0 flex-1 border-0 bg-transparent py-2 text-base text-slate-900 outline-none ring-0 placeholder:text-slate-400 focus:border-0 focus:outline-none focus:ring-0" autocomplete="off">
+                            <kbd class="rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-[10px] font-semibold text-slate-500">ESC</kbd>
+                        </div>
+                        <div class="max-h-[55vh] overflow-y-auto p-2">
+                            <template x-for="(item, index) in saSearchResults" :key="item.href + index">
+                                <a :href="item.href" :data-turbo-frame="item.frame || null" @click="saSearchOpen = false" class="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-slate-700 transition hover:bg-emerald-50 hover:text-emerald-900 focus:bg-emerald-50 focus:outline-none">
+                                    <span class="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-emerald-50 text-emerald-700"><svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 5h16M4 12h16M4 19h16"/></svg></span>
+                                    <span x-text="item.label"></span>
+                                    <svg class="ml-auto h-4 w-4 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6 6 6-6 6"/></svg>
+                                </a>
+                            </template>
+                            <p x-show="saSearchResults.length === 0" class="px-3 py-8 text-center text-sm text-slate-500">No admin pages match that search.</p>
+                        </div>
+                        <div class="flex items-center justify-between border-t border-slate-100 bg-slate-50/70 px-4 py-2.5 text-[11px] text-slate-500"><span>Search platform administration pages</span><span>Choose a result to open it</span></div>
+                    </section>
+                </div>
 
                 @include('layouts.partials.open-tasks', ['openTasksScope' => 'superadmin', 'openTasksFrame' => ''])
 

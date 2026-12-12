@@ -789,21 +789,41 @@ class SuperAdminConsoleController extends Controller
         $q = trim((string) $request->query('q', ''));
         $status = $request->query('status', '');
         $package = $request->query('package', '');
+        $workspaceType = in_array($request->query('workspace_type'), ['agency', 'self_managed_landlord'], true)
+            ? (string) $request->query('workspace_type')
+            : '';
         $perPage = \App\Support\ListPageSize::resolve($request->query('per_page'), 25);
 
         $query = Schema::hasTable('agent_subscriptions')
             ? AgentSubscription::query()
-                ->with(['user:id,name,email', 'subscriptionPackage:id,name,monthly_price_ksh'])
+                ->with(['user:id,name,email,property_workspace_type', 'subscriptionPackage:id,name,monthly_price_ksh'])
                 ->when($q !== '', function ($builder) use ($q) {
                     $builder->whereHas('user', function ($userQuery) use ($q) {
                         $userQuery->where('name', 'like', '%'.$q.'%')
                             ->orWhere('email', 'like', '%'.$q.'%');
                     });
                 })
+                ->when($workspaceType !== '' && Schema::hasColumn('users', 'property_workspace_type'), fn ($builder) => $builder->whereHas('user', fn ($userQuery) => $userQuery->where('property_workspace_type', $workspaceType)))
                 ->when($status !== '', fn ($builder) => $builder->where('status', $status))
                 ->when($package !== '', fn ($builder) => $builder->where('subscription_package_id', $package))
                 ->latest('id')
             : null;
+
+        // Keep workspace owners visible even before their first paid/complimentary
+        // subscription row exists (for example, during a trial or pending checkout).
+        $workspaceQuery = Schema::hasTable('users')
+            ? User::query()->where('property_portal_role', 'agent')
+                ->when($q !== '', fn ($builder) => $builder->where(fn ($userQuery) => $userQuery->where('name', 'like', '%'.$q.'%')->orWhere('email', 'like', '%'.$q.'%')))
+                ->when($workspaceType !== '' && Schema::hasColumn('users', 'property_workspace_type'), fn ($builder) => $builder->where('property_workspace_type', $workspaceType))
+                ->latest('id')
+            : null;
+        $workspaceAccounts = $workspaceQuery ? $workspaceQuery->paginate(15, ['*'], 'workspaces_page')->withQueryString() : collect();
+        $workspaceSubscriptions = Schema::hasTable('agent_subscriptions') && $workspaceAccounts->isNotEmpty()
+            ? AgentSubscription::query()->with('subscriptionPackage:id,name')->whereIn('user_id', $workspaceAccounts->pluck('id'))->latest('id')->get()->unique('user_id')->keyBy('user_id')
+            : collect();
+        $workspaceCheckouts = Schema::hasTable('agent_subscription_checkouts') && $workspaceAccounts->isNotEmpty()
+            ? AgentSubscriptionCheckout::query()->whereIn('user_id', $workspaceAccounts->pluck('id'))->latest('id')->get()->unique('user_id')->keyBy('user_id')
+            : collect();
 
         $export = strtolower((string) $request->query('export', ''));
         if ($query && in_array($export, ['csv', 'xls', 'pdf', 'word'], true)) {
@@ -811,12 +831,13 @@ class SuperAdminConsoleController extends Controller
 
             return TabularExport::stream(
                 'superadmin-agent-subscriptions-'.now()->format('Ymd_His'),
-                ['Agent', 'Email', 'Package', 'Status', 'Start Date', 'End Date', 'Price Paid', 'Payment Method'],
+                ['Workspace owner', 'Email', 'Workspace type', 'Package', 'Status', 'Start Date', 'End Date', 'Price Paid', 'Payment Method'],
                 function () use ($rows) {
                     foreach ($rows as $item) {
                         yield [
                             (string) ($item->user?->name ?? '—'),
                             (string) ($item->user?->email ?? '—'),
+                            (string) ($item->user?->propertyWorkspaceTypeLabel() ?? 'Property workspace'),
                             (string) ($item->subscriptionPackage?->name ?? '—'),
                             ucfirst((string) $item->status),
                             $item->starts_at?->format('Y-m-d') ?? '',
@@ -845,14 +866,14 @@ class SuperAdminConsoleController extends Controller
                 ->whereIn('payments.provider', ['cash', 'mpesa_manual', 'bank_transfer'])
                 ->orderByDesc('payments.paid_at')
                 ->limit(30)
-                ->get(['payments.id', 'payments.subscription_invoice_id', 'payments.amount_ksh', 'payments.provider', 'payments.provider_reference', 'payments.status as payment_status', 'payments.metadata', 'payments.paid_at', 'users.name as agent_name', 'users.email as agent_email', 'invoices.invoice_number', 'invoices.items_snapshot'])
+                ->get(['payments.id', 'payments.subscription_invoice_id', 'payments.amount_ksh', 'payments.provider', 'payments.provider_reference', 'payments.status as payment_status', 'payments.metadata', 'payments.paid_at', 'users.name as agent_name', 'users.email as agent_email', 'users.property_workspace_type', 'invoices.invoice_number', 'invoices.items_snapshot'])
             : collect();
         $checkouts = Schema::hasTable('agent_subscription_checkouts')
-            ? AgentSubscriptionCheckout::query()->with(['user:id,name,email', 'package:id,name'])->latest('id')->limit(40)->get()
+            ? AgentSubscriptionCheckout::query()->with(['user:id,name,email,property_workspace_type', 'package:id,name'])->latest('id')->limit(40)->get()
             : collect();
         
         $agents = Schema::hasTable('users')
-            ? User::where('property_portal_role', 'agent')->orderBy('name')->get(['id', 'name', 'email'])
+            ? User::where('property_portal_role', 'agent')->orderBy('name')->get(['id', 'name', 'email', 'property_workspace_type'])
             : collect();
         $applicantUnitCounts = collect();
         if (Schema::hasTable('agent_subscription_checkouts')) {
@@ -866,6 +887,9 @@ class SuperAdminConsoleController extends Controller
 
         return view('superadmin.console.agent_subscriptions', [
             'items' => $items,
+            'workspaceAccounts' => $workspaceAccounts,
+            'workspaceSubscriptions' => $workspaceSubscriptions,
+            'workspaceCheckouts' => $workspaceCheckouts,
             'packages' => $packages,
             'cashPackages' => $cashPackages,
             'agents' => $agents,
@@ -873,6 +897,7 @@ class SuperAdminConsoleController extends Controller
             'q' => $q,
             'status' => $status,
             'package' => $package,
+            'workspaceType' => $workspaceType,
             'perPage' => $perPage,
             'tablesReady' => Schema::hasTable('agent_subscriptions'),
             'cashPayments' => $cashPayments,
