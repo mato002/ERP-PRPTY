@@ -310,6 +310,7 @@ final class PropertyNavigation
                     'property.revenue.uninvoiced_leases.*',
                     'property.revenue.utilities',
                     'property.revenue.utilities.*',
+                    'property.revenue.meters',
                     'property.revenue.tenant_credits',
                     'property.revenue.penalties',
                     'property.revenue.penalties.*',
