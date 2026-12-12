@@ -50,6 +50,12 @@
         </form>
     </x-slot>
 
+    @unless ($controlledApproverAssignmentsAvailable ?? false)
+        <div class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900" role="status">
+            Named account approvers are unavailable until the accounting migration is applied.
+        </div>
+    @endunless
+
     @if (collect($groups ?? [])->isEmpty())
         <div class="rounded-xl border border-slate-200 bg-white p-6 text-center">
             <p class="text-sm text-slate-700">No accounts found for the selected filters.</p>

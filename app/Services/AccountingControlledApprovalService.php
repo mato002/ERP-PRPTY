@@ -8,6 +8,7 @@ use App\Models\AccountingJournalEntry;
 use App\Models\AccountingJournalLine;
 use App\Models\User;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 class AccountingControlledApprovalService
@@ -86,10 +87,12 @@ class AccountingControlledApprovalService
 
                 $approvalType = (string) ($account->control_approval_type ?: 'any');
                 $requiredRole = $approvalType === 'role' ? (string) ($account->control_approval_role ?: '') : null;
-                $requiredApproverIds = array_values(array_unique(array_merge(
-                    $requiredApproverIds,
-                    $account->controlledApprovers()->pluck('users.id')->map(fn ($id) => (int) $id)->all()
-                )));
+                if (Schema::hasTable('accounting_controlled_account_approvers')) {
+                    $requiredApproverIds = array_values(array_unique(array_merge(
+                        $requiredApproverIds,
+                        $account->controlledApprovers()->pluck('users.id')->map(fn ($id) => (int) $id)->all()
+                    )));
+                }
             }
         }
 

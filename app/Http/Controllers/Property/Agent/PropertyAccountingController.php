@@ -2579,7 +2579,14 @@ class PropertyAccountingController extends Controller
             $query->where('is_active', false);
         }
 
-        $accounts = $query->with('controlledApprovers:id')->get();
+        $controlledApproverAssignmentsAvailable = Schema::hasTable('accounting_controlled_account_approvers');
+        if ($controlledApproverAssignmentsAvailable) {
+            $query->with('controlledApprovers:id');
+        }
+        $accounts = $query->get();
+        if (! $controlledApproverAssignmentsAvailable) {
+            $accounts->each(fn (AccountingChartAccount $account) => $account->setRelation('controlledApprovers', collect()));
+        }
         $accountIds = $accounts->pluck('id')->all();
 
         $journalStats = AccountingJournalLine::query()
@@ -2690,6 +2697,7 @@ class PropertyAccountingController extends Controller
             'summary' => $summary,
             'typeOptions' => ['asset', 'liability', 'equity', 'income', 'expense'],
             'usageOptions' => ['invoice', 'payment', 'maintenance', 'payroll', 'landlord', 'deposit', 'manual'],
+            'controlledApproverAssignmentsAvailable' => $controlledApproverAssignmentsAvailable,
             'approvalUsers' => User::query()
                 ->whereIn('id', Employee::query()
                     ->whereIn('agent_user_id', AgentWorkspaceScope::workspaceOwnerIds() ?: [AgentWorkspaceScope::ownerIdForNewRecord()])
@@ -2780,6 +2788,15 @@ class PropertyAccountingController extends Controller
     private function syncControlledAccountApprovers(AccountingChartAccount $account, array $userIds): void
     {
         $ids = collect($userIds)->map(fn ($id) => (int) $id)->filter()->unique()->values();
+        if (! Schema::hasTable('accounting_controlled_account_approvers')) {
+            if ($ids->isNotEmpty()) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'approver_user_ids' => 'Named approvers are unavailable until the accounting approval migration is applied.',
+                ]);
+            }
+
+            return;
+        }
         if ($ids->isEmpty()) {
             $account->controlledApprovers()->sync([]);
 
