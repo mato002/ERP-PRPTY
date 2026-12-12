@@ -4123,19 +4123,27 @@ class PropertyPortfolioController extends Controller
             }
             $label = trim((string) ($row['label'] ?? ''));
             $amountMode = $this->normalizeTemplateAmountMode($row);
+            $isWater = $chargeType === 'water';
             $isVariable = $amountMode === 'variable';
-            $rate = $isVariable ? 0.0 : (is_numeric($row['rate_per_unit'] ?? null) ? max(0.0, (float) $row['rate_per_unit']) : 0.0);
-            $fixed = $isVariable ? 0.0 : (is_numeric($row['fixed_charge'] ?? null) ? max(0.0, (float) $row['fixed_charge']) : 0.0);
-            $maintenance = $isVariable ? 0.0 : (is_numeric($row['maintenance_fee'] ?? null) ? max(0.0, (float) $row['maintenance_fee']) : 0.0);
-            $waterAmount = (! $isVariable && $chargeType === 'water' && is_numeric($row['water_amount'] ?? null))
+            $rate = ($isVariable && ! $isWater) ? 0.0 : (is_numeric($row['rate_per_unit'] ?? null) ? max(0.0, (float) $row['rate_per_unit']) : 0.0);
+            $fixed = ($isVariable && ! $isWater) ? 0.0 : (is_numeric($row['fixed_charge'] ?? null) ? max(0.0, (float) $row['fixed_charge']) : 0.0);
+            $maintenance = ($isVariable && ! $isWater) ? 0.0 : (is_numeric($row['maintenance_fee'] ?? null) ? max(0.0, (float) $row['maintenance_fee']) : 0.0);
+            $waterAmount = ($isWater && is_numeric($row['water_amount'] ?? null))
                 ? max(0.0, (float) $row['water_amount'])
                 : null;
-            if ($chargeType === 'water' && $waterAmount !== null) {
-                $rate = $waterAmount;
-                $fixed = round($maintenance, 2);
+            if ($isWater) {
+                if ($isVariable) {
+                    $rate = $waterAmount ?? $rate;
+                    $fixed = $maintenance;
+                } else {
+                    $rate = 0.0;
+                    $fixed = is_numeric($row['fixed_charge'] ?? null) ? max(0.0, (float) $row['fixed_charge']) : 0.0;
+                    $maintenance = 0.0;
+                    $waterAmount = null;
+                }
             }
             $notes = trim((string) ($row['notes'] ?? ''));
-            if (! $isVariable && $label === '' && $rate <= 0.0 && $fixed <= 0.0 && $notes === '') {
+            if ((! $isVariable || $isWater) && $label === '' && $rate <= 0.0 && $fixed <= 0.0 && $notes === '') {
                 continue;
             }
             $entry = [
@@ -4150,10 +4158,10 @@ class PropertyPortfolioController extends Controller
                 'escalates_with_rent' => in_array($row['escalates_with_rent'] ?? 0, [1, '1', true, 'true'], true),
                 'notes' => Str::limit($notes, 500, ''),
             ];
-            if ($chargeType === 'water' && $waterAmount !== null && $waterAmount > 0.009) {
+            if ($isWater && $isVariable && $waterAmount !== null && $waterAmount > 0.009) {
                 $entry['water_amount'] = round($waterAmount, 2);
             }
-            if ($chargeType === 'water' && $maintenance > 0.009) {
+            if ($isWater && $isVariable && $maintenance > 0.009) {
                 $entry['maintenance_fee'] = round($maintenance, 2);
             }
             $normalized[] = $entry;
@@ -4170,6 +4178,10 @@ class PropertyPortfolioController extends Controller
         $mode = strtolower(trim((string) ($row['amount_mode'] ?? '')));
         $type = $this->normalizeUtilityChargeType((string) ($row['charge_type'] ?? ''));
         if (in_array($mode, ['variable', 'manual', 'monthly', 'meter', 'meter reading', 'meter_reading'], true)) {
+            return 'variable';
+        }
+        if ($type === 'water' && ((is_numeric($row['water_amount'] ?? null) && (float) $row['water_amount'] > 0.009)
+            || (is_numeric($row['rate_per_unit'] ?? null) && (float) $row['rate_per_unit'] > 0.009))) {
             return 'variable';
         }
         if ($mode === 'per_unit' || $mode === 'per unit') {

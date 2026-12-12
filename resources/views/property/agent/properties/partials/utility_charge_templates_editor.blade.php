@@ -27,7 +27,8 @@
             if ($isWater && $waterAmount <= 0.009 && $rate > 0.009) {
                 $waterAmount = $rate;
             }
-            if (in_array($rawMode, ['variable', 'manual', 'monthly', 'meter', 'meter_reading', 'meter reading'], true)) {
+            if (in_array($rawMode, ['variable', 'manual', 'monthly', 'meter', 'meter_reading', 'meter reading'], true)
+                || ($isWater && ($waterAmount > 0.009 || $rate > 0.009))) {
                 $amountMode = 'variable';
             } elseif ($isWater) {
                 $amountMode = 'fixed';
@@ -51,7 +52,9 @@
             'vat_rate' => is_numeric($row['vat_rate'] ?? null) ? (string) $row['vat_rate'] : '',
             'escalates_with_rent' => ! empty($row['escalates_with_rent']),
             'water_amount' => $waterAmount > 0 ? (string) $waterAmount : '',
-            'maintenance_fee' => is_numeric($row['maintenance_fee'] ?? null) ? (string) $row['maintenance_fee'] : '',
+            'maintenance_fee' => is_numeric($row['maintenance_fee'] ?? null)
+                ? (string) $row['maintenance_fee']
+                : ($isWater && $amountMode === 'variable' && $rate > 0.009 && $fixed > 0.009 ? (string) $fixed : ''),
             'notes' => (string) ($row['notes'] ?? ''),
         ];
     }, $seedChargeTemplates));
@@ -192,15 +195,15 @@
         draftFromCharge(charge) {
             const mode = String(charge?.amount_mode || '') === 'variable' ? 'variable' : 'fixed';
             const isWater = String(charge?.charge_type || '').toLowerCase() === 'water';
-            const amount = mode !== 'fixed'
-                ? ''
-                : (isWater
+            const amount = isWater
+                ? (mode === 'variable'
                     ? String((charge?.water_amount !== '' && charge?.water_amount != null) ? charge.water_amount : (charge?.rate_per_unit || ''))
-                    : String(charge?.fixed_charge || charge?.rate_per_unit || ''));
+                    : String(charge?.fixed_charge || ''))
+                : (mode === 'fixed' ? String(charge?.fixed_charge || charge?.rate_per_unit || '') : '');
             return {
                 mode,
                 amount,
-                maintenance: mode === 'fixed' ? String(charge?.maintenance_fee || '') : '',
+                maintenance: isWater && mode === 'variable' ? String(charge?.maintenance_fee || '') : '',
             };
         },
         loadUnitDrafts() {
@@ -216,15 +219,18 @@
             this.unitDrafts = next;
         },
         anyFixed() {
-            return this.units.some((unit) => (this.unitDrafts[unit.id] || {}).mode === 'fixed');
+            return this.units.some((unit) => {
+                const mode = (this.unitDrafts[unit.id] || {}).mode;
+                return mode === 'fixed' || (this.isWaterType() && mode === 'variable');
+            });
         },
         setAllMode(mode) {
             this.units.forEach((unit) => {
                 const current = this.unitDrafts[unit.id] || { mode: 'exclude', amount: '', maintenance: '' };
                 current.mode = mode;
-                if (mode === 'fixed') {
+                if (mode === 'fixed' || (this.isWaterType() && mode === 'variable')) {
                     current.amount = this.fillAllAmount;
-                    current.maintenance = this.isWaterType() ? this.fillAllMaintenance : '';
+                    current.maintenance = this.isWaterType() && mode === 'variable' ? this.fillAllMaintenance : '';
                 } else {
                     current.amount = '';
                     current.maintenance = '';
@@ -234,9 +240,9 @@
         },
         onUnitModeChange(unitId) {
             const current = this.unitDrafts[unitId];
-            if (!current || current.mode !== 'fixed') return;
+            if (!current || (current.mode !== 'fixed' && !(this.isWaterType() && current.mode === 'variable'))) return;
             if (current.amount === '' || current.amount == null) current.amount = this.fillAllAmount;
-            if (this.isWaterType() && (current.maintenance === '' || current.maintenance == null)) current.maintenance = this.fillAllMaintenance;
+            if (this.isWaterType() && current.mode === 'variable' && (current.maintenance === '' || current.maintenance == null)) current.maintenance = this.fillAllMaintenance;
             this.unitDrafts[unitId] = current;
         },
         dropChargeRows(type, unitId) {
@@ -282,14 +288,12 @@
             if (this.billingLabel(charge) === 'Per unit') {
                 return Number(charge.rate_per_unit || 0).toFixed(2) + ' per unit';
             }
-            if (this.billingLabel(charge) !== 'Fixed') return '—';
-            const maintenance = Number(charge.maintenance_fee || 0);
-            const rate = Number(charge.rate_per_unit || charge.water_amount || 0);
-            if (String(charge?.charge_type || '').toLowerCase() === 'water' && (rate > 0.009 || maintenance > 0.009)) {
-                if (rate > 0.009 && maintenance > 0.009) return rate.toFixed(2) + ' per unit + ' + maintenance.toFixed(2) + ' fee';
-                if (rate > 0.009) return rate.toFixed(2) + ' per unit';
-                return maintenance.toFixed(2) + ' fee';
+            if (String(charge?.charge_type || '').toLowerCase() === 'water' && String(charge?.amount_mode || '') === 'variable') {
+                const rate = Number(charge.rate_per_unit || charge.water_amount || 0);
+                const fee = Number(charge.maintenance_fee || charge.fixed_charge || 0);
+                return rate.toFixed(2) + ' per m³' + (fee > 0.009 ? ' + ' + fee.toFixed(2) + ' fee' : '');
             }
+            if (this.billingLabel(charge) !== 'Fixed') return '—';
             return Number(charge.fixed_charge || charge.rate_per_unit || 0).toFixed(2);
         },
         waterPreview() {
@@ -310,8 +314,9 @@
             const isWater = String(this.draft.charge_type || '').toLowerCase() === 'water';
             const isElectricity = String(this.draft.charge_type || '').toLowerCase() === 'electricity';
             const perUnit = mode === 'per_unit';
-            const maintenance = mode === 'fixed' ? Number(maintenanceFee || 0) : 0;
-            const waterRate = mode === 'fixed' && isWater ? Number(waterAmount || 0) : 0;
+            const waterMetered = mode === 'variable' && isWater;
+            const waterRate = waterMetered ? Number(waterAmount || 0) : 0;
+            const waterFee = waterMetered ? Number(maintenanceFee || 0) : 0;
             const electricRate = perUnit ? Number(waterAmount || this.draft.rate_per_unit || 0) : 0;
             return {
                 property_unit_id: String(unitId || ''),
@@ -320,10 +325,12 @@
                 amount_mode: mode,
                 rate_per_unit: perUnit
                     ? (electricRate > 0 ? String(electricRate) : '')
-                    : (mode === 'variable' ? '' : (isWater ? (waterRate > 0 ? String(waterRate) : '') : (isElectricity ? '' : this.draft.rate_per_unit))),
-                fixed_charge: perUnit || mode === 'variable' ? '' : (isWater ? (maintenance > 0 ? String(maintenance) : '') : String(fixedCharge ?? '')),
-                water_amount: isWater && waterRate > 0 ? String(waterRate) : '',
-                maintenance_fee: isWater && maintenance > 0.009 ? String(maintenance) : '',
+                    : (waterMetered ? (waterRate > 0 ? String(waterRate) : '') : (isWater || mode === 'variable' ? '' : (isElectricity ? '' : this.draft.rate_per_unit))),
+                fixed_charge: waterMetered
+                    ? (waterFee > 0 ? String(waterFee) : '')
+                    : (perUnit || mode === 'variable' ? '' : String(fixedCharge ?? '')),
+                water_amount: waterMetered && waterRate > 0 ? String(waterRate) : '',
+                maintenance_fee: waterMetered && waterFee > 0.009 ? String(waterFee) : '',
                 vat_rate: this.draft.vat_rate,
                 escalates_with_rent: !!this.draft.escalates_with_rent,
                 notes: String(this.draft.notes || ''),
@@ -337,9 +344,9 @@
         applyFillAll() {
             this.units.forEach((unit) => {
                 const current = this.unitDrafts[unit.id] || { mode: 'exclude', amount: '', maintenance: '' };
-                if (current.mode !== 'fixed') return;
+                if (current.mode !== 'fixed' && !(this.isWaterType() && current.mode === 'variable')) return;
                 current.amount = this.fillAllAmount;
-                current.maintenance = this.isWaterType() ? this.fillAllMaintenance : '';
+                current.maintenance = this.isWaterType() && current.mode === 'variable' ? this.fillAllMaintenance : '';
                 this.unitDrafts[unit.id] = current;
             });
         },
@@ -358,12 +365,15 @@
                     const unitMode = entry.mode === 'variable' ? 'variable' : (entry.mode === 'fixed' ? 'fixed' : 'exclude');
                     if (unitMode === 'exclude') return;
                     if (unitMode === 'variable') {
-                        rows.push(this.makeRow(unit.id, 'variable', '', '', ''));
+                        if (this.isWaterType() && !(Number(entry.amount || 0) > 0)) {
+                            missingAmount = true;
+                            return;
+                        }
+                        rows.push(this.makeRow(unit.id, 'variable', '', this.isWaterType() ? entry.amount : '', this.isWaterType() ? entry.maintenance : ''));
                         return;
                     }
                     const water = Number(entry.amount || 0);
-                    const maintenance = this.isWaterType() ? Number(entry.maintenance || 0) : 0;
-                    if (!(water > 0) && !(maintenance > 0)) {
+                    if (!(water > 0)) {
                         missingAmount = true;
                         return;
                     }
@@ -371,10 +381,12 @@
                         rows.push(this.makeRow(unit.id, 'per_unit', '', water, ''));
                         return;
                     }
-                    rows.push(this.makeRow(unit.id, 'fixed', this.isWaterType() ? maintenance : water, this.isWaterType() ? water : '', maintenance));
+                    rows.push(this.makeRow(unit.id, 'fixed', water, '', ''));
                 });
                 if (missingAmount) {
-                    this.warnAmount('Enter an amount for every unit set to Fixed, or mark that unit Excluded.');
+                    this.warnAmount(this.isWaterType()
+                        ? 'Enter a fixed amount for every Fixed unit and a meter rate for every Meter reading unit.'
+                        : 'Enter an amount for every unit set to Fixed, or mark that unit Excluded.');
                     return;
                 }
                 const hadType = this.charges.some((charge) => String(charge.charge_type || '').toLowerCase() === type.toLowerCase());
@@ -403,11 +415,17 @@
                     this.warnAmount('Enter the charge per electricity unit.');
                     return;
                 }
-            } else if (saveMode === 'fixed' && String(type).toLowerCase() === 'water') {
+            } else if (saveMode === 'variable' && String(type).toLowerCase() === 'water') {
                 waterAmount = this.draft.water_amount;
                 maintenanceFee = this.draft.maintenance_fee;
-                if (!(Number(waterAmount || 0) > 0) && !(Number(maintenanceFee || 0) > 0)) {
-                    this.warnAmount('Enter the water rate per unit, the maintenance fee, or both.');
+                if (!(Number(waterAmount || 0) > 0)) {
+                    this.warnAmount('Enter the water meter rate per m³.');
+                    return;
+                }
+            } else if (saveMode === 'fixed' && String(type).toLowerCase() === 'water') {
+                fixedCharge = this.draft.fixed_charge;
+                if (!(Number(fixedCharge || 0) > 0)) {
+                    this.warnAmount('Enter the fixed monthly water amount.');
                     return;
                 }
             } else if (saveMode === 'fixed' && !(Number(fixedCharge || 0) > 0) && !(Number(this.draft.rate_per_unit || 0) > 0)) {
@@ -446,7 +464,7 @@
                 amount_mode: this.savedAmountMode(charge),
                 rate_per_unit: charge.rate_per_unit ?? '',
                 fixed_charge: charge.fixed_charge ?? '',
-                water_amount: String(charge.charge_type || '').toLowerCase() === 'water' && String(charge.amount_mode || '') !== 'variable'
+                water_amount: String(charge.charge_type || '').toLowerCase() === 'water' && String(charge.amount_mode || '') === 'variable'
                     ? String((charge.water_amount !== '' && charge.water_amount != null) ? charge.water_amount : (charge.rate_per_unit || ''))
                     : '',
                 maintenance_fee: charge.maintenance_fee ?? '',
@@ -602,14 +620,14 @@
             <div x-show="showUnitGrid()" class="rounded-xl border border-slate-200">
                 <div class="flex flex-wrap items-end gap-2 border-b border-slate-100 bg-slate-50 px-3 py-2">
                     <button type="button" @click="setAllMode('fixed')" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">All fixed</button>
-                    <button type="button" @click="setAllMode('variable')" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">All variable</button>
+                    <button type="button" @click="setAllMode('variable')" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50" x-text="isWaterType() ? 'All meter reading' : 'All variable'"></button>
                     <button type="button" @click="setAllMode('exclude')" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">All excluded</button>
                     <div x-show="anyFixed()">
-                        <label class="block text-[11px] font-medium text-slate-500" x-text="isWaterType() ? 'Rate for every fixed unit' : (isElectricityType() ? 'Charge per unit for every unit' : 'Amount for every fixed unit')"></label>
+                        <label class="block text-[11px] font-medium text-slate-500" x-text="isWaterType() ? 'Amount / rate for included units' : (isElectricityType() ? 'Charge per unit for every unit' : 'Amount for every fixed unit')"></label>
                         <input x-model="fillAllAmount" @input="applyFillAll()" type="number" min="0" step="0.01" class="mt-1 w-28 rounded-lg border border-slate-200 bg-white text-sm px-2 py-1.5" />
                     </div>
-                    <div x-show="anyFixed() && isWaterType()">
-                        <label class="block text-[11px] font-medium text-slate-500">Maintenance fee for every fixed unit</label>
+                    <div x-show="isWaterType() && units.some((unit) => unitDrafts[unit.id]?.mode === 'variable')">
+                        <label class="block text-[11px] font-medium text-slate-500">Meter fee for every meter billed unit</label>
                         <input x-model="fillAllMaintenance" @input="applyFillAll()" type="number" min="0" step="0.01" class="mt-1 w-28 rounded-lg border border-slate-200 bg-white text-sm px-2 py-1.5" />
                     </div>
                 </div>
@@ -618,8 +636,8 @@
                         <thead class="sticky top-0 z-10 bg-white text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                             <tr>
                                 <th class="px-3 py-2">Unit</th>
-                                <th class="px-3 py-2">Billing</th>
-                                <th class="px-3 py-2" x-text="isWaterType() ? 'Rate / unit' : (isElectricityType() ? 'Charge / unit' : 'Amount')"></th>
+                                <th class="px-3 py-2" x-text="isWaterType() ? 'Billing method' : 'Billing'"></th>
+                                <th class="px-3 py-2" x-text="isWaterType() ? 'Fixed amount / meter rate' : (isElectricityType() ? 'Charge / unit' : 'Amount')"></th>
                                 <th class="px-3 py-2" x-show="isWaterType()">Fee</th>
                             </tr>
                         </thead>
@@ -630,16 +648,16 @@
                                     <td class="px-3 py-2">
                                         <select x-model="unitDrafts[unit.id].mode" @change="onUnitModeChange(unit.id)" class="rounded-lg border border-slate-200 bg-white text-sm px-2 py-1.5">
                                             <option value="exclude">Excluded</option>
-                                            <option value="fixed">Fixed</option>
-                                            <option value="variable">Variable</option>
+                                            <option value="fixed">Fixed amount</option>
+                                            <option value="variable" x-text="isWaterType() ? 'Meter reading' : 'Variable'"></option>
                                         </select>
                                     </td>
                                     <td class="px-3 py-2">
-                                        <input type="number" min="0" step="0.01" class="w-28 rounded-lg border border-slate-200 bg-white text-sm px-2 py-1.5" x-model="unitDrafts[unit.id].amount" x-show="unitDrafts[unit.id].mode === 'fixed'" />
-                                        <span class="text-xs text-slate-400" x-show="unitDrafts[unit.id].mode !== 'fixed'" x-text="unitDrafts[unit.id].mode === 'variable' ? 'Enter each month' : '—'"></span>
+                                        <input type="number" min="0" step="0.01" class="w-28 rounded-lg border border-slate-200 bg-white text-sm px-2 py-1.5" x-model="unitDrafts[unit.id].amount" x-show="unitDrafts[unit.id].mode === 'fixed' || (isWaterType() && unitDrafts[unit.id].mode === 'variable')" :placeholder="isWaterType() && unitDrafts[unit.id].mode === 'variable' ? 'Rate / m³' : 'Fixed amount'" />
+                                        <span class="text-xs text-slate-400" x-show="unitDrafts[unit.id].mode !== 'fixed' && !(isWaterType() && unitDrafts[unit.id].mode === 'variable')" x-text="unitDrafts[unit.id].mode === 'variable' ? 'Enter each month' : '—'"></span>
                                     </td>
                                     <td class="px-3 py-2" x-show="isWaterType()">
-                                        <input type="number" min="0" step="0.01" class="w-28 rounded-lg border border-slate-200 bg-white text-sm px-2 py-1.5" x-model="unitDrafts[unit.id].maintenance" x-show="unitDrafts[unit.id].mode === 'fixed'" />
+                                        <input type="number" min="0" step="0.01" class="w-28 rounded-lg border border-slate-200 bg-white text-sm px-2 py-1.5" x-model="unitDrafts[unit.id].maintenance" x-show="unitDrafts[unit.id].mode === 'variable'" placeholder="Optional fee" />
                                     </td>
                                 </tr>
                             </template>
@@ -647,16 +665,24 @@
                     </table>
                 </div>
             </div>
-            <div x-show="draft.amount_mode !== 'variable' && !showUnitGrid() && isWaterFixed()" class="grid gap-3 sm:grid-cols-2">
+            <div x-show="draft.amount_mode === 'fixed' && !showUnitGrid() && isWaterType()">
                 <div>
-                    <label class="block text-xs font-medium text-slate-600">Rate per unit</label>
+                    <label class="block text-xs font-medium text-slate-600">Fixed monthly water amount <span class="text-red-600">*</span></label>
+                    <input x-model="draft.fixed_charge" type="number" min="0" step="0.01" class="mt-1 w-full rounded-lg border border-slate-200 bg-white text-sm px-3 py-2" placeholder="Same amount each billing cycle" />
+                </div>
+                <p class="mt-2 text-xs text-slate-500">This is a flat amount. It does not use meter readings.</p>
+            </div>
+            <div x-show="draft.amount_mode === 'variable' && !showUnitGrid() && isWaterType()" class="grid gap-3 sm:grid-cols-2">
+                <div>
+                    <label class="block text-xs font-medium text-slate-600">Meter rate per m³ <span class="text-red-600">*</span></label>
                     <input x-model="draft.water_amount" type="number" min="0" step="0.01" class="mt-1 w-full rounded-lg border border-slate-200 bg-white text-sm px-3 py-2" placeholder="e.g. 200" />
                 </div>
                 <div>
-                    <label class="block text-xs font-medium text-slate-600">Fee</label>
+                    <label class="block text-xs font-medium text-slate-600">Optional fixed fee</label>
                     <input x-model="draft.maintenance_fee" type="number" min="0" step="0.01" class="mt-1 w-full rounded-lg border border-slate-200 bg-white text-sm px-3 py-2" />
                 </div>
-                <p class="sm:col-span-2 text-xs tabular-nums text-slate-700" x-text="'3 × ' + Number(draft.water_amount || 0).toFixed(2) + ' + ' + Number(draft.maintenance_fee || 0).toFixed(2) + ' = ' + waterPreview().total"></p>
+                <p class="sm:col-span-2 text-xs text-slate-500">The invoice uses the current reading minus the previous reading, multiplied by this rate, plus the optional fee.</p>
+                <p class="sm:col-span-2 text-xs tabular-nums text-slate-700" x-text="'Example at 3 m³: 3 × ' + Number(draft.water_amount || 0).toFixed(2) + ' + ' + Number(draft.maintenance_fee || 0).toFixed(2) + ' = ' + waterPreview().total"></p>
             </div>
             <div x-show="isPerUnit() && !showUnitGrid() && !isWaterType()">
                 <label class="block text-xs font-medium text-slate-600">Charge per unit <span class="text-red-600">*</span></label>

@@ -824,10 +824,18 @@ class WaterBillingService
                 if (strtolower(trim((string) ($row['charge_type'] ?? ''))) !== 'water') {
                     continue;
                 }
+                $mode = strtolower(trim((string) ($row['amount_mode'] ?? 'fixed')));
+                $legacyMeterRate = (is_numeric($row['water_amount'] ?? null) && (float) $row['water_amount'] > 0.009)
+                    || (is_numeric($row['rate_per_unit'] ?? null) && (float) $row['rate_per_unit'] > 0.009);
+                if ($mode !== 'variable' && ! $legacyMeterRate) {
+                    continue;
+                }
                 $rate = is_numeric($row['rate_per_unit'] ?? null) ? (float) $row['rate_per_unit'] : 0.0;
                 $fixed = is_numeric($row['fixed_charge'] ?? null) ? (float) $row['fixed_charge'] : 0.0;
                 $waterRate = is_numeric($row['water_amount'] ?? null) ? (float) $row['water_amount'] : 0.0;
-                $maintenanceFee = is_numeric($row['maintenance_fee'] ?? null) ? (float) $row['maintenance_fee'] : 0.0;
+                $maintenanceFee = is_numeric($row['maintenance_fee'] ?? null)
+                    ? (float) $row['maintenance_fee']
+                    : (is_numeric($row['fixed_charge'] ?? null) ? (float) $row['fixed_charge'] : 0.0);
                 if ($waterRate > 0.009) {
                     $rate = $waterRate;
                     $fixed = $maintenanceFee;
