@@ -90,7 +90,7 @@
                             <label for="resume-package">Package</label>
                             <select id="resume-package" name="package_id" required>
                                 @foreach ($packages as $package)
-                                    <option value="{{ $package->id }}" data-name="{{ $package->name }}" data-range="{{ $package->unit_range }}" data-min="{{ (int) $package->min_units }}" data-max="{{ $package->max_units !== null ? (int) $package->max_units : '' }}" data-monthly="{{ (float) $package->monthly_price_ksh }}" data-annual="{{ (float) $package->annual_price_ksh }}" @selected(old('package_id', request('package_id', $trialPackageId ?? null)) == $package->id)>
+                                    <option value="{{ $package->id }}" data-name="{{ $package->name }}" data-range="{{ $package->unit_range }}" data-min="{{ (int) $package->min_units }}" data-max="{{ $package->max_units !== null ? (int) $package->max_units : '' }}" data-included="{{ (int) ($package->included_units ?? $package->max_units ?? 1) }}" data-extra="{{ (float) ($package->extra_unit_price_ksh ?? 0) }}" data-monthly="{{ (float) $package->monthly_price_ksh }}" data-annual="{{ $package->annual_price_ksh !== null ? (float) $package->annual_price_ksh : '' }}" @selected(old('package_id', request('package_id', $trialPackageId ?? null)) == $package->id)>
                                         {{ $package->name }} · {{ $package->unit_range }} · KES {{ number_format((float) $package->monthly_price_ksh) }}/month
                                     </option>
                                 @endforeach
@@ -131,6 +131,7 @@
                 <div class="resume-line"><span>Package</span><strong data-resume-package>—</strong></div>
                 <div class="resume-line"><span>Unit capacity</span><strong data-resume-capacity>—</strong></div>
                 <div class="resume-line"><span>Your units</span><strong data-resume-units>1</strong></div>
+                <div class="resume-line"><span>Additional units</span><strong data-resume-extra>—</strong></div>
                 <div class="resume-line"><span>Billing cycle</span><strong data-resume-billing>Monthly</strong></div>
                 <div class="resume-total"><div><span>Total due today</span><strong data-resume-total>—</strong></div><small data-resume-frequency>Price is based on your selected billing term.</small></div>
                 <ul class="resume-included">
@@ -155,11 +156,18 @@
 
     const updateSummary = () => {
         const selected = packageSelect.selectedOptions[0];
+        const annualOption = billingSelect.querySelector('option[value="annual"]');
+        if (annualOption) annualOption.disabled = selected?.dataset.annual === '';
+        if (annualOption?.disabled && billingSelect.value === 'annual') billingSelect.value = 'monthly';
         const annual = billingSelect.value === 'annual';
         const onboarding = document.querySelector('input[name="onboarding"]')?.checked ? 5000 : 0;
         const basePrice = Number(selected?.dataset[annual ? 'annual' : 'monthly'] || 0);
         const price = basePrice + onboarding;
         const units = Number.parseInt(unitsInput.value, 10);
+        const includedUnits = Number.parseInt(selected?.dataset.included || '0', 10);
+        const extraUnits = Number.isFinite(units) && units > 0 ? Math.max(0, units - includedUnits) : 0;
+        const extraRate = Number(selected?.dataset.extra || 0);
+        const extraCost = extraUnits * extraRate * (annual ? 10 : 1);
         const minUnits = Number.parseInt(selected?.dataset.min || '1', 10);
         const maxUnits = selected?.dataset.max ? Number.parseInt(selected.dataset.max, 10) : Number.POSITIVE_INFINITY;
         const hasUnits = Number.isFinite(units) && units > 0;
@@ -168,8 +176,10 @@
         document.querySelector('[data-resume-capacity]').textContent = selected?.dataset.range || '—';
         document.querySelector('[data-resume-units]').textContent = Number.isFinite(units) && units > 0 ? units.toLocaleString() : 'Enter units';
         document.querySelector('[data-resume-billing]').textContent = annual ? 'Annual' : 'Monthly';
-        document.querySelector('[data-resume-total]').textContent = price > 0 ? `KES ${price.toLocaleString(undefined, { maximumFractionDigits: 2 })}` : '—';
-        document.querySelector('[data-resume-frequency]').textContent = price > 0 ? (annual ? 'Billed annually' : 'Billed monthly') + (onboarding ? ' · includes one-time onboarding' : '') : 'Price not configured for this term.';
+        document.querySelector('[data-resume-extra]').textContent = `${extraUnits.toLocaleString()} · KES ${(extraUnits * extraRate).toLocaleString(undefined, { maximumFractionDigits: 2 })} / month`;
+        const total = price + extraCost;
+        document.querySelector('[data-resume-total]').textContent = total > 0 ? `KES ${total.toLocaleString(undefined, { maximumFractionDigits: 2 })}` : '—';
+        document.querySelector('[data-resume-frequency]').textContent = total > 0 ? (annual ? 'Billed annually; additional units billed at 10× the monthly rate' : 'Billed monthly') + (onboarding ? ' · includes one-time onboarding' : '') : 'Price not configured for this term.';
 
         capacityAlert.hidden = fitsPackage;
         submitButton.disabled = !fitsPackage;

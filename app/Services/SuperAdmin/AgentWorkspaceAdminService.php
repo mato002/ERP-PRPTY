@@ -76,7 +76,7 @@ final class AgentWorkspaceAdminService
         }
 
         return AgentSubscription::query()
-            ->with('subscriptionPackage:id,name')
+            ->with('subscriptionPackage:id,name,min_units,max_units,included_units,extra_unit_price_ksh')
             ->where('user_id', $agent->id)
             ->latest('id')
             ->first();
@@ -166,6 +166,10 @@ final class AgentWorkspaceAdminService
             $priorUsage = $latest && Schema::hasTable('subscription_usage')
                 ? DB::table('subscription_usage')->where('agent_subscription_id', $latest->id)->where('metric', 'rentable_units')->orderByDesc('period_end')->first()
                 : null;
+            $allowedUnits = max(
+                (int) ($priorUsage->quantity ?? 0),
+                (int) ($package->included_units ?? $package->max_units ?? 0),
+            );
             $subscription = AgentSubscription::query()->create([
             'user_id' => $agent->id,
             'subscription_package_id' => $package->id,
@@ -176,9 +180,9 @@ final class AgentWorkspaceAdminService
             'payment_method' => 'admin_adjustment',
             'notes' => 'Administrative package/status adjustment; no payment was recorded. Reason: '.trim($reason).'. Existing invoices and payment history remain unchanged.',
             ]);
-            if ($priorUsage && Schema::hasTable('subscription_usage')) DB::table('subscription_usage')->updateOrInsert(
+            if (Schema::hasTable('subscription_usage')) DB::table('subscription_usage')->updateOrInsert(
                 ['agent_subscription_id' => $subscription->id, 'metric' => 'rentable_units', 'period_start' => $start->toDateString(), 'period_end' => ($end ?? $start->copy()->addMonth()->subDay())->toDateString()],
-                ['quantity' => (int) $priorUsage->quantity, 'metadata' => $priorUsage->metadata, 'created_at' => now(), 'updated_at' => now()],
+                ['quantity' => $allowedUnits, 'metadata' => $priorUsage->metadata ?? json_encode(['source' => 'administrative_package_adjustment']), 'created_at' => now(), 'updated_at' => now()],
             );
             if (Schema::hasTable('subscription_events')) DB::table('subscription_events')->insert([
                 'user_id' => $agent->id, 'agent_subscription_id' => $subscription->id, 'event_type' => 'admin_package_changed',

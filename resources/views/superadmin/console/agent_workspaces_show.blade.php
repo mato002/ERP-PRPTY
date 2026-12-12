@@ -37,6 +37,17 @@
             <p class="mt-2 text-lg font-bold text-slate-900">{{ $summary['subscription'] ?? 'No plan' }}</p>
             @if ($subscription)
                 <p class="mt-1 text-xs text-slate-500">Status: {{ ucfirst((string) $subscription->status) }}</p>
+                @if ($subscription->subscriptionPackage)
+                    <p class="mt-1 text-xs text-slate-500">Plan range: {{ $subscription->subscriptionPackage->unit_range }} · included {{ (int) ($subscription->subscriptionPackage->included_units ?? $subscription->subscriptionPackage->max_units ?? 0) }} units</p>
+                @endif
+                @if ($allowedUnitCount !== null)
+                    <p class="mt-1 text-xs text-slate-500">Paid capacity: {{ $allowedUnitCount }} units</p>
+                    @if ($unitCount > $allowedUnitCount)
+                        <p class="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">Portfolio is {{ $unitCount - $allowedUnitCount }} units over paid capacity. Increase the capacity or assign a suitable package before adding more units.</p>
+                    @elseif ($unitCount < $allowedUnitCount)
+                        <p class="mt-1 text-xs text-emerald-700">{{ $allowedUnitCount - $unitCount }} paid unit{{ $allowedUnitCount - $unitCount === 1 ? '' : 's' }} available.</p>
+                    @endif
+                @endif
             @endif
         </div>
     </div>
@@ -118,13 +129,14 @@
         @if ($packages->isNotEmpty())
             <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
                 <h2 class="text-lg font-bold text-slate-900">Change subscription package</h2>
+                <p class="mt-1 text-sm text-slate-600">Package changes update included unit capacity immediately. This admin action does not record a payment; use the subscriptions module to invoice and record payment.</p>
                 <form method="post" action="{{ route('superadmin.agent_workspaces.subscription', $agent) }}" class="mt-4 space-y-4">
                     @csrf
                     <div>
                         <label class="block text-xs font-semibold text-slate-600">Package</label>
                         <select name="subscription_package_id" class="mt-1 w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
-                            @foreach ($packages as $packageId => $packageName)
-                                <option value="{{ $packageId }}" @selected((int) ($summary['package_id'] ?? 0) === (int) $packageId)>{{ $packageName }}</option>
+                            @foreach ($packages as $package)
+                                <option value="{{ $package->id }}" @selected((int) ($summary['package_id'] ?? 0) === (int) $package->id)>{{ $package->name }} · {{ $package->unit_range }} · {{ (int) ($package->included_units ?? $package->max_units ?? 0) }} included</option>
                             @endforeach
                         </select>
                     </div>

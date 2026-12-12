@@ -4,6 +4,7 @@ namespace App\Http\Controllers\SuperAdmin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Property;
+use App\Models\AgentSubscriptionCheckout;
 use App\Models\SubscriptionPackage;
 use App\Models\User;
 use App\Services\SuperAdmin\AgentWorkspaceAdminService;
@@ -138,6 +139,25 @@ class SuperAdminAgentWorkspaceController extends Controller
 
         $summary = $this->workspaces->summarizeAgents(collect([$agent]))[(int) $agent->id] ?? [];
         $subscription = $this->workspaces->latestSubscription($agent);
+        $allowedUnitCount = null;
+        if ($subscription && Schema::hasTable('subscription_usage')) {
+            $allowedUnitCount = DB::table('subscription_usage')
+                ->where('agent_subscription_id', $subscription->id)
+                ->where('metric', 'rentable_units')
+                ->orderByDesc('period_end')
+                ->value('quantity');
+        }
+        if ($allowedUnitCount === null && $subscription?->payment_reference && Schema::hasTable('agent_subscription_checkouts')) {
+            $allowedUnitCount = AgentSubscriptionCheckout::query()
+                ->where('user_id', $agent->id)
+                ->where('paystack_reference', $subscription->payment_reference)
+                ->where('status', 'paid')
+                ->value('units_count');
+        }
+        if ($allowedUnitCount === null && $subscription?->subscriptionPackage) {
+            $allowedUnitCount = $subscription->subscriptionPackage->included_units
+                ?? $subscription->subscriptionPackage->max_units;
+        }
 
         $staffIds = \App\Models\Concerns\AgentWorkspaceScope::staffUserIds();
         $otherAgents = User::query()
@@ -148,7 +168,7 @@ class SuperAdminAgentWorkspaceController extends Controller
             ->get(['id', 'name', 'email', 'property_workspace_type']);
 
         $packages = Schema::hasTable('subscription_packages')
-            ? SubscriptionPackage::query()->ordered()->pluck('name', 'id')
+            ? SubscriptionPackage::query()->active()->ordered()->get(['id', 'name', 'min_units', 'max_units', 'included_units'])
             : collect();
 
         $propertyPermissions = Schema::hasTable('pm_permissions')
@@ -168,6 +188,7 @@ class SuperAdminAgentWorkspaceController extends Controller
             'properties' => $properties,
             'propertyCount' => (int) ($propertyCounts[$agent->id] ?? 0),
             'unitCount' => (int) ($unitCounts[$agent->id] ?? 0),
+            'allowedUnitCount' => $allowedUnitCount !== null ? (int) $allowedUnitCount : null,
             'summary' => $summary,
             'subscription' => $subscription,
             'otherAgents' => $otherAgents,
