@@ -126,8 +126,12 @@
         queueSave() {
             this.$nextTick(() => {
                 const form = this.$root;
-                if (form instanceof HTMLFormElement && typeof form.requestSubmit === 'function') {
-                    form.requestSubmit();
+                if (form instanceof HTMLFormElement) {
+                    // Serialize the current Alpine rows before submitting. Do not
+                    // depend on the submit event to build the payload: template
+                    // edits must persist immediately after Add, Edit, or Delete.
+                    this.flushChargeInputs();
+                    HTMLFormElement.prototype.submit.call(form);
                 }
             });
         },
@@ -547,7 +551,7 @@
                 <span aria-hidden="true">+</span>
                 <span>Add charge</span>
             </button>
-            <button type="submit" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Save utility templates</button>
+            <span class="text-xs text-slate-500">Charges save automatically when added, edited, or deleted.</span>
         </div>
     </div>
 
