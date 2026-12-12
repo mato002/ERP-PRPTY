@@ -14,6 +14,9 @@
     ></div>
     <x-property.next-steps-modal />
     <x-swal-flash />
+    @if (PropertyUiVersion::isV2())
+        @include('layouts.partials.subscription-trial-banner')
+    @endif
     @if (! PropertyUiVersion::isV2() && PropertyWorkspaceTabs::shouldShow($shellRouteName))
         <x-property.workspace-tabs :workspace="PropertyWorkspaceTabs::resolveWorkspaceKey($shellRouteName)" />
     @endif

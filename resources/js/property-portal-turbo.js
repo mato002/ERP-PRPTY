@@ -24,8 +24,8 @@ let routingViaMainFrame = false;
 /** Avoid reload loops when the shell is already being restored. */
 let propertyPortalShellRecoveryInFlight = false;
 
-/** Delay before dimming the frame — keep high so fast Turbo swaps feel instant. */
-const FRAME_LOADING_DELAY_MS = 600;
+/** Delay before the detailed skeleton; the frame progress line appears immediately via [busy]. */
+const FRAME_LOADING_DELAY_MS = 140;
 const WORKSPACE_LOADING_FAILSAFE_MS = 30_000;
 const WORKSPACE_LOADING_DELAY_MS = 120;
 let frameLoadingTimer = null;

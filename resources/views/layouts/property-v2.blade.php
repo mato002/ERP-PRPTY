@@ -348,6 +348,19 @@
                 background-size: 200% 100%;
                 animation: property-frame-progress 0.9s ease-in-out infinite;
             }
+            turbo-frame#property-main[busy]:not([data-property-loading])::before {
+                content: '';
+                position: absolute;
+                top: 0;
+                left: 0;
+                right: 0;
+                height: 3px;
+                z-index: 30;
+                border-radius: 9999px;
+                background: linear-gradient(90deg, #059669 0%, #6ee7b7 45%, #059669 90%);
+                background-size: 200% 100%;
+                animation: property-frame-progress 0.9s ease-in-out infinite;
+            }
             turbo-frame#property-main > * {
                 max-width: 100%;
             }
