@@ -36,6 +36,7 @@ use App\Support\TabularExport;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Schema;
@@ -87,6 +88,51 @@ class RevenueController extends Controller
             'stats' => $stats,
             'chargeSummaries' => $overview['types'],
             'periodLabel' => $overview['period_label'],
+        ]);
+    }
+
+    public function moneyInSummary(): JsonResponse
+    {
+        $start = now()->startOfMonth();
+        $overview = app(FinancialReportingFormulaService::class)->collectionsOverviewByChargeType($start, now()->endOfMonth());
+        $paymentsQuery = PmPayment::query()
+            ->where('status', PmPayment::STATUS_COMPLETED)
+            ->whereNotNull('paid_at')
+            ->whereBetween('paid_at', [$start, now()->endOfDay()])
+            ->where(function ($query): void {
+                $query->whereNull('channel')->orWhere('channel', '!=', 'tenant_credit');
+            });
+        if (Schema::hasColumn('pm_payments', 'reversal_status')) {
+            $paymentsQuery->where(function ($query): void {
+                $query->whereNull('reversal_status')->orWhere('reversal_status', '!=', PmPayment::REVERSAL_STATUS_REVERSED);
+            });
+        }
+
+        $received = (float) (clone $paymentsQuery)->sum('amount');
+        $todayCount = (clone $paymentsQuery)->whereDate('paid_at', today())->count();
+        $paymentColumns = ['id', 'pm_tenant_id', 'amount', 'paid_at', 'channel'];
+        if (Schema::hasColumn('pm_payments', 'currency')) {
+            $paymentColumns[] = 'currency';
+        }
+        $recentPayments = (clone $paymentsQuery)
+            ->with(['tenant:id,name'])
+            ->latest('paid_at')
+            ->limit(5)
+            ->get($paymentColumns)
+            ->map(static fn (PmPayment $payment): array => [
+                'tenant' => (string) ($payment->tenant?->name ?: 'Tenant payment'),
+                'amount' => PropertyMoney::format((float) $payment->amount, (string) $payment->currency),
+                'paid_at' => $payment->paid_at?->format('j M, g:i a'),
+            ])
+            ->values();
+
+        return response()->json([
+            'period' => $overview['period_label'],
+            'received' => PropertyMoney::format($received),
+            'due' => PropertyMoney::kes((float) ($overview['totals']['due_this_month'] ?? 0)),
+            'outstanding' => PropertyMoney::kes((float) $overview['totals']['outstanding']),
+            'today_count' => $todayCount,
+            'recent' => $recentPayments,
         ]);
     }
 

@@ -335,6 +335,8 @@
                     @endif
                 </a>
 
+                @include('layouts.partials.property-money-in')
+
                 <div class="hidden sm:block w-px h-8 bg-white/20 mx-0.5" aria-hidden="true"></div>
 
 

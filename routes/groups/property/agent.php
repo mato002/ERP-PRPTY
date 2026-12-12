@@ -261,6 +261,7 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
         ->middleware('property.permission:payments.settle')
         ->name('equity.all');
     Route::get('/revenue/overview', [RevenueController::class, 'collectionsOverview'])->name('revenue.overview');
+    Route::get('/revenue/money-in-summary', [RevenueController::class, 'moneyInSummary'])->name('revenue.money_in_summary');
     Route::get('/revenue', [RevenueController::class, 'collectionsOverview'])->name('revenue.index');
     });
 

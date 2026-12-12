@@ -20,6 +20,46 @@
             @endforeach
         </div>
 
+        @php
+            $collectionChartRows = collect($chargeSummaries ?? [])->values();
+        @endphp
+        <div
+            id="collections-overview-chart-data"
+            class="hidden"
+            data-labels="{{ $collectionChartRows->pluck('label')->values()->toJson() }}"
+            data-billed="{{ $collectionChartRows->map(fn ($row) => (float) ($row['billed'] ?? 0))->values()->toJson() }}"
+            data-collected="{{ $collectionChartRows->map(fn ($row) => (float) ($row['applied'] ?? 0))->values()->toJson() }}"
+        ></div>
+
+        <section class="mb-5 grid grid-cols-1 gap-3 xl:grid-cols-5" aria-label="Collection charts">
+            <article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-gray-800/80 xl:col-span-3">
+                <div class="mb-3 flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                        <h3 class="text-sm font-semibold text-slate-900 dark:text-slate-100">Billed vs collected</h3>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Compare this month’s invoices with payments applied to them.</p>
+                    </div>
+                    <div class="flex gap-3 text-xs text-slate-600 dark:text-slate-300">
+                        <span class="inline-flex items-center gap-1.5"><i class="h-2.5 w-2.5 rounded-sm bg-emerald-500"></i>Billed</span>
+                        <span class="inline-flex items-center gap-1.5"><i class="h-2.5 w-2.5 rounded-sm bg-sky-500"></i>Collected</span>
+                    </div>
+                </div>
+                <div class="relative h-64 w-full">
+                    <canvas id="collections-billed-collected-chart" role="img" aria-label="Billed and collected amounts by charge type"></canvas>
+                    <p id="collections-billed-collected-empty" class="absolute inset-0 flex hidden items-center justify-center px-4 text-center text-sm text-slate-500 dark:text-slate-400">No billed or collected amounts to chart for this month yet.</p>
+                </div>
+            </article>
+            <article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-gray-800/80 xl:col-span-2">
+                <div class="mb-3">
+                    <h3 class="text-sm font-semibold text-slate-900 dark:text-slate-100">Billed amount by charge type</h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">See which charges make up this month’s invoices.</p>
+                </div>
+                <div class="relative mx-auto h-64 w-full max-w-sm">
+                    <canvas id="collections-charge-mix-chart" role="img" aria-label="Share of billed amount by charge type"></canvas>
+                    <p id="collections-charge-mix-empty" class="absolute inset-0 flex hidden items-center justify-center px-4 text-center text-sm text-slate-500 dark:text-slate-400">No billed charges to show yet.</p>
+                </div>
+            </article>
+        </section>
+
         <div class="mb-3 flex flex-wrap items-end justify-between gap-2">
             <div>
                 <h3 class="text-sm font-semibold text-slate-900 dark:text-slate-100">By charge type</h3>
