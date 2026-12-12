@@ -121,7 +121,8 @@ function isSafeDelete(file) {
 function runCurl(args) {
     const result = spawnSync('curl', [
         '--fail', '--silent', '--show-error', '--ftp-ssl-reqd', '--ftp-pasv',
-        '--connect-timeout', '20', '--max-time', '180',
+        '--connect-timeout', '60', '--max-time', '300',
+        '--retry', '4', '--retry-delay', '5', '--retry-max-time', '240',
         '--user', `${username}:${password}`,
         ...args,
     ], { stdio: ['ignore', 'ignore', 'pipe'] });
