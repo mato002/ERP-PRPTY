@@ -68,6 +68,11 @@ class WaterBillingService
                 ->orderByDesc('billing_month')
                 ->value('current_reading');
             if ($previous !== null) return round((float) $previous, 3);
+            $meterPrevious = $assignment->meter?->readings()
+                ->whereDate('reading_date', '<', $billingMonth.'-01')
+                ->orderByDesc('reading_date')
+                ->value('reading');
+            if ($meterPrevious !== null) return round((float) $meterPrevious, 3);
             return round((float) $assignment->opening_reading, 3);
         }
 
@@ -87,6 +92,13 @@ class WaterBillingService
             ->where('billing_month', '<', $billingMonth)
             ->orderByDesc('billing_month')
             ->value('current_reading');
+
+        if ($previous === null) {
+            $previous = $assignment->meter?->readings()
+                ->whereDate('reading_date', '<', $billingMonth.'-01')
+                ->orderByDesc('reading_date')
+                ->value('reading');
+        }
 
         return round((float) ($previous ?? $assignment->opening_reading), 3);
     }

@@ -1,17 +1,19 @@
 @php
     $showMeterRegister = $errors->has('serial_number') || $errors->has('utility_type') || $errors->has('meter_type') || $errors->has('status') || $errors->has('parent_meter_id') || $errors->has('rate_per_unit') || $errors->has('fixed_charge') || $errors->has('opening_reading') || $errors->has('unit_of_measure');
     $showMeterAssignment = $errors->has('utility_meter_id') || $errors->has('property_unit_id') || $errors->has('assigned_at') || $errors->has('previous_closing_reading');
-    $showMeterReading = $errors->has('reading_date') || $errors->has('reading');
+    $showMainMeterReading = $errors->has('main_utility_meter_id') || $errors->has('reading_date') || $errors->has('reading');
 @endphp
 <x-property.workspace title="Utility meters" subtitle="Meters, account numbers and assignment history." back-route="property.revenue.utilities" :show-search="false" :stats="[]" :columns="[]">
-    <x-slot name="pageModalsAttributes" x-data="{!! \Illuminate\Support\Js::from(['showMeterRegister' => $showMeterRegister, 'showMeterAssignment' => $showMeterAssignment, 'showMeterReading' => $showMeterReading]) !!}"></x-slot>
+    <x-slot name="pageModalsAttributes" x-data="{ ...{!! \Illuminate\Support\Js::from(['showMeterRegister' => $showMeterRegister, 'showMeterAssignment' => $showMeterAssignment, 'showMainMeterReading' => $showMainMeterReading, 'showBulkMeterSetup' => $errors->has('rows') || collect($errors->keys())->contains(fn ($key) => str_starts_with((string) $key, 'rows.')) || collect($errors->keys())->intersect(['bulk_property_id','bulk_utility_type','bulk_parent_meter_id','bulk_rate_per_unit','bulk_fixed_charge','bulk_unit_of_measure','bulk_assigned_at'])->isNotEmpty()]) !!}, bulkPropertyId: {!! \Illuminate\Support\Js::from((int) old('bulk_property_id', 0)) !!}, bulkUtilityType: {!! \Illuminate\Support\Js::from((string) old('bulk_utility_type', 'water')) !!}, bulkOldRows: {!! \Illuminate\Support\Js::from(old('rows', [])) !!}, bulkUnits: {!! \Illuminate\Support\Js::from($units->map(fn ($unit) => ['id' => (int) $unit->id, 'property_id' => (int) $unit->property_id, 'label' => $unit->label])->values()) !!}, bulkMeters: {!! \Illuminate\Support\Js::from($bulkMeterOptions) !!}, assignedUnitIdsByUtility: {!! \Illuminate\Support\Js::from($assignedUnitIdsByUtility) !!}, assignedMeterIds: {!! \Illuminate\Support\Js::from($assignedMeterIds) !!}, bulkSetupUnits() { const assigned = (this.assignedUnitIdsByUtility[this.bulkUtilityType] || []).map(Number); return this.bulkUnits.filter(unit => Number(unit.property_id) === Number(this.bulkPropertyId) && !assigned.includes(Number(unit.id))); }, bulkAvailableMeters() { const used = this.assignedMeterIds.map(Number); return this.bulkMeters.filter(meter => Number(meter.property_id) === Number(this.bulkPropertyId) && meter.utility_type === this.bulkUtilityType && ['sub_meter','prepaid','postpaid'].includes(meter.meter_type) && meter.status === 'active' && !used.includes(Number(meter.id))); }, bulkMainMeters() { return this.bulkMeters.filter(meter => Number(meter.property_id) === Number(this.bulkPropertyId) && meter.utility_type === this.bulkUtilityType && meter.meter_type === 'main_bulk' && meter.status === 'active'); } }"></x-slot>
     <x-slot name="above">
         @if(session('success'))<div class="mb-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{{ session('success') }}</div>@endif
         @if($errors->any())<div class="mb-4 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-800">{{ $errors->first() }}</div>@endif
         <div class="mb-4 flex flex-wrap justify-end gap-2">
             <button type="button" @click="showMeterRegister = true" class="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white">Register meter</button>
+            <button type="button" @click="showBulkMeterSetup = true" class="rounded-lg border border-emerald-700 bg-white px-4 py-2 text-sm font-semibold text-emerald-800">Bulk setup / assign</button>
             <button type="button" @click="showMeterAssignment = true" class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800">Assign / replace meter</button>
-            <button type="button" @click="showMeterReading = true" class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800">Record reading</button>
+            @if($meters->where('meter_type','main_bulk')->isNotEmpty())<button type="button" @click="showMainMeterReading = true" class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800">Record main meter reading</button>@endif
+            <a href="{{ route('property.revenue.utilities', ['ops_tab' => 'readings']) }}" class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800">Record readings</a>
         </div>
         <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
             <div class="overflow-x-auto"><table class="min-w-full text-left text-sm"><thead><tr class="border-b text-xs uppercase text-slate-500"><th class="p-2">Meter / account</th><th class="p-2">Property / parent</th><th class="p-2">Utility / type</th><th class="p-2">Rate</th><th class="p-2">Assignment history</th><th class="p-2">Status / latest reading</th></tr></thead><tbody>
@@ -29,6 +31,37 @@
         @endif
     </x-slot>
     <x-slot name="modals">
+        <x-property.modal show="showBulkMeterSetup" close="showBulkMeterSetup = false" name="utility-meter-bulk-setup" title="Bulk meter setup / assignment" max-width="full">
+            <form method="post" action="{{ route('property.revenue.meters.bulk_setup') }}" class="space-y-4">@csrf
+                <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <label class="text-sm">Property *<select required name="bulk_property_id" x-model.number="bulkPropertyId" class="mt-1 w-full rounded-lg border-slate-300"><option value="0">Select property...</option>@foreach($properties as $property)<option value="{{ $property->id }}">{{ $property->name }}</option>@endforeach</select></label>
+                    <label class="text-sm">Utility *<select required name="bulk_utility_type" x-model="bulkUtilityType" class="mt-1 w-full rounded-lg border-slate-300"><option value="water">Water</option><option value="electricity">Electricity</option><option value="gas">Gas</option><option value="other">Other</option></select></label>
+                    <label class="text-sm">Main meter<select name="bulk_parent_meter_id" class="mt-1 w-full rounded-lg border-slate-300"><option value="">No parent</option><template x-for="meter in bulkMainMeters()" :key="'bulk-parent-' + meter.id"><option :value="meter.id" x-text="meter.serial_number"></option></template></select></label>
+                    <label class="text-sm">Assigned date *<input required type="date" name="bulk_assigned_at" value="{{ old('bulk_assigned_at',today()->toDateString()) }}" class="mt-1 w-full rounded-lg border-slate-300"></label>
+                    <label class="text-sm">Rate per unit (KES)<input type="number" min="0" step="0.01" name="bulk_rate_per_unit" value="{{ old('bulk_rate_per_unit') }}" class="mt-1 w-full rounded-lg border-slate-300"></label>
+                    <label class="text-sm">Fixed charge (KES)<input type="number" min="0" step="0.01" name="bulk_fixed_charge" value="{{ old('bulk_fixed_charge',0) }}" class="mt-1 w-full rounded-lg border-slate-300"></label>
+                    <label class="text-sm">Unit of measure<input name="bulk_unit_of_measure" maxlength="24" value="{{ old('bulk_unit_of_measure') }}" placeholder="m³, kWh" class="mt-1 w-full rounded-lg border-slate-300"></label>
+                </div>
+                <div class="overflow-x-auto rounded-xl border border-slate-200">
+                    <table class="min-w-full text-left text-sm">
+                        <thead class="bg-slate-50 text-xs uppercase text-slate-500"><tr><th class="p-2">Unit</th><th class="p-2">Existing unassigned meter</th><th class="p-2">New serial / account number</th><th class="p-2">Opening reading</th></tr></thead>
+                        <tbody>
+                            <template x-for="unit in bulkSetupUnits()" :key="'bulk-unit-' + unit.id">
+                                <tr class="border-t">
+                                    <td class="whitespace-nowrap p-2 font-medium" x-text="unit.label"></td>
+                                    <td class="p-2"><select :name="`rows[${unit.id}][meter_id]`" :value="bulkOldRows?.[unit.id]?.meter_id || ''" class="w-full rounded-lg border-slate-300"><option value="">Create new meter</option><template x-for="meter in bulkAvailableMeters()" :key="'bulk-meter-' + meter.id"><option :value="meter.id" x-text="meter.serial_number"></option></template></select></td>
+                                    <td class="p-2"><input :name="`rows[${unit.id}][serial_number]`" :value="bulkOldRows?.[unit.id]?.serial_number || ''" maxlength="100" placeholder="Leave blank to skip" class="w-full rounded-lg border-slate-300"></td>
+                                    <td class="p-2"><input type="number" min="0" step="0.001" :name="`rows[${unit.id}][opening_reading]`" :value="bulkOldRows?.[unit.id]?.opening_reading ?? '0'" class="w-32 rounded-lg border-slate-300"></td>
+                                </tr>
+                            </template>
+                            <tr x-show="bulkPropertyId && bulkSetupUnits().length === 0"><td colspan="4" class="p-5 text-center text-slate-500">No unassigned units for this utility.</td></tr>
+                            <tr x-show="!bulkPropertyId"><td colspan="4" class="p-5 text-center text-slate-500">Choose a property to load its unassigned units.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="flex justify-end"><button class="rounded-lg bg-emerald-700 px-5 py-2 font-semibold text-white" data-swal-confirm="Create meters and assign them to the selected units?">Save meter setup</button></div>
+            </form>
+        </x-property.modal>
         <x-property.modal show="showMeterRegister" close="showMeterRegister = false" name="utility-meter-register" title="Register meter" max-width="3xl">
             <form method="post" action="{{ route('property.revenue.meters.store') }}" class="grid gap-3 sm:grid-cols-2">@csrf
                 <label class="text-sm">Property *<select required name="property_id" class="mt-1 w-full rounded-lg border-slate-300">@foreach($properties as $property)<option value="{{ $property->id }}" @selected(old('property_id') == $property->id)>{{ $property->name }}</option>@endforeach</select></label>
@@ -55,13 +88,13 @@
                 <button class="rounded-lg bg-blue-700 px-4 py-2 font-semibold text-white sm:col-span-2" data-swal-confirm="Assign this meter and close the unit’s current meter assignment?">Assign meter</button>
             </form>
         </x-property.modal>
-        <x-property.modal show="showMeterReading" close="showMeterReading = false" name="utility-meter-reading" title="Record meter reading" max-width="2xl">
-            <form method="post" action="{{ route('property.revenue.meters.readings.store') }}" class="grid gap-3 sm:grid-cols-2">@csrf
-                <label class="text-sm sm:col-span-2">Meter<select required name="utility_meter_id" class="mt-1 w-full rounded-lg border-slate-300"><option value="">Select meter...</option>@foreach($meters->where('status','active') as $meter)<option value="{{ $meter->id }}">{{ $meter->property->name }} · {{ ucfirst($meter->utility_type) }} · {{ $meter->serial_number }}</option>@endforeach</select></label>
+        <x-property.modal show="showMainMeterReading" close="showMainMeterReading = false" name="utility-main-meter-reading" title="Record main meter reading" max-width="2xl">
+            <form method="post" action="{{ route('property.revenue.meters.main_readings.store') }}" class="grid gap-3 sm:grid-cols-2">@csrf
+                <label class="text-sm sm:col-span-2">Main / bulk meter<select required name="main_utility_meter_id" class="mt-1 w-full rounded-lg border-slate-300"><option value="">Select main meter...</option>@foreach($meters->where('meter_type','main_bulk')->where('status','active') as $meter)<option value="{{ $meter->id }}" @selected(old('main_utility_meter_id') == $meter->id)>{{ $meter->property->name }} · {{ ucfirst($meter->utility_type) }} · {{ $meter->serial_number }}</option>@endforeach</select></label>
                 <label class="text-sm">Reading date<input required type="date" name="reading_date" value="{{ old('reading_date',today()->toDateString()) }}" class="mt-1 w-full rounded-lg border-slate-300"></label>
                 <label class="text-sm">Reading<input required type="number" min="0" step="0.001" name="reading" value="{{ old('reading') }}" class="mt-1 w-full rounded-lg border-slate-300"></label>
                 <label class="text-sm sm:col-span-2">Notes<input name="notes" maxlength="1000" value="{{ old('notes') }}" class="mt-1 w-full rounded-lg border-slate-300"></label>
-                <button class="rounded-lg bg-emerald-700 px-4 py-2 font-semibold text-white sm:col-span-2">Save reading</button>
+                <button class="rounded-lg bg-emerald-700 px-4 py-2 font-semibold text-white sm:col-span-2">Save main reading</button>
             </form>
         </x-property.modal>
     </x-slot>

@@ -461,7 +461,7 @@ class PropertyUtilityChargeController extends Controller
             'waterTemplateByUnit' => $waterTemplateByUnit,
             'utilityTemplateByUnit' => $utilityTemplateByUnit,
             'waterReadingUnitIdsByMonth' => $waterReadingUnitIdsByMonth,
-            'utilityMeterAssignmentsByUnit' => UtilityMeterAssignment::query()->with('meter')->whereHas('meter', fn ($q) => $q->where('utility_type', 'water'))->orderByDesc('assigned_at')->get()->groupBy('property_unit_id')->map(fn ($rows) => $rows->map(fn ($row) => ['id' => (int) $row->id, 'meter' => (string) ($row->meter?->serial_number ?? ''), 'from' => $row->assigned_at?->toDateString(), 'to' => $row->unassigned_at?->toDateString(), 'opening' => (float) $row->opening_reading, 'rate' => $row->meter?->rate_per_unit])->values())->all(),
+            'utilityMeterAssignmentsByUnit' => UtilityMeterAssignment::query()->with('meter')->whereHas('meter', fn ($q) => $q->where('utility_type', 'water'))->orderByDesc('assigned_at')->get()->groupBy('property_unit_id')->map(fn ($rows) => $rows->map(fn ($row) => ['id' => (int) $row->id, 'meter' => (string) ($row->meter?->serial_number ?? ''), 'from' => $row->assigned_at?->toDateString(), 'to' => $row->unassigned_at?->toDateString(), 'opening' => (float) $row->opening_reading, 'rate' => $row->meter?->rate_per_unit === null ? null : (float) $row->meter->rate_per_unit, 'fixed_charge' => (float) ($row->meter?->fixed_charge ?? 0)])->values())->all(),
             'billingReadiness' => $billingReadiness,
             'waterRateAdjustments' => $waterRateAdjustments,
             ...UtilityWorkspaceViewData::compose($request, $viewFilters, $units, $waterChargePropertyIds->all()),

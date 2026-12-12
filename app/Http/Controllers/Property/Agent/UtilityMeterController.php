@@ -7,6 +7,7 @@ use App\Models\Property;
 use App\Models\PropertyUnit;
 use App\Models\UtilityMeter;
 use App\Models\UtilityMeterAssignment;
+use App\Models\UtilityMeterReading;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -20,30 +21,36 @@ class UtilityMeterController extends Controller
     {
         return property_view('property.agent.revenue.meters', [
             'properties' => Property::query()->orderBy('name')->get(['id', 'name']),
-            'units' => PropertyUnit::query()->with('property:id,name')->orderBy('label')->get(['id', 'property_id', 'label']),
+            'units' => PropertyUnit::query()->with('property:id,name')->get(['id', 'property_id', 'label'])->sort(fn ($a, $b) => strnatcasecmp((string) $a->label, (string) $b->label))->values(),
             'meters' => UtilityMeter::query()->with(['property:id,name', 'parent:id,serial_number', 'readings' => fn ($query) => $query->latest('reading_date')->limit(2), 'children.readings' => fn ($query) => $query->latest('reading_date')->limit(2)])->with(['assignments' => fn ($query) => $query->with('unit:id,label,property_id')->orderByDesc('assigned_at')])->orderBy('property_id')->orderBy('utility_type')->orderBy('serial_number')->get(),
+            'bulkMeterOptions' => UtilityMeter::query()->orderBy('serial_number')->get(['id', 'property_id', 'utility_type', 'meter_type', 'status', 'serial_number'])->map(fn ($meter) => ['id' => (int) $meter->id, 'property_id' => (int) $meter->property_id, 'utility_type' => $meter->utility_type, 'meter_type' => $meter->meter_type, 'status' => $meter->status, 'serial_number' => $meter->serial_number])->values(),
+            'assignedUnitIdsByUtility' => UtilityMeterAssignment::query()->with('meter:id,utility_type')->whereNull('unassigned_at')->get()->groupBy(fn ($assignment) => $assignment->meter?->utility_type ?? 'other')->map(fn ($rows) => $rows->pluck('property_unit_id')->map(fn ($id) => (int) $id)->values())->all(),
+            'assignedMeterIds' => UtilityMeterAssignment::query()->whereNull('unassigned_at')->pluck('utility_meter_id')->map(fn ($id) => (int) $id)->values(),
         ]);
     }
 
-    public function storeReading(Request $request): RedirectResponse
+    public function storeMainReading(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'utility_meter_id' => ['required', 'integer'],
+            'main_utility_meter_id' => ['required', 'integer'],
             'reading_date' => ['required', 'date'],
             'reading' => ['required', 'numeric', 'min:0'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ]);
-        $meter = UtilityMeter::query()->findOrFail((int) $data['utility_meter_id']);
+        $meter = UtilityMeter::query()->findOrFail((int) $data['main_utility_meter_id']);
+        if ($meter->meter_type !== 'main_bulk') {
+            throw ValidationException::withMessages(['main_utility_meter_id' => 'Only a main / bulk meter can be recorded here. Record unit meter readings under Utilities.']);
+        }
         $previous = $meter->readings()->whereDate('reading_date', '<', $data['reading_date'])->orderByDesc('reading_date')->first();
         if ($previous && (float) $data['reading'] < (float) $previous->reading) {
-            return back()->withErrors(['reading' => 'Reading is below the previous reading. Record the meter replacement as a new meter assignment.'])->withInput();
+            return back()->withErrors(['reading' => 'Reading is below the previous reading. Check the reading date or register a replacement meter.'])->withInput();
         }
-        $meter->readings()->updateOrCreate(
-            ['reading_date' => $data['reading_date']],
-            ['billing_month' => substr($data['reading_date'], 0, 7), 'reading' => $data['reading'], 'source' => 'manual', 'recorded_by' => $request->user()?->id, 'notes' => $data['notes'] ?? null]
+        UtilityMeterReading::query()->updateOrCreate(
+            ['utility_meter_id' => $meter->id, 'reading_date' => $data['reading_date']],
+            ['billing_month' => substr($data['reading_date'], 0, 7), 'reading' => $data['reading'], 'source' => 'main_meter_reconciliation', 'recorded_by' => $request->user()?->id, 'notes' => $data['notes'] ?? null]
         );
 
-        return back()->with('success', 'Meter reading saved.');
+        return back()->with('success', 'Main meter reading saved for reconciliation.');
     }
 
     public function store(Request $request): RedirectResponse
@@ -97,6 +104,86 @@ class UtilityMeterController extends Controller
         });
 
         return back()->with('success', 'Meter registered: '.$meter->serial_number.'.');
+    }
+
+    public function bulkSetup(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'bulk_property_id' => ['required', 'integer', 'exists:properties,id'],
+            'bulk_utility_type' => ['required', Rule::in(['water', 'electricity', 'gas', 'other'])],
+            'bulk_parent_meter_id' => ['nullable', 'integer'],
+            'bulk_rate_per_unit' => ['nullable', 'numeric', 'min:0'],
+            'bulk_fixed_charge' => ['nullable', 'numeric', 'min:0'],
+            'bulk_unit_of_measure' => ['nullable', 'string', 'max:24'],
+            'bulk_assigned_at' => ['required', 'date'],
+            'rows' => ['nullable', 'array'],
+            'rows.*.meter_id' => ['nullable', 'integer'],
+            'rows.*.serial_number' => ['nullable', 'string', 'max:100'],
+            'rows.*.opening_reading' => ['nullable', 'numeric', 'min:0'],
+        ]);
+
+        $property = Property::query()->findOrFail((int) $data['bulk_property_id']);
+        $utility = (string) $data['bulk_utility_type'];
+        $parent = null;
+        if (! empty($data['bulk_parent_meter_id'])) {
+            $parent = UtilityMeter::query()->findOrFail((int) $data['bulk_parent_meter_id']);
+            if ((int) $parent->property_id !== (int) $property->id || $parent->utility_type !== $utility || $parent->meter_type !== 'main_bulk') {
+                throw ValidationException::withMessages(['parent_meter_id' => 'Choose a main meter for this property and utility.']);
+            }
+        }
+
+        $units = PropertyUnit::query()->where('property_id', $property->id)->get()->keyBy('id');
+        $rows = (array) ($data['rows'] ?? []);
+        $processed = 0;
+        DB::transaction(function () use ($rows, $units, $property, $utility, $parent, $data, &$processed): void {
+            foreach ($rows as $unitId => $row) {
+                $meterId = (int) ($row['meter_id'] ?? 0);
+                $serial = trim((string) ($row['serial_number'] ?? ''));
+                if (! $meterId && $serial === '') continue;
+                $unit = $units->get((int) $unitId);
+                if (! $unit) throw ValidationException::withMessages(["rows.{$unitId}.serial_number" => 'This unit does not belong to the selected property.']);
+
+                $hasAssignment = UtilityMeterAssignment::query()->where('property_unit_id', $unit->id)->whereNull('unassigned_at')
+                    ->whereHas('meter', fn ($query) => $query->where('utility_type', $utility))->exists();
+                if ($hasAssignment) throw ValidationException::withMessages(["rows.{$unitId}.meter_id" => $unit->label.' already has an assigned '.ucfirst($utility).' meter.']);
+
+                if ($meterId) {
+                    $meter = UtilityMeter::query()->findOrFail($meterId);
+                } else {
+                    $meter = UtilityMeter::query()->where('property_id', $property->id)->where('utility_type', $utility)->where('serial_number', $serial)->first();
+                    if (! $meter) {
+                        $meter = UtilityMeter::query()->create([
+                            'property_id' => $property->id,
+                            'parent_meter_id' => $parent?->id,
+                            'serial_number' => $serial,
+                            'utility_type' => $utility,
+                            'meter_type' => 'sub_meter',
+                            'status' => 'active',
+                            'rate_per_unit' => $data['bulk_rate_per_unit'] ?? null,
+                            'fixed_charge' => $data['bulk_fixed_charge'] ?? 0,
+                            'opening_reading' => $row['opening_reading'] ?? 0,
+                            'unit_of_measure' => $data['bulk_unit_of_measure'] ?? null,
+                        ]);
+                    }
+                }
+
+                if ((int) $meter->property_id !== (int) $property->id || $meter->utility_type !== $utility
+                    || ! in_array($meter->meter_type, ['sub_meter', 'prepaid', 'postpaid'], true) || $meter->status !== 'active') {
+                    throw ValidationException::withMessages(["rows.{$unitId}.meter_id" => 'Choose an active unit meter for the selected property and utility.']);
+                }
+                try {
+                    $this->createAssignment($unit, $meter, $data['bulk_assigned_at'], (float) ($row['opening_reading'] ?? $meter->opening_reading ?? 0));
+                } catch (ValidationException $exception) {
+                    $message = collect($exception->errors())->flatten()->first() ?? 'This meter could not be assigned.';
+                    throw ValidationException::withMessages(["rows.{$unitId}.meter_id" => $message]);
+                }
+                $processed++;
+            }
+        });
+
+        if ($processed === 0) return back()->withErrors(['rows' => 'Enter a serial number or choose an existing meter for at least one unit.'])->withInput();
+
+        return back()->with('success', $processed.' meter assignment(s) saved for '.$property->name.'.');
     }
 
     public function assign(Request $request): RedirectResponse

@@ -194,8 +194,9 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::get('/revenue/utilities-charges', [PropertyUtilityChargeController::class, 'index'])->name('revenue.utilities');
     Route::get('/revenue/utility-meters', [UtilityMeterController::class, 'index'])->middleware('property.permission:revenue.utilities.manage')->name('revenue.meters');
     Route::post('/revenue/utility-meters', [UtilityMeterController::class, 'store'])->middleware('property.permission:revenue.utilities.manage')->name('revenue.meters.store');
+    Route::post('/revenue/utility-meters/bulk-setup', [UtilityMeterController::class, 'bulkSetup'])->middleware('property.permission:revenue.utilities.manage')->name('revenue.meters.bulk_setup');
     Route::post('/revenue/utility-meters/assign', [UtilityMeterController::class, 'assign'])->middleware('property.permission:revenue.utilities.manage')->name('revenue.meters.assign');
-    Route::post('/revenue/utility-meters/readings', [UtilityMeterController::class, 'storeReading'])->middleware('property.permission:revenue.utilities.manage')->name('revenue.meters.readings.store');
+    Route::post('/revenue/utility-meters/main-readings', [UtilityMeterController::class, 'storeMainReading'])->middleware('property.permission:revenue.utilities.manage')->name('revenue.meters.main_readings.store');
     Route::post('/revenue/utilities-charges', [PropertyUtilityChargeController::class, 'store'])->middleware('property.permission:revenue.utilities.manage')->name('revenue.utilities.store');
     Route::get('/revenue/utilities-charges/water-readings/default-previous', [PropertyUtilityChargeController::class, 'waterDefaultPreviousReadings'])->middleware('property.permission:revenue.utilities.manage')->name('revenue.utilities.water_readings.default_previous');
     Route::post('/revenue/utilities-charges/water-readings', [PropertyUtilityChargeController::class, 'storeWaterReading'])->middleware('property.permission:revenue.utilities.manage')->name('revenue.utilities.water_readings.store');

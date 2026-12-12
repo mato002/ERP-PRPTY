@@ -85,15 +85,21 @@
             'waterTemplatesByUnit' => $waterTemplateByUnit ?? [],
             'utilityTemplatesByUnit' => $utilityTemplateByUnit ?? [],
             'waterReadingUnitIdsByMonth' => $waterReadingUnitIdsByMonth ?? [],
+            'utilityMeterAssignmentsByUnit' => $utilityMeterAssignmentsByUnit ?? [],
             'selectedChargePropertyId' => $oldChargePropertyId,
             'selectedChargeUnitId' => $oldChargeUnitId,
             'selectedWaterPropertyId' => $oldWaterPropertyId,
             'selectedReadingUnitId' => $oldWaterUnitId,
             'selectedWaterMonth' => old('billing_month', now()->format('Y-m')),
+            'selectedWaterMeterAssignmentId' => old('utility_meter_assignment_id', ''),
+            'selectedWaterPreviousReading' => old('previous_reading', ''),
+            'singleWaterCurrentReading' => old('current_reading', ''),
+            'selectedWaterRate' => old('rate_per_unit', ''),
+            'selectedWaterFixedCharge' => old('fixed_charge', ''),
             'defaultPreviousUrl' => route('property.revenue.utilities.water_readings.default_previous', [], true),
             'waterPrevAutofillOnMount' => ! $skipWaterPrevAutofill,
         ]) !!})"
-        x-init="if (!$store.utilityUi) { Alpine.store('utilityUi', { showBillingActions: false, showWaterReadingsTable: false, showReadiness: true }); } this.bulkPrevious = this.bulkPrevious || {}; const fillBulkPrevious = async () => { const pid = Number(this.selectedWaterPropertyId || 0); const month = String(this.selectedWaterMonth || ''); if (!pid || !month || !this.defaultPreviousUrl) return; try { const url = new URL(this.defaultPreviousUrl, window.location.origin); url.searchParams.set('property_id', String(pid)); url.searchParams.set('billing_month', month); const res = await fetch(url.toString(), { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' }); if (!res.ok) return; const map = (await res.json()).previous_by_unit || {}; const next = {}; Object.keys(map).forEach((uid) => { const n = Number(map[uid]); if (!Number.isFinite(n)) return; next[String(uid)] = String(Number(n.toFixed(3))); }); this.bulkPrevious = next; document.querySelectorAll('[data-water-bulk-prev]').forEach((el) => { const uid = el.getAttribute('data-water-bulk-prev'); if (!uid || !Object.prototype.hasOwnProperty.call(next, uid)) return; el.value = next[uid]; }); } catch (e) {} }; const origSchedule = this.scheduleFetchWaterPrevious.bind(this); this.scheduleFetchWaterPrevious = () => { origSchedule(); setTimeout(fillBulkPrevious, 80); }; $watch('selectedReadingUnitId', () => { autofillWaterRates(); scheduleFetchWaterPrevious(); }); $watch('selectedWaterMonth', () => scheduleFetchWaterPrevious()); $watch('selectedWaterPropertyId', () => scheduleFetchWaterPrevious()); $watch('showWaterReadingForm', (open) => { if (open) scheduleFetchWaterPrevious(); }); $watch('selectedChargeUnitId', () => syncChargeDefaults()); if (this.waterPrevAutofillOnMount) { $nextTick(() => scheduleFetchWaterPrevious()); }"
+        x-init="if (!$store.utilityUi) { Alpine.store('utilityUi', { showBillingActions: false, showWaterReadingsTable: false, showReadiness: true }); } this.bulkPrevious = this.bulkPrevious || {}; const fillBulkPrevious = async () => { const pid = Number(this.selectedWaterPropertyId || 0); const month = String(this.selectedWaterMonth || ''); if (!pid || !month || !this.defaultPreviousUrl) return; try { const url = new URL(this.defaultPreviousUrl, window.location.origin); url.searchParams.set('property_id', String(pid)); url.searchParams.set('billing_month', month); const res = await fetch(url.toString(), { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' }); if (!res.ok) return; const map = (await res.json()).previous_by_unit || {}; const next = {}; Object.keys(map).forEach((uid) => { const n = Number(map[uid]); if (!Number.isFinite(n)) return; next[String(uid)] = String(Number(n.toFixed(3))); }); this.bulkPrevious = next; document.querySelectorAll('[data-water-bulk-prev]').forEach((el) => { const uid = el.getAttribute('data-water-bulk-prev'); if (!uid || !Object.prototype.hasOwnProperty.call(next, uid)) return; el.value = next[uid]; }); } catch (e) {} }; const origSchedule = this.scheduleFetchWaterPrevious.bind(this); this.scheduleFetchWaterPrevious = () => { origSchedule(); setTimeout(fillBulkPrevious, 80); }; $watch('selectedReadingUnitId', () => { selectedWaterMeterAssignmentId = ''; selectedWaterPreviousReading = ''; autofillWaterRates(); scheduleFetchWaterPrevious(); }); $watch('selectedWaterMeterAssignmentId', () => { selectedWaterPreviousReading = ''; autofillWaterRates(); scheduleFetchWaterPrevious(); }); $watch('selectedWaterMonth', () => { selectedWaterPreviousReading = ''; scheduleFetchWaterPrevious(); }); $watch('selectedWaterPropertyId', () => scheduleFetchWaterPrevious()); $watch('showWaterReadingForm', (open) => { if (open) { autofillWaterRates(); scheduleFetchWaterPrevious(); } }); $watch('selectedChargeUnitId', () => syncChargeDefaults()); if (this.waterPrevAutofillOnMount) { $nextTick(() => { autofillWaterRates(); scheduleFetchWaterPrevious(); }); }"
     ></x-slot>
 
     <x-slot name="modals">
@@ -194,7 +200,6 @@
             title="Water meter reading"
             max-width="4xl"
         >
-<h3 class="text-sm font-semibold text-slate-900 dark:text-white">Water meter reading</h3>
             <div>
                 <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Property (water-enabled)</label>
                 <select x-model.number="selectedWaterPropertyId" @change="syncUnitSelection('reading')" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
@@ -210,21 +215,25 @@
                 @csrf
                 <div class="grid gap-3 sm:grid-cols-2">
                     <div><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Unit</label><select name="property_unit_id" x-model.number="selectedReadingUnitId" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2"><option value="">Select unit...</option><template x-for="unit in filteredWaterUnits()" :key="'reading-unit-' + unit.id"><option :value="unit.id" x-text="unit.label"></option></template></select></div>
-                    <div><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Meter assignment</label><select name="utility_meter_assignment_id" x-model="selectedWaterMeterAssignmentId" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2"><option value="">Current assignment</option><template x-for="assignment in waterAssignmentsForSelectedUnit()" :key="'water-assignment-' + assignment.id"><option :value="assignment.id" x-text="`${assignment.meter} · ${assignment.from}${assignment.to ? ' to ' + assignment.to : ' onward'}`"></option></template></select></div>
+                    <div><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Assigned meter</label><select name="utility_meter_assignment_id" x-model="selectedWaterMeterAssignmentId" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2"><option value="">Current assignment</option><template x-for="assignment in waterAssignmentsForSelectedUnit()" :key="'water-assignment-' + assignment.id"><option :value="assignment.id" x-text="`${assignment.meter} · ${assignment.from}${assignment.to ? ' to ' + assignment.to : ' onward'}`"></option></template></select></div>
                 </div>
                 <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     <div><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Month</label><input type="month" x-model="selectedWaterMonth" name="billing_month" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" /></div>
                     <div>
                         <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Previous reading</label>
-                        <input type="number" step="0.001" min="0" name="previous_reading" x-ref="singlePreviousReadingInput" value="{{ old('previous_reading') }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
+                        <input type="number" step="0.001" min="0" name="previous_reading" x-ref="singlePreviousReadingInput" x-model="selectedWaterPreviousReading" readonly class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-slate-100 dark:bg-gray-900 text-sm px-3 py-2" />
                         @error('previous_reading')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                     </div>
-                    <div><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Current reading</label><input type="number" step="0.001" min="0" name="current_reading" value="{{ old('current_reading') }}" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" /></div>
-                    <div><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Rate / unit</label><input x-ref="singleRatePerUnit" type="number" step="0.01" min="0" name="rate_per_unit" value="{{ old('rate_per_unit') }}" :readonly="hasSelectedWaterTemplate()" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white read-only:bg-slate-100 dark:bg-gray-900 text-sm px-3 py-2" /></div>
+                    <div><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Current reading</label><input type="number" step="0.001" min="0" name="current_reading" x-model="singleWaterCurrentReading" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" /></div>
+                    <div><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Rate / unit</label><input x-ref="singleRatePerUnit" x-model="selectedWaterRate" type="number" step="0.01" min="0" name="rate_per_unit" :readonly="waterRateIsSystemSet()" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white read-only:bg-slate-100 dark:bg-gray-900 text-sm px-3 py-2" /></div>
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Fixed charge</label>
-                    <input x-ref="singleFixedCharge" type="number" step="0.01" min="0" name="fixed_charge" :disabled="selectedWaterTemplateMode() === 'rate_only'" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white disabled:bg-slate-100 dark:bg-gray-900 text-sm px-3 py-2" />
+                    <input x-ref="singleFixedCharge" x-model="selectedWaterFixedCharge" type="number" step="0.01" min="0" name="fixed_charge" :readonly="waterRateIsSystemSet()" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white read-only:bg-slate-100 dark:bg-gray-900 text-sm px-3 py-2" />
+                </div>
+                <div class="rounded-lg bg-cyan-50 px-3 py-2 text-sm text-cyan-950" x-show="waterReadingPreview()" x-cloak>
+                    <span>Usage: <strong x-text="waterReadingPreview()?.usage"></strong></span>
+                    <span class="ml-3">Charge: <strong x-text="'KES ' + waterReadingPreview()?.amount"></strong></span>
                 </div>
                 <button type="submit" :disabled="!hasSelectedWaterProperty()" class="rounded-xl bg-cyan-600 px-4 py-2 text-sm font-medium text-white hover:bg-cyan-700 disabled:cursor-not-allowed disabled:bg-slate-400">Save reading</button>
             </form>

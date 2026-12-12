@@ -31,6 +31,10 @@
                 selectedReadingUnitId: @js($oldWaterUnitId),
                 selectedWaterMeterAssignmentId: @js(old('utility_meter_assignment_id', '')),
                 selectedWaterMonth: @js(old('billing_month', now()->format('Y-m'))),
+                selectedWaterPreviousReading: @js(old('previous_reading', '')),
+                singleWaterCurrentReading: @js(old('current_reading', '')),
+                selectedWaterRate: @js(old('rate_per_unit', '')),
+                selectedWaterFixedCharge: @js(old('fixed_charge', '')),
                 selectedElectricPropertyId: 0,
                 selectedElectricUnitId: 0,
                 electricMonth: @js(old('billing_month', now()->format('Y-m'))),
@@ -55,6 +59,19 @@
                     const monthStart = String(this.selectedWaterMonth || '') + '-01';
                     const monthEnd = monthStart ? new Date(monthStart.slice(0, 4), Number(monthStart.slice(5, 7)), 0).toISOString().slice(0, 10) : '';
                     return rows.filter((row) => row.from <= monthEnd && (!row.to || row.to >= monthStart));
+                },
+                selectedWaterAssignment() {
+                    const rows = this.utilityMeterAssignmentsByUnit[String(this.selectedReadingUnitId || '')] || [];
+                    return rows.find((row) => String(row.id) === String(this.selectedWaterMeterAssignmentId || '')) || this.waterAssignmentsForSelectedUnit()[0] || null;
+                },
+                waterReadingPreview() {
+                    const current = Number(this.singleWaterCurrentReading);
+                    const previous = Number(this.selectedWaterPreviousReading || 0);
+                    const rate = Number(this.selectedWaterRate || 0);
+                    const fixed = Number(this.selectedWaterFixedCharge || 0);
+                    if (!Number.isFinite(current) || current < previous) return null;
+                    const usage = current - previous;
+                    return { usage: usage.toFixed(3), amount: (usage * rate + fixed).toFixed(2) };
                 },
                 hasSelectedWaterProperty() {
                     return Number(this.selectedWaterPropertyId || 0) > 0;
@@ -132,19 +149,24 @@
                 autofillWaterRates() {
                     const unitId = String(this.selectedReadingUnitId || '');
                     if (!unitId) return;
-                    const assignment = (this.utilityMeterAssignmentsByUnit[unitId] || []).find((row) => String(row.id) === String(this.selectedWaterMeterAssignmentId || '')) || this.waterAssignmentsForSelectedUnit()[0];
+                    const assignment = this.selectedWaterAssignment();
                     const tpl = this.waterTemplatesByUnit[unitId] || this.utilityTemplatesByUnit?.[unitId]?.water || null;
                     const singleRate = this.$refs.singleRatePerUnit;
-                    if (assignment?.rate !== null && assignment?.rate !== undefined && singleRate && (singleRate.value === '' || singleRate.dataset.meterDefault === '1')) {
-                        singleRate.value = Number(assignment.rate).toFixed(2);
-                        singleRate.dataset.meterDefault = '1';
-                    }
-                    if (!tpl) return;
                     const singleFixed = this.$refs.singleFixedCharge;
                     const bulkRate = this.$refs.bulkRatePerUnit;
                     const bulkFixed = this.$refs.bulkFixedCharge;
-                    if (singleRate) singleRate.value = Number(tpl.rate_per_unit || 0).toFixed(2);
-                    if (singleFixed && singleFixed.value === '') singleFixed.value = Number(tpl.fixed_charge || 0).toFixed(2);
+                    if (assignment && assignment.rate !== null && assignment.rate !== undefined) {
+                        this.selectedWaterRate = Number(assignment.rate).toFixed(2);
+                        this.selectedWaterFixedCharge = Number(assignment.fixed_charge || 0).toFixed(2);
+                        if (singleRate) singleRate.value = this.selectedWaterRate;
+                        if (singleFixed) singleFixed.value = this.selectedWaterFixedCharge;
+                        return;
+                    }
+                    if (!tpl) return;
+                    this.selectedWaterRate = Number(tpl.rate_per_unit || 0).toFixed(2);
+                    this.selectedWaterFixedCharge = Number(tpl.fixed_charge || 0).toFixed(2);
+                    if (singleRate) singleRate.value = this.selectedWaterRate;
+                    if (singleFixed && singleFixed.value === '') singleFixed.value = this.selectedWaterFixedCharge;
                     if (bulkRate) bulkRate.value = Number(tpl.rate_per_unit || 0).toFixed(2);
                     if (bulkFixed && bulkFixed.value === '') bulkFixed.value = Number(tpl.fixed_charge || 0).toFixed(2);
                 },
@@ -152,6 +174,11 @@
                     const unitId = String(this.selectedReadingUnitId || '');
                     if (!unitId) return false;
                     return !!(this.waterTemplatesByUnit[unitId] || this.utilityTemplatesByUnit?.[unitId]?.water);
+                },
+                waterRateIsSystemSet() {
+                    const assignment = this.selectedWaterAssignment();
+                    return (assignment && assignment.rate !== null && assignment.rate !== undefined)
+                        || this.hasSelectedWaterTemplate();
                 },
                 selectedWaterTemplateMode() {
                     const unitId = String(this.selectedReadingUnitId || '');
@@ -199,10 +226,10 @@
                         const singleEl = this.$refs.singlePreviousReadingInput;
                         if (singleEl instanceof HTMLInputElement) {
                             if (data.assignment_previous !== null && data.assignment_previous !== undefined) {
-                                singleEl.value = this.formatWaterPreviousReading(data.assignment_previous);
+                                this.selectedWaterPreviousReading = this.formatWaterPreviousReading(data.assignment_previous);
                             } else {
                                 const uid = String(this.selectedReadingUnitId || '');
-                                if (uid && Object.prototype.hasOwnProperty.call(map, uid)) singleEl.value = this.formatWaterPreviousReading(map[uid]);
+                                if (uid && Object.prototype.hasOwnProperty.call(map, uid)) this.selectedWaterPreviousReading = this.formatWaterPreviousReading(map[uid]);
                             }
                         }
                         document.querySelectorAll('[data-water-bulk-prev]').forEach((el) => {
