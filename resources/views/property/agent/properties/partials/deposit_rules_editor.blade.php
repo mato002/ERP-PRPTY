@@ -79,6 +79,16 @@
             this.draft = this.emptyDraft();
             this.formOpen = false;
         },
+        queueSave() {
+            this.$nextTick(() => {
+                const form = this.$root;
+                if (form instanceof HTMLFormElement) {
+                    // Let Alpine refresh the hidden deposit inputs, then persist
+                    // the complete property rule set immediately.
+                    HTMLFormElement.prototype.submit.call(form);
+                }
+            });
+        },
         openAdd() {
             this.editingIndex = null;
             this.draft = this.emptyDraft();
@@ -92,8 +102,10 @@
             if (!label || !key) {
                 if (window.Swal) {
                     window.Swal.fire({ icon: 'warning', title: 'Label required', text: 'Enter a deposit label.' });
+                } else {
+                    window.alert('Enter a deposit label.');
                 }
-                return;
+                return false;
             }
             const row = {
                 property_unit_id: String(this.draft.property_unit_id || ''),
@@ -110,6 +122,8 @@
             if (this.editingIndex === null) this.deposits.push(row);
             else this.deposits.splice(this.editingIndex, 1, row);
             this.resetDraft();
+            this.queueSave();
+            return true;
         },
         editRow(index) {
             const row = this.deposits[index];
@@ -128,10 +142,28 @@
             };
             this.formOpen = true;
         },
-        removeRow(index) {
+        async removeRow(index) {
+            const row = this.deposits[index];
+            if (!row) return;
+            const label = String(row.label || 'deposit rule');
+            if (window.Swal) {
+                const result = await window.Swal.fire({
+                    icon: 'warning',
+                    title: 'Delete deposit rule?',
+                    text: 'Delete ' + label + ' from this property?',
+                    showCancelButton: true,
+                    confirmButtonText: 'Delete',
+                    cancelButtonText: 'Cancel',
+                    confirmButtonColor: '#dc2626',
+                });
+                if (!result.isConfirmed) return;
+            } else if (!window.confirm('Delete ' + label + ' from this property?')) {
+                return;
+            }
             if (this.editingIndex === index) this.resetDraft();
             else if (this.editingIndex !== null && this.editingIndex > index) this.editingIndex -= 1;
             this.deposits.splice(index, 1);
+            this.queueSave();
         }
     }"
     class="rounded-2xl border border-slate-200 bg-white shadow-sm min-w-0"
@@ -168,7 +200,7 @@
                 <span aria-hidden="true">+</span>
                 <span>Add deposit rule</span>
             </button>
-            <button type="submit" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Save deposit rules</button>
+            <span class="text-xs text-slate-500">Rules save automatically when added, edited, or deleted.</span>
         </div>
     </div>
 
@@ -254,22 +286,8 @@
         <x-slot:footer>
             <div class="flex justify-end gap-2">
                 <button type="button" @click="resetDraft()" class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
-                <button type="button" @click="addOrUpdate(); $el.closest('form').requestSubmit();" class="rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700" x-text="editingIndex === null ? 'Save deposit rule' : 'Update deposit rule'"></button>
+                <button type="button" @click="addOrUpdate()" class="rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700" x-text="editingIndex === null ? 'Add deposit rule' : 'Update deposit rule'"></button>
             </div>
         </x-slot:footer>
     </x-property.modal>
 </form>
-
-<script>
-    (function() {
-        const form = document.getElementById('deposit-rules-form');
-        if (form) {
-            form.addEventListener('submit', function(e) {
-                console.log('Deposit rules form submitting');
-                console.log('Form action:', form.action);
-                console.log('Form method:', form.method);
-                console.log('Deposit definitions input:', form.querySelector('input[name="deposit_rules_save"]')?.value);
-            });
-        }
-    })();
-</script>
