@@ -99,7 +99,7 @@
                         <div class="resume-field">
                             <label for="resume-units">Portfolio unit count</label>
                             <input id="resume-units" name="units" type="number" min="1" value="{{ old('units', request('units', $trialUnits ?? 1)) }}" required inputmode="numeric" placeholder="e.g. 46">
-                            <small>We use this to confirm your package capacity.</small>
+                            <small>Enter every unit. Units above the included allowance are charged at the package’s additional-unit rate.</small>
                         </div>
                         <div class="resume-field">
                             <label for="resume-billing">Billing term</label>
@@ -129,7 +129,8 @@
                 <h2 id="resume-summary-title">Order summary</h2>
                 <p>Review your plan before payment.</p>
                 <div class="resume-line"><span>Package</span><strong data-resume-package>—</strong></div>
-                <div class="resume-line"><span>Unit capacity</span><strong data-resume-capacity>—</strong></div>
+                <div class="resume-line"><span>Package tier</span><strong data-resume-capacity>—</strong></div>
+                <div class="resume-line"><span>Included units</span><strong data-resume-included>—</strong></div>
                 <div class="resume-line"><span>Your units</span><strong data-resume-units>1</strong></div>
                 <div class="resume-line"><span>Additional units</span><strong data-resume-extra>—</strong></div>
                 <div class="resume-line"><span>Billing cycle</span><strong data-resume-billing>Monthly</strong></div>
@@ -169,11 +170,11 @@
         const extraRate = Number(selected?.dataset.extra || 0);
         const extraCost = extraUnits * extraRate * (annual ? 10 : 1);
         const minUnits = Number.parseInt(selected?.dataset.min || '1', 10);
-        const maxUnits = selected?.dataset.max ? Number.parseInt(selected.dataset.max, 10) : Number.POSITIVE_INFINITY;
         const hasUnits = Number.isFinite(units) && units > 0;
-        const fitsPackage = !hasUnits || (units >= minUnits && units <= maxUnits);
+        const fitsPackage = !hasUnits || units >= minUnits;
         document.querySelector('[data-resume-package]').textContent = selected?.dataset.name || '—';
         document.querySelector('[data-resume-capacity]').textContent = selected?.dataset.range || '—';
+        document.querySelector('[data-resume-included]').textContent = `${includedUnits.toLocaleString()} units`;
         document.querySelector('[data-resume-units]').textContent = Number.isFinite(units) && units > 0 ? units.toLocaleString() : 'Enter units';
         document.querySelector('[data-resume-billing]').textContent = annual ? 'Annual' : 'Monthly';
         document.querySelector('[data-resume-extra]').textContent = `${extraUnits.toLocaleString()} · KES ${(extraUnits * extraRate).toLocaleString(undefined, { maximumFractionDigits: 2 })} / month`;
@@ -192,9 +193,7 @@
                 const optionMax = option.dataset.max ? Number.parseInt(option.dataset.max, 10) : Number.POSITIVE_INFINITY;
                 return units >= optionMin && units <= optionMax;
             });
-            capacityMessage.textContent = units > maxUnits
-                ? `${selected.dataset.name} covers ${selected.dataset.range}, but your portfolio has ${units} units. Choose a package that supports your portfolio.`
-                : `Your portfolio has ${units} units, below ${selected.dataset.name}'s minimum of ${minUnits}. Choose a package that includes this unit count.`;
+            capacityMessage.textContent = `Your portfolio has ${units} units, below ${selected.dataset.name}'s minimum of ${minUnits}. Choose a package for a smaller portfolio.`;
             upgradeButton.hidden = !nextFit || nextFit.value === selected.value;
             if (nextFit && nextFit.value !== selected.value) {
                 upgradeButton.textContent = `Switch to ${nextFit.dataset.name} (${nextFit.dataset.range})`;

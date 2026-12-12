@@ -105,7 +105,7 @@
                         <div><h2 id="signup-plan-heading">Plan &amp; billing</h2><p>Choose the package you want after the trial.</p></div>
                     </div>
                     <div class="signup-fields">
-                        <div class="signup-field"><label for="signup-units">Portfolio unit count</label><input id="signup-units" type="number" min="1" name="units" value="{{ old('units', '') }}" required inputmode="numeric" placeholder="Number of units"><small>Include all registered rentable units, vacant or occupied.</small></div>
+                        <div class="signup-field"><label for="signup-units">Portfolio unit count</label><input id="signup-units" type="number" min="1" name="units" value="{{ old('units', '') }}" required inputmode="numeric" placeholder="Number of units"><small>Include all registered rentable units, vacant or occupied. Units above the included allowance are charged separately at the displayed rate.</small></div>
                         <div class="signup-field"><label for="signup-package">Package</label><select id="signup-package" name="package_id" required>
                             @foreach (\App\Models\SubscriptionPackage::query()->active()->ordered()->get() as $option)
                                 <option value="{{ $option->id }}" data-name="{{ $option->name }}" data-range="{{ $option->unit_range }}" data-min="{{ (int) $option->min_units }}" data-max="{{ $option->max_units !== null ? (int) $option->max_units : '' }}" data-included="{{ (int) ($option->included_units ?? $option->max_units ?? 1) }}" data-extra="{{ (float) ($option->extra_unit_price_ksh ?? 0) }}" data-monthly="{{ (float) $option->monthly_price_ksh }}" data-annual="{{ $option->annual_price_ksh !== null ? (float) $option->annual_price_ksh : '' }}" @selected(old('package_id', $package?->id) == $option->id)>{{ $option->name }} · {{ $option->unit_range }} · KES {{ number_format((float) $option->monthly_price_ksh) }}/mo</option>
@@ -166,8 +166,7 @@
         const included = Number.parseInt(selected?.dataset.included || '0', 10);
         const extraUnits = hasUnits ? Math.max(0, units - included) : 0;
         const minUnits = Number.parseInt(selected?.dataset.min || '1', 10);
-        const maxUnits = selected?.dataset.max ? Number.parseInt(selected.dataset.max, 10) : Number.POSITIVE_INFINITY;
-        const fitsPackage = !hasUnits || (units >= minUnits && units <= maxUnits);
+        const fitsPackage = !hasUnits || units >= minUnits;
         const monthly = base + extraUnits * Number(selected?.dataset.extra || 0);
         const recurring = annual ? Number(selected.dataset.annual || 0) + (extraUnits * Number(selected?.dataset.extra || 0) * 10) : monthly;
         const onboarding = document.querySelector('input[name="onboarding"]')?.checked ? 5000 : 0;
@@ -191,9 +190,7 @@
                 const optionMax = option.dataset.max ? Number.parseInt(option.dataset.max, 10) : Number.POSITIVE_INFINITY;
                 return units >= optionMin && units <= optionMax;
             });
-            capacityMessage.textContent = units > maxUnits
-                ? `${selected.dataset.name} covers ${selected.dataset.range}, but your portfolio has ${units} units. Choose a package that supports all your units.`
-                : `Your portfolio has ${units} units, below ${selected.dataset.name}'s minimum of ${minUnits}. Choose a package that includes this unit count.`;
+            capacityMessage.textContent = `Your portfolio has ${units} units, below ${selected.dataset.name}'s minimum of ${minUnits}. Choose a package that includes this unit count.`;
             upgradeButton.hidden = !nextFit || nextFit.value === selected.value;
             if (nextFit && nextFit.value !== selected.value) {
                 upgradeButton.textContent = `Switch to ${nextFit.dataset.name} (${nextFit.dataset.range})`;

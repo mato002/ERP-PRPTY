@@ -135,7 +135,7 @@ class PlatformSignupController extends Controller
             'phone' => ['nullable', 'string', 'max:32'],
         ]);
         $package = SubscriptionPackage::query()->active()->findOrFail($data['package_id']);
-        $this->ensurePackageCoversUnits($package, (int) $data['units']);
+        $this->ensurePackageMinimumUnits($package, (int) $data['units']);
         if ($data['billing_term'] === 'annual' && $package->annual_price_ksh === null) {
             throw ValidationException::withMessages(['billing_term' => 'Annual pricing for this package is negotiated. Contact the platform team for a quote.']);
         }
@@ -210,7 +210,7 @@ class PlatformSignupController extends Controller
             'phone' => [Rule::requiredIf(in_array($gateways->selected(), ['daraja', 'tingg'], true)), 'nullable', 'string', 'max:32'],
         ]);
         $package = SubscriptionPackage::query()->active()->findOrFail($data['package_id']);
-        $this->ensurePackageCoversUnits($package, (int) $data['units']);
+        $this->ensurePackageMinimumUnits($package, (int) $data['units']);
         if ($data['billing_term'] === 'annual' && $package->annual_price_ksh === null) {
             throw ValidationException::withMessages(['billing_term' => 'Annual pricing for this package is negotiated. Contact the platform team for a quote.']);
         }
@@ -355,17 +355,15 @@ class PlatformSignupController extends Controller
         return (int) ($subscription->subscriptionPackage?->included_units ?? $subscription->subscriptionPackage?->max_units ?? 0);
     }
 
-    private function ensurePackageCoversUnits(SubscriptionPackage $package, int $units): void
+    private function ensurePackageMinimumUnits(SubscriptionPackage $package, int $units): void
     {
         $minimum = (int) $package->min_units;
-        $maximum = $package->max_units !== null ? (int) $package->max_units : null;
-        if ($units >= $minimum && ($maximum === null || $units <= $maximum)) {
+        if ($units >= $minimum) {
             return;
         }
 
-        $range = $maximum === null ? "{$minimum}+ units" : "{$minimum}–{$maximum} units";
         throw ValidationException::withMessages([
-            'package_id' => "The {$package->name} package covers {$range}; your portfolio has {$units} units. Choose a package that covers the full portfolio.",
+            'package_id' => "The {$package->name} package starts at {$minimum} units; your portfolio has {$units}. Choose a package for a smaller portfolio.",
         ]);
     }
 
