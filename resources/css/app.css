@@ -241,8 +241,8 @@ form label:not(.sr-only):not(.inline-flex):not(.flex) {
     }
   }
 
-  /* Inline row action menus must stack above the next table row while open */
-  .property-erp-table [data-row-ignore-click] details[open] {
+  /* Keep an open row's action menu above adjacent rows, including sticky cells. */
+  #property-main .property-erp-table tbody tr:has(details[data-property-dropdown-root][open]) {
     position: relative;
     z-index: 50;
   }
