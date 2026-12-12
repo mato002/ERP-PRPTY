@@ -65,7 +65,8 @@ class PropertyHrEmployeesController extends Controller
             $query->where('job_title', $filters['job_title']);
         }
 
-        if ($filters['employment_status'] !== '') {
+        $hasEmploymentStatus = Schema::hasColumn('employees', 'employment_status');
+        if ($filters['employment_status'] !== '' && $hasEmploymentStatus) {
             $query->where('employment_status', $filters['employment_status']);
         }
 
@@ -87,9 +88,12 @@ class PropertyHrEmployeesController extends Controller
         $fieldOfficerCount = $employees->filter(fn (Employee $e) => $this->hr->isFieldOfficerEmployee($e))->count();
         $peopleScope = $this->hr->queryForActor($request->user());
         $peopleIds = (clone $peopleScope)->pluck('id')->all();
-        $probationDueCount = (clone $peopleScope)->whereIn('employment_status', ['active', 'onboarding'])
-            ->whereDate('probation_ends_on', '>=', today()->toDateString())
-            ->whereDate('probation_ends_on', '<=', today()->addDays(30)->toDateString())->count();
+        $probationDueCount = 0;
+        if ($hasEmploymentStatus && Schema::hasColumn('employees', 'probation_ends_on')) {
+            $probationDueCount = (clone $peopleScope)->whereIn('employment_status', ['active', 'onboarding'])
+                ->whereDate('probation_ends_on', '>=', today()->toDateString())
+                ->whereDate('probation_ends_on', '<=', today()->addDays(30)->toDateString())->count();
+        }
         $certificatesDueCount = StaffTrainingRecord::query()->whereIn('employee_id', $peopleIds)
             ->whereNotNull('expires_on')->whereDate('expires_on', '>=', today()->toDateString())
             ->whereDate('expires_on', '<=', today()->addDays(30)->toDateString())->distinct('employee_id')->count('employee_id');
