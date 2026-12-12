@@ -3,6 +3,8 @@
                 || $errors->has('property_id')
                 || $errors->has('unit_count')
                 || $errors->has('label')
+                || $errors->has('label_prefix')
+                || $errors->has('label_start')
                 || $errors->has('unit_type')
                 || $errors->has('bedrooms')
                 || $errors->has('rent_amount')
@@ -11,6 +13,10 @@
                 || $errors->has('vacant_count')
                 || $errors->has('occupied_count')
                 || $errors->has('notice_count');
+            $unitCreateFormHasErrors = $unitCreateFormHasErrors || $errors->has('public_listing_description') || $errors->has('market_rent') || $errors->has('legacy_area') || $errors->has('floor') || $errors->has('available_from');
+            $unitInitialTab = ($errors->has('status') || $errors->has('status_mode') || $errors->has('vacant_count') || $errors->has('occupied_count') || $errors->has('notice_count'))
+                ? 'occupancy'
+                : (($errors->has('rent_amount') || $errors->has('market_rent') || $errors->has('legacy_area') || $errors->has('floor') || $errors->has('available_from')) ? 'details' : 'unit');
             $unitFieldCfg = $unitFields ?? [];
             $unitEnabled = fn (string $k, bool $d = true) => (bool) (($unitFieldCfg[$k]['enabled'] ?? $d));
             $unitRequired = fn (string $k, bool $d = false) => (bool) (($unitFieldCfg[$k]['required'] ?? $d) && $unitEnabled($k, $d));
@@ -49,26 +55,27 @@
             max-width="4xl"
         >
             <div x-data="{ unitEntryMode: '{{ old('mixed_units_mode') || $errors->has('unit_groups') ? 'mixed' : 'single' }}' }">
-                <div class="mb-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-gray-900/40 p-3">
-                    <p class="text-sm font-semibold text-slate-900 dark:text-white">Choose how you want to add units</p>
-                    <div class="mt-2 flex flex-wrap gap-2" role="group" aria-label="Unit entry mode">
-                        <button type="button" @click="unitEntryMode = 'single'" :aria-pressed="unitEntryMode === 'single'" :class="unitEntryMode === 'single' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-700 border-slate-300 dark:bg-gray-800 dark:text-slate-200 dark:border-slate-600'" class="rounded-lg border px-3 py-2 text-sm font-semibold">Single / similar units</button>
-                        <button type="button" @click="unitEntryMode = 'mixed'" :aria-pressed="unitEntryMode === 'mixed'" :class="unitEntryMode === 'mixed' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-700 border-slate-300 dark:bg-gray-800 dark:text-slate-200 dark:border-slate-600'" class="rounded-lg border px-3 py-2 text-sm font-semibold">Mixed unit groups</button>
-                    </div>
-                    <p class="mt-2 text-xs text-slate-500 dark:text-slate-400" x-text="unitEntryMode === 'single' ? 'Use one form for one unit or many similar units.' : 'Use groups when the property has different unit types, rents, or statuses.'"></p>
+                <div class="mb-4 flex gap-2 overflow-x-auto border-b border-slate-200 dark:border-slate-700" role="tablist" aria-label="Unit entry mode">
+                    <button type="button" role="tab" @click="unitEntryMode = 'single'" :aria-selected="unitEntryMode === 'single'" :class="unitEntryMode === 'single' ? 'border-blue-600 text-blue-700 dark:text-blue-300' : 'border-transparent text-slate-600 dark:text-slate-300'" class="shrink-0 border-b-2 px-3 py-2 text-sm font-semibold">Similar units</button>
+                    <button type="button" role="tab" @click="unitEntryMode = 'mixed'" :aria-selected="unitEntryMode === 'mixed'" :class="unitEntryMode === 'mixed' ? 'border-blue-600 text-blue-700 dark:text-blue-300' : 'border-transparent text-slate-600 dark:text-slate-300'" class="shrink-0 border-b-2 px-3 py-2 text-sm font-semibold">Mixed groups</button>
                 </div>
             <div class="grid gap-4 items-start">
                 <div x-show="unitEntryMode === 'single'" x-cloak>
 <form
             method="post"
             action="{{ route('property.units.store') }}"
-            x-data="{ statusMode: '{{ old('status_mode', 'single') }}' }"
+            x-data="{ statusMode: '{{ old('status_mode', 'single') }}', unitTab: '{{ $unitInitialTab }}', selectTabForInvalid(event) { const panel = event.target.closest('[data-unit-tab-panel]'); if (panel) this.unitTab = panel.dataset.unitTabPanel; } }"
+            @invalid.capture="selectTabForInvalid($event)"
             class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-5 shadow-sm space-y-3 h-fit"
         >
             @csrf
             @error('unit_capacity')<div class="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700"><p>{{ $message }}</p><a class="mt-2 inline-block font-semibold underline" href="{{ route('platform.capacity', ['additional_units' => session('capacity_topup_units', 1)]) }}">Pay for the extra capacity now</a></div>@enderror
-            <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Add unit</h3>
-            <div class="grid gap-3 sm:grid-cols-2">
+            <div class="mb-4 flex gap-2 overflow-x-auto border-b border-slate-200 dark:border-slate-700" role="tablist" aria-label="Unit details">
+                <button type="button" role="tab" @click="unitTab = 'unit'" :aria-selected="unitTab === 'unit'" :class="unitTab === 'unit' ? 'border-blue-600 text-blue-700 dark:text-blue-300' : 'border-transparent text-slate-600 dark:text-slate-300'" class="shrink-0 border-b-2 px-3 py-2 text-sm font-semibold">Unit</button>
+                <button type="button" role="tab" @click="unitTab = 'details'" :aria-selected="unitTab === 'details'" :class="unitTab === 'details' ? 'border-blue-600 text-blue-700 dark:text-blue-300' : 'border-transparent text-slate-600 dark:text-slate-300'" class="shrink-0 border-b-2 px-3 py-2 text-sm font-semibold">Rent & details</button>
+                <button type="button" role="tab" @click="unitTab = 'occupancy'" :aria-selected="unitTab === 'occupancy'" :class="unitTab === 'occupancy' ? 'border-blue-600 text-blue-700 dark:text-blue-300' : 'border-transparent text-slate-600 dark:text-slate-300'" class="shrink-0 border-b-2 px-3 py-2 text-sm font-semibold">Occupancy & listing</button>
+            </div>
+            <div data-unit-tab-panel="unit" x-show="unitTab === 'unit'" x-cloak class="grid gap-3 sm:grid-cols-2">
                 <div class="sm:col-span-2">
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Property <span class="text-red-600">*</span></label>
                     <x-property.quick-create-select
@@ -78,25 +85,21 @@
                         :create="\App\Support\Property\PmPropertyQuickCreateFields::config($fieldOfficers ?? [])"
                     />
                     @error('property_id')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
-                    <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Only properties without units are shown to prevent duplicate allocation.</p>
                 </div>
                 <div id="unit_count_wrapper">
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">How many similar units? <span class="text-red-600">*</span></label>
                     <input id="unit_count" type="number" name="unit_count" value="{{ old('unit_count', 1) }}" min="1" max="5000" step="1" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
                     @error('unit_count')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
-                    <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Set 1 for single entry. Example: 100 creates 100 units in one click.</p>
                 </div>
                 <div id="label_wrapper">
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Label</label>
                     <input id="label_input" type="text" name="label" value="{{ old('label') }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="e.g. A1" />
                     @error('label')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
-                    <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Required only when units = 1.</p>
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Label prefix (optional)</label>
                     <input type="text" name="label_prefix" value="{{ old('label_prefix') }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="e.g. HSE 1, BLOCK-A 01" />
                     @error('label_prefix')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
-                    <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">For bulk: HSE 1 creates HSE 1, HSE 2…</p>
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Start number (for bulk)</label>
@@ -128,9 +131,10 @@
                         <option value="">Select bedroom setup...</option>
                     </select>
                     @error('bedrooms')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
-                    <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Use Unit type to distinguish Single room, Bedsitter, and Studio.</p>
                     </div>
                 @endif
+            </div>
+            <div data-unit-tab-panel="details" x-show="unitTab === 'details'" x-cloak class="grid gap-3 sm:grid-cols-2">
                 @if ($unitEnabled('rent_amount', true))
                     <div>
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Rent ({{ $workspaceCurrency }}) @if($unitRequired('rent_amount', true))<span class="text-red-600">*</span>@endif</label>
@@ -139,6 +143,8 @@
                     </div>
                 @endif
                 @include('property.agent.properties.partials.unit_extended_fields', ['unit' => null])
+            </div>
+            <div data-unit-tab-panel="occupancy" x-show="unitTab === 'occupancy'" x-cloak class="grid gap-3 sm:grid-cols-2">
                 @if ($unitEnabled('status', true))
                     <div>
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Status mode <span class="text-red-600">*</span></label>
@@ -158,8 +164,6 @@
                     @error('status')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                 </div>
                 <div id="status_split_wrapper" x-show="statusMode === 'split'" class="sm:col-span-2 rounded-xl border border-slate-200 dark:border-slate-700 p-3">
-                    <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Status split (optional for bulk)</p>
-                    <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">If units are mixed (e.g. 6 vacant, 6 occupied), enter counts below. They must add up to “How many similar units?”.</p>
                     <div class="mt-2 grid gap-3 sm:grid-cols-3">
                         <div>
                             <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Vacant count</label>
@@ -186,21 +190,26 @@
                         name="public_listing_description"
                         rows="4"
                         class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2"
-                        placeholder="Describe highlights seen on the public property page."
                     >{{ old('public_listing_description') }}</textarea>
                     @error('public_listing_description')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
-                    <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Photos and main image are managed in Listings for each vacant unit.</p>
                 </div>
             </div>
-            @include('property.agent.settings.system_setup.partials.record_custom_fields', ['module' => 'unit'])
-            <button type="submit" class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">Save unit(s)</button>
+            <div x-show="unitTab === 'occupancy'" x-cloak>
+                @include('property.agent.settings.system_setup.partials.record_custom_fields', ['module' => 'unit'])
+            </div>
+            <div class="mt-4 flex items-center justify-between gap-3 border-t border-slate-200 pt-4 dark:border-slate-700">
+                <button type="button" x-show="unitTab !== 'unit'" @click="unitTab = unitTab === 'occupancy' ? 'details' : 'unit'" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 dark:border-slate-600 dark:text-slate-200">Back</button>
+                <span x-show="unitTab === 'unit'"></span>
+                <button type="button" x-show="unitTab !== 'occupancy'" @click="unitTab = unitTab === 'unit' ? 'details' : 'occupancy'" class="ml-auto rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white">Next</button>
+                <button x-show="unitTab === 'occupancy'" type="submit" class="ml-auto rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">Save unit(s)</button>
+            </div>
         </form>
                 </div>
 
         <div x-show="unitEntryMode === 'mixed'" x-cloak
             x-data="{
                 rows: [
-                    { unit_count: 1, label_prefix: 'A', label_start: 1, unit_type: '', bedrooms: '', rent_amount: '', market_rent: '', floor: '', legacy_area: '', available_from: '', furnished: '0', status: 'vacant', public_listing_description: '' }
+                    { unit_count: 1, label_prefix: 'A', label_start: 1, unit_type: '', bedrooms: '', rent_amount: '', market_rent: '', floor: '', legacy_area: '', available_from: '', furnished: '0', status: 'vacant', public_listing_description: '', activeTab: 'unit' }
                 ],
                 addRow() {
                     const last = this.rows[this.rows.length - 1] || { label_prefix: '', label_start: 1, unit_count: 1 };
@@ -218,7 +227,8 @@
                         available_from: '',
                         furnished: '0',
                         status: 'vacant',
-                        public_listing_description: ''
+                        public_listing_description: '',
+                        activeTab: 'unit'
                     });
                     queueMicrotask(() => {
                         if (typeof window.applyCustomUnitMetaOptions === 'function') {
@@ -231,14 +241,19 @@
                 },
                 noBedroom(type) {
                     return ['single_room', 'bedsitter', 'studio'].includes(type);
+                },
+                selectGroupTab(event) {
+                    const group = event.target.closest('[data-unit-group]');
+                    const panel = event.target.closest('[data-group-tab-panel]');
+                    const row = group ? this.rows[Number(group.dataset.unitGroup)] : null;
+                    if (row && panel) row.activeTab = panel.dataset.groupTabPanel;
                 }
             }"
             class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-5 shadow-sm space-y-4 h-fit"
         >
             <div class="flex items-center justify-between gap-3">
                 <div>
-                    <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Mixed units mode (recommended for mixed properties)</h3>
-                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Add multiple categories in one submit (e.g. 1BR vacant + 2BR occupied + studios).</p>
+                    <h3 class="text-sm font-semibold text-slate-900 dark:text-white">Unit groups</h3>
                 </div>
                 <div class="flex items-center gap-2">
                 <button type="button" @click="addRow()" class="rounded-xl border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm font-medium text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/80">
@@ -247,7 +262,7 @@
                 </div>
             </div>
 
-            <form method="post" action="{{ route('property.units.store') }}" class="space-y-4">
+            <form method="post" action="{{ route('property.units.store') }}" class="space-y-4" @invalid.capture="selectGroupTab($event)">
                 @csrf
                 @error('unit_capacity')<div class="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700"><p>{{ $message }}</p><a class="mt-2 inline-block font-semibold underline" href="{{ route('platform.capacity', ['additional_units' => session('capacity_topup_units', 1)]) }}">Pay for the extra capacity now</a></div>@enderror
                 <input type="hidden" name="mixed_units_mode" value="1" />
@@ -262,19 +277,24 @@
                 </div>
 
                 <template x-for="(row, idx) in rows" :key="idx">
-                    <div class="rounded-xl border border-slate-200 dark:border-slate-700 p-4 space-y-3">
+                    <div class="rounded-xl border border-slate-200 dark:border-slate-700 p-4 space-y-3" :data-unit-group="idx">
                         <div class="flex items-center justify-between">
                             <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Group <span x-text="idx + 1"></span></p>
                             <button type="button" @click="removeRow(idx)" class="text-xs text-rose-600 hover:text-rose-700">Remove</button>
                         </div>
-                        <div class="grid gap-3 sm:grid-cols-3">
+                        <div class="mb-3 flex gap-2 overflow-x-auto border-b border-slate-200 dark:border-slate-700" role="tablist" :aria-label="'Unit group '+(idx + 1)+' details'">
+                            <button type="button" role="tab" @click="row.activeTab = 'unit'" :aria-selected="row.activeTab === 'unit'" :class="row.activeTab === 'unit' ? 'border-blue-600 text-blue-700' : 'border-transparent text-slate-600'" class="shrink-0 border-b-2 px-3 py-2 text-sm font-semibold">Unit</button>
+                            <button type="button" role="tab" @click="row.activeTab = 'details'" :aria-selected="row.activeTab === 'details'" :class="row.activeTab === 'details' ? 'border-blue-600 text-blue-700' : 'border-transparent text-slate-600'" class="shrink-0 border-b-2 px-3 py-2 text-sm font-semibold">Rent & details</button>
+                            <button type="button" role="tab" @click="row.activeTab = 'occupancy'" :aria-selected="row.activeTab === 'occupancy'" :class="row.activeTab === 'occupancy' ? 'border-blue-600 text-blue-700' : 'border-transparent text-slate-600'" class="shrink-0 border-b-2 px-3 py-2 text-sm font-semibold">Occupancy & listing</button>
+                        </div>
+                        <div data-group-tab-panel="unit" x-show="row.activeTab === 'unit'" x-cloak class="grid gap-3 sm:grid-cols-3">
                             <div>
                                 <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Count <span class="text-red-600">*</span></label>
                                 <input x-model.number="row.unit_count" :name="'unit_groups['+idx+'][unit_count]'" type="number" min="1" max="5000" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
                             </div>
                             <div>
                                 <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Label prefix <span class="text-red-600">*</span></label>
-                                <input x-model="row.label_prefix" :name="'unit_groups['+idx+'][label_prefix]'" type="text" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="A, B, BLK1-" />
+                                <input x-model="row.label_prefix" :name="'unit_groups['+idx+'][label_prefix]'" type="text" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="HSE 1" />
                             </div>
                             <div>
                                 <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Start # <span class="text-red-600">*</span></label>
@@ -302,6 +322,8 @@
                                 </select>
                             </div>
                             <input x-show="noBedroom(row.unit_type)" type="hidden" :name="'unit_groups['+idx+'][bedrooms]'" value="0" />
+                        </div>
+                        <div data-group-tab-panel="details" x-show="row.activeTab === 'details'" x-cloak class="grid gap-3 sm:grid-cols-3">
                             <div>
                                 <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Rent ({{ $workspaceCurrency }}) <span class="text-red-600">*</span></label>
                                 <input x-model="row.rent_amount" :name="'unit_groups['+idx+'][rent_amount]'" type="number" step="0.01" min="0" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
@@ -329,6 +351,8 @@
                                     <option value="1">Yes</option>
                                 </select>
                             </div>
+                        </div>
+                        <div data-group-tab-panel="occupancy" x-show="row.activeTab === 'occupancy'" x-cloak class="grid gap-3 sm:grid-cols-3">
                             <div>
                                 <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Status <span class="text-red-600">*</span></label>
                                 <select x-model="row.status" :name="'unit_groups['+idx+'][status]'" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
@@ -380,7 +404,6 @@
                 <h3 id="unit_meta_modal_title" class="text-base font-semibold text-slate-900">Add option</h3>
                 <button type="button" class="text-slate-500 hover:text-slate-700" data-unit-meta-close>&times;</button>
             </div>
-            <p id="unit_meta_modal_hint" class="mt-1 text-xs text-slate-500">These options are added to the current page immediately and saved when you submit units.</p>
             <div class="mt-4 grid gap-3 sm:grid-cols-2">
                 <div id="modal_type_label_wrap" class="sm:col-span-2">
                     <label for="modal_unit_type_label" class="block text-xs font-medium text-slate-600">Unit type label <span class="text-red-600">*</span></label>

@@ -71,7 +71,7 @@
 </div>
 
 <details class="sm:col-span-2 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50/70 dark:bg-slate-900/40 p-3" {{ $u ? 'open' : '' }}>
-    <summary class="cursor-pointer text-xs font-semibold text-slate-700 dark:text-slate-200">More unit records (baths, parking, meters, notes, features)</summary>
+    <summary class="cursor-pointer text-xs font-semibold text-slate-700 dark:text-slate-200">More details</summary>
     <div class="mt-3 grid gap-3 sm:grid-cols-2">
         <div>
             <label class="{{ $labelClass }}">Bathrooms</label>
@@ -97,7 +97,6 @@
                     <option value="{{ $value }}" @selected(old('charge_frequency', $u?->charge_frequency ?? '') === $value)>{{ $label }}</option>
                 @endforeach
             </select>
-            <p class="mt-1 text-xs text-slate-500">Record only. Billing in this system stays monthly unless you change leases/utilities.</p>
         </div>
         <div>
             <label class="{{ $labelClass }}">Electricity account</label>
@@ -144,7 +143,6 @@
                 <button type="button" @click="removeMeter(index)" class="text-xs font-semibold text-rose-700">Remove</button>
             </div>
         </template>
-        <p x-show="meters.length === 0" class="text-xs text-slate-500">No extra meters. Water readings for billing stay under Collections → Utilities.</p>
     </div>
 
     <div
@@ -166,6 +164,5 @@
                 <button type="button" @click="removeFeature(index)" class="text-xs font-semibold text-rose-700">Remove</button>
             </div>
         </template>
-        <p class="text-xs text-slate-500">Building-wide amenities stay under Properties → Amenities. Standing service charges stay on the property Utilities tab.</p>
     </div>
 </details>
