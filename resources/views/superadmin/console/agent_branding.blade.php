@@ -1,9 +1,10 @@
 @extends('layouts.superadmin', ['title' => 'Branding — '.$agent->name.' — Super Admin'])
 
 @php
-    $brandingStep = ($errors->has('contact_email_primary') || $errors->has('contact_email_support') || $errors->has('contact_phone') || $errors->has('contact_whatsapp') || $errors->has('contact_address') || $errors->has('contact_reg_no') || $errors->has('contact_map_embed_url'))
+    $firstBrandingError = $errors->keys()[0] ?? null;
+    $brandingStep = in_array($firstBrandingError, ['contact_email_primary', 'contact_email_support', 'contact_phone', 'contact_whatsapp', 'contact_address', 'contact_reg_no', 'contact_map_embed_url'], true)
         ? 2
-        : (($errors->has('company_logo') || $errors->has('company_logo_url') || $errors->has('site_favicon') || $errors->has('site_favicon_url') || $errors->has('custom_domain_addon_enabled')) ? 1 : 0);
+        : (in_array($firstBrandingError, ['company_logo', 'company_logo_url', 'site_favicon', 'site_favicon_url', 'custom_domain_addon_enabled'], true) ? 1 : 0);
 @endphp
 
 @section('content')
