@@ -21,7 +21,7 @@ class UtilityMeterController extends Controller
         return property_view('property.agent.revenue.meters', [
             'properties' => Property::query()->orderBy('name')->get(['id', 'name']),
             'units' => PropertyUnit::query()->with('property:id,name')->orderBy('label')->get(['id', 'property_id', 'label']),
-            'meters' => UtilityMeter::query()->with(['property:id,name', 'parent:id,serial_number', 'readings' => fn ($query) => $query->latest('reading_date')->limit(2), 'children.readings' => fn ($query) => $query->latest('reading_date')->limit(2)])->with(['assignments' => fn ($query) => $query->whereNull('unassigned_at')->with('unit:id,label,property_id')])->orderBy('property_id')->orderBy('utility_type')->orderBy('serial_number')->get(),
+            'meters' => UtilityMeter::query()->with(['property:id,name', 'parent:id,serial_number', 'readings' => fn ($query) => $query->latest('reading_date')->limit(2), 'children.readings' => fn ($query) => $query->latest('reading_date')->limit(2)])->with(['assignments' => fn ($query) => $query->with('unit:id,label,property_id')->orderByDesc('assigned_at')])->orderBy('property_id')->orderBy('utility_type')->orderBy('serial_number')->get(),
         ]);
     }
 
@@ -49,8 +49,8 @@ class UtilityMeterController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'property_id' => ['required', 'integer'],
-            'serial_number' => ['required', 'string', 'max:100'],
+            'property_id' => ['required', 'integer', 'exists:properties,id'],
+            'serial_number' => ['required', 'string', 'max:100', Rule::unique('utility_meters', 'serial_number')->where(fn ($query) => $query->where('property_id', $request->input('property_id'))->where('utility_type', $request->input('utility_type')))],
             'utility_type' => ['required', Rule::in(['water', 'electricity', 'gas', 'other'])],
             'meter_type' => ['required', Rule::in(['sub_meter', 'main_bulk', 'prepaid', 'postpaid'])],
             'status' => ['required', Rule::in(['active', 'faulty', 'disconnected', 'retired'])],
@@ -74,7 +74,7 @@ class UtilityMeterController extends Controller
         if (! empty($data['property_unit_id'])) {
             $unit = PropertyUnit::query()->findOrFail((int) $data['property_unit_id']);
             if ((int) $unit->property_id !== (int) $property->id) throw ValidationException::withMessages(['property_unit_id' => 'Choose a unit in the selected property.']);
-            if ($data['meter_type'] !== 'sub_meter') throw ValidationException::withMessages(['property_unit_id' => 'Only sub-meters can be assigned to a unit.']);
+            if (! in_array($data['meter_type'], ['sub_meter', 'prepaid', 'postpaid'], true)) throw ValidationException::withMessages(['property_unit_id' => 'Main / bulk meters cannot be assigned to a unit.']);
         }
 
         $meter = DB::transaction(function () use ($data, $property, $unit) {
@@ -111,7 +111,7 @@ class UtilityMeterController extends Controller
         $meter = UtilityMeter::query()->findOrFail((int) $data['utility_meter_id']);
         $unit = PropertyUnit::query()->findOrFail((int) $data['property_unit_id']);
         if ((int) $unit->property_id !== (int) $meter->property_id) throw ValidationException::withMessages(['property_unit_id' => 'Choose a unit in the meter property.']);
-        if ($meter->meter_type !== 'sub_meter' || $meter->status !== 'active') throw ValidationException::withMessages(['utility_meter_id' => 'Only active sub-meters can be assigned to units.']);
+        if (! in_array($meter->meter_type, ['sub_meter', 'prepaid', 'postpaid'], true) || $meter->status !== 'active') throw ValidationException::withMessages(['utility_meter_id' => 'Choose an active unit meter or account.']);
         $hasActive = UtilityMeterAssignment::query()->where('property_unit_id', $unit->id)->whereNull('unassigned_at')
             ->whereHas('meter', fn ($query) => $query->where('utility_type', $meter->utility_type))->exists();
         if ($hasActive && ! array_key_exists('previous_closing_reading', $data)) {
