@@ -13,6 +13,8 @@ class PmWaterReading extends Model
 
     protected $fillable = [
         'property_unit_id',
+        'utility_meter_id',
+        'utility_meter_assignment_id',
         'billing_month',
         'previous_reading',
         'current_reading',
@@ -58,5 +60,15 @@ class PmWaterReading extends Model
     public function invoice(): BelongsTo
     {
         return $this->belongsTo(PmInvoice::class, 'pm_invoice_id');
+    }
+
+    public function meter(): BelongsTo
+    {
+        return $this->belongsTo(UtilityMeter::class, 'utility_meter_id');
+    }
+
+    public function meterAssignment(): BelongsTo
+    {
+        return $this->belongsTo(UtilityMeterAssignment::class, 'utility_meter_assignment_id');
     }
 }

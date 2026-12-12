@@ -24,10 +24,12 @@
                 waterTemplatesByUnit: @js($waterTemplateByUnit ?? []),
                 utilityTemplatesByUnit: @js($utilityTemplateByUnit ?? []),
                 waterReadingUnitIdsByMonth: @js($waterReadingUnitIdsByMonth ?? []),
+                utilityMeterAssignmentsByUnit: @js($utilityMeterAssignmentsByUnit ?? []),
                 selectedChargePropertyId: @js($oldChargePropertyId),
                 selectedChargeUnitId: @js($oldChargeUnitId),
                 selectedWaterPropertyId: @js($oldWaterPropertyId),
                 selectedReadingUnitId: @js($oldWaterUnitId),
+                selectedWaterMeterAssignmentId: @js(old('utility_meter_assignment_id', '')),
                 selectedWaterMonth: @js(old('billing_month', now()->format('Y-m'))),
                 selectedElectricPropertyId: 0,
                 selectedElectricUnitId: 0,
@@ -47,6 +49,12 @@
                     const pid = Number(this.selectedWaterPropertyId || 0);
                     if (!pid) return [];
                     return this.waterUnits.filter((unit) => Number(unit.property_id) === pid);
+                },
+                waterAssignmentsForSelectedUnit() {
+                    const rows = this.utilityMeterAssignmentsByUnit[String(this.selectedReadingUnitId || '')] || [];
+                    const monthStart = String(this.selectedWaterMonth || '') + '-01';
+                    const monthEnd = monthStart ? new Date(monthStart.slice(0, 4), Number(monthStart.slice(5, 7)), 0).toISOString().slice(0, 10) : '';
+                    return rows.filter((row) => row.from <= monthEnd && (!row.to || row.to >= monthStart));
                 },
                 hasSelectedWaterProperty() {
                     return Number(this.selectedWaterPropertyId || 0) > 0;
@@ -124,9 +132,14 @@
                 autofillWaterRates() {
                     const unitId = String(this.selectedReadingUnitId || '');
                     if (!unitId) return;
+                    const assignment = (this.utilityMeterAssignmentsByUnit[unitId] || []).find((row) => String(row.id) === String(this.selectedWaterMeterAssignmentId || '')) || this.waterAssignmentsForSelectedUnit()[0];
                     const tpl = this.waterTemplatesByUnit[unitId] || this.utilityTemplatesByUnit?.[unitId]?.water || null;
-                    if (!tpl) return;
                     const singleRate = this.$refs.singleRatePerUnit;
+                    if (assignment?.rate !== null && assignment?.rate !== undefined && singleRate && (singleRate.value === '' || singleRate.dataset.meterDefault === '1')) {
+                        singleRate.value = Number(assignment.rate).toFixed(2);
+                        singleRate.dataset.meterDefault = '1';
+                    }
+                    if (!tpl) return;
                     const singleFixed = this.$refs.singleFixedCharge;
                     const bulkRate = this.$refs.bulkRatePerUnit;
                     const bulkFixed = this.$refs.bulkFixedCharge;
@@ -173,6 +186,7 @@
                     const url = new URL(this.defaultPreviousUrl, window.location.origin);
                     url.searchParams.set('property_id', String(pid));
                     url.searchParams.set('billing_month', month);
+                    if (this.selectedWaterMeterAssignmentId) url.searchParams.set('utility_meter_assignment_id', String(this.selectedWaterMeterAssignmentId));
                     try {
                         const res = await fetch(url.toString(), {
                             headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
@@ -184,9 +198,11 @@
                         const map = data.previous_by_unit || {};
                         const singleEl = this.$refs.singlePreviousReadingInput;
                         if (singleEl instanceof HTMLInputElement) {
-                            const uid = String(this.selectedReadingUnitId || '');
-                            if (uid && Object.prototype.hasOwnProperty.call(map, uid)) {
-                                singleEl.value = this.formatWaterPreviousReading(map[uid]);
+                            if (data.assignment_previous !== null && data.assignment_previous !== undefined) {
+                                singleEl.value = this.formatWaterPreviousReading(data.assignment_previous);
+                            } else {
+                                const uid = String(this.selectedReadingUnitId || '');
+                                if (uid && Object.prototype.hasOwnProperty.call(map, uid)) singleEl.value = this.formatWaterPreviousReading(map[uid]);
                             }
                         }
                         document.querySelectorAll('[data-water-bulk-prev]').forEach((el) => {
@@ -269,11 +285,12 @@
                     return ids.includes(Number(unitId));
                 },
             }"
-            x-init="try { const allowed = ['readings','billing','standing','charges']; const q = @js($filters['ops_tab'] ?? ''); if (q && allowed.includes(q)) activeTab = q; } catch (e) {} $watch('selectedReadingUnitId', () => { autofillWaterRates(); scheduleFetchWaterPrevious(); }); $watch('selectedWaterMonth', () => scheduleFetchWaterPrevious()); $watch('selectedChargeUnitId', () => syncChargeDefaults()); if (this.waterPrevAutofillOnMount) { $nextTick(() => scheduleFetchWaterPrevious()); }"
+            x-init="try { const allowed = ['readings','billing','standing','charges']; const q = @js($filters['ops_tab'] ?? ''); if (q && allowed.includes(q)) activeTab = q; } catch (e) {} $watch('selectedReadingUnitId', () => { selectedWaterMeterAssignmentId = ''; autofillWaterRates(); scheduleFetchWaterPrevious(); }); $watch('selectedWaterMeterAssignmentId', () => { autofillWaterRates(); scheduleFetchWaterPrevious(); }); $watch('selectedWaterMonth', () => scheduleFetchWaterPrevious()); $watch('selectedChargeUnitId', () => syncChargeDefaults()); if (this.waterPrevAutofillOnMount) { $nextTick(() => scheduleFetchWaterPrevious()); }"
             class="utility-ops-shell space-y-4"
         >
             @if ($utilityActiveTab === 'readings')
             <div class="space-y-4">
+                <div class="flex justify-end"><a href="{{ route('property.revenue.meters') }}" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Manage utility meters</a></div>
                 @include('property.agent.partials.filter_toolbars.utilities', get_defined_vars())
                 <form method="post" action="{{ route('property.revenue.utilities.store') }}" class="rounded-2xl border border-amber-200 bg-white p-4 shadow-sm space-y-3">
                     @csrf

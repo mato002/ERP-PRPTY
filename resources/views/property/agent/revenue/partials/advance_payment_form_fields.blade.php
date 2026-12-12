@@ -4,6 +4,8 @@
     enctype="multipart/form-data"
     data-turbo-frame="property-main"
     data-advance-preview-url="{{ $advancePreviewUrl ?? route('property.revenue.payments.advance_preview', absolute: false) }}"
+    x-data="{ advanceTab: @js($errors->hasAny(['channel', 'amount', 'paid_at', 'external_ref']) ? 'transaction' : ($errors->hasAny(['bank_account_id', 'sender_name', 'sender_phone', 'proof_attachment', 'notes', 'send_receipt']) ? 'receipt' : 'payment')), selectAdvanceTab(event) { const panel = event.target.closest('[data-advance-tab-panel]'); if (panel) this.advanceTab = panel.dataset.advanceTabPanel; } }"
+    @invalid.capture="selectAdvanceTab($event)"
     class="rounded-2xl border border-emerald-200/80 dark:border-emerald-800 bg-emerald-50/30 dark:bg-emerald-950/20 p-4 sm:p-5 space-y-3"
 >
     @csrf
@@ -12,6 +14,12 @@
     @if (! empty($returnTenantId))<input type="hidden" name="return_tenant_id" value="{{ $returnTenantId }}" />@endif
     @if (! empty($returnTab))<input type="hidden" name="return_tab" value="{{ $returnTab }}" />@endif
     <h3 class="text-sm font-semibold text-emerald-900 dark:text-emerald-200">Record advance payment</h3>
+    <div class="flex gap-2 overflow-x-auto border-b border-slate-200 dark:border-slate-700" role="tablist" aria-label="Advance payment details">
+        <button type="button" role="tab" @click="advanceTab = 'payment'" :aria-selected="advanceTab === 'payment'" :class="advanceTab === 'payment' ? 'border-emerald-600 text-emerald-700 dark:text-emerald-300' : 'border-transparent text-slate-600 dark:text-slate-300'" class="shrink-0 border-b-2 px-3 py-2 text-sm font-semibold">Payment</button>
+        <button type="button" role="tab" @click="advanceTab = 'transaction'" :aria-selected="advanceTab === 'transaction'" :class="advanceTab === 'transaction' ? 'border-emerald-600 text-emerald-700 dark:text-emerald-300' : 'border-transparent text-slate-600 dark:text-slate-300'" class="shrink-0 border-b-2 px-3 py-2 text-sm font-semibold">Transaction</button>
+        <button type="button" role="tab" @click="advanceTab = 'receipt'" :aria-selected="advanceTab === 'receipt'" :class="advanceTab === 'receipt' ? 'border-emerald-600 text-emerald-700 dark:text-emerald-300' : 'border-transparent text-slate-600 dark:text-slate-300'" class="shrink-0 border-b-2 px-3 py-2 text-sm font-semibold">Payer &amp; receipt</button>
+    </div>
+    <section data-advance-tab-panel="payment" x-show="advanceTab === 'payment'" x-cloak>
     <div class="grid gap-3 sm:grid-cols-2">
         <div class="sm:col-span-2">
             <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Advance type *</label>
@@ -49,6 +57,10 @@
                 <p data-advance-invoices class="mt-2 text-slate-500"></p>
             </div>
         </div>
+    </div>
+    </section>
+    <section data-advance-tab-panel="transaction" x-show="advanceTab === 'transaction'" x-cloak>
+    <div class="grid gap-3 sm:grid-cols-2">
         <div>
             <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Channel *</label>
             <select name="channel" required data-advance-channel class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm">
@@ -81,6 +93,10 @@
             </div>
             <p data-mpesa-parse-status class="mt-1 text-xs text-sky-800 dark:text-sky-200" aria-live="polite">Extracts the code, amount, payer, phone and date when present. Review before saving.</p>
         </div>
+    </div>
+    </section>
+    <section data-advance-tab-panel="receipt" x-show="advanceTab === 'receipt'" x-cloak>
+    <div class="grid gap-3 sm:grid-cols-2">
         <div>
             <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Deposit to (bank / cash account)</label>
             <select name="bank_account_id" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm">
@@ -117,6 +133,7 @@
         <input type="checkbox" name="send_receipt" value="1" @checked(old('send_receipt', '1') === '1') class="h-4 w-4 shrink-0 flex-none self-center accent-emerald-600 focus:ring-2 focus:ring-emerald-500" />
         Send SMS/email receipt to tenant
     </label>
+    </section>
     <div class="flex flex-wrap gap-2">
         <button type="submit" class="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700">Save advance payment</button>
         <button type="submit" name="save_and_print" value="1" formtarget="_blank" class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Save &amp; print advance receipt</button>

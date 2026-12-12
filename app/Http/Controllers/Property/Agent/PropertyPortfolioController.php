@@ -182,6 +182,8 @@ class PropertyPortfolioController extends Controller
             ->withCount([
                 'units as occupied_units_count' => fn ($uq) => $uq->where('status', PropertyUnit::STATUS_OCCUPIED),
                 'units as vacant_units_count' => fn ($uq) => $uq->where('status', PropertyUnit::STATUS_VACANT),
+                'units as notice_units_count' => fn ($uq) => $uq->where('status', PropertyUnit::STATUS_NOTICE),
+                'units as owner_occupied_units_count' => fn ($uq) => $uq->where('status', PropertyUnit::STATUS_OWNER_OCCUPIED),
             ]);
 
         $search = trim((string) ($filters['q'] ?? ''));
@@ -229,6 +231,8 @@ class PropertyPortfolioController extends Controller
             ->selectRaw('COUNT(*) as total_units')
             ->selectRaw('COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) as occupied_units', [PropertyUnit::STATUS_OCCUPIED])
             ->selectRaw('COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) as vacant_units', [PropertyUnit::STATUS_VACANT])
+            ->selectRaw('COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) as notice_units', [PropertyUnit::STATUS_NOTICE])
+            ->selectRaw('COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) as owner_occupied_units', [PropertyUnit::STATUS_OWNER_OCCUPIED])
             ->first();
 
         $stats = [
@@ -236,6 +240,8 @@ class PropertyPortfolioController extends Controller
             ['label' => 'Total units', 'value' => (string) (int) ($unitStats->total_units ?? 0), 'hint' => 'Across portfolio'],
             ['label' => 'Occupied', 'value' => (string) (int) ($unitStats->occupied_units ?? 0), 'hint' => 'Units'],
             ['label' => 'Vacant', 'value' => (string) (int) ($unitStats->vacant_units ?? 0), 'hint' => 'Units'],
+            ['label' => 'Notice', 'value' => (string) (int) ($unitStats->notice_units ?? 0), 'hint' => 'Move-out pipeline'],
+            ['label' => 'Owner occupied', 'value' => (string) (int) ($unitStats->owner_occupied_units ?? 0), 'hint' => 'Units'],
         ];
 
         $propertyChargeTemplatesByPropertyId = $this->allPropertyChargeTemplates();
@@ -274,12 +280,10 @@ class PropertyPortfolioController extends Controller
                     '<div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">'.
                     '<span class="font-medium text-slate-700" title="Total units">'.$p->units_count.'</span>'.
                     '<span class="text-slate-400">·</span>'.
-                    '<span class="text-emerald-700" title="Occupied">'.$p->occupied_units_count.' occ</span>'.
-                    ($p->vacant_units_count > 0
-                        ? '<span class="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900 ring-1 ring-amber-300/80" title="Vacant units">'.
-                          '<span aria-hidden="true">×</span>'.$p->vacant_units_count.' vacant'.
-                          '</span>'
-                        : '<span class="text-slate-500" title="Vacant">0 vacant</span>').
+                    '<a href="'.e(route('property.properties.occupancy', ['property_id' => $p->id, 'status' => PropertyUnit::STATUS_OCCUPIED], false)).'" data-turbo-frame="property-main" class="text-emerald-700 hover:underline" title="Occupied">'.$p->occupied_units_count.' occ</a>'.
+                    '<a href="'.e(route('property.properties.occupancy', ['property_id' => $p->id, 'status' => PropertyUnit::STATUS_VACANT], false)).'" data-turbo-frame="property-main" class="text-amber-800 hover:underline" title="Vacant units">'.$p->vacant_units_count.' vacant</a>'.
+                    '<a href="'.e(route('property.properties.occupancy', ['property_id' => $p->id, 'status' => PropertyUnit::STATUS_NOTICE], false)).'" data-turbo-frame="property-main" class="text-orange-700 hover:underline" title="Notice / move-out pipeline">'.$p->notice_units_count.' notice</a>'.
+                    '<a href="'.e(route('property.properties.occupancy', ['property_id' => $p->id, 'status' => PropertyUnit::STATUS_OWNER_OCCUPIED], false)).'" data-turbo-frame="property-main" class="text-indigo-700 hover:underline" title="Owner occupied">'.$p->owner_occupied_units_count.' owner</a>'.
                     '</div>'
                 );
             $mgmtStatus = $p->managementStatus();

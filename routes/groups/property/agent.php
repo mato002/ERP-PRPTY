@@ -57,6 +57,7 @@ use App\Http\Controllers\Property\Agent\PropertyUtilityChargeController;
 use App\Http\Controllers\Property\Agent\UtilityLedgerController;
 use App\Http\Controllers\Property\Agent\UtilityAnalyticsController;
 use App\Http\Controllers\Property\Agent\UtilityPeriodController;
+use App\Http\Controllers\Property\Agent\UtilityMeterController;
 use App\Http\Controllers\Property\Agent\PropertyReportsController;
 use App\Http\Controllers\Property\Agent\ReportExportController;
 use App\Http\Controllers\Property\Agent\RevenueController;
@@ -191,6 +192,10 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::post('/revenue/etims/commission-invoices/{invoice}/prepare', [PropertyEtimsSubmissionController::class, 'prepareCommission'])->middleware('property.permission:invoices.manage')->name('revenue.etims.commission.prepare');
     Route::post('/revenue/etims/submissions/{submission}/submit', [PropertyEtimsSubmissionController::class, 'submit'])->middleware('property.permission:invoices.manage')->name('revenue.etims.submit');
     Route::get('/revenue/utilities-charges', [PropertyUtilityChargeController::class, 'index'])->name('revenue.utilities');
+    Route::get('/revenue/utility-meters', [UtilityMeterController::class, 'index'])->middleware('property.permission:revenue.utilities.manage')->name('revenue.meters');
+    Route::post('/revenue/utility-meters', [UtilityMeterController::class, 'store'])->middleware('property.permission:revenue.utilities.manage')->name('revenue.meters.store');
+    Route::post('/revenue/utility-meters/assign', [UtilityMeterController::class, 'assign'])->middleware('property.permission:revenue.utilities.manage')->name('revenue.meters.assign');
+    Route::post('/revenue/utility-meters/readings', [UtilityMeterController::class, 'storeReading'])->middleware('property.permission:revenue.utilities.manage')->name('revenue.meters.readings.store');
     Route::post('/revenue/utilities-charges', [PropertyUtilityChargeController::class, 'store'])->middleware('property.permission:revenue.utilities.manage')->name('revenue.utilities.store');
     Route::get('/revenue/utilities-charges/water-readings/default-previous', [PropertyUtilityChargeController::class, 'waterDefaultPreviousReadings'])->middleware('property.permission:revenue.utilities.manage')->name('revenue.utilities.water_readings.default_previous');
     Route::post('/revenue/utilities-charges/water-readings', [PropertyUtilityChargeController::class, 'storeWaterReading'])->middleware('property.permission:revenue.utilities.manage')->name('revenue.utilities.water_readings.store');

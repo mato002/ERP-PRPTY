@@ -1,5 +1,8 @@
             @php
                 $showInvoiceFormByDefault = $errors->any();
+                $invoiceErrorKeys = collect($errors->keys());
+                $invoiceHasChargeErrors = $errors->hasAny(['issue_date', 'due_date', 'items', 'amount']) || $invoiceErrorKeys->contains(fn ($key) => \Illuminate\Support\Str::startsWith((string) $key, 'items.'));
+                $invoiceInitialTab = $invoiceHasChargeErrors ? 'charges' : ($errors->hasAny(['status', 'delivery_channel', 'billing_period', 'description', 'notes']) ? 'issue' : 'recipients');
             @endphp
 <x-property.workspace
     title="Invoices & billing"
@@ -50,13 +53,19 @@
             title="Create invoice"
             max-width="full"
         >
-        <form method="post" action="{{ route('property.invoices.store') }}" class="space-y-3" data-lease-info-url="{{ route('property.invoices.lease_info', ['lease' => 'LEASE_ID'], false) }}" data-initial-tenant-id="{{ old('pm_tenant_id') }}">
+        <form method="post" action="{{ route('property.invoices.store') }}" x-data="{ invoiceTab: @js($invoiceInitialTab), selectInvoiceTab(event) { const panel = event.target.closest('[data-invoice-tab-panel]'); if (panel) this.invoiceTab = panel.dataset.invoiceTabPanel; } }" @invalid.capture="selectInvoiceTab($event)" class="space-y-3" data-lease-info-url="{{ route('property.invoices.lease_info', ['lease' => 'LEASE_ID'], false) }}" data-initial-tenant-id="{{ old('pm_tenant_id') }}">
             @csrf
             @if($errors->any())
                 <div role="alert" class="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200">
                     @foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach
                 </div>
             @endif
+            <div class="flex gap-2 overflow-x-auto border-b border-slate-200 dark:border-slate-700" role="tablist" aria-label="Invoice details">
+                <button type="button" role="tab" @click="invoiceTab = 'recipients'" :aria-selected="invoiceTab === 'recipients'" :class="invoiceTab === 'recipients' ? 'border-blue-600 text-blue-700 dark:text-blue-300' : 'border-transparent text-slate-600 dark:text-slate-300'" class="shrink-0 border-b-2 px-3 py-2 text-sm font-semibold">Recipients</button>
+                <button type="button" role="tab" @click="invoiceTab = 'charges'" :aria-selected="invoiceTab === 'charges'" :class="invoiceTab === 'charges' ? 'border-blue-600 text-blue-700 dark:text-blue-300' : 'border-transparent text-slate-600 dark:text-slate-300'" class="shrink-0 border-b-2 px-3 py-2 text-sm font-semibold">Charges</button>
+                <button type="button" role="tab" @click="invoiceTab = 'issue'" :aria-selected="invoiceTab === 'issue'" :class="invoiceTab === 'issue' ? 'border-blue-600 text-blue-700 dark:text-blue-300' : 'border-transparent text-slate-600 dark:text-slate-300'" class="shrink-0 border-b-2 px-3 py-2 text-sm font-semibold">Issue &amp; notes</button>
+            </div>
+            <section data-invoice-tab-panel="recipients" x-show="invoiceTab === 'recipients'" x-cloak class="space-y-3">
             <div class="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-gray-900">
                 <label class="block text-xs font-semibold text-slate-700 dark:text-slate-200" for="invoice-creation-mode">Create invoices for</label>
                 <select id="invoice-creation-mode" name="creation_mode" data-invoice-creation-mode class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-gray-800">
@@ -170,6 +179,10 @@
                     />
                     @error('pm_tenant_id')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                 </div>
+            </div>
+            </section>
+            <section data-invoice-tab-panel="charges" x-show="invoiceTab === 'charges'" x-cloak class="space-y-3">
+            <div class="grid gap-3 sm:grid-cols-2">
                 <div>
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Issue date</label>
                     <input id="invoice-issue-date" type="date" lang="en-GB" name="issue_date" value="{{ $invoiceDefaultIssueDate }}" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
@@ -227,6 +240,10 @@
                     @error('items')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
                     @error('amount')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
                 </div>
+            </div>
+            </section>
+            <section data-invoice-tab-panel="issue" x-show="invoiceTab === 'issue'" x-cloak class="space-y-3">
+            <div class="grid gap-3 sm:grid-cols-2">
                 <div>
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">When to issue</label>
                     <select name="status" data-invoice-status required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
@@ -252,6 +269,18 @@
                     <input type="month" name="billing_period" value="{{ old('billing_period') }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
                 </div>
             </div>
+            <div>
+                <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Description</label>
+                <input id="invoice-description" type="text" name="description" value="{{ old('description') }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
+                @error('description')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Notes (internal, optional)</label>
+                <textarea name="notes" rows="2" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">{{ old('notes') }}</textarea>
+                @error('notes')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+            </div>
+            @include('property.agent.settings.system_setup.partials.record_custom_fields', ['module' => 'invoice'])
+            </section>
             <script>
                 (() => {
                     const form = document.querySelector('[data-lease-info-url]');
@@ -414,17 +443,7 @@
                     document.addEventListener('turbo:load', initializeInvoiceLines);
                 })();
             </script>
-            <div>
-                <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Description</label>
-                <input id="invoice-description" type="text" name="description" value="{{ old('description') }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
-                @error('description')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
-            </div>
-            <div>
-                <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Notes (internal, optional)</label>
-                <textarea name="notes" rows="2" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">{{ old('notes') }}</textarea>
-            </div>
             <input type="hidden" name="idempotency_key" value="{{ (string) \Illuminate\Support\Str::uuid() }}">
-            @include('property.agent.settings.system_setup.partials.record_custom_fields', ['module' => 'invoice'])
             <button type="submit" data-invoice-submit class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">Create invoice</button>
         </form>
         </x-property.modal>

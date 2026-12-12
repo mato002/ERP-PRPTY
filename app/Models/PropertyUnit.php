@@ -160,6 +160,11 @@ class PropertyUnit extends Model
         return $this->belongsTo(Property::class);
     }
 
+    public function utilityMeterAssignments(): HasMany
+    {
+        return $this->hasMany(UtilityMeterAssignment::class, 'property_unit_id');
+    }
+
     public function listedRentAmount(): float
     {
         $current = (float) ($this->rent_amount ?? 0);

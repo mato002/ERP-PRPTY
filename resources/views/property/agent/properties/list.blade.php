@@ -9,6 +9,7 @@
     // Property details are composed from several reusable form sections. Open
     // the modal for any property validation error, not just its basic fields.
     $propertyFormHasErrors = $errors->any() && ! $linkLandlordFormHasErrors && ! $registerImportFormHasErrors;
+    $propertyInitialTab = $errors->any() && ! $errors->hasAny(['name', 'category', 'city', 'landlord_user_id', 'address_line', 'field_officer_id']) ? 'collections' : 'property';
 @endphp
 <x-property.workspace
     :legacy-toolbar="false"
@@ -142,6 +143,12 @@
                 class="space-y-3"
             >
                 @csrf
+                <div x-data="{ propertyTab: @js($propertyInitialTab), selectPropertyTab(event) { const panel = event.target.closest('[data-property-tab-panel]'); if (panel) this.propertyTab = panel.dataset.propertyTabPanel; } }" @invalid.capture="selectPropertyTab($event)">
+                    <div class="mb-3 flex gap-2 overflow-x-auto border-b border-slate-200 dark:border-slate-700" role="tablist" aria-label="Property details">
+                        <button type="button" role="tab" @click="propertyTab = 'property'" :aria-selected="propertyTab === 'property'" :class="propertyTab === 'property' ? 'border-blue-600 text-blue-700 dark:text-blue-300' : 'border-transparent text-slate-600 dark:text-slate-300'" class="shrink-0 border-b-2 px-3 py-2 text-sm font-semibold">Property details</button>
+                        <button type="button" role="tab" @click="propertyTab = 'collections'" :aria-selected="propertyTab === 'collections'" :class="propertyTab === 'collections' ? 'border-blue-600 text-blue-700 dark:text-blue-300' : 'border-transparent text-slate-600 dark:text-slate-300'" class="shrink-0 border-b-2 px-3 py-2 text-sm font-semibold">Collections &amp; settings</button>
+                    </div>
+                    <section data-property-tab-panel="property" x-show="propertyTab === 'property'" x-cloak class="space-y-3">
                 <h3 class="property-attention-title dark:text-white">Property basics</h3>
                 <div>
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Property name <span class="text-rose-600">*</span></label>
@@ -193,6 +200,8 @@
                         @error('field_officer_id')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                     </div>
                 </div>
+                    </section>
+                    <section data-property-tab-panel="collections" x-show="propertyTab === 'collections'" x-cloak class="space-y-3">
                 @if ($canManagePropertyCollectionRouting ?? false)
                 <div class="rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50/70 dark:bg-slate-900/40 p-3">
                     <h4 class="text-sm font-semibold text-slate-800 dark:text-slate-100">Collection routing <span class="font-normal text-slate-500">(optional)</span></h4>
@@ -288,6 +297,8 @@
                 </div>
                 </details>
                 @include('property.agent.settings.system_setup.partials.record_custom_fields', ['module' => 'property_onboarding'])
+                    </section>
+                </div>
                 <button type="submit" class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">Save property</button>
             </form>
         </x-property.modal>

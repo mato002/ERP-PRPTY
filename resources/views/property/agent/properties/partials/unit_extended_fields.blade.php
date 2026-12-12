@@ -2,7 +2,6 @@
     $u = $unit ?? null;
     $inputClass = 'mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2';
     $labelClass = 'block text-xs font-medium text-slate-600 dark:text-slate-400';
-    $seedMeters = old('extra_meters', $u?->extra_meters ?? []);
     if (! is_array($seedMeters)) {
         $seedMeters = [];
     }
@@ -102,17 +101,9 @@
             <label class="{{ $labelClass }}">Electricity account</label>
             <input type="text" name="electricity_account" value="{{ old('electricity_account', $u?->electricity_account ?? '') }}" class="{{ $inputClass }}" />
         </div>
-        <div @if($bulkCreate ?? false) x-show="unitCount <= 1" @endif>
-            <label class="{{ $labelClass }}">Electricity meter</label>
-            <input type="text" name="electricity_meter" value="{{ old('electricity_meter', $u?->electricity_meter ?? '') }}" class="{{ $inputClass }}" />
-        </div>
         <div>
             <label class="{{ $labelClass }}">Water account</label>
             <input type="text" name="water_account" value="{{ old('water_account', $u?->water_account ?? '') }}" class="{{ $inputClass }}" />
-        </div>
-        <div @if($bulkCreate ?? false) x-show="unitCount <= 1" @endif>
-            <label class="{{ $labelClass }}">Water meter</label>
-            <input type="text" name="water_meter" value="{{ old('water_meter', $u?->water_meter ?? '') }}" class="{{ $inputClass }}" />
         </div>
         <div class="sm:col-span-2">
             <label class="{{ $labelClass }}">Additional notes</label>
@@ -122,28 +113,6 @@
             <label class="{{ $labelClass }}">Unit location notes</label>
             <textarea name="location_notes" rows="2" class="{{ $inputClass }}">{{ old('location_notes', $u?->location_notes ?? '') }}</textarea>
         </div>
-    </div>
-
-    <div
-        class="mt-3 space-y-2"
-        @if($bulkCreate ?? false) x-show="unitCount <= 1" @endif
-        x-data="{
-            meters: @js($seedMeters),
-            addMeter() { this.meters.push({ meter_no: '', reading_setup: '' }) },
-            removeMeter(i) { this.meters.splice(i, 1) }
-        }"
-    >
-        <div class="flex items-center justify-between">
-            <p class="text-xs font-semibold text-slate-700 dark:text-slate-200">Extra meters</p>
-            <button type="button" @click="addMeter()" class="rounded border border-slate-300 px-2 py-0.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">Add meter</button>
-        </div>
-        <template x-for="(meter, index) in meters" :key="'m-'+index">
-            <div class="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
-                <input type="text" :name="'extra_meters['+index+'][meter_no]'" x-model="meter.meter_no" class="{{ $inputClass }}" placeholder="Meter no." />
-                <input type="text" :name="'extra_meters['+index+'][reading_setup]'" x-model="meter.reading_setup" class="{{ $inputClass }}" placeholder="Reading setup" />
-                <button type="button" @click="removeMeter(index)" class="text-xs font-semibold text-rose-700">Remove</button>
-            </div>
-        </template>
     </div>
 
     <div

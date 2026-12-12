@@ -11,6 +11,8 @@ use App\Models\PropertyPortalSetting;
 use App\Models\PropertyUnit;
 use App\Models\User;
 use App\Models\UtilityAuditLog;
+use App\Models\UtilityMeterAssignment;
+use App\Models\UtilityMeterReading;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
@@ -58,11 +60,35 @@ class WaterBillingService
 
     public function defaultPreviousReading(int $unitId, string $billingMonth): float
     {
+        $assignment = $this->assignmentForUnitMonth($unitId, $billingMonth);
+        if ($assignment) {
+            $previous = PmWaterReading::query()
+                ->where('utility_meter_assignment_id', $assignment->id)
+                ->where('billing_month', '<', $billingMonth)
+                ->orderByDesc('billing_month')
+                ->value('current_reading');
+            if ($previous !== null) return round((float) $previous, 3);
+            return round((float) $assignment->opening_reading, 3);
+        }
+
         return round((float) (PmWaterReading::query()
             ->where('property_unit_id', $unitId)
             ->where('billing_month', '<', $billingMonth)
             ->orderByDesc('billing_month')
             ->value('current_reading') ?? 0), 3);
+    }
+
+    public function defaultPreviousReadingForAssignment(int $assignmentId, string $billingMonth): float
+    {
+        $assignment = UtilityMeterAssignment::query()->find($assignmentId);
+        if (! $assignment) return 0.0;
+        $previous = PmWaterReading::query()
+            ->where('utility_meter_assignment_id', $assignment->id)
+            ->where('billing_month', '<', $billingMonth)
+            ->orderByDesc('billing_month')
+            ->value('current_reading');
+
+        return round((float) ($previous ?? $assignment->opening_reading), 3);
     }
 
     /**
@@ -72,6 +98,22 @@ class WaterBillingService
     {
         $unitId = (int) $data['property_unit_id'];
         $month = (string) $data['billing_month'];
+        $assignment = isset($data['utility_meter_assignment_id'])
+            ? UtilityMeterAssignment::query()->with('meter')->find((int) $data['utility_meter_assignment_id'])
+            : $this->assignmentForUnitMonth($unitId, $month);
+        if ($assignment && (int) $assignment->property_unit_id !== $unitId) {
+            throw ValidationException::withMessages(['property_unit_id' => 'The selected meter is not assigned to this unit.']);
+        }
+        if ($assignment?->closing_reading !== null
+            && round((float) $data['current_reading'], 3) !== round((float) $assignment->closing_reading, 3)
+            && $assignment->unassigned_at?->format('Y-m') === $month) {
+            throw ValidationException::withMessages(['current_reading' => 'For a replaced meter, enter its recorded closing reading so this billing segment matches the assignment history.']);
+        }
+        if ($assignment && ($assignment->meter?->utility_type !== 'water'
+            || $assignment->assigned_at->gt(\Illuminate\Support\Carbon::createFromFormat('Y-m', $month)->endOfMonth())
+            || ($assignment->unassigned_at && $assignment->unassigned_at->lt(\Illuminate\Support\Carbon::createFromFormat('Y-m', $month)->startOfMonth())))) {
+            throw ValidationException::withMessages(['utility_meter_assignment_id' => 'This meter was not assigned to the unit during the selected month.']);
+        }
         $overrideId = isset($data['utility_override_request_id']) ? (int) $data['utility_override_request_id'] : null;
 
         if (! $skipPeriodGuard) {
@@ -92,18 +134,34 @@ class WaterBillingService
             ->where('charge_key', 'water')->where('is_active', true)->value('tax_type') ?: 'pass_through');
 
         $exists = PmWaterReading::query()
-            ->where('property_unit_id', $unitId)
+            ->when($assignment, fn ($q) => $q->where('utility_meter_assignment_id', $assignment->id), fn ($q) => $q->where('property_unit_id', $unitId))
             ->where('billing_month', $month)
             ->exists();
         if ($exists) {
             throw ValidationException::withMessages([
-                'billing_month' => 'A water reading already exists for this unit and month.',
+                'billing_month' => 'A reading already exists for this meter assignment and month.',
             ]);
         }
 
         $prev = isset($data['previous_reading']) && $data['previous_reading'] !== ''
             ? (float) $data['previous_reading']
-            : $this->defaultPreviousReading($unitId, $month);
+            : ($assignment
+                ? $this->defaultPreviousReadingForAssignment((int) $assignment->id, $month)
+                : $this->defaultPreviousReading($unitId, $month));
+
+        if ($assignment?->meter?->rate_per_unit !== null) {
+            $data['rate_per_unit'] = $data['rate_per_unit'] ?? $assignment->meter->rate_per_unit;
+        }
+        if ($assignment?->meter) {
+            $data['fixed_charge'] = $data['fixed_charge'] ?? $assignment->meter->fixed_charge;
+        }
+
+        if (! isset($data['rate_per_unit']) || ! is_numeric($data['rate_per_unit'])) {
+            $data['rate_per_unit'] = $assignment?->meter?->rate_per_unit;
+        }
+        if (! is_numeric($data['rate_per_unit'] ?? null)) {
+            throw ValidationException::withMessages(['rate_per_unit' => 'Enter a rate or set one on the assigned meter.']);
+        }
 
         $calc = $this->calculateReadingAmount(
             $prev,
@@ -113,9 +171,11 @@ class WaterBillingService
             $isMeterReset,
         );
 
-        return DB::transaction(function () use ($data, $unitId, $month, $prev, $calc, $isMeterReset, $isEstimated, $actor, $taxType) {
+        return DB::transaction(function () use ($data, $unitId, $month, $prev, $calc, $isMeterReset, $isEstimated, $actor, $taxType, $assignment) {
             $reading = PmWaterReading::query()->create([
                 'property_unit_id' => $unitId,
+                'utility_meter_id' => $assignment?->utility_meter_id,
+                'utility_meter_assignment_id' => $assignment?->id,
                 'billing_month' => $month,
                 'previous_reading' => $prev,
                 'current_reading' => (float) $data['current_reading'],
@@ -130,6 +190,15 @@ class WaterBillingService
                 'photo_path' => $data['photo_path'] ?? null,
                 'notes' => $data['notes'] ?? null,
             ]);
+            if ($assignment?->utility_meter_id) {
+                $meterReadingDate = $assignment->unassigned_at?->format('Y-m') === $month
+                    ? $assignment->unassigned_at->toDateString()
+                    : \Illuminate\Support\Carbon::createFromFormat('Y-m', $month)->endOfMonth()->toDateString();
+                UtilityMeterReading::query()->updateOrCreate(
+                    ['utility_meter_id' => $assignment->utility_meter_id, 'reading_date' => $meterReadingDate],
+                    ['billing_month' => $month, 'reading' => (float) $data['current_reading'], 'source' => 'water_billing', 'recorded_by' => $actor?->id, 'notes' => $data['notes'] ?? null]
+                );
+            }
 
             UtilityAuditLog::record('reading_recorded', 'pm_water_reading', (int) $reading->id, [
                 'billing_month' => $month,
@@ -145,6 +214,20 @@ class WaterBillingService
 
             return $reading;
         });
+    }
+
+    private function assignmentForUnitMonth(int $unitId, string $billingMonth): ?UtilityMeterAssignment
+    {
+        $monthEnd = \Illuminate\Support\Carbon::createFromFormat('Y-m', $billingMonth)->endOfMonth()->toDateString();
+
+        return UtilityMeterAssignment::query()
+            ->with('meter')
+            ->where('property_unit_id', $unitId)
+            ->whereHas('meter', fn ($query) => $query->where('utility_type', 'water'))
+            ->whereDate('assigned_at', '<=', $monthEnd)
+            ->where(fn ($query) => $query->whereNull('unassigned_at')->orWhereDate('unassigned_at', '>=', $billingMonth.'-01'))
+            ->orderByDesc('assigned_at')
+            ->first();
     }
 
     /**
@@ -205,6 +288,16 @@ class WaterBillingService
                 'notes' => array_key_exists('notes', $data) ? ($data['notes'] ?? null) : $reading->notes,
                 'status' => 'recorded',
             ]);
+            if ($reading->utility_meter_id) {
+                $assignment = $reading->meterAssignment;
+                $meterReadingDate = $assignment?->unassigned_at?->format('Y-m') === $month
+                    ? $assignment->unassigned_at->toDateString()
+                    : \Illuminate\Support\Carbon::createFromFormat('Y-m', $month)->endOfMonth()->toDateString();
+                UtilityMeterReading::query()->updateOrCreate(
+                    ['utility_meter_id' => $reading->utility_meter_id, 'reading_date' => $meterReadingDate],
+                    ['billing_month' => $month, 'reading' => $current, 'source' => 'water_billing', 'recorded_by' => $actor?->id, 'notes' => $data['notes'] ?? $reading->notes]
+                );
+            }
 
             UtilityAuditLog::record('reading_updated', 'pm_water_reading', (int) $reading->id, [
                 'billing_month' => $month,
@@ -326,12 +419,13 @@ class WaterBillingService
         );
 
         $readings = PmWaterReading::query()
-            ->with(['unit.property'])
+            ->with(['unit.property', 'meter'])
             ->where('billing_month', $billingMonth)
             ->whereNull('pm_invoice_id')
             ->lockForUpdate()
             ->orderBy('property_unit_id')
-            ->get();
+            ->get()
+            ->groupBy('property_unit_id');
 
         $stats = [
             'created' => 0,
@@ -340,12 +434,12 @@ class WaterBillingService
             'credit_applied' => 0,
         ];
 
-        foreach ($readings as $reading) {
-            DB::transaction(function () use ($reading, $billingMonth, $dueDate, $actor, $source, $postToGl, $autoApplyCredit, &$stats) {
-                $locked = PmWaterReading::query()->whereKey($reading->id)->lockForUpdate()->first();
-                if (! $locked || $locked->pm_invoice_id) {
-                    return;
-                }
+        foreach ($readings as $unitReadings) {
+            DB::transaction(function () use ($unitReadings, $billingMonth, $dueDate, $actor, $source, $postToGl, $autoApplyCredit, &$stats) {
+                $lockedReadings = PmWaterReading::query()->whereIn('id', $unitReadings->pluck('id'))
+                    ->whereNull('pm_invoice_id')->lockForUpdate()->get();
+                if ($lockedReadings->isEmpty()) return;
+                $locked = $lockedReadings->first();
 
                 $lease = PmLease::query()
                     ->where('status', PmLease::STATUS_ACTIVE)
@@ -381,10 +475,10 @@ class WaterBillingService
                 }
 
                 $agentUserId = $locked->unit?->property?->agent_user_id;
-                $netAmount = round((float) $locked->amount, 2);
-                $taxType = (string) ($locked->tax_type ?: 'pass_through');
-                $taxPct = $taxType === 'vat_16' ? 16.0 : 0.0;
-                $taxAmount = round($netAmount * $taxPct / 100, 2);
+                $netAmount = round((float) $lockedReadings->sum('amount'), 2);
+                $taxAmount = round($lockedReadings->sum(function ($row) {
+                    return (string) ($row->tax_type ?: 'pass_through') === 'vat_16' ? round((float) $row->amount * 0.16, 2) : 0;
+                }), 2);
                 $amount = round($netAmount + $taxAmount, 2);
                 if ($amount <= 0) {
                     return;
@@ -407,31 +501,26 @@ class WaterBillingService
                     'sent_at' => now(),
                     'invoice_type' => PmInvoice::TYPE_WATER,
                     'billing_period' => $billingMonth,
-                    'description' => 'Water bill '.$billingMonth.' ('.number_format((float) $locked->units_used, 3).' units)',
+                    'description' => 'Water bill '.$billingMonth.' ('.$lockedReadings->count().' meter segment'.($lockedReadings->count() === 1 ? '' : 's').')',
                 ]);
-                $invoice->items()->create([
-                    'line_no' => 1,
-                    'type' => PmInvoice::TYPE_WATER,
-                    'description' => 'Water '.$billingMonth.': previous '.number_format((float) $locked->previous_reading, 3).', current '.number_format((float) $locked->current_reading, 3).', '.number_format((float) $locked->units_used, 3).' units × KES '.number_format((float) $locked->rate_per_unit, 2).((float) $locked->fixed_charge > 0 ? ' + fixed KES '.number_format((float) $locked->fixed_charge, 2) : ''),
-                    'quantity' => 1,
-                    'unit_price' => $netAmount,
-                    'line_subtotal' => $netAmount,
-                    'discount_pct' => 0,
-                    'discount_amount' => 0,
-                    'tax_pct' => $taxType === 'exempt' || $taxType === 'pass_through' ? null : $taxPct,
-                    'tax_amount' => $taxAmount,
-                    'line_total' => $amount,
-                    'source_type' => 'pm_water_reading',
-                    'source_id' => $locked->id,
-                    'tax_type' => $taxType,
-                    'amount' => $amount,
-                ]);
+                foreach ($lockedReadings->values() as $line => $segment) {
+                    $lineNet = round((float) $segment->amount, 2);
+                    $lineTaxType = (string) ($segment->tax_type ?: 'pass_through');
+                    $lineTax = $lineTaxType === 'vat_16' ? round($lineNet * 0.16, 2) : 0;
+                    $lineTotal = $lineNet + $lineTax;
+                    $invoice->items()->create([
+                        'line_no' => $line + 1, 'type' => PmInvoice::TYPE_WATER,
+                        'description' => 'Water '.$billingMonth.' · '.($segment->meter?->serial_number ?: 'meter').': previous '.number_format((float) $segment->previous_reading, 3).', current '.number_format((float) $segment->current_reading, 3).', '.number_format((float) $segment->units_used, 3).' units × KES '.number_format((float) $segment->rate_per_unit, 2).((float) $segment->fixed_charge > 0 ? ' + fixed KES '.number_format((float) $segment->fixed_charge, 2) : ''),
+                        'quantity' => 1, 'unit_price' => $lineNet, 'line_subtotal' => $lineNet,
+                        'discount_pct' => 0, 'discount_amount' => 0,
+                        'tax_pct' => in_array($lineTaxType, ['exempt', 'pass_through'], true) ? null : 16,
+                        'tax_amount' => $lineTax, 'line_total' => $lineTotal,
+                        'source_type' => 'pm_water_reading', 'source_id' => $segment->id,
+                        'tax_type' => $lineTaxType, 'amount' => $lineTotal,
+                    ]);
+                    $segment->update(['pm_invoice_id' => $invoice->id, 'status' => 'invoiced']);
+                }
                 $invoice->refreshComputedStatus();
-
-                $locked->update([
-                    'pm_invoice_id' => $invoice->id,
-                    'status' => 'invoiced',
-                ]);
 
                 if ($postToGl) {
                     PropertyAccountingPostingService::postInvoiceIssued($invoice, $actor);
@@ -444,8 +533,8 @@ class WaterBillingService
                     'Water invoice generated ('.$source.')',
                     [
                         'source' => $source,
-                        'water_reading_id' => (int) $locked->id,
-                        'units_used' => (float) $locked->units_used,
+                        'water_reading_ids' => $lockedReadings->pluck('id')->map(fn ($id) => (int) $id)->all(),
+                        'units_used' => (float) $lockedReadings->sum('units_used'),
                     ]
                 );
 
@@ -455,7 +544,7 @@ class WaterBillingService
                     'pm_tenant_id' => (int) $lease->pm_tenant_id,
                     'pm_invoice_id' => (int) $invoice->id,
                     'actor_user_id' => $actor?->id,
-                    'payload' => ['reading_id' => (int) $locked->id, 'amount' => $amount, 'source' => $source],
+                    'payload' => ['reading_ids' => $lockedReadings->pluck('id')->map(fn ($id) => (int) $id)->all(), 'amount' => $amount, 'source' => $source],
                 ]);
 
                 if ($autoApplyCredit && $this->tenantCreditService->isEnabled()) {

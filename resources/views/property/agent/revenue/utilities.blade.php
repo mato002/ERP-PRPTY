@@ -208,14 +208,9 @@
             <div class="grid gap-4 lg:grid-cols-2 items-start">
             <form method="post" action="{{ route('property.revenue.utilities.water_readings.store') }}" class="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
                 @csrf
-                <div>
-                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Unit</label>
-                    <select name="property_unit_id" x-model.number="selectedReadingUnitId" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">
-                        <option value="">Select unit...</option>
-                        <template x-for="unit in filteredWaterUnits()" :key="'reading-unit-' + unit.id">
-                            <option :value="unit.id" :disabled="isReadingRecorded(unit.id)" x-text="isReadingRecorded(unit.id) ? `${unit.label} (already recorded)` : unit.label"></option>
-                        </template>
-                    </select>
+                <div class="grid gap-3 sm:grid-cols-2">
+                    <div><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Unit</label><select name="property_unit_id" x-model.number="selectedReadingUnitId" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2"><option value="">Select unit...</option><template x-for="unit in filteredWaterUnits()" :key="'reading-unit-' + unit.id"><option :value="unit.id" x-text="unit.label"></option></template></select></div>
+                    <div><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Meter assignment</label><select name="utility_meter_assignment_id" x-model="selectedWaterMeterAssignmentId" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2"><option value="">Current assignment</option><template x-for="assignment in waterAssignmentsForSelectedUnit()" :key="'water-assignment-' + assignment.id"><option :value="assignment.id" x-text="`${assignment.meter} · ${assignment.from}${assignment.to ? ' to ' + assignment.to : ' onward'}`"></option></template></select></div>
                 </div>
                 <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     <div><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Month</label><input type="month" x-model="selectedWaterMonth" name="billing_month" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" /></div>
@@ -225,7 +220,7 @@
                         @error('previous_reading')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                     </div>
                     <div><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Current reading</label><input type="number" step="0.001" min="0" name="current_reading" value="{{ old('current_reading') }}" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" /></div>
-                    <div><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Rate / unit</label><input x-ref="singleRatePerUnit" type="number" step="0.01" min="0" name="rate_per_unit" value="{{ old('rate_per_unit') }}" required :readonly="hasSelectedWaterTemplate()" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white read-only:bg-slate-100 dark:bg-gray-900 text-sm px-3 py-2" /></div>
+                    <div><label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Rate / unit</label><input x-ref="singleRatePerUnit" type="number" step="0.01" min="0" name="rate_per_unit" value="{{ old('rate_per_unit') }}" :readonly="hasSelectedWaterTemplate()" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white read-only:bg-slate-100 dark:bg-gray-900 text-sm px-3 py-2" /></div>
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Fixed charge</label>

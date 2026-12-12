@@ -12,6 +12,7 @@ use App\Models\PmUnitUtilityCharge;
 use App\Models\PmWaterReading;
 use App\Models\PropertyUnit;
 use App\Models\Property;
+use App\Models\UtilityMeterAssignment;
 use App\Support\Property\PropertyFilterCascadeCatalog;
 use App\Support\Property\UtilityWorkspaceViewData;
 use App\Support\TabularExport;
@@ -460,6 +461,7 @@ class PropertyUtilityChargeController extends Controller
             'waterTemplateByUnit' => $waterTemplateByUnit,
             'utilityTemplateByUnit' => $utilityTemplateByUnit,
             'waterReadingUnitIdsByMonth' => $waterReadingUnitIdsByMonth,
+            'utilityMeterAssignmentsByUnit' => UtilityMeterAssignment::query()->with('meter')->whereHas('meter', fn ($q) => $q->where('utility_type', 'water'))->orderByDesc('assigned_at')->get()->groupBy('property_unit_id')->map(fn ($rows) => $rows->map(fn ($row) => ['id' => (int) $row->id, 'meter' => (string) ($row->meter?->serial_number ?? ''), 'from' => $row->assigned_at?->toDateString(), 'to' => $row->unassigned_at?->toDateString(), 'opening' => (float) $row->opening_reading, 'rate' => $row->meter?->rate_per_unit])->values())->all(),
             'billingReadiness' => $billingReadiness,
             'waterRateAdjustments' => $waterRateAdjustments,
             ...UtilityWorkspaceViewData::compose($request, $viewFilters, $units, $waterChargePropertyIds->all()),
@@ -728,10 +730,11 @@ class PropertyUtilityChargeController extends Controller
     {
         $data = $request->validate([
             'property_unit_id' => ['required', 'exists:property_units,id'],
+            'utility_meter_assignment_id' => ['nullable', 'integer', 'exists:utility_meter_assignments,id'],
             'billing_month' => ['required', 'date_format:Y-m'],
             'previous_reading' => ['nullable', 'numeric', 'min:0'],
             'current_reading' => ['required', 'numeric', 'min:0'],
-            'rate_per_unit' => ['required', 'numeric', 'min:0'],
+            'rate_per_unit' => ['nullable', 'numeric', 'min:0'],
             'fixed_charge' => ['nullable', 'numeric', 'min:0'],
             'is_estimated' => ['nullable', 'boolean'],
             'is_meter_reset' => ['nullable', 'boolean'],
@@ -739,10 +742,9 @@ class PropertyUtilityChargeController extends Controller
         ]);
 
         if (! $request->filled('previous_reading')) {
-            $data['previous_reading'] = $billing->defaultPreviousReading(
-                (int) $data['property_unit_id'],
-                (string) $data['billing_month']
-            );
+            $data['previous_reading'] = ! empty($data['utility_meter_assignment_id'])
+                ? $billing->defaultPreviousReadingForAssignment((int) $data['utility_meter_assignment_id'], (string) $data['billing_month'])
+                : $billing->defaultPreviousReading((int) $data['property_unit_id'], (string) $data['billing_month']);
         }
 
         $data['utility_override_request_id'] = (int) $request->input('utility_override_request_id', 0) ?: null;
@@ -800,6 +802,7 @@ class PropertyUtilityChargeController extends Controller
         $data = $request->validate([
             'property_id' => ['required', 'integer', 'exists:properties,id'],
             'billing_month' => ['required', 'date_format:Y-m'],
+            'utility_meter_assignment_id' => ['nullable', 'integer', 'exists:utility_meter_assignments,id'],
         ]);
 
         $propertyId = (int) $data['property_id'];
@@ -815,7 +818,14 @@ class PropertyUtilityChargeController extends Controller
             );
         }
 
-        return response()->json(['previous_by_unit' => $previousByUnit]);
+        $assignmentPrevious = null;
+        if (! empty($data['utility_meter_assignment_id'])) {
+            $assignment = UtilityMeterAssignment::query()->with('meter')->findOrFail((int) $data['utility_meter_assignment_id']);
+            abort_unless((int) $assignment->meter?->property_id === $propertyId, 404);
+            $assignmentPrevious = app(WaterBillingService::class)->defaultPreviousReadingForAssignment($assignment->id, $month);
+        }
+
+        return response()->json(['previous_by_unit' => $previousByUnit, 'assignment_previous' => $assignmentPrevious]);
     }
 
     public function storeBulkWaterReadings(Request $request, WaterBillingService $billing): RedirectResponse
@@ -1147,11 +1157,7 @@ class PropertyUtilityChargeController extends Controller
     /** Latest prior-month current reading for this unit, or 0 if none (e.g. new meter). */
     private function defaultWaterPreviousReading(int $unitId, string $billingMonth): float
     {
-        return (float) (PmWaterReading::query()
-            ->where('property_unit_id', $unitId)
-            ->where('billing_month', '<', $billingMonth)
-            ->orderByDesc('billing_month')
-            ->value('current_reading') ?? 0);
+        return app(WaterBillingService::class)->defaultPreviousReading($unitId, $billingMonth);
     }
 
     /**

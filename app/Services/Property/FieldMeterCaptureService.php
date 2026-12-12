@@ -63,10 +63,12 @@ class FieldMeterCaptureService
             ->orderBy('name')
             ->get(['id', 'name']);
 
+        $monthEnd = \Illuminate\Support\Carbon::createFromFormat('Y-m', $month)->endOfMonth()->toDateString();
         $units = PropertyUnit::query()
+            ->with(['utilityMeterAssignments' => fn ($query) => $query->with('meter')->whereDate('assigned_at', '<=', $monthEnd)->where(fn ($q) => $q->whereNull('unassigned_at')->orWhereDate('unassigned_at', '>=', $month.'-01'))])
             ->whereIn('property_id', $propertyIds)
             ->orderBy('label')
-            ->get(['id', 'property_id', 'label', 'water_meter', 'electricity_meter']);
+            ->get(['id', 'property_id', 'label']);
 
         $unitIds = $units->pluck('id')->map(fn ($id) => (int) $id)->all();
         $water = $this->waterSnapshots($unitIds, $month);
@@ -81,11 +83,12 @@ class FieldMeterCaptureService
                 $unitId = (int) $unit->id;
                 $kinds = $billed[$unitId] ?? [];
                 $meters = [];
+                $assignedMeters = $unit->utilityMeterAssignments->keyBy(fn ($assignment) => $assignment->meter?->utility_type);
                 if (isset($kinds['water'])) {
-                    $meters[] = $this->meterRow('water', 'Water', (string) ($unit->water_meter ?? ''), $water[$unitId] ?? null);
+                    $meters[] = $this->meterRow('water', 'Water', (string) ($assignedMeters->get('water')?->meter?->serial_number ?? ''), $water[$unitId] ?? null);
                 }
                 if (isset($kinds['electricity'])) {
-                    $meters[] = $this->meterRow('electricity', 'Electricity', (string) ($unit->electricity_meter ?? ''), $charges[$unitId]['electricity'] ?? null);
+                    $meters[] = $this->meterRow('electricity', 'Electricity', (string) ($assignedMeters->get('electricity')?->meter?->serial_number ?? ''), $charges[$unitId]['electricity'] ?? null);
                 }
                 if (isset($kinds['other'])) {
                     $meters[] = $this->meterRow('other', 'Other utility', '', $charges[$unitId]['other'] ?? null);

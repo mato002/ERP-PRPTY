@@ -38,6 +38,8 @@
     @php
         $tenantCfg = $tenantFields ?? [];
         $tenantRequired = fn (string $k, bool $d = false) => (bool) (($tenantCfg[$k]['required'] ?? $d) && ($tenantCfg[$k]['enabled'] ?? true));
+        $tenantHasOpeningBalanceErrors = $errors->hasAny(['opening_arrears_items', 'opening_arrears_amount', 'opening_arrears_as_of', 'opening_arrears_notes']) || collect($errors->keys())->contains(fn ($key) => \Illuminate\Support\Str::startsWith((string) $key, 'opening_arrears_items.'));
+        $tenantInitialTab = $tenantHasOpeningBalanceErrors ? 'balance' : ($errors->hasAny(['notes', 'create_portal_login']) ? 'access' : 'profile');
     @endphp
     <x-slot name="modals">
         <div>
@@ -53,6 +55,8 @@
             action="{{ route('property.tenants.store') }}"
             enctype="multipart/form-data"
             x-data="{
+                tenantTab: @js($tenantInitialTab),
+                selectTenantTab(event) { const panel = event.target.closest('[data-tenant-tab-panel]'); if (panel) this.tenantTab = panel.dataset.tenantTabPanel; },
                 showOpeningArrearsSection: @js($errors->hasAny(['opening_arrears_items','opening_arrears_items.*.type','opening_arrears_items.*.period','opening_arrears_items.*.amount','opening_arrears_amount','opening_arrears_as_of','opening_arrears_notes']) || count((array) old('opening_arrears_items', [])) > 0 || (float) old('opening_arrears_amount', 0) > 0 || trim((string) old('opening_arrears_notes', '')) !== ''),
                 arrearsItems: @js(array_values((array) old('opening_arrears_items', []))),
                 arrearsTypeLabels: @js($openingArrearsTypeOptions ?? []),
@@ -67,6 +71,7 @@
                     item.label = this.arrearsTypeLabels[item.type] ?? '';
                 }
             }"
+            @invalid.capture="selectTenantTab($event)"
             class="space-y-3"
         >
             @csrf
@@ -76,7 +81,13 @@
                     Approved applicant conversion. Details are prefilled; saving creates a tenant and opens lease setup for {{ $conversionApplication->unit?->label ?? 'the selected unit' }}.
                 </div>
             @endif
-            <h3 class="property-attention-title dark:text-white">Add Tenant</h3>
+            <div class="flex gap-2 overflow-x-auto border-b border-slate-200 dark:border-slate-700" role="tablist" aria-label="Tenant information">
+                <button type="button" role="tab" @click="tenantTab = 'profile'" :aria-selected="tenantTab === 'profile'" :class="tenantTab === 'profile' ? 'border-blue-600 text-blue-700 dark:text-blue-300' : 'border-transparent text-slate-600 dark:text-slate-300'" class="shrink-0 border-b-2 px-3 py-2 text-sm font-semibold">Tenant details</button>
+                <button type="button" role="tab" @click="tenantTab = 'balance'" :aria-selected="tenantTab === 'balance'" :class="tenantTab === 'balance' ? 'border-blue-600 text-blue-700 dark:text-blue-300' : 'border-transparent text-slate-600 dark:text-slate-300'" class="shrink-0 border-b-2 px-3 py-2 text-sm font-semibold">Previous balance</button>
+                <button type="button" role="tab" @click="tenantTab = 'access'" :aria-selected="tenantTab === 'access'" :class="tenantTab === 'access' ? 'border-blue-600 text-blue-700 dark:text-blue-300' : 'border-transparent text-slate-600 dark:text-slate-300'" class="shrink-0 border-b-2 px-3 py-2 text-sm font-semibold">Access &amp; notes</button>
+            </div>
+            <section data-tenant-tab-panel="profile" x-show="tenantTab === 'profile'" x-cloak class="space-y-3">
+            <h3 class="property-attention-title dark:text-white">Tenant details</h3>
             <div>
                 <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Full legal name</label>
                 <input type="text" name="name" value="{{ old('name', $conversionApplication?->applicant_name ?? '') }}" @required($tenantRequired('name', true)) class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
@@ -108,6 +119,8 @@
                 </div>
             </div>
             @include('property.agent.tenants.partials.tenant_record_fields')
+            </section>
+            <section data-tenant-tab-panel="balance" x-show="tenantTab === 'balance'" x-cloak class="space-y-3">
             <button
                 type="button"
                 @click="showOpeningArrearsSection = !showOpeningArrearsSection"
@@ -181,6 +194,8 @@
                     @error('opening_arrears_notes')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                 </div>
             </div>
+            </section>
+            <section data-tenant-tab-panel="access" x-show="tenantTab === 'access'" x-cloak class="space-y-3">
             <div>
                 <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Notes</label>
                 <textarea name="notes" rows="2" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">{{ old('notes') }}</textarea>
@@ -194,6 +209,7 @@
                 </span>
             </label>
             @include('property.agent.settings.system_setup.partials.record_custom_fields', ['module' => 'tenant'])
+            </section>
             <div class="flex flex-wrap gap-2">
                 <button type="submit" class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Save tenant</button>
                 <button type="submit" name="allocate_immediately" value="1" class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">Save &amp; allocate unit immediately</button>

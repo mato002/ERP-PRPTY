@@ -1,5 +1,10 @@
 @php
     $showRequestFormByDefault = $errors->hasAny(['property_id', 'property_unit_id', 'property_unit_ids', 'category', 'urgency', 'description', 'assigned_user_id', 'estimated_cost', 'cost_bearer', 'report_source', 'access_instructions', 'attachments']);
+    $maintenanceErrorKeys = collect($errors->keys());
+    $maintenanceHasAssignmentErrors = $errors->hasAny(['assigned_user_id', 'estimated_cost', 'cost_bearer', 'access_instructions', 'attachments'])
+        || $maintenanceErrorKeys->contains(fn ($key) => \Illuminate\Support\Str::startsWith((string) $key, ['attachments.', 'custom_fields.']));
+    $maintenanceInitialTab = $errors->hasAny(['property_id', 'property_unit_id', 'property_unit_ids']) ? 'location' : ($maintenanceHasAssignmentErrors ? 'assignment' : 'request');
+    $showRequestFormByDefault = $showRequestFormByDefault || $maintenanceErrorKeys->contains(fn ($key) => \Illuminate\Support\Str::startsWith((string) $key, ['attachments.', 'custom_fields.']));
     $oldSelectedUnitIds = array_values(array_unique(array_filter(array_map('intval', (array) old('property_unit_ids', old('property_unit_id') ? [old('property_unit_id')] : [])))));
 @endphp
 <x-property.workspace
@@ -132,6 +137,8 @@
                     unitSearch: '',
                     units: [],
                     staffOptions: [],
+                    requestTab: @js($maintenanceInitialTab),
+                    selectRequestTab(event) { const panel = event.target.closest('[data-request-tab-panel]'); if (panel) this.requestTab = panel.dataset.requestTabPanel; },
                     assignedStaffId: @js((string) old('assigned_user_id', '')),
                     loadingUnits: false,
                     unitsUrl: @js($unitOptionsUrl),
@@ -178,9 +185,16 @@
                         }
                     }
                 }"
+                @invalid.capture="selectRequestTab($event)"
                 x-init="if (propertyId) loadUnits(false)"
             >
                 <input type="hidden" name="_token" value="{{ csrf_token() }}" />
+                <div class="flex gap-2 overflow-x-auto border-b border-slate-200 dark:border-slate-700" role="tablist" aria-label="Maintenance request details">
+                    <button type="button" role="tab" @click="requestTab = 'location'" :aria-selected="requestTab === 'location'" :class="requestTab === 'location' ? 'border-blue-600 text-blue-700 dark:text-blue-300' : 'border-transparent text-slate-600 dark:text-slate-300'" class="shrink-0 border-b-2 px-3 py-2 text-sm font-semibold">Location</button>
+                    <button type="button" role="tab" @click="requestTab = 'request'" :aria-selected="requestTab === 'request'" :class="requestTab === 'request' ? 'border-blue-600 text-blue-700 dark:text-blue-300' : 'border-transparent text-slate-600 dark:text-slate-300'" class="shrink-0 border-b-2 px-3 py-2 text-sm font-semibold">Request details</button>
+                    <button type="button" role="tab" @click="requestTab = 'assignment'" :aria-selected="requestTab === 'assignment'" :class="requestTab === 'assignment' ? 'border-blue-600 text-blue-700 dark:text-blue-300' : 'border-transparent text-slate-600 dark:text-slate-300'" class="shrink-0 border-b-2 px-3 py-2 text-sm font-semibold">Assignment &amp; access</button>
+                </div>
+                <section data-request-tab-panel="location" x-show="requestTab === 'location'" x-cloak class="space-y-3">
                 <div>
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Property</label>
                     <select
@@ -225,6 +239,8 @@
                     <p x-show="loadingUnits" class="mt-1 text-xs text-slate-500">Loading units…</p>
                     <p class="empty:hidden mt-1 text-xs text-red-600">{{ $errors->first('property_unit_ids') }}</p>
                 </div>
+                </section>
+                <section data-request-tab-panel="request" x-show="requestTab === 'request'" x-cloak class="space-y-3">
                 <div>
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Category</label>
                     <select name="category" required class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2">@foreach (($maintenanceCategories ?? config('property_maintenance.categories', [])) as $key => $label)<option value="{{ $key }}" @selected(old('category', 'other') === $key)>{{ $label }}</option>@endforeach</select>
@@ -265,6 +281,10 @@
                             <option value="agency" @selected(old('cost_bearer') === 'agency')>Agency / service charge</option>
                         </select>
                     </div>
+                </div>
+                </section>
+                <section data-request-tab-panel="assignment" x-show="requestTab === 'assignment'" x-cloak class="space-y-3">
+                <div class="grid gap-3 sm:grid-cols-2">
                     <div>
                         <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Assign to staff <span class="font-normal text-slate-400">(optional)</span></label>
                         <select name="assigned_user_id" x-model="assignedStaffId" :disabled="!propertyId || staffOptions.length === 0" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2 disabled:bg-slate-100">
@@ -287,6 +307,7 @@
                 </div>
                 @include('property.partials.maintenance_attachments_field')
                 @include('property.agent.settings.system_setup.partials.record_custom_fields', ['module' => 'maintenance'])
+                </section>
                 <button type="submit" class="rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">Submit request</button>
             </form>
             </x-property.modal>
