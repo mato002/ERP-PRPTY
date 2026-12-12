@@ -1,11 +1,19 @@
 @php
     use App\Support\Property\PropertyUiVersion;
     use App\Support\Property\PropertyWorkspaceTabs;
+    use App\Support\Property\PropertyBrandPalette;
 
     $shellRouteName = Route::currentRouteName();
+    $frameBrandPalette = PropertyBrandPalette::resolve('portal');
 @endphp
 
-<turbo-frame id="property-main" data-turbo-action="advance" data-turbo-cache="false">
+<turbo-frame
+    id="property-main"
+    data-turbo-action="advance"
+    data-turbo-cache="false"
+    data-brand-palette="{{ $frameBrandPalette }}"
+    data-brand-style="{{ PropertyBrandPalette::cssDeclarations($frameBrandPalette) }}"
+>
     <div
         id="property-main-route"
         data-route-name="{{ $shellRouteName ?? '' }}"
