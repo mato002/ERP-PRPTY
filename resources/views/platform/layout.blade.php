@@ -384,19 +384,33 @@
     }
     .hero { min-height: 590px; height: min(720px, calc(100svh - 82px)); }
     .hero-slide:after {
-        background: linear-gradient(90deg, #071e19e8 0%, #092d29b8 48%, #092d2945 100%),
-                    linear-gradient(0deg, #071e19a6 0%, transparent 52%);
+        background: linear-gradient(90deg, #071e19ed 0%, #092d29d9 30%, #092d298c 54%, #092d292b 78%, #092d2910 100%),
+                    linear-gradient(0deg, #071e19a8 0%, #071e1930 24%, transparent 58%);
     }
     .hero-content { padding-top: 64px; padding-bottom: 82px; }
+    #public-main .hero .eyebrow { color: #ffe0a3; text-shadow: 0 1px 8px #071e1980; }
     .hero h1 {
         max-width: 760px;
         font-size: clamp(42px, 5.25vw, 68px);
         line-height: 1.04;
         letter-spacing: -.052em;
+        text-shadow: 0 3px 22px #071e1966;
     }
-    .hero p { max-width: 660px; font-size: clamp(17px, 1.6vw, 19px); }
-    .hero-note { max-width: 850px; margin-top: 28px; }
-    .hero-controls { bottom: 30px; }
+    .hero p { max-width: 660px; font-size: clamp(17px, 1.6vw, 19px); text-shadow: 0 2px 12px #071e1980; }
+    #public-main .hero-actions .button.secondary {
+        background: #fff !important;
+        border-color: #fff !important;
+        color: #123b32 !important;
+        box-shadow: 0 10px 26px #061d1940;
+    }
+    #public-main .hero-actions .button.secondary:hover {
+        background: #f4ead7 !important;
+        border-color: #f4ead7 !important;
+        color: #123b32 !important;
+    }
+    .hero-note { max-width: 850px; margin-top: 28px; padding: 10px 14px; border: 1px solid #ffffff38; border-radius: 10px; background: #071e1966; color: #f4f7f3; backdrop-filter: blur(8px); }
+    .hero-controls { bottom: 30px; padding: 8px 10px; border: 1px solid #ffffff45; border-radius: 999px; background: #071e19a8; backdrop-filter: blur(10px); }
+    .hero-arrow { background: #ffffff20; }
     .hero-index { bottom: 78px; }
     .card, .form-card, #public-main .legal-content {
         border-color: var(--public-border);

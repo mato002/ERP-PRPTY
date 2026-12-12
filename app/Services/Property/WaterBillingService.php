@@ -156,9 +156,6 @@ class WaterBillingService
             $data['fixed_charge'] = $data['fixed_charge'] ?? $assignment->meter->fixed_charge;
         }
 
-        if (! isset($data['rate_per_unit']) || ! is_numeric($data['rate_per_unit'])) {
-            $data['rate_per_unit'] = $assignment?->meter?->rate_per_unit;
-        }
         if (! is_numeric($data['rate_per_unit'] ?? null)) {
             throw ValidationException::withMessages(['rate_per_unit' => 'Enter a rate or set one on the assigned meter.']);
         }
