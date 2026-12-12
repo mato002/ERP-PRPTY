@@ -102,7 +102,7 @@
             <label class="{{ $labelClass }}">Electricity account</label>
             <input type="text" name="electricity_account" value="{{ old('electricity_account', $u?->electricity_account ?? '') }}" class="{{ $inputClass }}" />
         </div>
-        <div>
+        <div @if($bulkCreate ?? false) x-show="unitCount <= 1" @endif>
             <label class="{{ $labelClass }}">Electricity meter</label>
             <input type="text" name="electricity_meter" value="{{ old('electricity_meter', $u?->electricity_meter ?? '') }}" class="{{ $inputClass }}" />
         </div>
@@ -110,7 +110,7 @@
             <label class="{{ $labelClass }}">Water account</label>
             <input type="text" name="water_account" value="{{ old('water_account', $u?->water_account ?? '') }}" class="{{ $inputClass }}" />
         </div>
-        <div>
+        <div @if($bulkCreate ?? false) x-show="unitCount <= 1" @endif>
             <label class="{{ $labelClass }}">Water meter</label>
             <input type="text" name="water_meter" value="{{ old('water_meter', $u?->water_meter ?? '') }}" class="{{ $inputClass }}" />
         </div>
@@ -126,6 +126,7 @@
 
     <div
         class="mt-3 space-y-2"
+        @if($bulkCreate ?? false) x-show="unitCount <= 1" @endif
         x-data="{
             meters: @js($seedMeters),
             addMeter() { this.meters.push({ meter_no: '', reading_setup: '' }) },

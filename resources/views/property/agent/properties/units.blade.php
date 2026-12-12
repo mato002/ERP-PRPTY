@@ -64,7 +64,7 @@
 <form
             method="post"
             action="{{ route('property.units.store') }}"
-            x-data="{ statusMode: '{{ old('status_mode', 'single') }}', unitTab: '{{ $unitInitialTab }}', selectTabForInvalid(event) { const panel = event.target.closest('[data-unit-tab-panel]'); if (panel) this.unitTab = panel.dataset.unitTabPanel; } }"
+            x-data="{ statusMode: '{{ old('status_mode', 'single') }}', unitTab: '{{ $unitInitialTab }}', unitCount: {{ max(1, (int) old('unit_count', 1)) }}, meterRows: @js(is_array(old('unit_meter_assignments')) ? array_values(old('unit_meter_assignments')) : []), init() { this.syncMeterRows(this.unitCount); }, syncMeterRows(value) { this.unitCount = Math.max(1, Math.min(5000, Number(value || 1))); if (this.unitCount <= 100) { while (this.meterRows.length < this.unitCount) this.meterRows.push({ electricity_meter: '', water_meter: '' }); this.meterRows.splice(this.unitCount); } }, meterLabel(index) { const form = this.$root; let prefix = String(form.querySelector('[name=label_prefix]')?.value || '').trimStart(); let start = Number(form.querySelector('[name=label_start]')?.value || 1); const base = String(form.querySelector('[name=label]')?.value || '').trim(); let width = 0; let match = prefix.match(/^(.*?)(\d+)$/); if (match) { prefix = match[1]; start = Number(match[2]); width = match[2].length; } if (!prefix && base) { match = base.match(/^(.*?)(\d+)$/); if (match) { prefix = match[1]; start = Number(match[2]); width = match[2].length; } else { prefix = base; } } const number = String(start + index).padStart(width, '0'); return prefix ? prefix + number : 'Unit ' + number; }, selectTabForInvalid(event) { const panel = event.target.closest('[data-unit-tab-panel]'); if (panel) this.unitTab = panel.dataset.unitTabPanel; } }"
             @invalid.capture="selectTabForInvalid($event)"
             class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-5 shadow-sm space-y-3 h-fit"
         >
@@ -88,7 +88,7 @@
                 </div>
                 <div id="unit_count_wrapper">
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">How many similar units? <span class="text-red-600">*</span></label>
-                    <input id="unit_count" type="number" name="unit_count" value="{{ old('unit_count', 1) }}" min="1" max="5000" step="1" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
+                    <input id="unit_count" type="number" name="unit_count" value="{{ old('unit_count', 1) }}" @input="syncMeterRows($event.target.value)" min="1" max="5000" step="1" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" />
                     @error('unit_count')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                 </div>
                 <div id="label_wrapper">
@@ -142,7 +142,21 @@
                     @error('rent_amount')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
                     </div>
                 @endif
-                @include('property.agent.properties.partials.unit_extended_fields', ['unit' => null])
+                @include('property.agent.properties.partials.unit_extended_fields', ['unit' => null, 'bulkCreate' => true])
+                <section x-show="unitCount > 1 && unitCount <= 100" x-cloak class="sm:col-span-2 rounded-xl border border-blue-200 bg-blue-50/60 p-3 dark:border-blue-900 dark:bg-blue-950/20">
+                    <h3 class="text-sm font-semibold text-slate-800 dark:text-slate-100">Meter numbers by unit</h3>
+                    <p class="mb-3 mt-1 text-xs text-slate-600 dark:text-slate-300">Enter each unit’s own meter number. These values are saved against the matching unit.</p>
+                    <div class="max-h-64 space-y-2 overflow-auto">
+                        <template x-for="(meter, index) in meterRows" :key="'meter-assignment-'+index">
+                            <div class="grid gap-2 rounded-lg border border-slate-200 bg-white p-2 sm:grid-cols-[8rem_1fr_1fr] dark:border-slate-700 dark:bg-gray-900">
+                                <span class="self-center text-xs font-semibold text-slate-600 dark:text-slate-300" x-text="meterLabel(index)"></span>
+                                <input type="text" x-model="meter.electricity_meter" :name="'unit_meter_assignments['+index+'][electricity_meter]'" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-slate-600 dark:bg-gray-900" placeholder="Electricity meter no." />
+                                <input type="text" x-model="meter.water_meter" :name="'unit_meter_assignments['+index+'][water_meter]'" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-slate-600 dark:bg-gray-900" placeholder="Water meter no." />
+                            </div>
+                        </template>
+                    </div>
+                </section>
+                <p x-show="unitCount > 100" class="sm:col-span-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">For batches larger than 100 units, create the units first, then enter meter numbers on each unit’s Edit form.</p>
             </div>
             <div data-unit-tab-panel="occupancy" x-show="unitTab === 'occupancy'" x-cloak class="grid gap-3 sm:grid-cols-2">
                 @if ($unitEnabled('status', true))

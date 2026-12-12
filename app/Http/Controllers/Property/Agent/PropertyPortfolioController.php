@@ -4975,6 +4975,9 @@ class PropertyPortfolioController extends Controller
             'property_id' => [Rule::requiredIf($this->isFieldRequired($unitFields, 'property_id')), 'nullable', 'exists:properties,id'],
             'label' => ['nullable', 'string', 'max:64'],
             'unit_count' => ['nullable', 'integer', 'min:1', 'max:5000'],
+            'unit_meter_assignments' => ['nullable', 'array', 'max:100'],
+            'unit_meter_assignments.*.electricity_meter' => ['nullable', 'string', 'max:64'],
+            'unit_meter_assignments.*.water_meter' => ['nullable', 'string', 'max:64'],
             'label_prefix' => ['nullable', 'string', 'max:32'],
             'label_start' => ['nullable', 'integer', 'min:1', 'max:1000000'],
             'vacant_count' => ['nullable', 'integer', 'min:0', 'max:5000'],
@@ -5114,6 +5117,19 @@ class PropertyPortfolioController extends Controller
             $rowStatus = $hasStatusSplit
                 ? (string) ($statuses[$idx] ?? $data['status'])
                 : (string) $data['status'];
+            $unitExtendedAttrs = $extendedAttrs;
+            if ($unitCount > 1) {
+                // The shared details tab is not a safe source of per-unit
+                // meter IDs in a bulk create. Use the indexed assignments.
+                unset($unitExtendedAttrs['electricity_meter'], $unitExtendedAttrs['water_meter'], $unitExtendedAttrs['extra_meters']);
+                $meterAssignment = (array) ($data['unit_meter_assignments'][$idx] ?? []);
+                foreach (['electricity_meter', 'water_meter'] as $meterField) {
+                    if (Schema::hasColumn('property_units', $meterField)) {
+                        $meterValue = trim((string) ($meterAssignment[$meterField] ?? ''));
+                        $unitExtendedAttrs[$meterField] = $meterValue !== '' ? $meterValue : null;
+                    }
+                }
+            }
             $created[] = PropertyUnit::query()->create([
                 'property_id' => $data['property_id'],
                 'label' => $label,
@@ -5123,7 +5139,7 @@ class PropertyPortfolioController extends Controller
                 'status' => $rowStatus,
                 'public_listing_description' => $desc,
                 'vacant_since' => $rowStatus === PropertyUnit::STATUS_VACANT ? now()->toDateString() : null,
-                ...$extendedAttrs,
+                ...$unitExtendedAttrs,
             ]);
         }
         $unit = $created[0];
