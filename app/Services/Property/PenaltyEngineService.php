@@ -7,6 +7,7 @@ use App\Models\PmInvoicePenaltyApplication;
 use App\Models\PmPenaltyRule;
 use Illuminate\Support\Carbon;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Schema;
 
 final class PenaltyEngineService
 {
@@ -65,7 +66,7 @@ final class PenaltyEngineService
         return PmInvoice::query()->whereKey($invoiceId)->first();
     }
 
-    public function openPenaltyBase(PmInvoice $invoice): float
+    public function openPenaltyBase(PmInvoice $invoice, ?PmPenaltyRule $rule = null): float
     {
         $activePenalties = (float) PmInvoicePenaltyApplication::query()
             ->where('pm_invoice_id', $invoice->id)
@@ -76,7 +77,26 @@ final class PenaltyEngineService
         // of the base for every rule, including rules applied later in the run.
         $principal = max(0.0, (float) $invoice->amount - $activePenalties);
 
-        return max(0.0, round($principal - (float) $invoice->amount_paid, 2));
+        $invoiceBalance = max(0.0, round($principal - (float) $invoice->amount_paid, 2));
+        if (($rule?->base_scope ?? PmPenaltyRule::BASE_INVOICE_BALANCE) !== PmPenaltyRule::BASE_RENT_ONLY) {
+            return $invoiceBalance;
+        }
+
+        if (! Schema::hasTable('pm_invoice_items')) return $invoiceBalance;
+        $items = $invoice->items()->get();
+        if ($items->isEmpty()) return $invoiceBalance;
+
+        $rentItems = $items->filter(function ($item): bool {
+            $type = strtolower(trim((string) ($item->type ?: $item->source_type ?: PmInvoice::TYPE_RENT)));
+            return $type === PmInvoice::TYPE_RENT;
+        });
+        if ($rentItems->isEmpty()) return 0.0;
+
+        $rentAmount = round((float) $rentItems->sum(fn ($item) => (float) ($item->line_total ?? $item->amount ?? ((float) ($item->quantity ?? 1) * (float) ($item->unit_price ?? 0)))), 2);
+        $principalPaid = min(max(0.0, (float) $invoice->amount_paid), $principal);
+        $unpaidRent = max(0.0, $rentAmount - min($principalPaid, $rentAmount));
+
+        return round(min($invoiceBalance, $unpaidRent), 2);
     }
 
     public function daysOverdue(PmInvoice $invoice, string $asOfDate, int $graceDays): int
@@ -86,7 +106,7 @@ final class PenaltyEngineService
         }
 
         $asOf = now()->parse($asOfDate)->startOfDay();
-        $due = $invoice->due_date->copy()->startOfDay()->addDays($graceDays);
+        $due = $invoice->due_date->copy()->startOfDay()->addDays(max(0, $graceDays - 1));
         if ($due->gte($asOf)) {
             return 0;
         }
@@ -117,9 +137,10 @@ final class PenaltyEngineService
         $cumulativeApplied = $this->cumulativeAppliedAmount((int) $invoice->id, (int) $rule->id);
         // Recompute principal outstanding on every run. This reflects payments
         // received since the previous accrual and excludes all active penalties.
-        $base = $this->openPenaltyBase($invoice);
+        $base = $this->openPenaltyBase($invoice, $rule);
+        $minimumBalance = max(0.0, (float) ($rule->minimum_balance ?? 0));
 
-        if ($base <= 0 || $daysOverdue <= 0) {
+        if ($base <= 0 || ($minimumBalance > 0 && $base < $minimumBalance) || $daysOverdue <= 0) {
             return [
                 'penalty' => 0.0,
                 'base' => $base,

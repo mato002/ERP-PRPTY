@@ -25,6 +25,10 @@ class PmPenaltyRule extends Model
 
     public const FORMULA_PERCENT_PLUS_FLAT = 'percent_plus_flat';
 
+    public const BASE_RENT_ONLY = 'rent_only';
+
+    public const BASE_INVOICE_BALANCE = 'invoice_balance';
+
     /**
      * @return array<string, string>
      */
@@ -54,6 +58,15 @@ class PmPenaltyRule extends Model
         return self::formulaOptions()[$formula] ?? 'A percent of the unpaid rent';
     }
 
+    /** @return array<string, string> */
+    public static function baseScopeOptions(): array
+    {
+        return [
+            self::BASE_RENT_ONLY => 'Unpaid rent only',
+            self::BASE_INVOICE_BALANCE => 'Total unpaid invoice',
+        ];
+    }
+
     public static function compoundingLabel(?string $mode): string
     {
         return self::compoundingOptions()[$mode] ?? 'Once for that overdue bill';
@@ -67,10 +80,12 @@ class PmPenaltyRule extends Model
         'trigger_event',
         'grace_days',
         'formula',
+        'base_scope',
         'compounding_mode',
         'amount',
         'percent',
         'cap',
+        'minimum_balance',
         'cumulative_cap',
         'effective_from',
         'is_active',
@@ -92,6 +107,7 @@ class PmPenaltyRule extends Model
             'amount' => 'decimal:2',
             'percent' => 'decimal:4',
             'cap' => 'decimal:2',
+            'minimum_balance' => 'decimal:2',
             'cumulative_cap' => 'decimal:2',
             'effective_from' => 'date',
             'is_active' => 'boolean',
