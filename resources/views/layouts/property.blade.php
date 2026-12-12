@@ -427,7 +427,7 @@
                     <div id="property-global-nav-progress" aria-hidden="true"><span></span></div>
                     <div id="property-workspace-error" class="absolute inset-0 z-50 pointer-events-none p-4 sm:p-6" aria-live="polite"></div>
                     <div class="p-3 sm:p-4 lg:p-8 w-full max-w-full min-w-0 property-mobile-safe-bottom">
-                        <turbo-frame id="property-main" data-turbo-action="advance" data-turbo-cache="false">
+                        <turbo-frame id="property-main" data-turbo-action="advance" data-turbo-cache="false" data-brand-palette="{{ \App\Support\Property\PropertyBrandPalette::resolve('portal') }}" data-brand-style="{{ \App\Support\Property\PropertyBrandPalette::cssDeclarations(\App\Support\Property\PropertyBrandPalette::resolve('portal')) }}">
                             <div id="property-main-route" data-route-name="{{ Route::currentRouteName() ?? '' }}" data-page-title="{{ trim((string) ($header ?? '')) }}" hidden></div>
                             <x-property.next-steps-modal />
                             <x-swal-flash />

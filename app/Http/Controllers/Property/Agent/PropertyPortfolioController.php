@@ -5004,7 +5004,9 @@ class PropertyPortfolioController extends Controller
 
         $unitCount = (int) ($data['unit_count'] ?? 1);
         $labelStart = (int) ($data['label_start'] ?? 1);
-        $labelPrefix = trim((string) ($data['label_prefix'] ?? ''));
+        // Keep intentional whitespace in a prefix (for example "HSE 1"), so
+        // bulk labels become "HSE 1", "HSE 2" rather than "HSE1", "HSE2".
+        $labelPrefix = ltrim((string) ($data['label_prefix'] ?? ''));
         $baseLabel = trim((string) ($data['label'] ?? ''));
         $vacantCount = (int) ($data['vacant_count'] ?? 0);
         $occupiedCount = (int) ($data['occupied_count'] ?? 0);
@@ -5021,24 +5023,26 @@ class PropertyPortfolioController extends Controller
             $labels[] = $baseLabel;
         } else {
             $numericOnlyLabels = false;
+            $labelNumberWidth = 0;
             // If user typed A1 in prefix and left label blank, auto-split to prefix A + start 1.
             if ($baseLabel === '' && $labelPrefix !== '' && preg_match('/^(.*?)(\d+)$/', $labelPrefix, $m) === 1) {
-                $labelPrefix = trim((string) $m[1]);
+                $labelPrefix = (string) $m[1];
                 $labelStart = (int) $m[2];
+                $labelNumberWidth = strlen((string) $m[2]);
                 $numericOnlyLabels = $labelPrefix === '';
             }
 
             $baseLooksNumeric = preg_match('/\d/', $baseLabel) === 1;
-            if ($labelPrefix === '' && ! $baseLooksNumeric) {
+            if (trim($labelPrefix) === '' && ! $baseLooksNumeric) {
                 $labelPrefix = $baseLabel;
             }
             // Support numeric-only labels for buildings that use doors like 1,2,3...
-            if ($labelPrefix === '' && preg_match('/^\d+$/', $baseLabel) === 1) {
+            if (trim($labelPrefix) === '' && preg_match('/^\d+$/', $baseLabel) === 1) {
                 $labelStart = (int) $baseLabel;
                 $numericOnlyLabels = true;
             }
 
-            if ($labelPrefix === '' && ! $numericOnlyLabels) {
+            if (trim($labelPrefix) === '' && ! $numericOnlyLabels) {
                 return back()
                     ->withErrors(['label_prefix' => __('Set a label prefix for bulk creation (e.g. A, B, BLOCK-1-).')])
                     ->withInput();
@@ -5046,7 +5050,7 @@ class PropertyPortfolioController extends Controller
             for ($i = 0; $i < $unitCount; $i++) {
                 $labels[] = $numericOnlyLabels
                     ? (string) ($labelStart + $i)
-                    : $labelPrefix.($labelStart + $i);
+                    : $labelPrefix.str_pad((string) ($labelStart + $i), $labelNumberWidth, '0', STR_PAD_LEFT);
             }
         }
 
@@ -5895,9 +5899,10 @@ class PropertyPortfolioController extends Controller
         foreach ($groups as $index => $group) {
             $groupNumber = $index + 1;
             $count = (int) ($group['unit_count'] ?? 0);
-            $prefix = trim((string) ($group['label_prefix'] ?? ''));
+            $prefix = ltrim((string) ($group['label_prefix'] ?? ''));
             $start = (int) ($group['label_start'] ?? 1);
             $numericOnlyLabels = false;
+            $numberWidth = 0;
             $unitType = $this->normalizeUnitTypeValue((string) ($group['unit_type'] ?? ''));
             $status = (string) ($group['status'] ?? '');
             $rentAmount = (float) ($group['rent_amount'] ?? 0);
@@ -5911,12 +5916,13 @@ class PropertyPortfolioController extends Controller
                 : null;
 
             if ($prefix !== '' && preg_match('/^(.*?)(\d+)$/', $prefix, $m) === 1) {
-                $prefix = trim((string) $m[1]);
+                $prefix = (string) $m[1];
                 $start = (int) $m[2];
+                $numberWidth = strlen((string) $m[2]);
                 $numericOnlyLabels = $prefix === '';
             }
 
-            if ($prefix === '' && ! $numericOnlyLabels) {
+            if (trim($prefix) === '' && ! $numericOnlyLabels) {
                 return back()
                     ->withErrors(['unit_groups' => __('Group :n: label prefix is required.', ['n' => $groupNumber])])
                     ->withInput();
@@ -5933,7 +5939,7 @@ class PropertyPortfolioController extends Controller
             for ($i = 0; $i < $count; $i++) {
                 $label = $numericOnlyLabels
                     ? (string) ($start + $i)
-                    : $prefix.($start + $i);
+                    : $prefix.str_pad((string) ($start + $i), $numberWidth, '0', STR_PAD_LEFT);
                 $allLabels[] = $label;
                 $toCreate[] = [
                     'property_id' => $propertyId,

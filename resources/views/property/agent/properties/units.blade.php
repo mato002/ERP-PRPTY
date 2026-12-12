@@ -94,9 +94,9 @@
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Label prefix (optional)</label>
-                    <input type="text" name="label_prefix" value="{{ old('label_prefix') }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="e.g. A, B, BLOCK-1-" />
+                    <input type="text" name="label_prefix" value="{{ old('label_prefix') }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2" placeholder="e.g. HSE 1, BLOCK-A 01" />
                     @error('label_prefix')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
-                    <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">For bulk only. Tip: A1 becomes A1,A2... and 1 becomes 1,2,3...</p>
+                    <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">For bulk: HSE 1 creates HSE 1, HSE 2…</p>
                 </div>
                 <div>
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400">Start number (for bulk)</label>

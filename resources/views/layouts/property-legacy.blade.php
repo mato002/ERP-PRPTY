@@ -170,7 +170,7 @@
                 <!-- Scrollable Content Area (Header/Footer remain constant) -->
                 <main class="property-print-main relative z-0 flex-1 min-h-0 overflow-x-hidden overflow-y-auto w-full custom-scrollbar">
                     <div class="p-4 sm:p-6 lg:p-8 w-full">
-                        <turbo-frame id="property-main" data-turbo-action="advance">
+                        <turbo-frame id="property-main" data-turbo-action="advance" data-brand-palette="{{ \App\Support\Property\PropertyBrandPalette::resolve('portal') }}" data-brand-style="{{ \App\Support\Property\PropertyBrandPalette::cssDeclarations(\App\Support\Property\PropertyBrandPalette::resolve('portal')) }}">
                             <div id="property-main-route" data-route-name="{{ Route::currentRouteName() ?? '' }}" hidden></div>
                             <x-property.next-steps-modal />
                             <x-swal-flash />
