@@ -9,7 +9,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('utility_meters', function (Blueprint $table): void {
+        if (! Schema::hasTable('utility_meters')) Schema::create('utility_meters', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('property_id')->constrained('properties')->cascadeOnDelete();
             $table->foreignId('parent_meter_id')->nullable()->constrained('utility_meters')->nullOnDelete();
@@ -27,7 +27,7 @@ return new class extends Migration
             $table->index(['property_id', 'utility_type', 'status']);
         });
 
-        Schema::create('utility_meter_assignments', function (Blueprint $table): void {
+        if (! Schema::hasTable('utility_meter_assignments')) Schema::create('utility_meter_assignments', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('property_unit_id')->constrained('property_units')->cascadeOnDelete();
             $table->foreignId('utility_meter_id')->constrained('utility_meters')->restrictOnDelete();
@@ -42,7 +42,7 @@ return new class extends Migration
             $table->index(['utility_meter_id', 'unassigned_at'], 'meter_assignment_meter_active_idx');
         });
 
-        Schema::create('utility_meter_readings', function (Blueprint $table): void {
+        if (! Schema::hasTable('utility_meter_readings')) Schema::create('utility_meter_readings', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('utility_meter_id')->constrained('utility_meters')->cascadeOnDelete();
             $table->date('reading_date');
@@ -57,13 +57,26 @@ return new class extends Migration
         });
 
         if (Schema::hasTable('pm_water_readings')) {
-            Schema::table('pm_water_readings', function (Blueprint $table): void {
-                $table->foreignId('utility_meter_id')->nullable()->after('property_unit_id')->constrained('utility_meters')->nullOnDelete();
-                $table->foreignId('utility_meter_assignment_id')->nullable()->after('utility_meter_id')->constrained('utility_meter_assignments')->nullOnDelete();
-                $table->dropUnique('pm_water_readings_property_unit_id_billing_month_unique');
-                $table->index(['property_unit_id', 'billing_month'], 'water_readings_unit_month_idx');
-                $table->unique(['utility_meter_assignment_id', 'billing_month'], 'water_reading_assignment_month_unique');
-            });
+            if (! Schema::hasColumn('pm_water_readings', 'utility_meter_id')) {
+                Schema::table('pm_water_readings', fn (Blueprint $table) => $table->foreignId('utility_meter_id')->nullable()->after('property_unit_id')->constrained('utility_meters')->nullOnDelete());
+            }
+            if (! Schema::hasColumn('pm_water_readings', 'utility_meter_assignment_id')) {
+                Schema::table('pm_water_readings', fn (Blueprint $table) => $table->foreignId('utility_meter_assignment_id')->nullable()->after('utility_meter_id')->constrained('utility_meter_assignments')->nullOnDelete());
+            }
+            $indexNames = collect(Schema::getIndexes('pm_water_readings'))->pluck('name')->all();
+            if (! in_array('water_readings_unit_fk_idx', $indexNames, true)) {
+                Schema::table('pm_water_readings', fn (Blueprint $table) => $table->index('property_unit_id', 'water_readings_unit_fk_idx'));
+            }
+            if (in_array('pm_water_readings_property_unit_id_billing_month_unique', $indexNames, true)) {
+                Schema::table('pm_water_readings', fn (Blueprint $table) => $table->dropUnique('pm_water_readings_property_unit_id_billing_month_unique'));
+            }
+            $indexNames = collect(Schema::getIndexes('pm_water_readings'))->pluck('name')->all();
+            if (! in_array('water_readings_unit_month_idx', $indexNames, true)) {
+                Schema::table('pm_water_readings', fn (Blueprint $table) => $table->index(['property_unit_id', 'billing_month'], 'water_readings_unit_month_idx'));
+            }
+            if (! in_array('water_reading_assignment_month_unique', $indexNames, true)) {
+                Schema::table('pm_water_readings', fn (Blueprint $table) => $table->unique(['utility_meter_assignment_id', 'billing_month'], 'water_reading_assignment_month_unique'));
+            }
         }
 
         $this->backfillLegacyMeters();
@@ -93,15 +106,22 @@ return new class extends Migration
                 $firstReadingDate = ($type === 'water' && Schema::hasTable('pm_water_readings'))
                     ? DB::table('pm_water_readings')->where('property_unit_id', $unit->id)->min('created_at')
                     : null;
-                $assignmentId = DB::table('utility_meter_assignments')->insertGetId([
-                    'property_unit_id' => $unit->id,
-                    'utility_meter_id' => $meterId,
-                    'assigned_at' => $firstReadingDate ? substr((string) $firstReadingDate, 0, 10) : now()->toDateString(),
-                    'opening_reading' => 0,
-                    'status' => 'active',
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]);
+                $assignmentId = DB::table('utility_meter_assignments')
+                    ->where('property_unit_id', $unit->id)
+                    ->where('utility_meter_id', $meterId)
+                    ->whereNull('unassigned_at')
+                    ->value('id');
+                if (! $assignmentId) {
+                    $assignmentId = DB::table('utility_meter_assignments')->insertGetId([
+                        'property_unit_id' => $unit->id,
+                        'utility_meter_id' => $meterId,
+                        'assigned_at' => $firstReadingDate ? substr((string) $firstReadingDate, 0, 10) : now()->toDateString(),
+                        'opening_reading' => 0,
+                        'status' => 'active',
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                }
                 if ($type === 'water' && Schema::hasTable('pm_water_readings')) {
                     DB::table('pm_water_readings')->where('property_unit_id', $unit->id)->update([
                         'utility_meter_id' => $meterId,
@@ -124,6 +144,7 @@ return new class extends Migration
         if (Schema::hasTable('pm_water_readings')) {
             Schema::table('pm_water_readings', function (Blueprint $table): void {
                 $table->dropIndex('water_readings_unit_month_idx');
+                $table->dropIndex('water_readings_unit_fk_idx');
                 $table->dropUnique('water_reading_assignment_month_unique');
                 $table->dropConstrainedForeignId('utility_meter_assignment_id');
                 $table->dropConstrainedForeignId('utility_meter_id');
