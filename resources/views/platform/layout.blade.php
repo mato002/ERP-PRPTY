@@ -415,7 +415,12 @@
         border-color: #f4ead7 !important;
         color: #123b32 !important;
     }
-    .hero-note { max-width: 850px; margin-top: 28px; padding: 10px 14px; border: 1px solid #ffffff38; border-radius: 10px; background: #071e1966; color: #f4f7f3; backdrop-filter: blur(8px); }
+    .hero-preview-links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 28px; }
+    .hero-preview-links > span { margin-right: 4px; color: #f4dfb4; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+    .hero-preview-links a { display: inline-flex; align-items: center; gap: 7px; padding: 8px 11px; border: 1px solid #ffffff55; border-radius: 999px; background: #071e1966; color: #fff; font-size: 12px; font-weight: 700; text-decoration: none; backdrop-filter: blur(8px); transition: background .18s ease, border-color .18s ease, transform .18s ease; }
+    .hero-preview-links a:hover, .hero-preview-links a:focus-visible { background: #ffffff20; border-color: #ffffffaa; transform: translateY(-1px); }
+    .hero-preview-links a:focus-visible { outline: 2px solid #ffe0a3; outline-offset: 2px; }
+    .hero-preview-links i { color: #bdebd5; }
     .hero-controls { bottom: 30px; padding: 8px 10px; border: 1px solid #ffffff45; border-radius: 999px; background: #071e19a8; backdrop-filter: blur(10px); }
     .hero-arrow { background: #ffffff20; }
     .hero-index { bottom: 78px; }
@@ -431,7 +436,8 @@
         .hero { height: auto; min-height: min(72svh, 610px); }
         .hero h1 { font-size: clamp(39px, 9.5vw, 58px); }
         .hero-content { padding-top: 44px; padding-bottom: 84px; }
-        .hero-note { max-width: 620px; }
+        .hero-preview-links { margin-top: 22px; }
+        .hero-preview-links > span { flex-basis: 100%; }
     }
 </style>
 </body></html>
