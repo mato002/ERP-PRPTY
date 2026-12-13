@@ -20,8 +20,8 @@
 >
     <x-slot name="pageModalsAttributes" x-data="{!! \Illuminate\Support\Js::from(['showInvoiceForm' => $showInvoiceFormByDefault]) !!}" ></x-slot>
 
-    @if (count($stats ?? []) > 0)
-        <x-slot name="above">
+    <x-slot name="above">
+        @if (count($stats ?? []) > 0)
             <details class="group rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-gray-800/80">
                 <summary class="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2.5 text-sm font-semibold text-slate-800 marker:content-none dark:text-slate-100 [&::-webkit-details-marker]:hidden">
                     <span>Summary cards</span>
@@ -31,8 +31,8 @@
                     <x-property.compact-stat-strip :stats="$stats" />
                 </div>
             </details>
-        </x-slot>
-    @endif
+        @endif
+    </x-slot>
 
     <x-slot name="actions">
         <button
@@ -82,7 +82,9 @@
                 <div class="mt-3 max-h-56 space-y-1 overflow-y-auto rounded-lg border border-emerald-100 bg-white p-2 dark:border-slate-700 dark:bg-gray-900" data-bulk-target-list>
                     @forelse(($bulkInvoiceTargets ?? collect()) as $lease)
                         @foreach($lease->units as $targetUnit)
-                            @php($targetValue = $lease->id.':'.$targetUnit->id)
+                            @php
+                                $targetValue = $lease->id.':'.$targetUnit->id;
+                            @endphp
                             <label data-bulk-target-row data-search="{{ mb_strtolower(($lease->pmTenant?->name ?? 'Unknown tenant').' '.($lease->pmTenant?->phone ?? '').' '.($lease->pmTenant?->email ?? '').' '.($targetUnit->property?->name ?? '').' '.$targetUnit->label) }}" class="flex cursor-pointer items-start gap-2 rounded-md px-2 py-2 text-sm hover:bg-slate-50 dark:hover:bg-gray-800">
                                 <input type="checkbox" name="targets[]" value="{{ $targetValue }}" @checked(in_array($targetValue, (array) old('targets', []), true)) class="mt-0.5 rounded border-slate-300 text-emerald-700 focus:ring-emerald-600" />
                                 <span><strong>{{ $lease->pmTenant?->name ?? 'Unknown tenant' }}</strong><span class="block text-xs text-slate-500">{{ $targetUnit->property?->name ?? 'Property' }} / {{ $targetUnit->label }}{{ $lease->pmTenant?->phone ? ' · '.$lease->pmTenant->phone : '' }}</span></span>
