@@ -4,11 +4,22 @@ namespace App\Services\Payments;
 
 use App\Models\AgentSubscriptionCheckout;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 
 /** Hosted checkout adapters for non-Paystack subscription providers. */
 final class HostedSubscriptionGatewayService
 {
+    private function statusUrl(AgentSubscriptionCheckout $checkout): string
+    {
+        $parameters = ['checkout' => $checkout->id];
+        if ((bool) data_get($checkout->meta, 'workspace_modal_checkout')) {
+            $parameters['embed'] = 1;
+        }
+
+        return URL::signedRoute('platform.checkout.status', $parameters);
+    }
+
     /** @return array{ok:bool,url?:string,reference?:string,meta?:array,message?:string} */
     public function initiate(AgentSubscriptionCheckout $checkout, string $provider): array
     {
@@ -66,7 +77,7 @@ final class HostedSubscriptionGatewayService
             'amount' => round((float) $checkout->amount, 2), 'currency' => 'KES', 'email' => $checkout->user?->email,
             'first_name' => $name[0], 'last_name' => $name[1], 'phone_number' => $this->phone($checkout->phone),
             'api_ref' => 'subscription-'.$checkout->id, 'unique_api_ref' => true,
-            'redirect_url' => route('platform.checkout.status', ['checkout' => $checkout->id]),
+            'redirect_url' => $this->statusUrl($checkout),
         ])->throw()->json();
         if (! filled($response['url'] ?? null) || ! filled($response['id'] ?? null)) return ['ok' => false, 'message' => 'IntaSend did not return a checkout link.'];
         return ['ok' => true, 'url' => $response['url'], 'reference' => (string) $response['id'], 'meta' => ['intasend' => ['checkout_id' => $response['id'], 'api_ref' => 'subscription-'.$checkout->id]]];
@@ -101,7 +112,7 @@ final class HostedSubscriptionGatewayService
             'customer_first_name' => $name[0], 'customer_last_name' => $name[1], 'customer_email' => $checkout->user?->email,
             'msisdn' => $this->phone($checkout->phone), 'account_number' => 'SUB_'.$checkout->id, 'request_amount' => number_format((float) $checkout->amount, 2, '.', ''),
             'merchant_transaction_id' => $merchantRef, 'service_code' => $config['service_code'], 'country_code' => 'KEN', 'currency_code' => 'KES',
-            'callback_url' => $callback, 'success_redirect_url' => route('platform.checkout.status', ['checkout' => $checkout->id]), 'fail_redirect_url' => route('platform.checkout.status', ['checkout' => $checkout->id]),
+            'callback_url' => $callback, 'success_redirect_url' => $this->statusUrl($checkout), 'fail_redirect_url' => $this->statusUrl($checkout),
         ])->throw()->json();
         $url = data_get($response, 'results.short_url') ?: data_get($response, 'results.long_url');
         if (! filled($url)) return ['ok' => false, 'message' => 'Tingg did not return a checkout link.'];
@@ -113,7 +124,7 @@ final class HostedSubscriptionGatewayService
         $config = config('services.dpo');
         $companyRef = 'SUB-'.$checkout->id.'-'.Str::random(8);
         $name = $this->customer($checkout);
-        $xml = '<API3G><CompanyToken>'.$this->xml($config['company_token']).'</CompanyToken><Request>createToken</Request><Transaction><PaymentAmount>'.number_format((float) $checkout->amount, 2, '.', '').'</PaymentAmount><PaymentCurrency>KES</PaymentCurrency><CompanyRef>'.$this->xml($companyRef).'</CompanyRef><CompanyRefUnique>1</CompanyRefUnique><RedirectURL>'.$this->xml(route('webhooks.subscription_gateway', ['provider' => 'dpo', 'checkout' => $checkout->id])).'</RedirectURL><BackURL>'.$this->xml(route('platform.checkout.status', ['checkout' => $checkout->id])).'</BackURL><customerFirstName>'.$this->xml($name[0]).'</customerFirstName><customerLastName>'.$this->xml($name[1]).'</customerLastName><customerEmail>'.$this->xml((string) $checkout->user?->email).'</customerEmail></Transaction><Services><Service><ServiceType>'.$this->xml($config['service_type_id']).'</ServiceType><ServiceDescription>Property ERP subscription '.$checkout->id.'</ServiceDescription><ServiceDate>'.now()->format('Y/m/d H:i').'</ServiceDate></Service></Services></API3G>';
+        $xml = '<API3G><CompanyToken>'.$this->xml($config['company_token']).'</CompanyToken><Request>createToken</Request><Transaction><PaymentAmount>'.number_format((float) $checkout->amount, 2, '.', '').'</PaymentAmount><PaymentCurrency>KES</PaymentCurrency><CompanyRef>'.$this->xml($companyRef).'</CompanyRef><CompanyRefUnique>1</CompanyRefUnique><RedirectURL>'.$this->xml(route('webhooks.subscription_gateway', ['provider' => 'dpo', 'checkout' => $checkout->id])).'</RedirectURL><BackURL>'.$this->xml($this->statusUrl($checkout)).'</BackURL><customerFirstName>'.$this->xml($name[0]).'</customerFirstName><customerLastName>'.$this->xml($name[1]).'</customerLastName><customerEmail>'.$this->xml((string) $checkout->user?->email).'</customerEmail></Transaction><Services><Service><ServiceType>'.$this->xml($config['service_type_id']).'</ServiceType><ServiceDescription>Property ERP subscription '.$checkout->id.'</ServiceDescription><ServiceDate>'.now()->format('Y/m/d H:i').'</ServiceDate></Service></Services></API3G>';
         $response = Http::withHeaders(['Accept' => 'application/xml', 'Content-Type' => 'application/xml; charset=utf-8'])->withBody($xml, 'application/xml')->post($this->dpoEndpoint($config));
         $response->throw();
         $parsed = @simplexml_load_string($response->body());

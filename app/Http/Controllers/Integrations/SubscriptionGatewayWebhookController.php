@@ -77,7 +77,14 @@ final class SubscriptionGatewayWebhookController extends Controller
 
     private function respond(Request $request, AgentSubscriptionCheckout $checkout, string $status): JsonResponse|RedirectResponse
     {
-        if ($request->isMethod('GET')) return redirect(URL::signedRoute('platform.checkout.status', ['checkout' => $checkout->id]));
+        if ($request->isMethod('GET')) {
+            $parameters = ['checkout' => $checkout->id];
+            if ((bool) data_get($checkout->meta, 'workspace_modal_checkout')) {
+                $parameters['embed'] = 1;
+            }
+
+            return redirect(URL::signedRoute('platform.checkout.status', $parameters));
+        }
         return response()->json(['ok' => true, 'status' => $status]);
     }
 }

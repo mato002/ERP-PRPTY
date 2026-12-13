@@ -27,6 +27,16 @@ use Illuminate\View\View;
 
 class PlatformSignupController extends Controller
 {
+    private function checkoutStatusUrl(AgentSubscriptionCheckout $checkout): string
+    {
+        $parameters = ['checkout' => $checkout->id];
+        if ((bool) data_get($checkout->meta, 'workspace_modal_checkout')) {
+            $parameters['embed'] = 1;
+        }
+
+        return URL::signedRoute('platform.checkout.status', $parameters);
+    }
+
     /** @return array{ok:bool,message:?string} */
     private function startGatewayCheckout(AgentSubscriptionCheckout $checkout, string $gateway, PaystackSubscriptionService $paystack, MpesaDarajaService $daraja, SubscriptionGatewayManager $gateways): array
     {
@@ -192,7 +202,10 @@ class PlatformSignupController extends Controller
             'authorizationUrl' => is_string($authorizationUrl) && str_starts_with($authorizationUrl, 'https://') ? $authorizationUrl : null,
             'accessCode' => is_string($accessCode) ? $accessCode : null,
             'paymentGateway' => (string) $checkout->payment_method,
-            'retryUrl' => URL::signedRoute('platform.checkout.retry', ['checkout' => $checkout->id]),
+            'retryUrl' => URL::signedRoute('platform.checkout.retry', array_filter([
+                'checkout' => $checkout->id,
+                'embed' => (bool) data_get($checkout->meta, 'workspace_modal_checkout') ? 1 : null,
+            ], fn ($value) => $value !== null)),
         ]);
     }
 
@@ -208,6 +221,7 @@ class PlatformSignupController extends Controller
             'units' => ['required', 'integer', 'min:1'],
             'onboarding' => ['nullable', 'boolean'],
             'phone' => [Rule::requiredIf(in_array($gateways->selected(), ['daraja', 'tingg'], true)), 'nullable', 'string', 'max:32'],
+            'embed' => ['sometimes', 'boolean'],
         ]);
         $package = SubscriptionPackage::query()->active()->findOrFail($data['package_id']);
         $this->ensurePackageMinimumUnits($package, (int) $data['units']);
@@ -233,15 +247,15 @@ class PlatformSignupController extends Controller
             'units_count' => (int) $data['units'],
             'status' => 'initiating',
             'phone' => $data['phone'] ?? null,
-            'meta' => ['gateway' => $gateway, 'pricing_snapshot' => $quote + ['package_name' => $package->name, 'package_id' => $package->id, 'billing_term' => $data['billing_term'], 'quoted_at' => now()->toIso8601String()]],
+            'meta' => ['gateway' => $gateway, 'workspace_modal_checkout' => (bool) ($data['embed'] ?? false), 'pricing_snapshot' => $quote + ['package_name' => $package->name, 'package_id' => $package->id, 'billing_term' => $data['billing_term'], 'quoted_at' => now()->toIso8601String()]],
         ]);
         $started = $this->startGatewayCheckout($checkout, $gateway, $paystack, $daraja, $gateways);
         if (! $started['ok']) {
-            return redirect(URL::signedRoute('platform.checkout.status', ['checkout' => $checkout->id]))
+            return redirect($this->checkoutStatusUrl($checkout))
                 ->with('error', $started['message'] ?: 'We could not start secure checkout. Please retry or contact support.');
         }
 
-        return redirect(URL::signedRoute('platform.checkout.status', ['checkout' => $checkout->id]));
+        return redirect($this->checkoutStatusUrl($checkout));
     }
 
     public function capacityPage(Request $request, SubscriptionGatewayManager $gateways): View
@@ -337,7 +351,7 @@ class PlatformSignupController extends Controller
                 ->with('error', $started['message'] ?: 'We could not start the capacity top-up checkout. Please retry or contact support.');
         }
 
-        return redirect(URL::signedRoute('platform.checkout.status', ['checkout' => $checkout->id]));
+        return redirect($this->checkoutStatusUrl($checkout));
     }
 
     private function paidUnitAllowance(AgentSubscription $subscription): int
@@ -395,7 +409,7 @@ class PlatformSignupController extends Controller
         $checkout->update(['status' => 'initiating']);
         $result = $this->startGatewayCheckout($checkout, $gateway, $paystack, $daraja, $gateways);
         if (! $result['ok']) return back()->with('error', $result['message'] ?: 'Secure checkout could not be started. Please retry or contact support.');
-        return redirect(URL::signedRoute('platform.checkout.status', ['checkout' => $checkout->id]));
+        return redirect($this->checkoutStatusUrl($checkout));
     }
 
     public function paystackCallback(Request $request, PaystackSubscriptionService $paystack): RedirectResponse
@@ -408,7 +422,7 @@ class PlatformSignupController extends Controller
         } elseif ($verified && in_array(($verified['status'] ?? null), ['failed', 'abandoned'], true)) {
             $checkout->update(['status' => 'failed', 'meta' => array_merge(is_array($checkout->meta) ? $checkout->meta : [], ['paystack_status' => $verified['status']])]);
         }
-        $url = URL::signedRoute('platform.checkout.status', ['checkout' => $checkout->id]);
+        $url = $this->checkoutStatusUrl($checkout);
         return redirect($url);
     }
 }

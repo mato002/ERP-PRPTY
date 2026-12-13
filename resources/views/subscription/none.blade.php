@@ -42,8 +42,6 @@
     .resume-capacity-alert { margin-top: 12px; padding: 12px 14px; border: 1px solid #f3c6c9; border-radius: 11px; background: #fff5f5; color: #9f2530; font-size: 13px; }
     .resume-capacity-alert button { margin-left: 6px; color: #8e1c27; font-weight: 800; text-decoration: underline; text-underline-offset: 2px; }
     body.subscription-embed { background: #f8fafc !important; }
-    body.subscription-embed .site-header, body.subscription-embed .site-footer { display: none !important; }
-    body.subscription-embed #public-main { display: block; }
     body.subscription-embed .resume-wrap { max-width: 1120px; padding: 24px 22px 36px; }
     body.subscription-embed .resume-intro { margin-bottom: 20px; }
     body.subscription-embed .resume-intro h1 { font-size: clamp(28px, 4vw, 40px); margin: 8px 0; }
@@ -91,8 +89,9 @@
                     <div><h2 id="resume-form-title">{{ $activeSubscription ? 'Set your next plan' : 'Set your plan' }}</h2><p>Match the package to your portfolio.</p></div>
                 </div>
 
-                <form method="post" action="{{ route('platform.checkout.resume') }}" id="resume-checkout-form" @if(request()->boolean('embed')) target="_top" @endif>
+                <form method="post" action="{{ route('platform.checkout.resume') }}" id="resume-checkout-form">
                     @csrf
+                    @if(request()->boolean('embed'))<input type="hidden" name="embed" value="1">@endif
                     <div class="resume-fields">
                         <div class="resume-field full">
                             <label for="resume-package">Package</label>

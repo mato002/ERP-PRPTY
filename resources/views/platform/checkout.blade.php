@@ -14,6 +14,9 @@
     .checkout-action { min-width: min(100%, 300px); }
     .checkout-error { color: #9f2530; font-size: 13px; margin-top: 14px; }
     .checkout-secondary { display: inline-block; margin-top: 15px; color: var(--green-dark); font-size: 13px; font-weight: 700; }
+    body.subscription-embed .checkout-wrap { padding: 24px 22px 32px; }
+    body.subscription-embed .checkout-card { padding: clamp(20px, 3vw, 30px); }
+    body.subscription-embed .checkout-card h1 { font-size: clamp(28px, 4vw, 38px); }
 </style>
 
 <main class="wrap checkout-wrap">
@@ -28,19 +31,19 @@
             @if($activationIssue)
                 <h1>Payment received · action needed</h1>
                 <div class="notice error">{{ $activationIssue }}</div>
-                <a class="button checkout-action" href="{{ route('property.dashboard') }}">Open your workspace</a>
+                <a class="button checkout-action" href="{{ route('property.dashboard') }}" @if(request()->boolean('embed')) target="_top" @endif>Open your workspace</a>
             @elseif($activationResult === 'capacity_topup')
                 <h1>Unit capacity increased</h1>
                 <div class="notice">Your paid allowance is now {{ number_format((int) data_get($checkout->meta, 'unit_capacity_topup.new_allowance')) }} managed units. The change is active now.</div>
-                <a class="button checkout-action" href="{{ route('property.dashboard') }}">Open your workspace</a>
+                <a class="button checkout-action" href="{{ route('property.dashboard') }}" @if(request()->boolean('embed')) target="_top" @endif>Open your workspace</a>
             @elseif($activationResult === 'scheduled_renewal')
                 <h1>Plan upgrade scheduled</h1>
                 <div class="notice">Payment is confirmed. Your new {{ $checkout->package->name }} plan starts on {{ data_get($checkout->meta, 'activation_starts_at') }} after your current subscription period ends.</div>
-                <a class="button checkout-action" href="{{ route('property.dashboard') }}">Open your workspace</a>
+                <a class="button checkout-action" href="{{ route('property.dashboard') }}" @if(request()->boolean('embed')) target="_top" @endif>Open your workspace</a>
             @else
                 <h1>Workspace active</h1>
                 <div class="notice">Your subscription is active and your Property workspace is ready.</div>
-                <a class="button checkout-action" href="{{ route('property.dashboard') }}">Open your workspace</a>
+                <a class="button checkout-action" href="{{ route('property.dashboard') }}" @if(request()->boolean('embed')) target="_top" @endif>Open your workspace</a>
             @endif
         @elseif ($checkoutStatus === 'pending')
             <div class="checkout-status-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
@@ -75,7 +78,7 @@
             @if (session('error'))<div class="notice">{{ session('error') }}</div>@endif
             <div class="notice">Checkout status: {{ ucfirst($checkoutStatus) }}. You can retry your payment securely.</div>
             <form method="post" action="{{ $retryUrl }}">@csrf<button class="button checkout-action" type="submit">Retry payment</button></form>
-            <p><a class="checkout-secondary" href="{{ route('platform.pricing') }}">Review packages</a> · <a class="checkout-secondary" href="{{ route('login') }}">Agent login</a></p>
+            @unless(request()->boolean('embed'))<p><a class="checkout-secondary" href="{{ route('platform.pricing') }}">Review packages</a> · <a class="checkout-secondary" href="{{ route('login') }}">Agent login</a></p>@endunless
         @endif
     </section>
 </main>

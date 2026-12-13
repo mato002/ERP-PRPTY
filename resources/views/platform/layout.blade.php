@@ -17,6 +17,13 @@
         html[data-public-font-size="large"]{font-size:110%}
         html[data-public-font-size="extra_large"]{font-size:120%}
     </style>
+    @if(request()->boolean('embed'))
+        <style>
+            body.subscription-embed { background:#f8fafc !important; }
+            body.subscription-embed .site-header, body.subscription-embed .site-footer { display:none !important; }
+            body.subscription-embed #public-main { display:block; }
+        </style>
+    @endif
     <link rel="icon" href="{{ $platformFavicon }}"><link rel="shortcut icon" href="{{ $platformFavicon }}">
     <title>@yield('title', $platformSite['site_name'])</title>
     <link rel="stylesheet" data-fontawesome-free href="{{ asset('vendor/fontawesome/css/all.min.css') }}?v=20261202">
