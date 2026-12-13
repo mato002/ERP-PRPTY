@@ -188,6 +188,20 @@ class PlatformSignupController extends Controller
     {
         abort_unless(! $request->user() || $request->user()->id === $checkout->user_id, 403);
 
+        $user = $request->user();
+        if ($user && ! $request->boolean('embed') && $user->property_portal_role === 'agent'
+            && (int) $user->subscriptionOwnerId() === (int) $checkout->user_id
+            && in_array(strtolower(trim((string) $checkout->status)), ['pending', 'initiating'], true)) {
+            $trialEndsAt = $user->property_trial_ends_at;
+            $trialHasEnded = $trialEndsAt && $trialEndsAt->isPast()
+                && ! AgentSubscription::getActiveSubscriptionForUser($user->subscriptionOwnerId());
+            if ((bool) data_get($checkout->meta, 'workspace_modal_checkout') || $trialHasEnded) {
+                // A top-level visit to an in-progress workspace checkout should
+                // return to the property shell, which embeds its payment status.
+                return redirect()->route('property.dashboard');
+            }
+        }
+
         if ($request->expectsJson()) {
             return response()->json(['status' => strtolower(trim((string) $checkout->status))]);
         }

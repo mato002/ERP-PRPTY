@@ -1,6 +1,7 @@
 @php($expiredSubscription = request()->attributes->get('subscription_expired'))
 @php($trialExpiredAt = request()->attributes->get('subscription_trial_expired'))
-@if ($expiredSubscription || $trialExpiredAt)
+@php($pendingCheckout = request()->attributes->get('subscription_checkout'))
+@if ($expiredSubscription || $trialExpiredAt || $pendingCheckout)
     <style>
         html.subscription-expired-locked,
         html.subscription-expired-locked body { overflow: hidden !important; }
@@ -37,10 +38,14 @@
     <div id="subscription-expired-gate" role="presentation">
         <dialog open aria-modal="true" aria-labelledby="subscription-expired-title">
             <header>
-                <strong id="subscription-expired-title">{{ $trialExpiredAt ? 'Choose a workspace plan' : 'Renew your workspace subscription' }}</strong>
-                <span>{{ $trialExpiredAt ? 'Your free trial has ended. Choose a package to continue.' : (($expiredSubscription->subscriptionPackage?->name ?? 'Your plan').' ended '.($expiredSubscription->ends_at?->format('F j, Y') ?? '').'. Choose a plan below to restore access.') }}</span>
+                <strong id="subscription-expired-title">{{ $pendingCheckout ? 'Complete your workspace payment' : ($trialExpiredAt ? 'Choose a workspace plan' : 'Renew your workspace subscription') }}</strong>
+                <span>{{ $pendingCheckout ? 'Finish the pending checkout to activate your workspace plan.' : ($trialExpiredAt ? 'Your free trial has ended. Choose a package to continue.' : (($expiredSubscription->subscriptionPackage?->name ?? 'Your plan').' ended '.($expiredSubscription->ends_at?->format('F j, Y') ?? '').'. Choose a plan below to restore access.')) }}</span>
             </header>
-            <iframe src="{{ route('subscription.required', ['embed' => 1, 'type' => $trialExpiredAt ? 'trial_expired' : 'expired']) }}" title="Choose a subscription plan" referrerpolicy="same-origin"></iframe>
+            @if($pendingCheckout)
+                <iframe src="{{ \Illuminate\Support\Facades\URL::signedRoute('platform.checkout.status', ['checkout' => $pendingCheckout->id, 'embed' => 1]) }}" title="Complete subscription payment" referrerpolicy="same-origin"></iframe>
+            @else
+                <iframe src="{{ route('subscription.required', ['embed' => 1, 'type' => $trialExpiredAt ? 'trial_expired' : 'expired']) }}" title="Choose a subscription plan" referrerpolicy="same-origin"></iframe>
+            @endif
         </dialog>
     </div>
 @endif

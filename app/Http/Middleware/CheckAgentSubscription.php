@@ -54,6 +54,19 @@ class CheckAgentSubscription
                     ->latest('id')->first()
                 : null;
             if ($pendingCheckout && ($pendingCheckout->checkout_request_id || $pendingCheckout->paystack_reference)) {
+                if ($isWorkspaceRead) {
+                    $request->attributes->set('subscription_checkout', $pendingCheckout);
+                    if ($trialEndsAt && $trialEndsAt->isPast()) {
+                        $request->attributes->set('subscription_trial_expired', $trialEndsAt);
+                    }
+                    $response = $next($request);
+                    if ($request->headers->has('Turbo-Frame')) {
+                        $response->headers->set('Turbo-Visit-Control', 'reload');
+                    }
+
+                    return $response;
+                }
+
                 return redirect(URL::signedRoute('platform.checkout.status', ['checkout' => $pendingCheckout->id]));
             }
 
