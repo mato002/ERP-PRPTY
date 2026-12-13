@@ -41,6 +41,14 @@
     .resume-alert { margin-bottom: 20px; }
     .resume-capacity-alert { margin-top: 12px; padding: 12px 14px; border: 1px solid #f3c6c9; border-radius: 11px; background: #fff5f5; color: #9f2530; font-size: 13px; }
     .resume-capacity-alert button { margin-left: 6px; color: #8e1c27; font-weight: 800; text-decoration: underline; text-underline-offset: 2px; }
+    body.subscription-embed { background: #f8fafc !important; }
+    body.subscription-embed .site-header, body.subscription-embed .site-footer { display: none !important; }
+    body.subscription-embed #public-main { display: block; }
+    body.subscription-embed .resume-wrap { max-width: 1120px; padding: 24px 22px 36px; }
+    body.subscription-embed .resume-intro { margin-bottom: 20px; }
+    body.subscription-embed .resume-intro h1 { font-size: clamp(28px, 4vw, 40px); margin: 8px 0; }
+    body.subscription-embed .resume-intro .lead { font-size: 15px; line-height: 1.5; }
+    body.subscription-embed .resume-summary { top: 16px; }
     @media (max-width: 820px) { .resume-grid { grid-template-columns: 1fr; } .resume-summary { position: static; grid-row: 1; } }
     @media (max-width: 560px) { .resume-wrap { padding-top: 36px; } .resume-fields { grid-template-columns: 1fr; } .resume-field.full { grid-column: auto; } }
 </style>
@@ -48,11 +56,11 @@
 <main class="wrap resume-page resume-wrap">
     <header class="resume-intro">
         <span class="eyebrow">Welcome to {{ \App\Support\Property\PlatformWebsiteContent::brandNameForCurrentSite() }}</span>
-            <h1>{{ ($isWorkspaceStaff ?? false) ? 'Workspace subscription' : ($activeSubscription ? 'Choose your next package.' : (($trialActive ?? false) ? 'Your trial is active.' : (session('subscription_type') === 'trial_expired' ? 'Your free trial has ended.' : 'Choose a plan to open your workspace.'))) }}</h1>
+            <h1>{{ ($isWorkspaceStaff ?? false) ? 'Workspace subscription' : ($activeSubscription ? 'Choose your next package.' : (($trialActive ?? false) ? 'Your trial is active.' : ((request('type') === 'trial_expired' || session('subscription_type') === 'trial_expired') ? 'Your free trial has ended.' : 'Choose a plan to open your workspace.'))) }}</h1>
             @if ($isWorkspaceStaff ?? false)
                 <p class="lead">Subscription access is managed by your workspace owner. Employee accounts do not need a separate plan.</p>
             @else
-                <p class="lead">{{ $activeSubscription ? 'Your current '.$activeSubscription->subscriptionPackage?->name.' plan remains active until '.($activeSubscription->ends_at?->format('F j, Y') ?? 'its end date').'. A plan purchased here starts after that period ends. For more units right now, purchase an immediate prorated capacity top-up.' : (($trialActive ?? false) ? 'Your workspace is open during its one-hour trial, which ends at '.($trialEndsAt?->format('F j, Y g:i A') ?? 'the time shown in your workspace').'. You can start a paid plan now or continue using the trial.' : (session('subscription_type') === 'trial_expired' ? 'Your one-hour trial is over. Select a package and paid unit capacity to restore workspace access.' : 'Your account is ready. Select a package and paid unit capacity to open your workspace. Higher packages include additional tools for growing property teams.')) }}</p>
+                <p class="lead">{{ $activeSubscription ? 'Your current '.$activeSubscription->subscriptionPackage?->name.' plan remains active until '.($activeSubscription->ends_at?->format('F j, Y') ?? 'its end date').'. A plan purchased here starts after that period ends. For more units right now, purchase an immediate prorated capacity top-up.' : (($trialActive ?? false) ? 'Your workspace is open during its one-hour trial, which ends at '.($trialEndsAt?->format('F j, Y g:i A') ?? 'the time shown in your workspace').'. You can start a paid plan now or continue using the trial.' : ((request('type') === 'trial_expired' || session('subscription_type') === 'trial_expired') ? 'Your one-hour trial is over. Select a package and paid unit capacity to restore workspace access.' : 'Your account is ready. Select a package and paid unit capacity to open your workspace. Higher packages include additional tools for growing property teams.')) }}</p>
             @endif
             @if($activeSubscription)<a class="checkout-secondary" href="{{ route('platform.capacity') }}">Add paid unit capacity now →</a>@endif
     </header>

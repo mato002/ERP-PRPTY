@@ -30,6 +30,8 @@ class CheckAgentSubscription
         // Employee logins are covered by the subscription owned by their workspace.
         $subscriptionOwnerId = $user->subscriptionOwnerId();
         $activeSubscription = AgentSubscription::getActiveSubscriptionForUser($subscriptionOwnerId);
+        $isWorkspaceRead = $request->isMethodSafe()
+            && (str_starts_with($request->path(), 'property/') || $request->routeIs('property.dashboard'));
 
         if (!$activeSubscription) {
             $trialEndsAtValue = User::query()->whereKey($subscriptionOwnerId)->value('property_trial_ends_at');
@@ -64,7 +66,7 @@ class CheckAgentSubscription
             if ($latestSubscription?->isExpired()) {
                 // Keep safe workspace pages visible behind the renewal gate. The layout
                 // renders a blocking modal; mutations remain blocked until renewal.
-                if ($request->isMethodSafe() && str_starts_with($request->path(), 'property/')) {
+                if ($isWorkspaceRead) {
                     $request->attributes->set('subscription_expired', $latestSubscription);
                     $response = $next($request);
                     if ($request->headers->has('Turbo-Frame')) {
@@ -82,6 +84,18 @@ class CheckAgentSubscription
             }
 
             if ($trialEndsAt) {
+                // Keep the property workspace visible behind its blocking plan gate
+                // after the trial ends, just as we do for an expired paid plan.
+                if ($isWorkspaceRead) {
+                    $request->attributes->set('subscription_trial_expired', $trialEndsAt);
+                    $response = $next($request);
+                    if ($request->headers->has('Turbo-Frame')) {
+                        $response->headers->set('Turbo-Visit-Control', 'reload');
+                    }
+
+                    return $response;
+                }
+
                 return redirect()->route('subscription.required')
                     ->with('error', 'Your one-hour free trial has ended. Choose a package to continue using your workspace.')
                     ->with('subscription_type', 'trial_expired');

@@ -265,6 +265,16 @@ Route::middleware(['auth', 'auth.session', 'verified'])->group(function () {
 
     Route::get('/subscription/required', function () {
         $user = auth()->user();
+        if ($user?->property_portal_role === 'agent' && !request()->boolean('embed')) {
+            $trialEndsAt = $user->property_trial_ends_at;
+            if ($trialEndsAt && $trialEndsAt->isPast()
+                && !\App\Models\AgentSubscription::getActiveSubscriptionForUser($user->subscriptionOwnerId())) {
+                // Expired workspaces return to the property shell so the plan
+                // chooser is presented in its blocking workspace modal.
+                return redirect()->route('property.dashboard');
+            }
+        }
+
         $isWorkspaceStaff = (bool) ($user?->isScopedStaffLogin() ?? false);
         $subscriptionOwnerId = $user?->subscriptionOwnerId() ?? (int) auth()->id();
         $activeSubscription = $user?->property_portal_role === 'agent'

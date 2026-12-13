@@ -1,5 +1,6 @@
 @php($expiredSubscription = request()->attributes->get('subscription_expired'))
-@if ($expiredSubscription)
+@php($trialExpiredAt = request()->attributes->get('subscription_trial_expired'))
+@if ($expiredSubscription || $trialExpiredAt)
     <style>
         html.subscription-expired-locked,
         html.subscription-expired-locked body { overflow: hidden !important; }
@@ -23,14 +24,23 @@
             #subscription-expired-gate header { padding: 14px 18px; }
         }
     </style>
-    <script>document.documentElement.classList.add('subscription-expired-locked');</script>
+    <script>
+        document.documentElement.classList.add('subscription-expired-locked');
+        document.addEventListener('DOMContentLoaded', function () {
+            const gate = document.getElementById('subscription-expired-gate');
+            if (!gate || !gate.parentElement) return;
+            Array.from(gate.parentElement.children).forEach(function (element) {
+                if (element !== gate) element.inert = true;
+            });
+        });
+    </script>
     <div id="subscription-expired-gate" role="presentation">
         <dialog open aria-modal="true" aria-labelledby="subscription-expired-title">
             <header>
-                <strong id="subscription-expired-title">Renew your workspace subscription</strong>
-                <span>{{ $expiredSubscription->subscriptionPackage?->name ?? 'Your plan' }} ended {{ $expiredSubscription->ends_at?->format('F j, Y') }}. Choose a plan below to restore access.</span>
+                <strong id="subscription-expired-title">{{ $trialExpiredAt ? 'Choose a workspace plan' : 'Renew your workspace subscription' }}</strong>
+                <span>{{ $trialExpiredAt ? 'Your free trial has ended. Choose a package to continue.' : (($expiredSubscription->subscriptionPackage?->name ?? 'Your plan').' ended '.($expiredSubscription->ends_at?->format('F j, Y') ?? '').'. Choose a plan below to restore access.') }}</span>
             </header>
-            <iframe src="{{ route('subscription.required', ['embed' => 1]) }}" title="Choose a subscription plan" referrerpolicy="same-origin"></iframe>
+            <iframe src="{{ route('subscription.required', ['embed' => 1, 'type' => $trialExpiredAt ? 'trial_expired' : 'expired']) }}" title="Choose a subscription plan" referrerpolicy="same-origin"></iframe>
         </dialog>
     </div>
 @endif

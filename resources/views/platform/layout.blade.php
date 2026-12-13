@@ -160,7 +160,7 @@
         @media(prefers-reduced-motion:reduce){.button.outline{transition:none!important}}
     </style>
 </head>
-<body>
+<body @if(request()->boolean('embed')) class="subscription-embed" @endif>
 <header class="site-header"><div class="header-inner">
     <a class="brand" href="{{ route('public.home') }}" aria-label="{{ $platformSite['site_name'] }} home">
         @if(trim($platformSite['logo_url']) !== '')
