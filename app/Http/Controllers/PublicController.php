@@ -41,6 +41,7 @@ class PublicController extends Controller
             return view('platform.home', [
                 'packages' => \App\Models\SubscriptionPackage::query()->active()->ordered()->get(),
                 'siteContent' => PlatformWebsiteContent::all(),
+                'clientLogos' => PlatformWebsiteContent::clientLogos(),
                 'testimonials' => PlatformTestimonial::query()->where('status', 'approved')->orderBy('sort_order')->orderBy('id')->limit(3)->get(),
             ]);
         }

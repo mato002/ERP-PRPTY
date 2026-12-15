@@ -8,7 +8,7 @@ class PlatformTestimonial extends Model
 {
     protected $fillable = [
         'name', 'role', 'company', 'portfolio_units', 'quote', 'email',
-        'consent_to_publish', 'status', 'sort_order',
+        'consent_to_publish', 'status', 'sort_order', 'logo_path',
     ];
 
     protected function casts(): array

@@ -34,6 +34,7 @@ final class PlatformWebsiteContent
             'hero_checkout_note' => 'M-Pesa and card checkout for your subscription. In your workspace, match supported M-Pesa and bank payments to tenant accounts; channel setup depends on the provider.',
             'module_strip_label' => 'One workspace across',
             'module_pills' => 'Portfolio|Tenants & leasing|Collections|Maintenance|Accounting|Analytics',
+            'client_logos' => '',
             'intro_eyebrow' => 'Designed for real operations',
             'intro_title' => 'Stop matching rent records by hand.',
             'intro_body' => 'Bring property records, tenant activity, rent invoices, recorded payments and maintenance into one workspace that stays organized as your portfolio grows.',
@@ -179,6 +180,30 @@ final class PlatformWebsiteContent
     public static function get(string $key): string
     {
         return self::all()[$key] ?? '';
+    }
+
+    /** @return list<array{name:string,logo:string,url:string}> */
+    public static function clientLogos(): array
+    {
+        $rows = preg_split('/\\r\\n|\\r|\\n/', self::get('client_logos')) ?: [];
+        $logos = [];
+        foreach ($rows as $row) {
+            $parts = array_map('trim', explode('|', $row));
+            if (count($parts) < 2 || $parts[0] === '' || $parts[1] === '') {
+                continue;
+            }
+            $logo = $parts[1];
+            if (! str_starts_with($logo, '/') && ! filter_var($logo, FILTER_VALIDATE_URL)) {
+                continue;
+            }
+            $url = $parts[2] ?? '';
+            if ($url !== '' && ! filter_var($url, FILTER_VALIDATE_URL)) {
+                $url = '';
+            }
+            $logos[] = ['name' => $parts[0], 'logo' => $logo, 'url' => $url];
+        }
+
+        return array_slice($logos, 0, 30);
     }
 
     /** @return array<string, string> */

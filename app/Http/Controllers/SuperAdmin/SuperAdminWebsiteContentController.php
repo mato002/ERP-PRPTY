@@ -33,6 +33,26 @@ final class SuperAdminWebsiteContentController extends Controller
         }
         $rules['public_font_family'] = ['required', 'string', \Illuminate\Validation\Rule::in(array_keys(PlatformWebsiteContent::publicFontOptions()))];
         $rules['public_font_size'] = ['required', 'string', \Illuminate\Validation\Rule::in(array_keys(PlatformWebsiteContent::publicFontSizeOptions()))];
+        $rules['client_logos'] = ['nullable', 'string', 'max:12000', function (string $attribute, mixed $value, \Closure $fail): void {
+            foreach (preg_split('/\r\n|\r|\n/', (string) $value) ?: [] as $index => $row) {
+                if (trim($row) === '') {
+                    continue;
+                }
+                $parts = array_map('trim', explode('|', $row));
+                if (count($parts) < 2 || $parts[0] === '' || strlen($parts[0]) > 160) {
+                    $fail('Client logo row '.($index + 1).' must be formatted as Company name | Logo image URL | Optional website URL.');
+
+                    return;
+                }
+                foreach (array_slice($parts, 1, 2) as $url) {
+                    if ($url !== '' && ! str_starts_with($url, '/') && ! filter_var($url, FILTER_VALIDATE_URL)) {
+                        $fail('Client logo row '.($index + 1).' contains an invalid URL.');
+
+                        return;
+                    }
+                }
+            }
+        }];
         $rules['walkthrough_video_url'] = ['nullable', 'string', 'max:2048', function (string $attribute, mixed $value, \Closure $fail): void {
             if ($value === null || trim((string) $value) === '') return;
             $value = trim((string) $value);
@@ -70,6 +90,9 @@ final class SuperAdminWebsiteContentController extends Controller
                 'hero_slide2_title' => 'Slide 2 headline', 'hero_slide2_caption' => 'Slide 2 description', 'hero_slide2_image' => 'Slide 2 image URL',
                 'hero_slide3_title' => 'Slide 3 headline', 'hero_slide3_caption' => 'Slide 3 description', 'hero_slide3_image' => 'Slide 3 image URL',
                 'hero_checkout_note' => 'Payment note', 'module_strip_label' => 'Module strip label', 'module_pills' => 'Module labels (separate with |)',
+            ],
+            'Customer logos' => [
+                'client_logos' => 'Approved client logos (one per line: Company name | Logo image URL | Optional website URL)',
             ],
             'Homepage introduction' => [
                 'intro_eyebrow' => 'Section label', 'intro_title' => 'Section headline', 'intro_body' => 'Section description',

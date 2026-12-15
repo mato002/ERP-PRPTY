@@ -27,7 +27,7 @@
             <div class="border-t border-slate-100 p-4 sm:p-5">
               <div class="grid gap-3 md:grid-cols-2">
                 @foreach($fields as $key => $label)
-                    <label class="block min-w-0 text-xs font-semibold text-slate-600 {{ str_ends_with($key, '_body') || str_ends_with($key, '_caption') || in_array($key, ['meta_description','terms_intro','intro_body','features_body','walkthrough_body','pricing_body','about_intro_note','about_intro_body','footer_description','hero_checkout_note','module_pills','public_font_family','public_font_size']) ? 'md:col-span-2' : '' }}">
+                    <label class="block min-w-0 text-xs font-semibold text-slate-600 {{ str_ends_with($key, '_body') || str_ends_with($key, '_caption') || in_array($key, ['meta_description','terms_intro','intro_body','features_body','walkthrough_body','pricing_body','about_intro_note','about_intro_body','footer_description','hero_checkout_note','module_pills','client_logos','public_font_family','public_font_size']) ? 'md:col-span-2' : '' }}">
                         {{ $label }}
                         @if($key === 'public_font_family')
                             <select id="public-font-family" name="public_font_family" class="mt-1 w-full rounded-lg border-slate-300 bg-white text-sm font-normal">
@@ -45,8 +45,9 @@
                         @elseif(str_contains($key, 'image') || str_contains($key, 'favicon') || str_contains($key, 'poster') || str_contains($key, 'video_url') || $key === 'logo_url')
                             <input type="text" name="{{ $key }}" value="{{ old($key, $content[$key] ?? '') }}" class="mt-1 w-full rounded-lg border-slate-300 text-sm font-normal" @if($key === 'favicon_url') placeholder="https://example.com/favicon.svg or /storage/brand/favicon.png" @endif>
                             @if($key === 'favicon_url')<span class="mt-1 block text-xs text-slate-500">Leave blank to generate a matching monogram from the website name.</span>@endif
-                        @elseif(str_contains($key, 'body') || str_contains($key, 'caption') || in_array($key, ['meta_description','terms_intro','intro_body','features_body','walkthrough_body','pricing_body','about_intro_note','about_intro_body','footer_description','hero_checkout_note','module_pills']))
-                            <textarea name="{{ $key }}" rows="{{ str_starts_with($key, 'terms_') ? 5 : 2 }}" class="mt-1 w-full rounded-lg border-slate-300 text-sm font-normal">{{ old($key, $content[$key] ?? '') }}</textarea>
+                        @elseif(str_contains($key, 'body') || str_contains($key, 'caption') || in_array($key, ['meta_description','terms_intro','intro_body','features_body','walkthrough_body','pricing_body','about_intro_note','about_intro_body','footer_description','hero_checkout_note','module_pills','client_logos']))
+                            <textarea name="{{ $key }}" rows="{{ str_starts_with($key, 'terms_') ? 5 : ($key === 'client_logos' ? 6 : 2) }}" class="mt-1 w-full rounded-lg border-slate-300 text-sm font-normal">{{ old($key, $content[$key] ?? '') }}</textarea>
+                            @if($key === 'client_logos')<span class="mt-1 block text-xs font-normal text-slate-500">Publish only customer logos you have permission to use. One row per customer. Use a public image URL or a path such as /storage/brand/customer.png.</span>@endif
                         @else
                             <input type="text" name="{{ $key }}" value="{{ old($key, $content[$key] ?? '') }}" class="mt-1 w-full rounded-lg border-slate-300 text-sm font-normal">
                         @endif
