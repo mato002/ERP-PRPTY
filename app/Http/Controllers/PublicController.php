@@ -73,23 +73,19 @@ class PublicController extends Controller
         ]);
     }
 
-    /** @return list<array{name:string,category:string,status:string,detail:string}> */
+    /** @return list<array{name:string,logo:string}> */
     private function publicPaymentPartners(): array
     {
         $partners = [[
             'name' => 'M-Pesa',
-            'category' => 'Mobile money',
-            'status' => 'Collection support',
-            'detail' => 'M-Pesa collection and receipt workflows are available when the workspace payment settings are configured.',
+            'logo' => 'https://upload.wikimedia.org/wikipedia/commons/1/15/M-PESA_LOGO-01.svg',
         ]];
 
         foreach (BankIntegrationRegistry::optionsForUi() as $provider) {
             if ($provider['id'] === 'equity') {
                 $partners[] = [
                     'name' => $provider['label'],
-                    'category' => 'Bank transaction sync',
-                    'status' => 'Adapter available · bank setup required',
-                    'detail' => 'Automated sync requires bank-issued API credentials and approval for the selected environment.',
+                    'logo' => 'https://www.businesslist.co.ke/img/ke/b/1630256402-46-equity-bank-limited.png',
                 ];
                 continue;
             }
@@ -97,18 +93,24 @@ class PublicController extends Controller
             if ($provider['id'] === 'coop') {
                 $partners[] = [
                     'name' => $provider['label'],
-                    'category' => 'Statement import',
-                    'status' => 'Imports available · live API onboarding',
-                    'detail' => 'Supported statement files can be imported for matching. Live bank API sync requires bank onboarding.',
+                    'logo' => 'https://images.seeklogo.com/logo-png/17/1/co-operative-bank-of-kenya-logo-png_seeklogo-172668.png',
                 ];
                 continue;
             }
 
+            $logo = match ($provider['id']) {
+                'kcb' => 'https://seeklogo.com/images/K/kcb-logo-8039CC3D07-seeklogo.com.png',
+                'im' => 'https://www.theacaciamall.com/sites/default/files/business/IM%20Bank%20Logo-1.png',
+                'ncba' => 'https://www.aib-axysafrica.com/newlogos/ncbalightmode.png',
+                'dtb' => 'https://assets.kenyanstocks.com/symbols/dtk-logo-min.png',
+                'stanbic' => 'https://www.developmentaid.org/files/organizationLogos/stanbic-bank-kenya-limited-180559.webp',
+                'absa' => 'https://upload.wikimedia.org/wikipedia/commons/a/ae/Absa_Logo.svg',
+                default => '',
+            };
+
             $partners[] = [
                 'name' => $provider['label'],
-                'category' => 'Bank connection',
-                'status' => 'Partner onboarding required',
-                'detail' => $provider['onboarding_note'],
+                'logo' => $logo,
             ];
         }
 

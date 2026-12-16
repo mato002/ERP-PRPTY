@@ -95,16 +95,20 @@
 @endif
 @if(!empty($paymentPartners))
 <section class="wrap payment-partners-section" aria-labelledby="payment-partners-title">
-    <div class="section-head center reveal"><div class="eyebrow">PAYMENTS & BANKING</div><h2 id="payment-partners-title">Payment and banking connections</h2><p class="lead" style="margin-left:auto;margin-right:auto">Use supported payment and statement workflows, with bank API connections enabled as each provider completes onboarding.</p></div>
-    <div class="payment-partner-grid">
-        @foreach($paymentPartners as $partner)
-            <article class="payment-partner-card reveal">
-                <div class="payment-partner-mark" aria-hidden="true">{{ strtoupper(mb_substr($partner['name'], 0, 1)) }}</div>
-                <div class="payment-partner-copy"><h3>{{ $partner['name'] }}</h3><div class="payment-partner-category">{{ $partner['category'] }}</div></div>
-                <span class="payment-partner-status {{ str_contains($partner['status'], 'required') || str_contains($partner['status'], 'onboarding') ? 'is-pending' : 'is-available' }}">{{ $partner['status'] }}</span>
-                <p>{{ $partner['detail'] }}</p>
-            </article>
-        @endforeach
+    <div class="section-head center reveal"><div class="eyebrow">PAYMENTS & BANKING</div><h2 id="payment-partners-title">Payment and banking channels</h2></div>
+    <div class="partner-marquee" role="region" aria-label="Payment and banking provider logos" tabindex="0">
+        <div class="partner-marquee-track">
+            @foreach([false, true] as $isDuplicate)
+                <div class="partner-marquee-group" @if($isDuplicate) aria-hidden="true" @endif>
+                    @foreach($paymentPartners as $partner)
+                        <div class="partner-logo" @if(!$isDuplicate) aria-label="{{ $partner['name'] }}" @endif>
+                            @if($partner['logo'] !== '')<img src="{{ $partner['logo'] }}" alt="{{ $isDuplicate ? '' : $partner['name'] }}" loading="lazy" onerror="this.hidden=true;this.nextElementSibling.hidden=false">@endif
+                            <span {{ $partner['logo'] !== '' ? 'hidden' : '' }}>{{ $partner['name'] }}</span>
+                        </div>
+                    @endforeach
+                </div>
+            @endforeach
+        </div>
     </div>
 </section>
 @endif
@@ -112,7 +116,7 @@
 <style>
 .walkthrough-video{display:block;width:100%;max-height:620px;aspect-ratio:16/9;object-fit:contain;background:#092d29}.walkthrough-caption{padding:11px 16px;color:var(--muted);background:#fff;font-size:12px}
 .client-logo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:18px}.client-logo-tile{display:flex;min-height:112px;align-items:center;justify-content:center;padding:20px;border:1px solid var(--line);border-radius:16px;background:#fff;transition:transform .2s ease,box-shadow .2s ease}.client-logo-tile[href]:hover{transform:translateY(-3px);box-shadow:var(--shadow)}.client-logo-tile img{display:block;max-width:100%;width:auto;height:auto;max-height:62px;object-fit:contain}
-.payment-partner-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px}.payment-partner-card{display:grid;grid-template-columns:48px 1fr;align-items:center;gap:4px 14px;padding:20px;border:1px solid var(--line);border-radius:16px;background:#fff;box-shadow:0 8px 24px #12271b08}.payment-partner-mark{display:grid;grid-row:span 2;place-items:center;width:48px;height:48px;border-radius:14px;background:var(--wash);color:var(--green);font:800 20px Manrope,sans-serif}.payment-partner-copy h3{margin:0;font:800 17px Manrope,sans-serif;color:var(--ink)}.payment-partner-category{margin-top:3px;color:var(--muted);font-size:12px}.payment-partner-status{grid-column:1/-1;justify-self:start;margin-top:12px;padding:5px 9px;border-radius:99px;font-size:11px;font-weight:800}.payment-partner-status.is-available{background:#e4f5ec;color:#08734f}.payment-partner-status.is-pending{background:#fff4dc;color:#815a15}.payment-partner-card p{grid-column:1/-1;margin:6px 0 0;color:var(--muted);font-size:13px;line-height:1.55}
+.partner-marquee{overflow:hidden;position:relative;width:100%;padding:10px 0 18px;mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent)}.partner-marquee-track{display:flex;align-items:center;width:max-content;animation:partner-scroll 34s linear infinite}.partner-marquee-group{display:flex;align-items:center;gap:36px;padding-right:36px}.partner-marquee:hover .partner-marquee-track,.partner-marquee:focus-within .partner-marquee-track{animation-play-state:paused}.partner-logo{display:flex;align-items:center;justify-content:center;flex:0 0 240px;width:240px;height:118px;padding:20px 28px;border-radius:15px;background:#f7f9f8}.partner-logo img{display:block;max-width:100%;max-height:68px;width:auto;height:auto;object-fit:contain;filter:grayscale(1);opacity:.68;transition:filter .2s ease,opacity .2s ease}.partner-logo:hover img{filter:none;opacity:1}.partner-logo span{font:800 18px Manrope,sans-serif;color:var(--ink);text-align:center}@keyframes partner-scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}@media(max-width:560px){.partner-marquee-group{gap:20px;padding-right:20px}.partner-marquee-track{animation-duration:28s}.partner-logo{flex-basis:190px;width:190px;height:100px;padding:18px}.partner-logo img{max-height:58px}}@media(prefers-reduced-motion:reduce){.partner-marquee-track{animation:none}.partner-marquee{overflow-x:auto;mask-image:none}}
 .preview-tab{border:1px solid var(--line);border-radius:9px;background:#fff;padding:9px 14px;color:var(--ink);font:700 13px/1.4 "DM Sans",sans-serif;white-space:nowrap;cursor:pointer}.preview-tab[aria-selected="true"]{background:var(--green);border-color:var(--green);color:#fff}.preview-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.preview-metric{background:var(--wash);border:1px solid var(--line);padding:14px;border-radius:10px}.preview-metric small{display:block;color:var(--muted);font-size:11px}.preview-metric strong{font:800 20px Manrope,sans-serif;color:var(--ink)}.preview-table{width:100%;border-collapse:collapse;margin-top:14px;font-size:13px}.preview-table th,.preview-table td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line)}.preview-table th{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.06em}.preview-status{color:#08734f;background:#e4f5ec;border-radius:99px;padding:3px 8px;font-size:11px;font-weight:700}@media(max-width:560px){.preview-metrics{grid-template-columns:1fr}.preview-table{font-size:12px}}
 </style>
 <script>
