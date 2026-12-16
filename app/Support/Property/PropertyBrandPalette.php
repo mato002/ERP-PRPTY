@@ -34,7 +34,7 @@ final class PropertyBrandPalette
 
     public const REAL_ESTATE_DASHBOARD = 'real-estate-dashboard';
 
-    public const DEFAULT = self::CLEAN_LIGHT_MONOCHROME;
+    public const DEFAULT = self::CPANEL_BLUE_SLATE;
 
     private const SUPERADMIN_PALETTE_SETTING = 'superadmin_property_brand_palette';
 
@@ -250,19 +250,19 @@ final class PropertyBrandPalette
                 'canvas' => '#FBF7F0',
             ],
             self::CPANEL_BLUE_SLATE => [
-                'label' => 'cPanel Blue & Slate',
-                'hint' => 'Dark blue-gray shell, crisp white workspace, familiar cPanel blue controls, and a restrained orange accent.',
-                'primary' => '#1769AA',
-                'primary_hover' => '#12588F',
-                'primary_dark' => '#263B4E',
-                'primary_soft' => '#EAF3FA',
-                'cta' => '#1769AA',
-                'cta_hover' => '#12588F',
-                'gold' => '#E87924',
-                'navy' => '#202A50',
-                'navy_hover' => '#29365F',
-                'navy_border' => '#35416A',
-                'highlight' => '#63A5D7',
+                'label' => 'MatechGrid Blue & Orange',
+                'hint' => 'MatechGrid navy shell, clear blue actions, and restrained orange highlights on a bright workspace.',
+                'primary' => '#0878E8',
+                'primary_hover' => '#0667C9',
+                'primary_dark' => '#142D70',
+                'primary_soft' => '#EAF3FF',
+                'cta' => '#0878E8',
+                'cta_hover' => '#0667C9',
+                'gold' => '#F58220',
+                'navy' => '#142D70',
+                'navy_hover' => '#1D3B86',
+                'navy_border' => '#29488E',
+                'highlight' => '#F58220',
                 'on_primary' => '#ffffff',
                 'canvas' => '#F3F5F7',
             ],
