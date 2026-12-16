@@ -73,42 +73,35 @@ class PublicController extends Controller
         ]);
     }
 
-    /** @return list<array{name:string,category:string,status:string,detail:string}> */
+    /** @return list<array{id:string,name:string,logo:string}> */
     private function publicPaymentPartners(): array
     {
         $partners = [[
+            'id' => 'mpesa',
             'name' => 'M-Pesa',
-            'category' => 'Mobile money',
-            'status' => 'Collection support',
-            'detail' => 'M-Pesa collection and receipt workflows are available when the workspace payment settings are configured.',
+            'logo' => 'https://safaricom-staging.scanad.com/corporate-upgrade/images/lifeimages/M-PESA-logo-2.png',
         ]];
 
-        foreach (BankIntegrationRegistry::optionsForUi() as $provider) {
-            if ($provider['id'] === 'equity') {
-                $partners[] = [
-                    'name' => $provider['label'],
-                    'category' => 'Bank transaction sync',
-                    'status' => 'Adapter available · bank setup required',
-                    'detail' => 'Automated sync requires bank-issued API credentials and approval for the selected environment.',
-                ];
-                continue;
-            }
+        $logos = [
+            'equity' => 'https://www.equitybank.com/wp-content/uploads/2024/03/EQB-LOGO-2C-NoGrads_BLK_220x65.png',
+            'kcb' => 'https://mma.prnewswire.com/media/1925775/KCB_Logo.jpg?p=facebook',
+            'coop' => 'https://images.seeklogo.com/logo-png/17/1/co-operative-bank-of-kenya-logo-png_seeklogo-172668.png',
+            'im' => 'https://commons.wikimedia.org/wiki/Special:FilePath/Imbank-logo.webp',
+            'ncba' => 'https://galleria.co.ke/storage/2022/04/NCBA-logo.png',
+            'dtb' => 'https://www.african-markets.com/images/markets/nse/DTB-kenya.jpg',
+            'stanbic' => 'https://www.developmentaid.org/files/organizationLogos/stanbic-bank-kenya-limited-180559.webp',
+            'absa' => 'https://commons.wikimedia.org/wiki/Special:FilePath/ABSA_Group_Limited_Logo.svg',
+        ];
 
-            if ($provider['id'] === 'coop') {
-                $partners[] = [
-                    'name' => $provider['label'],
-                    'category' => 'Statement import',
-                    'status' => 'Imports available · live API onboarding',
-                    'detail' => 'Supported statement files can be imported for matching. Live bank API sync requires bank onboarding.',
-                ];
+        foreach (BankIntegrationRegistry::optionsForUi() as $provider) {
+            if (! isset($logos[$provider['id']])) {
                 continue;
             }
 
             $partners[] = [
+                'id' => $provider['id'],
                 'name' => $provider['label'],
-                'category' => 'Bank connection',
-                'status' => 'Partner onboarding required',
-                'detail' => $provider['onboarding_note'],
+                'logo' => $logos[$provider['id']],
             ];
         }
 
