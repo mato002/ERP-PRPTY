@@ -459,7 +459,7 @@
         box-shadow: 0 20px 42px color-mix(in srgb, var(--feature-accent) 15%, transparent);
         transform: translateY(-5px);
     }
-    .wide-cta .button.light { background: #fff !important; border-color: #fff !important; color: var(--public-ink) !important; }
+    #public-main .wide-cta .button.light { background: #fff !important; border-color: #fff !important; color: var(--public-ink) !important; }
     .site-footer { border-top: 1px solid var(--public-border); }
     @media (max-width: 760px) {
         .hero { height: auto; min-height: min(72svh, 610px); }
