@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Support\Property\PropertyWorkspaceBranding;
 use App\Support\Property\PublicApplyCatalog;
 use App\Support\Property\PublicListingPage;
+use App\Support\Property\BankIntegrationRegistry;
 use App\Support\Property\PlatformWebsiteContent;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -42,6 +43,7 @@ class PublicController extends Controller
                 'packages' => \App\Models\SubscriptionPackage::query()->active()->ordered()->get(),
                 'siteContent' => PlatformWebsiteContent::all(),
                 'clientLogos' => PlatformWebsiteContent::clientLogos(),
+                'paymentPartners' => $this->publicPaymentPartners(),
                 'testimonials' => PlatformTestimonial::query()->where('status', 'approved')->orderBy('sort_order')->orderBy('id')->limit(3)->get(),
             ]);
         }
@@ -69,6 +71,48 @@ class PublicController extends Controller
             'publicStats' => $publicStats,
             'heroImage' => self::LISTING_PLACEHOLDER_IMAGE,
         ]);
+    }
+
+    /** @return list<array{name:string,category:string,status:string,detail:string}> */
+    private function publicPaymentPartners(): array
+    {
+        $partners = [[
+            'name' => 'M-Pesa',
+            'category' => 'Mobile money',
+            'status' => 'Collection support',
+            'detail' => 'M-Pesa collection and receipt workflows are available when the workspace payment settings are configured.',
+        ]];
+
+        foreach (BankIntegrationRegistry::optionsForUi() as $provider) {
+            if ($provider['id'] === 'equity') {
+                $partners[] = [
+                    'name' => $provider['label'],
+                    'category' => 'Bank transaction sync',
+                    'status' => 'Adapter available · bank setup required',
+                    'detail' => 'Automated sync requires bank-issued API credentials and approval for the selected environment.',
+                ];
+                continue;
+            }
+
+            if ($provider['id'] === 'coop') {
+                $partners[] = [
+                    'name' => $provider['label'],
+                    'category' => 'Statement import',
+                    'status' => 'Imports available · live API onboarding',
+                    'detail' => 'Supported statement files can be imported for matching. Live bank API sync requires bank onboarding.',
+                ];
+                continue;
+            }
+
+            $partners[] = [
+                'name' => $provider['label'],
+                'category' => 'Bank connection',
+                'status' => 'Partner onboarding required',
+                'detail' => $provider['onboarding_note'],
+            ];
+        }
+
+        return $partners;
     }
 
     /**
