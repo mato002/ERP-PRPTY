@@ -430,6 +430,35 @@
         box-shadow: 0 10px 30px #15332d0b;
     }
     .card:hover { border-color: #b8d6ca; box-shadow: 0 18px 38px #15332d14; }
+    .capabilities:not(.about-steps) .grid > .card {
+        --feature-accent: #0a8b68;
+        --feature-tint: #eff9f4;
+        position: relative;
+        overflow: hidden;
+        border-top: 4px solid var(--feature-accent) !important;
+        background: linear-gradient(145deg, var(--feature-tint) 0%, #fff 58%);
+        box-shadow: 0 12px 30px #15332d0b;
+        transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease;
+    }
+    .capabilities:not(.about-steps) .grid > .card:nth-child(8n + 2) { --feature-accent: #3278c7; --feature-tint: #eff6ff; }
+    .capabilities:not(.about-steps) .grid > .card:nth-child(8n + 3) { --feature-accent: #b7791f; --feature-tint: #fffaeb; }
+    .capabilities:not(.about-steps) .grid > .card:nth-child(8n + 4) { --feature-accent: #d45c68; --feature-tint: #fff1f2; }
+    .capabilities:not(.about-steps) .grid > .card:nth-child(8n + 5) { --feature-accent: #7655b1; --feature-tint: #f5f3ff; }
+    .capabilities:not(.about-steps) .grid > .card:nth-child(8n + 6) { --feature-accent: #087e8b; --feature-tint: #ecfeff; }
+    .capabilities:not(.about-steps) .grid > .card:nth-child(8n + 7) { --feature-accent: #4f63bd; --feature-tint: #eef2ff; }
+    .capabilities:not(.about-steps) .grid > .card:nth-child(8n + 8) { --feature-accent: #c45b27; --feature-tint: #fff7ed; }
+    .capabilities:not(.about-steps) .grid > .card .icon-box {
+        color: var(--feature-accent) !important;
+        background: var(--feature-tint) !important;
+        border: 1px solid color-mix(in srgb, var(--feature-accent) 18%, white);
+        border-radius: 14px;
+    }
+    .capabilities:not(.about-steps) .grid > .card h3 { max-width: 17ch; }
+    .capabilities:not(.about-steps) .grid > .card:hover {
+        border-color: var(--feature-accent) !important;
+        box-shadow: 0 20px 42px color-mix(in srgb, var(--feature-accent) 15%, transparent);
+        transform: translateY(-5px);
+    }
     .wide-cta .button.light { background: #fff !important; border-color: #fff !important; color: var(--public-ink) !important; }
     .site-footer { border-top: 1px solid var(--public-border); }
     @media (max-width: 760px) {
