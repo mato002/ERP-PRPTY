@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Support\Property\PlatformWebsiteContent;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 final class SuperAdminWebsiteContentController extends Controller
@@ -20,6 +21,7 @@ final class SuperAdminWebsiteContentController extends Controller
 
     public function update(Request $request): RedirectResponse
     {
+        $current = PlatformWebsiteContent::all();
         $keys = array_keys(PlatformWebsiteContent::defaults());
         $rules = array_fill_keys($keys, ['nullable', 'string', 'max:4000']);
         foreach (['hero_image', 'hero_slide2_image', 'hero_slide3_image', 'walkthrough_poster_url', 'favicon_url', 'logo_url'] as $key) {
@@ -60,15 +62,51 @@ final class SuperAdminWebsiteContentController extends Controller
                 $fail('Enter a valid absolute URL or a path beginning with /.');
             }
         }];
+        $rules['logo_file'] = ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:5120'];
+        $rules['favicon_file'] = ['nullable', 'file', 'mimes:ico,jpg,jpeg,png,webp', 'max:2048'];
+        $rules['remove_logo'] = ['nullable', 'boolean'];
+        $rules['remove_favicon'] = ['nullable', 'boolean'];
 
         $validated = $request->validate($rules);
         $content = PlatformWebsiteContent::defaults();
         foreach ($content as $key => $default) {
-            $content[$key] = trim((string) ($validated[$key] ?? ''));
+            $content[$key] = trim((string) ($validated[$key] ?? $current[$key] ?? ''));
         }
+
+        $oldLogo = $current['logo_url'] ?? '';
+        $oldFavicon = $current['favicon_url'] ?? '';
+        if ($request->boolean('remove_logo')) {
+            $content['logo_url'] = '';
+        } elseif ($request->hasFile('logo_file')) {
+            $path = $request->file('logo_file')->store('website', 'public');
+            $content['logo_url'] = Storage::disk('public')->url($path);
+        }
+        if ($request->boolean('remove_favicon')) {
+            $content['favicon_url'] = '';
+        } elseif ($request->hasFile('favicon_file')) {
+            $path = $request->file('favicon_file')->store('website', 'public');
+            $content['favicon_url'] = Storage::disk('public')->url($path);
+        }
+
         PlatformWebsiteContent::save($content);
+        if ($oldLogo !== $content['logo_url']) {
+            $this->deleteStoredWebsiteAsset($oldLogo);
+        }
+        if ($oldFavicon !== $content['favicon_url']) {
+            $this->deleteStoredWebsiteAsset($oldFavicon);
+        }
 
         return redirect()->route('superadmin.website_content')->with('success', 'Public website content saved. Changes are live immediately.');
+    }
+
+    private function deleteStoredWebsiteAsset(string $url): void
+    {
+        $path = (string) (parse_url($url, PHP_URL_PATH) ?? '');
+        if (! str_starts_with($path, '/storage/website/')) {
+            return;
+        }
+
+        Storage::disk('public')->delete(substr($path, strlen('/storage/')));
     }
 
     /** @return array<string, array<string, string>> */
@@ -77,7 +115,7 @@ final class SuperAdminWebsiteContentController extends Controller
         return [
             'Brand and search preview' => [
                 'site_name' => 'Website name', 'public_font_family' => 'Public website font', 'public_font_size' => 'Public website text size', 'meta_description' => 'Search and link preview description',
-                'favicon_url' => 'Favicon URL or public path', 'logo_url' => 'Logo image URL (optional)',
+                'favicon_url' => 'Favicon', 'logo_url' => 'Website logo',
                 'nav_platform' => 'Platform navigation label', 'nav_packages' => 'Packages navigation label', 'nav_about' => 'About navigation label',
                 'nav_demo' => 'Demo navigation label', 'nav_signin' => 'Sign in navigation label', 'nav_get_started' => 'Get started button label',
                 'footer_explore' => 'Footer explore heading', 'footer_for_agents' => 'Footer agents heading', 'footer_subscription' => 'Footer subscription heading', 'footer_legal' => 'Footer legal heading',

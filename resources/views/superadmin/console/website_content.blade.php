@@ -15,7 +15,7 @@
         @endforeach
     </div>
 </nav>
-<form method="post" action="{{ route('superadmin.website_content.update') }}" class="space-y-4">
+<form method="post" action="{{ route('superadmin.website_content.update') }}" enctype="multipart/form-data" class="space-y-4">
     @csrf @method('PUT')
     @foreach($sections as $section => $fields)
         @php($sectionId = 'website-content-'.\Illuminate\Support\Str::slug($section))
@@ -29,7 +29,22 @@
                 @foreach($fields as $key => $label)
                     <label class="block min-w-0 text-xs font-semibold text-slate-600 {{ str_ends_with($key, '_body') || str_ends_with($key, '_caption') || in_array($key, ['meta_description','terms_intro','intro_body','features_body','walkthrough_body','pricing_body','about_intro_note','about_intro_body','footer_description','hero_checkout_note','module_pills','client_logos','public_font_family','public_font_size']) ? 'md:col-span-2' : '' }}">
                         {{ $label }}
-                        @if($key === 'public_font_family')
+                        @if($key === 'logo_url' || $key === 'favicon_url')
+                            @php($assetUrl = old($key, $content[$key] ?? ''))
+                            @php($isLogo = $key === 'logo_url')
+                            <input type="file" name="{{ $isLogo ? 'logo_file' : 'favicon_file' }}" accept="{{ $isLogo ? 'image/png,image/jpeg,image/webp' : 'image/x-icon,image/png,image/jpeg,image/webp' }}" class="mt-1 block w-full rounded-lg border border-slate-300 bg-white text-sm font-normal file:mr-3 file:rounded-md file:border-0 file:bg-emerald-50 file:px-3 file:py-2 file:font-semibold file:text-emerald-800 hover:file:bg-emerald-100" @if($isLogo) aria-label="Upload public website logo" @else aria-label="Upload public website favicon" @endif>
+                            @if($assetUrl)
+                                <span class="mt-2 flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 p-2">
+                                    @if($isLogo)<img src="{{ $assetUrl }}" alt="Current public website logo" class="h-12 max-w-40 object-contain">@else<img src="{{ $assetUrl }}" alt="Current public website favicon" class="h-8 w-8 object-contain">@endif
+                                    <span class="text-xs font-normal text-slate-600">Current {{ $isLogo ? 'logo' : 'favicon' }} is active.</span>
+                                </span>
+                                <span class="mt-2 flex items-center gap-2 font-normal text-slate-600"><input type="checkbox" name="{{ $isLogo ? 'remove_logo' : 'remove_favicon' }}" value="1" class="rounded border-slate-300 text-emerald-700 focus:ring-emerald-600">Remove current {{ $isLogo ? 'logo' : 'favicon' }}</span>
+                            @elseif($isLogo)
+                                <span class="mt-1 block text-xs font-normal text-slate-500">PNG, JPG or WebP, up to 5 MB.</span>
+                            @else
+                                <span class="mt-1 block text-xs font-normal text-slate-500">ICO, PNG, JPG or WebP, up to 2 MB. Leave empty to use the website name monogram.</span>
+                            @endif
+                        @elseif($key === 'public_font_family')
                             <select id="public-font-family" name="public_font_family" class="mt-1 w-full rounded-lg border-slate-300 bg-white text-sm font-normal">
                                 @foreach(\App\Support\Property\PlatformWebsiteContent::publicFontOptions() as $fontKey => $fontLabel)
                                     <option value="{{ $fontKey }}" data-font-family="{{ $fontLabel === 'System default' ? 'system-ui, sans-serif' : $fontLabel.', sans-serif' }}" @selected(old('public_font_family', $content['public_font_family'] ?? 'dm_sans') === $fontKey)>{{ $fontLabel }}</option>
