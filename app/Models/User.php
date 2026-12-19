@@ -841,7 +841,9 @@ class User extends Authenticatable implements MustVerifyEmailContract
             $normalized = Str::after($normalized, 'storage/');
         }
 
-        $url = Storage::disk('public')->url($normalized);
+        $url = Str::startsWith($normalized, 'profile-photos/')
+            ? url('/media/public/'.$normalized)
+            : Storage::disk('public')->url($normalized);
         if (! is_string($url) || trim($url) === '') {
             return null;
         }

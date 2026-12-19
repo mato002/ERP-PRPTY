@@ -79,13 +79,13 @@ final class SuperAdminWebsiteContentController extends Controller
             $content['logo_url'] = '';
         } elseif ($request->hasFile('logo_file')) {
             $path = $request->file('logo_file')->store('website', 'public');
-            $content['logo_url'] = Storage::disk('public')->url($path);
+            $content['logo_url'] = '/media/public/'.$path;
         }
         if ($request->boolean('remove_favicon')) {
             $content['favicon_url'] = '';
         } elseif ($request->hasFile('favicon_file')) {
             $path = $request->file('favicon_file')->store('website', 'public');
-            $content['favicon_url'] = Storage::disk('public')->url($path);
+            $content['favicon_url'] = '/media/public/'.$path;
         }
 
         PlatformWebsiteContent::save($content);
@@ -102,11 +102,14 @@ final class SuperAdminWebsiteContentController extends Controller
     private function deleteStoredWebsiteAsset(string $url): void
     {
         $path = (string) (parse_url($url, PHP_URL_PATH) ?? '');
-        if (! str_starts_with($path, '/storage/website/')) {
+        if (! str_starts_with($path, '/media/public/website/') && ! str_starts_with($path, '/storage/website/')) {
             return;
         }
 
-        Storage::disk('public')->delete(substr($path, strlen('/storage/')));
+        $diskPath = str_starts_with($path, '/media/public/')
+            ? substr($path, strlen('/media/public/'))
+            : substr($path, strlen('/storage/'));
+        Storage::disk('public')->delete($diskPath);
     }
 
     /** @return array<string, array<string, string>> */

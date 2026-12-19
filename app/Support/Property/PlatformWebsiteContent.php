@@ -143,6 +143,20 @@ final class PlatformWebsiteContent
                 $content[$key] = str_replace('Property ERP', $brandName, $value);
             }
         }
+
+        foreach (['favicon_url', 'logo_url', 'hero_image', 'hero_slide2_image', 'hero_slide3_image', 'walkthrough_poster_url'] as $key) {
+            $content[$key] = self::resolvePublicUploadUrl($content[$key]);
+        }
+        if (trim($content['client_logos']) !== '') {
+            $content['client_logos'] = implode("\n", array_map(static function (string $row): string {
+                $parts = array_map('trim', explode('|', $row));
+                if (isset($parts[1])) {
+                    $parts[1] = self::resolvePublicUploadUrl($parts[1]);
+                }
+
+                return implode(' | ', $parts);
+            }, preg_split('/\r\n|\r|\n/', $content['client_logos']) ?: []));
+        }
         $copyRefreshes = [
             'hero_checkout_note' => [
                 'M-Pesa and card checkout for your subscription. Rent payment recording and tracking inside the workspace.',
@@ -267,5 +281,20 @@ final class PlatformWebsiteContent
     public static function save(array $content): void
     {
         PropertyPortalSetting::setGlobalValue('platform_website_content', json_encode($content, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+    }
+
+    private static function resolvePublicUploadUrl(string $value): string
+    {
+        $path = (string) (parse_url(trim($value), PHP_URL_PATH) ?? '');
+        $path = ltrim($path, '/');
+        if (str_starts_with($path, 'storage/')) {
+            $path = substr($path, strlen('storage/'));
+        }
+
+        if (str_starts_with($path, 'website/') || str_starts_with($path, 'profile-photos/')) {
+            return '/media/public/'.$path;
+        }
+
+        return $value;
     }
 }

@@ -83,6 +83,9 @@ Route::get('/media/unit-listings/{path}', [PublicListingMediaController::class, 
 Route::get('/media/branding/{path}', [\App\Http\Controllers\PublicBrandingMediaController::class, 'show'])
     ->where('path', '.*')
     ->name('public.branding_media');
+Route::get('/media/public/{path}', [\App\Http\Controllers\PublicStorageMediaController::class, 'show'])
+    ->where('path', '.*')
+    ->name('public.storage_media');
 Route::get('/properties', [PublicController::class, 'properties'])->middleware(\App\Http\Middleware\EnsureResolvedPublicWorkspaceHost::class)->name('public.properties');
 Route::get('/properties/{id}', [PublicController::class, 'propertyDetails'])->middleware(\App\Http\Middleware\EnsureResolvedPublicWorkspaceHost::class)->name('public.property_details');
 Route::get('/about', [PublicController::class, 'about'])->middleware(\App\Http\Middleware\EnsureResolvedPublicWorkspaceHost::class)->name('public.about');
