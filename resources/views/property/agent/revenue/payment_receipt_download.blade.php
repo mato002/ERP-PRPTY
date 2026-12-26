@@ -27,6 +27,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Receipt RCP-PAY-{{ $payment->id }} — {{ $brandName }}</title>
     <style>
+        @include('layouts.partials.print-document-css')
         @page { size: A4; margin: 12mm; }
         body { font-family: 'Segoe UI', Arial, Helvetica, sans-serif; color: #0f172a; margin: 0; background: #e8edf2; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         .toolbar { max-width: 840px; margin: 0 auto; padding: 14px 16px 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
@@ -68,7 +69,7 @@
         .footer-brand { margin-top: 18px; padding-top: 12px; border-top: 1px solid #e2e8f0; text-align: center; font-size: 11px; color: #64748b; }
         .footer-brand strong { color: #0f172a; }
         @media print {
-            @page { size: A4; margin: 8mm; }
+            @page { size: A4 portrait; margin: 12mm; }
             body { background: #ffffff; }
             .toolbar { display: none !important; }
             .sheet { margin: 0; border-radius: 0; box-shadow: none; border: 0; max-width: none; }

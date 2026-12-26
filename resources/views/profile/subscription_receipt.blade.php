@@ -5,6 +5,7 @@
     <meta charset="utf-8">
     <title>Subscription receipt {{ $receipt['number'] }}</title>
     <style>
+        @include('layouts.partials.print-document-css')
         *{box-sizing:border-box}body{font:14px/1.5 DejaVu Sans,Arial,sans-serif;color:#14231f;margin:0;padding:42px}.receipt{max-width:760px;margin:0 auto;border:1px solid #dbe5e0;border-radius:12px;padding:32px}.top{display:flex;justify-content:space-between;gap:24px;border-bottom:2px solid #0a8b68;padding-bottom:20px}.brand{font-size:22px;font-weight:bold;color:#08734f}.muted{color:#64746e;font-size:12px}.label{font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:#64746e;font-weight:bold}h1{font-size:23px;margin:24px 0 6px}.meta{display:grid;grid-template-columns:1fr 1fr;gap:15px;margin:22px 0}.value{margin-top:4px;font-weight:bold;overflow-wrap:anywhere}table{width:100%;border-collapse:collapse;margin-top:24px}th,td{padding:11px 8px;border-bottom:1px solid #e5ece8;text-align:left}th{font-size:10px;text-transform:uppercase;color:#64746e}td:last-child,th:last-child{text-align:right}.total{text-align:right;font-size:18px;font-weight:bold;margin-top:20px}.footer{margin-top:30px;padding-top:16px;border-top:1px solid #e5ece8;color:#64746e;font-size:11px}.print{display:inline-block;margin:0 0 18px;padding:9px 14px;background:#08734f;color:white;text-decoration:none;border-radius:6px;font-weight:bold}@media print{body{padding:0}.receipt{border:0;border-radius:0}.print{display:none}}
     </style>
 </head>

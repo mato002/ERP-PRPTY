@@ -50,6 +50,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ $docLabel }} {{ $invoice->invoice_no }}</title>
     <style>
+        @include('layouts.partials.print-document-css')
         @page {
             size: A4 portrait;
             margin: 14mm 14mm 20mm 14mm;

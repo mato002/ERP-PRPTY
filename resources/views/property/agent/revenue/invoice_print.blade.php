@@ -4,7 +4,8 @@
 <meta charset="UTF-8">
 <title>Invoice {{ $invoice->invoice_no }}</title>
 <style>
-    @page { margin: 24mm 16mm 22mm 16mm; }
+    @include('layouts.partials.print-document-css')
+    @page { size: A4 portrait; margin: 12mm; }
     * { box-sizing: border-box; }
     body { font-family: 'DejaVu Sans', Arial, sans-serif; color: #1f2937; font-size: 11pt; margin: 0; }
     .accent { color: {{ $branding['colour'] ?? '#1e40af' }}; }

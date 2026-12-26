@@ -8,7 +8,8 @@
     <meta charset="UTF-8">
     <title>Utility Statement — {{ $tenant->name }}</title>
     <style>
-        @page { size: A4 portrait; margin: 14mm; }
+        @include('layouts.partials.print-document-css')
+        @page { size: A4 portrait; margin: 12mm; }
         body { font-family: DejaVu Sans, Arial, sans-serif; font-size: 10pt; color: #0f172a; margin: 0; }
         table { width: 100%; border-collapse: collapse; margin-top: 12px; }
         th { background: #f1f5f9; text-align: left; font-size: 8pt; text-transform: uppercase; padding: 6px 8px; border-bottom: 1px solid #cbd5e1; }

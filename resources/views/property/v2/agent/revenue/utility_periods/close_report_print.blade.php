@@ -8,7 +8,8 @@
     <meta charset="UTF-8">
     <title>Utility Close Report — {{ $billingMonth }}</title>
     <style>
-        @page { size: A4 portrait; margin: 14mm; }
+        @include('layouts.partials.print-document-css')
+        @page { size: A4 portrait; margin: 12mm; }
         body { font-family: DejaVu Sans, Arial, sans-serif; font-size: 10pt; color: #0f172a; margin: 0; }
         .header { border-bottom: 3px solid #0f766e; padding-bottom: 12px; margin-bottom: 16px; }
         .title { font-size: 16pt; font-weight: bold; color: #0f766e; }

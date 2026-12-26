@@ -9,6 +9,7 @@
     <meta charset="UTF-8">
     <title>PROPERTY ACCOUNT STATEMENT — {{ $landlord->name ?? '' }} — {{ $periodLabel ?? '' }}</title>
     <style>
+        @include('layouts.partials.print-document-css')
         @page { size: A4 landscape; margin: 10mm; }
         body { font-family: DejaVu Sans, Arial, sans-serif; font-size: 8pt; color: #0f172a; margin: 0; }
         h1 { font-size: 12pt; margin: 0 0 4px; text-align: center; letter-spacing: 0.04em; }

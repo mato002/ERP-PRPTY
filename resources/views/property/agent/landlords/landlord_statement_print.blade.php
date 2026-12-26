@@ -8,7 +8,8 @@
     <meta charset="UTF-8">
     <title>Landlord Statement — {{ $landlord->name }}</title>
     <style>
-        @page { size: A4 portrait; margin: 14mm; }
+        @include('layouts.partials.print-document-css')
+        @page { size: A4 portrait; margin: 12mm; }
         body { font-family: DejaVu Sans, Arial, sans-serif; font-size: 10pt; color: #0f172a; margin: 0; }
         .summary { margin: 16px 0; display: table; width: 100%; table-layout: fixed; }
         .summary-box { display: table-cell; width: 20%; padding: 8px; background: #f8fafc; border: 1px solid #e2e8f0; vertical-align: top; }

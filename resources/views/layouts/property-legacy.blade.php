@@ -53,8 +53,9 @@
                 scrollbar-color: #b8c2ce transparent;
                 scrollbar-gutter: stable;
             }
+            @include('layouts.partials.print-document-css')
             @media print {
-                @page { size: auto; margin: 12mm; }
+                @page { size: A4 portrait; margin: 12mm; }
                 html, body {
                     background: #fff !important;
                     color: #000 !important;

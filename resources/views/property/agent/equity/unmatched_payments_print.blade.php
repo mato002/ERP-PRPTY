@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Unmatched Payments - Print</title>
     <style>
+        @include('layouts.partials.print-document-css')
         body { font-family: Arial, sans-serif; color: #0f172a; margin: 16px; }
         h1 { margin: 0 0 4px 0; font-size: 22px; }
         p.meta { margin: 0 0 12px 0; color: #475569; font-size: 12px; }
