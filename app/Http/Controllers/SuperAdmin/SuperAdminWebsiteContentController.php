@@ -33,6 +33,9 @@ final class SuperAdminWebsiteContentController extends Controller
                 }
             }];
         }
+        foreach (['footer_facebook_url', 'footer_instagram_url', 'footer_linkedin_url', 'footer_tiktok_url'] as $key) {
+            $rules[$key] = ['nullable', 'string', 'max:2048', 'url:http,https'];
+        }
         $rules['public_font_family'] = ['required', 'string', \Illuminate\Validation\Rule::in(array_keys(PlatformWebsiteContent::publicFontOptions()))];
         $rules['public_font_size'] = ['required', 'string', \Illuminate\Validation\Rule::in(array_keys(PlatformWebsiteContent::publicFontSizeOptions()))];
         $rules['client_logos'] = ['nullable', 'string', 'max:12000', function (string $attribute, mixed $value, \Closure $fail): void {
@@ -126,6 +129,12 @@ final class SuperAdminWebsiteContentController extends Controller
                 'footer_signup_link' => 'Footer create workspace link', 'footer_signin_link' => 'Footer sign in link', 'footer_compare_link' => 'Footer compare link',
                 'footer_terms_link' => 'Footer terms link', 'footer_privacy_link' => 'Footer privacy link',
             ],
+            'Contact information & social media' => [
+                'footer_phone' => 'Public contact phone', 'footer_whatsapp' => 'Public WhatsApp number',
+                'footer_email' => 'Public contact email', 'footer_address' => 'Public office address',
+                'footer_facebook_url' => 'Facebook page URL', 'footer_instagram_url' => 'Instagram profile URL',
+                'footer_linkedin_url' => 'LinkedIn page URL', 'footer_tiktok_url' => 'TikTok profile URL',
+            ],
             'Homepage hero and images' => [
                 'hero_eyebrow' => 'Hero label', 'hero_title' => 'Main headline', 'hero_caption' => 'Main description', 'hero_image' => 'Main background image URL',
                 'hero_slide2_title' => 'Slide 2 headline', 'hero_slide2_caption' => 'Slide 2 description', 'hero_slide2_image' => 'Slide 2 image URL',
@@ -181,7 +190,7 @@ final class SuperAdminWebsiteContentController extends Controller
                 'about_step1_title' => 'Step 1 title', 'about_step1_body' => 'Step 1 description', 'about_step2_title' => 'Step 2 title', 'about_step2_body' => 'Step 2 description',
                 'about_step3_title' => 'Step 3 title', 'about_step3_body' => 'Step 3 description', 'about_step4_title' => 'Step 4 title', 'about_step4_body' => 'Step 4 description',
             ],
-            'Shared footer' => ['footer_description' => 'Footer description', 'footer_location' => 'Footer closing line', 'footer_phone' => 'Public contact phone (optional)', 'footer_whatsapp' => 'Public WhatsApp number (optional)', 'footer_email' => 'Public contact email (optional)', 'footer_address' => 'Public office address (optional)'],
+            'Shared footer' => ['footer_description' => 'Footer description', 'footer_location' => 'Footer closing line'],
         ];
     }
 }

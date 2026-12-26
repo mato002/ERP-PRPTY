@@ -57,6 +57,9 @@
                                     <option value="{{ $sizeKey }}" @selected(old('public_font_size', $content['public_font_size'] ?? 'large') === $sizeKey)>{{ $sizeLabel }}</option>
                                 @endforeach
                             </select>
+                        @elseif(str_ends_with($key, '_url') && str_starts_with($key, 'footer_'))
+                            <input type="url" name="{{ $key }}" value="{{ old($key, $content[$key] ?? '') }}" placeholder="https://..." class="mt-1 w-full rounded-lg border-slate-300 text-sm font-normal">
+                            <span class="mt-1 block text-xs font-normal text-slate-500">Paste the full public profile URL. Leave blank to hide this link from the website.</span>
                         @elseif(str_contains($key, 'image') || str_contains($key, 'favicon') || str_contains($key, 'poster') || str_contains($key, 'video_url') || $key === 'logo_url')
                             <input type="text" name="{{ $key }}" value="{{ old($key, $content[$key] ?? '') }}" class="mt-1 w-full rounded-lg border-slate-300 text-sm font-normal" @if($key === 'favicon_url') placeholder="https://example.com/favicon.svg or /storage/brand/favicon.png" @endif>
                             @if($key === 'favicon_url')<span class="mt-1 block text-xs text-slate-500">Leave blank to generate a matching monogram from the website name.</span>@endif

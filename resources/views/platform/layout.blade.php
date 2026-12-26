@@ -198,6 +198,12 @@
                 $footerWhatsappDigits = preg_replace('/\D+/', '', $footerWhatsapp);
                 $footerEmail = trim((string) ($platformSite['footer_email'] ?? ''));
                 $footerAddress = trim((string) ($platformSite['footer_address'] ?? ''));
+                $footerSocialLinks = [
+                    ['key' => 'footer_facebook_url', 'label' => 'Facebook', 'icon' => 'fa-facebook-f'],
+                    ['key' => 'footer_instagram_url', 'label' => 'Instagram', 'icon' => 'fa-instagram'],
+                    ['key' => 'footer_linkedin_url', 'label' => 'LinkedIn', 'icon' => 'fa-linkedin-in'],
+                    ['key' => 'footer_tiktok_url', 'label' => 'TikTok', 'icon' => 'fa-tiktok'],
+                ];
             @endphp
             <div class="footer-qr">
                 <img src="{{ $footerWebsiteQrCode }}" alt="QR code linking to the {{ $platformSite['site_name'] }} website">
@@ -217,6 +223,14 @@
                     @if($footerEmail !== '')<a href="mailto:{{ $footerEmail }}">{{ $footerEmail }}</a>@endif
                     @if($footerAddress !== '')<span>{{ $footerAddress }}</span>@endif
                 </div>
+            @endif
+            @if(collect($footerSocialLinks)->contains(fn (array $link): bool => trim((string) ($platformSite[$link['key']] ?? '')) !== ''))
+                <nav class="footer-contact footer-social-links" aria-label="Social media">
+                    @foreach($footerSocialLinks as $link)
+                        @php($socialUrl = trim((string) ($platformSite[$link['key']] ?? '')))
+                        @if($socialUrl !== '')<a href="{{ $socialUrl }}" target="_blank" rel="noopener noreferrer" aria-label="{{ $link['label'] }} (opens in a new tab)"><i class="fa-brands {{ $link['icon'] }}" aria-hidden="true"></i> {{ $link['label'] }}</a>@endif
+                    @endforeach
+                </nav>
             @endif
         </div>
         <div class="footer-column">
