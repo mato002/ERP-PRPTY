@@ -11,7 +11,7 @@
     <div class="flex min-w-max gap-2">
         @foreach($sections as $section => $fields)
             @php($sectionId = 'website-content-'.\Illuminate\Support\Str::slug($section))
-            <a href="#{{ $sectionId }}" onclick="document.getElementById('{{ $sectionId }}').open = true" class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-800">{{ $section }}</a>
+            <button type="button" data-section-target="{{ $sectionId }}" onclick="const section = document.getElementById(this.dataset.sectionTarget); if (section) { section.open = true; section.scrollIntoView({ behavior: 'smooth', block: 'start' }); }" class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-800">{{ $section }}</button>
         @endforeach
     </div>
 </nav>
