@@ -174,6 +174,7 @@ final class TenantStatementLedgerService
             if (preg_match('/^\[EZEN [^\]]+\]\s*(.+?)(?:\s*·\s*|$)/u', $memo, $m) === 1) {
                 $memo = trim($m[1]);
             }
+            $memo = preg_replace('/^\[Lease Deposit Charge\]\s*/i', '', $memo) ?? $memo;
             $memo = preg_replace_callback('/\b[a-z0-9]+(?:_[a-z0-9]+)+\b/i', fn (array $match): string => \Illuminate\Support\Str::headline($match[0]), $memo) ?? $memo;
             $desc = $typeLabel;
             if ($memo !== '') {

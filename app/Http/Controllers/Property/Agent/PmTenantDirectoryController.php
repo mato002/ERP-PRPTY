@@ -1479,6 +1479,22 @@ class PmTenantDirectoryController extends Controller
 
         $statementLedger = app(TenantStatementLedgerService::class);
         $recentLedger = $statementLedger->build($tenant, null, null);
+        $tenantStatementLedger = $recentLedger;
+        $statementFrom = '';
+        $statementTo = '';
+        if ($activeTab === 'statement') {
+            $statementFilters = $request->validate([
+                'statement_from' => ['nullable', 'date_format:Y-m-d'],
+                'statement_to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:statement_from'],
+            ]);
+            $statementFrom = trim((string) ($statementFilters['statement_from'] ?? ''));
+            $statementTo = trim((string) ($statementFilters['statement_to'] ?? ''));
+            $tenantStatementLedger = $statementLedger->build(
+                $tenant,
+                $statementFrom !== '' ? Carbon::parse($statementFrom)->startOfDay() : null,
+                $statementTo !== '' ? Carbon::parse($statementTo)->endOfDay() : null,
+            );
+        }
         $recentInvoices = $recentLedger['invoices']
             ->sortByDesc(fn ($invoice) => $invoice->issue_date?->timestamp ?? 0)
             ->take(25)
@@ -1611,8 +1627,10 @@ class PmTenantDirectoryController extends Controller
             'upcomingLeaseCount' => $upcomingLeases->count(),
             'uninvoicedDepositDue' => $uninvoicedDepositDue,
             'leaseRows' => $leaseRows,
-            'tenantStatementEntries' => $recentLedger['entries'] ?? collect(),
-            'tenantStatementOpeningBalance' => (float) ($recentLedger['openingBalance'] ?? 0),
+            'tenantStatementEntries' => $tenantStatementLedger['entries'] ?? collect(),
+            'tenantStatementOpeningBalance' => (float) ($tenantStatementLedger['openingBalance'] ?? 0),
+            'statementFrom' => $statementFrom,
+            'statementTo' => $statementTo,
             'invoiceTotals' => $billing['invoice_totals'],
             'leaseCarryForward' => $billing['lease_carry_forward'],
             'totalDue' => $billing['total_due'],

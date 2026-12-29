@@ -1,6 +1,9 @@
 @php
     $statementEntries = collect($tenantStatementEntries ?? []);
     $statementRunningBalance = (float) ($tenantStatementOpeningBalance ?? 0);
+    $statementDebits = (float) $statementEntries->sum(fn ($entry) => (float) ($entry['debit'] ?? 0));
+    $statementCredits = (float) $statementEntries->sum(fn ($entry) => (float) ($entry['credit'] ?? 0));
+    $statementClosingBalance = $statementRunningBalance + $statementDebits - $statementCredits;
 @endphp
 
 <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -24,6 +27,37 @@
                 'formats' => ['pdf', 'xls', 'csv', 'word'],
             ])
         </div>
+    </div>
+
+    <div class="flex flex-wrap items-end justify-between gap-3 border-b border-slate-100 bg-slate-50/70 px-4 py-3">
+        <form method="get" action="{{ route('property.tenants.show', ['tenant' => $tenant->id], false) }}" data-turbo-frame="property-main" class="flex flex-wrap items-end gap-2">
+            <input type="hidden" name="tab" value="statement" />
+            <label class="grid gap-1 text-xs font-medium text-slate-600">From
+                <input type="date" name="statement_from" value="{{ $statementFrom ?? '' }}" class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm font-normal text-slate-800" />
+            </label>
+            <label class="grid gap-1 text-xs font-medium text-slate-600">To
+                <input type="date" name="statement_to" value="{{ $statementTo ?? '' }}" class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm font-normal text-slate-800" />
+            </label>
+            <button type="submit" class="rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-700">Apply dates</button>
+            @if (($statementFrom ?? '') !== '' || ($statementTo ?? '') !== '')
+                <a href="{{ route('property.tenants.show', ['tenant' => $tenant->id, 'tab' => 'statement'], false) }}" data-turbo-frame="property-main" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100">Clear</a>
+            @endif
+        </form>
+        <p class="text-xs text-slate-500">{{ ($statementFrom ?? '') !== '' || ($statementTo ?? '') !== '' ? 'Filtered statement period' : 'All available transactions' }}</p>
+    </div>
+
+    <div class="grid gap-px border-b border-slate-100 bg-slate-100 sm:grid-cols-2 xl:grid-cols-4">
+        @foreach ([
+            ['Opening balance', $statementRunningBalance],
+            ['Total debits', $statementDebits],
+            ['Total credits', $statementCredits],
+            ['Closing balance', $statementClosingBalance],
+        ] as [$label, $amount])
+            <div class="bg-white px-4 py-3">
+                <p class="text-xs font-medium uppercase tracking-wide text-slate-500">{{ $label }}</p>
+                <p class="mt-1 text-sm font-semibold tabular-nums text-slate-900">{{ \App\Services\Property\PropertyMoney::kes((float) $amount) }}</p>
+            </div>
+        @endforeach
     </div>
 
     <div class="overflow-x-auto">

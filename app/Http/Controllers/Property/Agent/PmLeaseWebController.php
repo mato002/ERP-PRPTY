@@ -1661,7 +1661,7 @@ SQL;
                         'agent_user_id' => $agentUserId,
                         'created_by_user_id' => auth()->id(),
                         'invoice_no' => PmInvoice::nextInvoiceNumber(),
-                        'issue_date' => $lease->start_date?->toDateString() ?? now()->toDateString(),
+                        'issue_date' => now()->toDateString(),
                         'due_date' => $lease->start_date?->toDateString() ?? now()->toDateString(),
                         'amount' => $partExpected,
                         'amount_paid' => $partPaid,
