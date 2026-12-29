@@ -1567,6 +1567,8 @@ class PmTenantDirectoryController extends Controller
             'upcomingLeaseCount' => $upcomingLeases->count(),
             'uninvoicedDepositDue' => $uninvoicedDepositDue,
             'leaseRows' => $leaseRows,
+            'tenantStatementEntries' => $recentLedger['entries'] ?? collect(),
+            'tenantStatementOpeningBalance' => (float) ($recentLedger['openingBalance'] ?? 0),
             'invoiceTotals' => $billing['invoice_totals'],
             'leaseCarryForward' => $billing['lease_carry_forward'],
             'totalDue' => $billing['total_due'],
@@ -2857,6 +2859,9 @@ class PmTenantDirectoryController extends Controller
                 continue;
             }
             $label = trim((string) ($row['label'] ?? ''));
+            if ($label !== '') {
+                $label = ucwords(str_replace(['_', '-'], ' ', $label));
+            }
             $rows[] = [
                 'item' => $label !== '' ? $label : 'Additional deposit',
                 'subtitle' => 'Lease #'.$lease->id,
@@ -2909,6 +2914,10 @@ class PmTenantDirectoryController extends Controller
      */
     private function depositChargeRow(array $obligation, ?array $invoice): array
     {
+        $item = trim((string) $obligation['item']);
+        if (preg_match('/^[[:alnum:]]+(?:[_-][[:alnum:]]+)+$/', $item) === 1) {
+            $item = ucwords(str_replace(['_', '-'], ' ', $item));
+        }
         $toPay = (float) $obligation['amount'];
         $paid = $invoice !== null ? (float) $invoice['paid'] : 0.0;
         if ($invoice !== null && $toPay <= 0.009) {
@@ -2918,10 +2927,10 @@ class PmTenantDirectoryController extends Controller
         $status = $due <= 0.009 ? 'paid' : ($paid > 0.009 ? 'partial' : 'unpaid');
 
         return [
-            'item' => (string) $obligation['item'],
+            'item' => $item,
             'subtitle' => $obligation['subtitle'] ?? null,
             'source' => (string) ($obligation['source'] ?? 'Lease agreement'),
-            'label' => (string) $obligation['item'],
+            'label' => $item,
             'invoice_id' => $invoice['invoice_id'] ?? null,
             'invoice_no' => $invoice['invoice_no'] ?? null,
             'url' => $invoice['url'] ?? null,
@@ -3081,14 +3090,6 @@ class PmTenantDirectoryController extends Controller
     private function tenantHubAlerts(PmTenant $tenant, array $totalDue, array $profileStatus): array
     {
         $alerts = [];
-        $due = (float) ($totalDue['total_due'] ?? 0);
-        if ($due > 0.009) {
-            $alerts[] = [
-                'label' => 'Total due '.PropertyMoney::kes($due),
-                'tone' => 'rose',
-                'href' => route('property.tenants.show', ['tenant' => $tenant->id, 'tab' => 'invoices'], false),
-            ];
-        }
         $cf = (float) ($totalDue['uninvoiced_cf'] ?? 0);
         if ($cf > 0.009) {
             $alerts[] = [

@@ -3,6 +3,31 @@
     $depositSnapshot = $depositSnapshot ?? ['held' => 0.0, 'expected' => 0.0, 'due' => 0.0];
     $standingTotal = (float) collect($standingExtras ?? [])->sum('amount');
     $rentTotal = (float) ($monthlyRentTotal ?? 0);
+    $streetAddress = trim((string) ($tenant->postal_address ?? ''));
+    foreach ([$tenant->postal_code ?? '', $tenant->town ?? '', $tenant->country ?? ''] as $knownAddressPart) {
+        $knownAddressPart = trim((string) $knownAddressPart);
+        if ($knownAddressPart !== '') {
+            $streetAddress = preg_replace('/(?<![\pL\pN])'.preg_quote($knownAddressPart, '/').'(?![\pL\pN])/iu', ' ', $streetAddress) ?? $streetAddress;
+        }
+    }
+    $addressSeen = [];
+    $streetAddressParts = preg_split('/[,;\r\n]+/', $streetAddress) ?: [];
+    $addressParts = collect([
+        ...$streetAddressParts,
+        $tenant->postal_code,
+        $tenant->town,
+        $tenant->country,
+    ])->map(fn ($part) => trim((string) $part, " \t\n\r\0\x0B,"))
+        ->filter()
+        ->filter(function (string $part) use (&$addressSeen): bool {
+            $key = mb_strtolower($part);
+            if (isset($addressSeen[$key])) {
+                return false;
+            }
+            $addressSeen[$key] = true;
+
+            return true;
+        });
     $latestCollectionContact = ($recentCollectionContacts ?? collect())->first();
     $latestActivity = collect($activityFeed ?? [])->take(4);
 @endphp
@@ -75,7 +100,7 @@
             <div><dt class="text-xs text-slate-500">Tenant type</dt><dd class="mt-0.5 font-medium text-slate-900">{{ $tenant->tenantTypeLabel() }}</dd></div>
             <div><dt class="text-xs text-slate-500">National ID / reference</dt><dd class="mt-0.5 text-slate-900">{{ $tenant->national_id ?: '—' }}</dd></div>
             <div><dt class="text-xs text-slate-500">Portal access</dt><dd class="mt-0.5 text-slate-900">{{ $tenant->user_id ? 'Linked' : 'Not linked' }}</dd></div>
-            <div class="sm:col-span-2"><dt class="text-xs text-slate-500">Address</dt><dd class="mt-0.5 text-slate-900">{{ collect([$tenant->postal_address, $tenant->postal_code, $tenant->town, $tenant->country])->filter()->implode(', ') ?: '—' }}</dd></div>
+            <div class="sm:col-span-2"><dt class="text-xs text-slate-500">Address</dt><dd class="mt-0.5 text-slate-900">{{ $addressParts->implode(', ') ?: '—' }}</dd></div>
             @if (trim((string) ($tenant->notes ?? '')) !== '')
                 <div class="sm:col-span-2"><dt class="text-xs text-slate-500">Notes</dt><dd class="mt-0.5 whitespace-pre-wrap text-slate-900">{{ $tenant->notes }}</dd></div>
             @endif

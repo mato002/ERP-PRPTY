@@ -1332,7 +1332,7 @@ class RevenueController extends Controller
         $pageInvoices = (clone $tableQuery)
             ->whereIn('pm_tenant_id', $tenantIds)
             ->with(['unit.property:id,name'])
-            ->get(['id', 'pm_tenant_id', 'property_unit_id', 'invoice_type']);
+            ->get(['id', 'pm_tenant_id', 'property_unit_id', 'invoice_type', 'description']);
 
         $grouped = $pageInvoices->groupBy('pm_tenant_id');
 
@@ -1345,7 +1345,15 @@ class RevenueController extends Controller
                 ->unique()
                 ->values();
             $row['types'] = $group
-                ->map(fn (PmInvoice $invoice) => strtoupper((string) ($invoice->invoice_type ?: 'rent')))
+                ->map(function (PmInvoice $invoice): string {
+                    $type = strtolower(trim((string) ($invoice->invoice_type ?? '')));
+                    $description = strtolower(trim((string) ($invoice->description ?? '')));
+                    if (str_contains($type, 'deposit') || str_contains($description, 'deposit')) {
+                        return 'DEPOSIT';
+                    }
+
+                    return strtoupper(str_replace(['_', '-'], ' ', $type !== '' ? $type : 'rent'));
+                })
                 ->unique()
                 ->values()
                 ->all();
