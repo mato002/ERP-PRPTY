@@ -169,16 +169,12 @@ final class TenantStatementLedgerService
 
             $label = $invoice->invoice_no ?: 'INV-'.$invoice->id;
             $unitLabel = trim(($invoice->unit?->property?->name ?? '—').' / '.($invoice->unit?->label ?? '—'));
-            $typeLabel = $invoice->invoice_type
-                ? strtoupper((string) $invoice->invoice_type)
-                : 'CHARGE';
-            if ((string) $invoice->invoice_type === PmInvoice::TYPE_LATE_PAYMENT) {
-                $typeLabel = 'LATE PAYMENT';
-            }
+            $typeLabel = $this->statementInvoiceTypeLabel($invoice);
             $memo = trim((string) ($invoice->description ?? ''));
             if (preg_match('/^\[EZEN [^\]]+\]\s*(.+?)(?:\s*·\s*|$)/u', $memo, $m) === 1) {
                 $memo = trim($m[1]);
             }
+            $memo = preg_replace_callback('/\b[a-z0-9]+(?:_[a-z0-9]+)+\b/i', fn (array $match): string => \Illuminate\Support\Str::headline($match[0]), $memo) ?? $memo;
             $desc = $typeLabel;
             if ($memo !== '') {
                 $desc .= ' · '.$memo;
@@ -194,6 +190,7 @@ final class TenantStatementLedgerService
             }
             $entries->push([
                 'date' => $invoice->issue_date?->toDateString(),
+                'due_date' => $invoice->due_date?->toDateString(),
                 'timestamp' => $invoice->issue_date?->startOfDay()?->timestamp ?? 0,
                 'type' => 'Invoice',
                 'ref' => $label,
@@ -497,7 +494,7 @@ final class TenantStatementLedgerService
     private function invoicesForStatement(PmTenant $tenant, Collection $leases, ?Carbon $fromDate, ?Carbon $toDate, bool $withPresentationRelations = true): Collection
     {
         return $this->invoiceBaseQuery($tenant, $leases)
-            ->when($withPresentationRelations, fn ($query) => $query->with(['unit.property']))
+            ->when($withPresentationRelations, fn ($query) => $query->with(['unit.property', 'items']))
             ->when($fromDate, fn ($q) => $q->whereDate('issue_date', '>=', $fromDate->toDateString()))
             ->when($toDate, fn ($q) => $q->whereDate('issue_date', '<=', $toDate->toDateString()))
             ->orderBy('issue_date')
@@ -505,6 +502,51 @@ final class TenantStatementLedgerService
             ->get()
             ->unique('id')
             ->values();
+    }
+
+    private function statementInvoiceTypeLabel(PmInvoice $invoice): string
+    {
+        $categories = $invoice->items->map(function ($item): ?string {
+            $type = strtolower(trim((string) ($item->type ?? '')));
+            $description = strtolower(trim((string) ($item->description ?? '')));
+            $combined = $type.' '.$description;
+            if (str_contains($combined, 'deposit')) {
+                return 'deposit';
+            }
+            if (str_contains($combined, 'rent')) {
+                return 'rent';
+            }
+            if (str_contains($combined, 'water') || str_contains($combined, 'garbage') || str_contains($combined, 'utility')) {
+                return 'utilities';
+            }
+
+            return $type !== '' && $type !== PmInvoice::TYPE_MIXED ? $type : null;
+        })->filter()->unique()->values();
+
+        if ($categories->isEmpty()) {
+            $type = strtolower(trim((string) ($invoice->invoice_type ?? '')));
+            $description = strtolower(trim((string) ($invoice->description ?? '')));
+            if (str_contains($description, 'deposit')) {
+                $categories->push('deposit');
+            } elseif (str_contains($description, 'rent')) {
+                $categories->push('rent');
+            } elseif ($type !== '' && $type !== PmInvoice::TYPE_MIXED) {
+                $categories->push($type);
+            }
+        }
+
+        if ($categories->count() > 1) {
+            return 'Mixed';
+        }
+
+        return match ((string) $categories->first()) {
+            'deposit' => 'Deposit',
+            'rent' => 'Rent',
+            'utilities' => 'Utilities',
+            PmInvoice::TYPE_LATE_PAYMENT => 'Late payment',
+            null, '' => 'Charge',
+            default => \Illuminate\Support\Str::headline((string) $categories->first()),
+        };
     }
 
     /**

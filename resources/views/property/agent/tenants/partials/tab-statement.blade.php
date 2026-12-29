@@ -30,7 +30,8 @@
         <table class="min-w-full border-collapse text-sm [&_th]:border [&_th]:border-slate-200 [&_td]:border [&_td]:border-slate-200">
             <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
                 <tr>
-                    <th class="px-3 py-2">Date</th>
+                    <th class="px-3 py-2">Issued</th>
+                    <th class="px-3 py-2">Due date</th>
                     <th class="px-3 py-2">Type</th>
                     <th class="px-3 py-2">Reference</th>
                     <th class="px-3 py-2">Description</th>
@@ -42,6 +43,7 @@
             <tbody>
                 @if (abs($statementRunningBalance) > 0.009)
                     <tr>
+                        <td class="whitespace-nowrap px-3 py-2">—</td>
                         <td class="whitespace-nowrap px-3 py-2">—</td>
                         <td class="px-3 py-2">Opening balance</td>
                         <td class="px-3 py-2">B/F</td>
@@ -59,6 +61,7 @@
                     @endphp
                     <tr class="align-top">
                         <td class="whitespace-nowrap px-3 py-2">{{ $entry['date'] ?: '—' }}</td>
+                        <td class="whitespace-nowrap px-3 py-2">{{ $entry['due_date'] ?? '—' }}</td>
                         <td class="whitespace-nowrap px-3 py-2">{{ $entry['type'] ?? '—' }}</td>
                         <td class="whitespace-nowrap px-3 py-2 font-medium text-indigo-700">
                             @if (! empty($entry['invoice_id']))
@@ -74,7 +77,7 @@
                     </tr>
                 @empty
                     @if (abs((float) ($tenantStatementOpeningBalance ?? 0)) <= 0.009)
-                        <tr><td colspan="7" class="px-3 py-8 text-center text-slate-500">No transactions recorded for this tenant.</td></tr>
+                        <tr><td colspan="8" class="px-3 py-8 text-center text-slate-500">No transactions recorded for this tenant.</td></tr>
                     @endif
                 @endforelse
             </tbody>
