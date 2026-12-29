@@ -11,6 +11,8 @@ final class TenantProfileStatus
 {
     public const ACTIVE = 'active';
 
+    public const UPCOMING = 'upcoming';
+
     public const EXPIRED = 'expired';
 
     public const FORMER = 'former';
@@ -28,29 +30,33 @@ final class TenantProfileStatus
             || isset($tenant->expired_leases_count)
             || isset($tenant->terminated_leases_count)
             || isset($tenant->draft_leases_count)
+            || isset($tenant->upcoming_leases_count)
         ) {
             return self::fromCounts(
                 (int) ($tenant->active_leases_count ?? 0),
                 (int) ($tenant->expired_leases_count ?? 0),
                 (int) ($tenant->terminated_leases_count ?? 0),
                 (int) ($tenant->draft_leases_count ?? 0),
+                (int) ($tenant->upcoming_leases_count ?? 0),
             );
         }
 
         if ($tenant->relationLoaded('leases')) {
-            return self::fromLeaseStatuses($tenant->leases->pluck('status')->all());
+            return self::fromLeases($tenant->leases);
         }
 
         $counts = $tenant->leases()
-            ->selectRaw('status, COUNT(*) as aggregate_count')
+            ->selectRaw('status, SUM(CASE WHEN DATE(start_date) > ? THEN 1 ELSE 0 END) as upcoming_count, SUM(CASE WHEN DATE(start_date) <= ? THEN 1 ELSE 0 END) as active_count, COUNT(*) as aggregate_count', [now()->toDateString(), now()->toDateString()])
             ->groupBy('status')
-            ->pluck('aggregate_count', 'status');
+            ->get()
+            ->keyBy('status');
 
         return self::fromCounts(
-            (int) ($counts[PmLease::STATUS_ACTIVE] ?? 0),
-            (int) ($counts[PmLease::STATUS_EXPIRED] ?? 0),
-            (int) ($counts[PmLease::STATUS_TERMINATED] ?? 0),
-            (int) ($counts[PmLease::STATUS_DRAFT] ?? 0),
+            (int) ($counts[PmLease::STATUS_ACTIVE]->active_count ?? 0),
+            (int) ($counts[PmLease::STATUS_EXPIRED]->aggregate_count ?? 0),
+            (int) ($counts[PmLease::STATUS_TERMINATED]->aggregate_count ?? 0),
+            (int) ($counts[PmLease::STATUS_DRAFT]->aggregate_count ?? 0),
+            (int) ($counts[PmLease::STATUS_ACTIVE]->upcoming_count ?? 0),
         );
     }
 
@@ -82,12 +88,45 @@ final class TenantProfileStatus
     }
 
     /**
+     * @param iterable<int, PmLease> $leases
      * @return array{key: string, label: string, hint: string, tone: string}
      */
-    public static function fromCounts(int $active, int $expired, int $terminated, int $draft): array
+    public static function fromLeases(iterable $leases): array
+    {
+        $active = 0;
+        $upcoming = 0;
+        $expired = 0;
+        $terminated = 0;
+        $draft = 0;
+
+        foreach ($leases as $lease) {
+            $status = strtolower(trim((string) $lease->status));
+            if ($status === PmLease::STATUS_ACTIVE && $lease->start_date?->isFuture()) {
+                $upcoming++;
+            } elseif ($status === PmLease::STATUS_ACTIVE) {
+                $active++;
+            } elseif ($status === PmLease::STATUS_EXPIRED) {
+                $expired++;
+            } elseif ($status === PmLease::STATUS_TERMINATED) {
+                $terminated++;
+            } elseif ($status === PmLease::STATUS_DRAFT) {
+                $draft++;
+            }
+        }
+
+        return self::fromCounts($active, $expired, $terminated, $draft, $upcoming);
+    }
+
+    /**
+     * @return array{key: string, label: string, hint: string, tone: string}
+     */
+    public static function fromCounts(int $active, int $expired, int $terminated, int $draft, int $upcoming = 0): array
     {
         if ($active > 0) {
             return self::definition(self::ACTIVE);
+        }
+        if ($upcoming > 0) {
+            return self::definition(self::UPCOMING);
         }
         if ($expired > 0) {
             return self::definition(self::EXPIRED);
@@ -113,6 +152,12 @@ final class TenantProfileStatus
                 'label' => 'Active',
                 'hint' => 'Occupying',
                 'tone' => WorkspaceRowAlert::TONE_OCCUPIED,
+            ],
+            self::UPCOMING => [
+                'key' => self::UPCOMING,
+                'label' => 'Scheduled',
+                'hint' => 'Move-in pending',
+                'tone' => WorkspaceRowAlert::TONE_NOTICE,
             ],
             self::EXPIRED => [
                 'key' => self::EXPIRED,
@@ -185,7 +230,8 @@ final class TenantProfileStatus
     public static function addCounts(Builder $query): void
     {
         $query->withCount([
-            'leases as active_leases_count' => fn ($q) => $q->where('status', PmLease::STATUS_ACTIVE),
+            'leases as active_leases_count' => fn ($q) => $q->where('status', PmLease::STATUS_ACTIVE)->whereDate('start_date', '<=', now()->toDateString()),
+            'leases as upcoming_leases_count' => fn ($q) => $q->where('status', PmLease::STATUS_ACTIVE)->whereDate('start_date', '>', now()->toDateString()),
             'leases as expired_leases_count' => fn ($q) => $q->where('status', PmLease::STATUS_EXPIRED),
             'leases as terminated_leases_count' => fn ($q) => $q->where('status', PmLease::STATUS_TERMINATED),
             'leases as draft_leases_count' => fn ($q) => $q->where('status', PmLease::STATUS_DRAFT),
@@ -200,7 +246,14 @@ final class TenantProfileStatus
         $status = strtolower(trim($status));
 
         if ($status === self::ACTIVE) {
-            $query->whereHas('leases', fn ($q) => $q->where('status', PmLease::STATUS_ACTIVE));
+            $query->whereHas('leases', fn ($q) => $q->where('status', PmLease::STATUS_ACTIVE)->whereDate('start_date', '<=', now()->toDateString()));
+
+            return;
+        }
+
+        if ($status === self::UPCOMING) {
+            $query->whereDoesntHave('leases', fn ($q) => $q->where('status', PmLease::STATUS_ACTIVE)->whereDate('start_date', '<=', now()->toDateString()))
+                ->whereHas('leases', fn ($q) => $q->where('status', PmLease::STATUS_ACTIVE)->whereDate('start_date', '>', now()->toDateString()));
 
             return;
         }
@@ -241,6 +294,7 @@ final class TenantProfileStatus
     {
         return [
             ['value' => self::ACTIVE, 'label' => 'Active'],
+            ['value' => self::UPCOMING, 'label' => 'Scheduled'],
             ['value' => self::EXPIRED, 'label' => 'Expired'],
             ['value' => self::FORMER, 'label' => 'Past tenant'],
             ['value' => self::DRAFT, 'label' => 'Draft'],

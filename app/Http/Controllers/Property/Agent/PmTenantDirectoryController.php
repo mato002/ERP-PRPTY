@@ -1401,9 +1401,13 @@ class PmTenantDirectoryController extends Controller
             $units = $lease->units->map(fn ($u) => ($u->property->name ?? '—').' / '.$u->label)->implode(', ');
             $extras = $this->leaseStandingChargeLines($lease);
 
+            $leaseStatus = (string) $lease->status === PmLease::STATUS_ACTIVE && $lease->start_date?->isFuture()
+                ? 'upcoming'
+                : (string) $lease->status;
+
             return [
                 'id' => $lease->id,
-                'status' => (string) $lease->status,
+                'status' => $leaseStatus,
                 'start' => $lease->start_date?->format('Y-m-d') ?? '—',
                 'end' => $lease->end_date?->format('Y-m-d') ?? '—',
                 'rent' => (float) $lease->monthly_rent,
@@ -1415,7 +1419,13 @@ class PmTenantDirectoryController extends Controller
             ];
         });
 
-        $activeLeases = $tenant->leases->filter(fn ($lease) => $lease->status === PmLease::STATUS_ACTIVE);
+        $activeLeases = $tenant->leases->filter(fn ($lease) =>
+            $lease->status === PmLease::STATUS_ACTIVE && ! $lease->start_date?->isFuture()
+        );
+        $upcomingLeases = $tenant->leases->filter(fn ($lease) =>
+            $lease->status === PmLease::STATUS_ACTIVE && $lease->start_date?->isFuture()
+        );
+        $commitmentLeases = $activeLeases->merge($upcomingLeases);
         $occupancyUnits = $activeLeases
             ->flatMap(fn ($lease) => $lease->units)
             ->unique('id')
@@ -1423,6 +1433,14 @@ class PmTenantDirectoryController extends Controller
         $occupancyLabel = $occupancyUnits->isEmpty()
             ? '—'
             : $occupancyUnits->map(fn ($u) => ($u->property->name ?? '—').' / '.$u->label)->implode(', ');
+        if ($occupancyUnits->isEmpty() && $upcomingLeases->isNotEmpty()) {
+            $pendingUnits = $upcomingLeases
+                ->flatMap(fn ($lease) => $lease->units)
+                ->unique('id')
+                ->map(fn ($unit) => ($unit->property->name ?? '—').' / '.$unit->label)
+                ->implode(', ');
+            $occupancyLabel = 'Move-in pending'.($pendingUnits !== '' ? ' · '.$pendingUnits : '');
+        }
 
         $creditService = app(TenantCreditService::class);
         $creditBalance = $creditService->balanceForTenant((int) $tenant->id);
@@ -1507,6 +1525,18 @@ class PmTenantDirectoryController extends Controller
         $standingExtras = $this->tenantStandingExtras($tenant);
         $utilityCharges = $this->tenantUtilityCharges($tenant, $unitIds->all());
         $depositSnapshot = $this->tenantDepositSnapshot($tenant);
+        $uninvoicedDepositDue = round((float) collect($depositSnapshot['lines'] ?? [])
+            ->filter(fn (array $line): bool => empty($line['invoice_id']))
+            ->sum('due'), 2);
+        $billing['total_due']['uninvoiced_deposits'] = $uninvoicedDepositDue;
+        $billing['total_due']['total_due'] = max(0.0, round(
+            (float) ($billing['total_due']['invoice_ar'] ?? 0)
+            + (float) ($billing['total_due']['uninvoiced_cf'] ?? 0)
+            + (float) ($billing['total_due']['opening_arrears'] ?? 0)
+            + $uninvoicedDepositDue
+            - (float) ($billing['total_due']['tenant_credit'] ?? 0),
+            2,
+        ));
         $activityFeed = $this->tenantActivityFeed($tenant, $lastPayment, $lastPaymentAmount, $recentInvoices, $recentNotices);
         $alerts = $this->tenantHubAlerts($tenant, $billing['total_due'] ?? [], $profileStatus);
         $quickActions = [
@@ -1533,7 +1563,9 @@ class PmTenantDirectoryController extends Controller
             'profileStatus' => $profileStatus,
             'occupancyLabel' => $occupancyLabel,
             'activeLeaseCount' => $activeLeases->count(),
-            'monthlyRentTotal' => (float) $activeLeases->sum('monthly_rent'),
+            'monthlyRentTotal' => (float) $commitmentLeases->sum('monthly_rent'),
+            'upcomingLeaseCount' => $upcomingLeases->count(),
+            'uninvoicedDepositDue' => $uninvoicedDepositDue,
             'leaseRows' => $leaseRows,
             'invoiceTotals' => $billing['invoice_totals'],
             'leaseCarryForward' => $billing['lease_carry_forward'],
@@ -2920,6 +2952,7 @@ class PmTenantDirectoryController extends Controller
         return PmInvoice::query()
             ->where('pm_tenant_id', $tenant->id)
             ->where('amount', '>', 0)
+            ->whereNotIn('status', [PmInvoice::STATUS_CANCELLED, PmInvoice::STATUS_DRAFT])
             ->where(function ($query): void {
                 $query->where('description', 'like', '%DEPOSIT%')
                     ->orWhere('invoice_type', 'like', '%deposit%');

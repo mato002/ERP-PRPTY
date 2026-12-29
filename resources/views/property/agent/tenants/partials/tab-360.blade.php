@@ -1,6 +1,8 @@
 @php
     $totalDue = $totalDue ?? [];
     $depositSnapshot = $depositSnapshot ?? ['held' => 0.0, 'expected' => 0.0, 'due' => 0.0];
+    $standingTotal = (float) collect($standingExtras ?? [])->sum('amount');
+    $rentTotal = (float) ($monthlyRentTotal ?? 0);
     $latestCollectionContact = ($recentCollectionContacts ?? collect())->first();
     $latestActivity = collect($activityFeed ?? [])->take(4);
 @endphp
@@ -25,22 +27,25 @@
         <div class="bg-white px-4 py-4 sm:px-5">
             <p class="text-xs font-medium uppercase tracking-wide text-slate-500">Occupancy</p>
             <p class="mt-1.5 text-sm font-semibold text-slate-900">{{ $occupancyLabel ?: 'No current unit' }}</p>
-            <p class="mt-1 text-xs text-slate-500">{{ (int) ($activeLeaseCount ?? 0) }} active {{ \Illuminate\Support\Str::plural('lease', (int) ($activeLeaseCount ?? 0)) }}</p>
+            <p class="mt-1 text-xs text-slate-500">{{ (int) ($activeLeaseCount ?? 0) }} active{{ (int) ($upcomingLeaseCount ?? 0) > 0 ? ' · '.(int) $upcomingLeaseCount.' scheduled' : '' }} {{ \Illuminate\Support\Str::plural('lease', (int) ($activeLeaseCount ?? 0) + (int) ($upcomingLeaseCount ?? 0)) }}</p>
         </div>
         <div class="bg-white px-4 py-4 sm:px-5">
             <p class="text-xs font-medium uppercase tracking-wide text-slate-500">Monthly commitment</p>
             <p class="mt-1.5 text-lg font-semibold tabular-nums text-slate-900">{{ \App\Services\Property\PropertyMoney::kes((float) ($monthlyRentTotal ?? 0) + (float) ($standingTotal ?? collect($standingExtras ?? [])->sum('amount'))) }}</p>
-            <p class="mt-1 text-xs text-slate-500">Rent and standing extras</p>
+            <p class="mt-1 text-xs text-slate-500">Rent {{ \App\Services\Property\PropertyMoney::kes($rentTotal) }} + standing extras {{ \App\Services\Property\PropertyMoney::kes($standingTotal) }}/month{{ $standingTotal > 0 ? ' · not yet invoiced' : '' }}</p>
         </div>
         <div class="bg-white px-4 py-4 sm:px-5">
             <p class="text-xs font-medium uppercase tracking-wide text-slate-500">Current balance</p>
             <p class="mt-1.5 text-lg font-semibold tabular-nums {{ (float) ($totalDue['total_due'] ?? 0) > 0 ? 'text-rose-700' : 'text-emerald-700' }}">{{ \App\Services\Property\PropertyMoney::kes((float) ($totalDue['total_due'] ?? 0)) }}</p>
-            <p class="mt-1 text-xs text-slate-500">After available tenant credit</p>
+            <p class="mt-1 text-xs text-slate-500">{{ (float) ($uninvoicedDepositDue ?? 0) > 0 ? 'Includes '.\App\Services\Property\PropertyMoney::kes((float) $uninvoicedDepositDue).' deposit due' : 'After available tenant credit' }}</p>
         </div>
         <div class="bg-white px-4 py-4 sm:px-5">
             <p class="text-xs font-medium uppercase tracking-wide text-slate-500">Deposits held</p>
             <p class="mt-1.5 text-lg font-semibold tabular-nums text-slate-900">{{ \App\Services\Property\PropertyMoney::kes((float) ($depositSnapshot['held'] ?? 0)) }}</p>
             <p class="mt-1 text-xs text-slate-500">Expected {{ \App\Services\Property\PropertyMoney::kes((float) ($depositSnapshot['expected'] ?? 0)) }}</p>
+            @if ((float) ($uninvoicedDepositDue ?? 0) > 0)
+                <p class="mt-1 text-xs font-medium text-amber-700">{{ \App\Services\Property\PropertyMoney::kes((float) $uninvoicedDepositDue) }} due and included in total due</p>
+            @endif
         </div>
     </div>
     </x-property.collapsible-stats>
