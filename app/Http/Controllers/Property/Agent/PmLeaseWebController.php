@@ -1838,7 +1838,13 @@ SQL;
 
     public function store(Request $request): RedirectResponse|Response
     {
-        $fromCreateModal = $request->header('Turbo-Frame') === 'lease-create-modal';
+        // The shared lease modal is loaded into this Turbo frame. Keep the
+        // legacy frame name accepted for any older cached page that still
+        // submits from it.
+        $fromCreateModal = in_array($request->header('Turbo-Frame'), [
+            'lease-create-frame',
+            'lease-create-modal',
+        ], true);
 
         try {
             return $this->storeLease($request, $fromCreateModal);
