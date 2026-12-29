@@ -34,7 +34,7 @@ final class PropertyBrandPalette
 
     public const REAL_ESTATE_DASHBOARD = 'real-estate-dashboard';
 
-    public const DEFAULT = self::CPANEL_BLUE_SLATE;
+    public const DEFAULT = self::PLATFORM;
 
     private const SUPERADMIN_PALETTE_SETTING = 'superadmin_property_brand_palette';
 

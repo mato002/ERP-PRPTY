@@ -1,6 +1,6 @@
 <style>
     :root{--auth-green:#087d60;--auth-green-deep:#075d49;--auth-ink:#172d2a;--auth-muted:#667772;--auth-line:#d9e2e7;--auth-primary:#dc2626;--auth-primary-hover:#b91c1c;--auth-secondary:#0ea5e9;--auth-secondary-soft:#e0f2fe;--auth-secondary-ink:#075985}
-    body.auth-page{margin:0;min-height:100vh;background:radial-gradient(ellipse at 12% 18%,#fff 0,#eef3f8 38%,#dfe8f0 100%);color:var(--auth-ink);font-family:"Roboto Condensed","Arial Narrow",Arial,sans-serif}
+    body.auth-page{margin:0;min-height:100vh;background:radial-gradient(ellipse at 12% 18%,#fff 0,#eef3f8 38%,#dfe8f0 100%);color:var(--auth-ink);font-family:var(--system-ui-font,"Roboto Condensed","Arial Narrow",Arial,sans-serif)}
     .auth-stage{min-height:100vh;padding:28px;display:grid;place-items:center;position:relative;isolation:isolate}
     .auth-stage:before,.auth-stage:after{content:"";position:fixed;z-index:-1;border-radius:50%;filter:blur(2px);pointer-events:none}
     .auth-stage:before{width:360px;height:360px;left:-170px;top:10%;background:#cbdce9aa}.auth-stage:after{width:300px;height:300px;right:-140px;bottom:-100px;background:#cee5db99}
