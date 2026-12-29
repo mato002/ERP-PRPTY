@@ -329,6 +329,13 @@ final class PropertyBrandPalette
                 if (is_string($personalPalette) && $personalPalette !== '') {
                     return self::normalize($personalPalette);
                 }
+
+                // When a super admin is operating the property portal for the
+                // configured workspace, honour that workspace's saved palette.
+                // The personal setting remains an explicit override when set.
+                return self::normalize(
+                    PropertyWorkspaceBranding::getForSettings('brand_palette', self::DEFAULT)
+                );
             }
         }
 
