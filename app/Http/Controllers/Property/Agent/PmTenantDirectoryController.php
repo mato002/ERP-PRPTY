@@ -1483,6 +1483,7 @@ class PmTenantDirectoryController extends Controller
             ->sortByDesc(fn ($invoice) => $invoice->issue_date?->timestamp ?? 0)
             ->take(25)
             ->values();
+        $recentInvoices->loadMissing('items');
         $recentPayments = $recentLedger['payments']
             ->sortByDesc(fn ($payment) => $payment->paid_at?->timestamp ?? 0)
             ->take(25)
@@ -1562,6 +1563,24 @@ class PmTenantDirectoryController extends Controller
         $billing['total_due']['ledger_balance'] = $ledgerBalance;
         $billing['total_due']['due_now'] = $dueNow;
         $billing['total_due']['future_billed'] = max(0.0, round($ledgerBalance - $dueNow, 2));
+        $openInvoices = $recentLedger['invoices']->filter(fn (PmInvoice $invoice): bool => $invoice->balanceFloat() > 0.009);
+        $overdueBalance = (float) $openInvoices
+            ->filter(fn (PmInvoice $invoice): bool => $invoice->due_date && $invoice->due_date->toDateString() < $today)
+            ->sum(fn (PmInvoice $invoice): float => $invoice->balanceFloat());
+        $nextDueInvoice = $openInvoices
+            ->filter(fn (PmInvoice $invoice): bool => $invoice->due_date && $invoice->due_date->toDateString() > $today)
+            ->sortBy(fn (PmInvoice $invoice) => $invoice->due_date->toDateString())
+            ->first();
+        $nextDueAmount = $nextDueInvoice
+            ? (float) $openInvoices
+                ->filter(fn (PmInvoice $invoice): bool => $invoice->due_date?->toDateString() === $nextDueInvoice->due_date?->toDateString())
+                ->sum(fn (PmInvoice $invoice): float => $invoice->balanceFloat())
+            : 0.0;
+        $dueSummaryParts = [PropertyMoney::kes($overdueBalance).' overdue'];
+        if ($nextDueInvoice) {
+            $dueSummaryParts[] = PropertyMoney::kes($nextDueAmount).' due '.$nextDueInvoice->due_date->format('M j');
+        }
+        $billing['total_due']['due_summary'] = implode(' · ', $dueSummaryParts);
         $activityFeed = $this->tenantActivityFeed($tenant, $lastPayment, $lastPaymentAmount, $recentInvoices, $recentNotices);
         $alerts = $this->tenantHubAlerts($tenant, $billing['total_due'] ?? [], $profileStatus);
         $quickActions = [

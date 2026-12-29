@@ -11,7 +11,8 @@
         <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 border-b border-slate-200">
             <tr>
                 <th class="px-4 py-3">Invoice</th>
-                <th class="px-4 py-3">Date</th>
+                <th class="px-4 py-3">Issued</th>
+                <th class="px-4 py-3">Due date</th>
                 <th class="px-4 py-3">Type</th>
                 <th class="px-4 py-3">Amount</th>
                 <th class="px-4 py-3">Paid</th>
@@ -47,13 +48,50 @@
                         \App\Models\PmInvoice::STATUS_DRAFT => ['Draft', 'bg-slate-100 text-slate-700'],
                         default => [$balance > 0.009 ? 'Unpaid' : 'Paid', $balance > 0.009 ? 'bg-blue-100 text-blue-700' : 'bg-emerald-100 text-emerald-700'],
                     };
+                    $invoiceType = strtolower(trim((string) ($invoice->invoice_type ?? 'charge')));
+                    $lineCategories = collect($invoice->items ?? [])->map(function ($item): ?string {
+                        $type = strtolower(trim((string) ($item->type ?? '')));
+                        $description = strtolower(trim((string) ($item->description ?? '')));
+                        $combined = $type.' '.$description;
+                        if (str_contains($combined, 'deposit')) {
+                            return 'deposit';
+                        }
+                        if (str_contains($combined, 'rent')) {
+                            return 'rent';
+                        }
+                        if (str_contains($combined, 'water') || str_contains($combined, 'garbage') || str_contains($combined, 'utility')) {
+                            return 'utilities';
+                        }
+
+                        return $type !== '' && $type !== 'mixed' ? $type : null;
+                    })->filter()->unique()->values();
+                    if ($lineCategories->isEmpty()) {
+                        $description = strtolower(trim((string) ($invoice->description ?? '')));
+                        if (str_contains($description, 'deposit')) {
+                            $lineCategories->push('deposit');
+                        } elseif (str_contains($description, 'rent')) {
+                            $lineCategories->push('rent');
+                        } elseif ($invoiceType !== 'mixed' && $invoiceType !== '') {
+                            $lineCategories->push($invoiceType);
+                        }
+                    }
+                    $invoiceTypeLabel = $lineCategories->count() > 1
+                        ? 'Mixed'
+                        : match ((string) $lineCategories->first()) {
+                            'deposit' => 'Deposit',
+                            'rent' => 'Rent',
+                            'utilities' => 'Utilities',
+                            null, '' => 'Charge',
+                            default => \Illuminate\Support\Str::headline((string) $lineCategories->first()),
+                        };
                 @endphp
                 <tr class="border-t border-slate-100 hover:bg-slate-50/70">
                     <td class="px-4 py-3">
                         <a href="{{ route('property.revenue.invoices.show', $invoice, false) }}" data-turbo-frame="property-main" class="font-medium text-indigo-600 hover:text-indigo-700">{{ $invoice->invoice_no ?: '#'.$invoice->id }}</a>
                     </td>
-                    <td class="px-4 py-3">{{ $invoice->issue_date?->format('Y-m-d') ?? '—' }}</td>
-                    <td class="px-4 py-3 capitalize">{{ str_replace('_', ' ', (string) ($invoice->invoice_type ?? 'charge')) }}</td>
+                    <td class="px-4 py-3 whitespace-nowrap">{{ $invoice->issue_date?->format('Y-m-d') ?? '—' }}</td>
+                    <td class="px-4 py-3 whitespace-nowrap">{{ $invoice->due_date?->format('Y-m-d') ?? '—' }}</td>
+                    <td class="px-4 py-3">{{ $invoiceTypeLabel }}</td>
                     <td class="px-4 py-3 tabular-nums">{{ \App\Services\Property\PropertyMoney::kes((float) $invoice->amount) }}</td>
                     <td class="px-4 py-3 tabular-nums text-emerald-800">{{ \App\Services\Property\PropertyMoney::kes($allocated) }}</td>
                     <td class="px-4 py-3 tabular-nums {{ $balance > 0.009 ? 'font-semibold text-rose-800' : 'text-slate-700' }}">{{ \App\Services\Property\PropertyMoney::kes($balance) }}</td>
@@ -65,7 +103,7 @@
                     </td>
                 </tr>
             @empty
-                <tr><td colspan="8" class="px-4 py-8 text-center text-slate-500">No invoices yet.</td></tr>
+                <tr><td colspan="9" class="px-4 py-8 text-center text-slate-500">No invoices yet.</td></tr>
             @endforelse
         </tbody>
     </table>
