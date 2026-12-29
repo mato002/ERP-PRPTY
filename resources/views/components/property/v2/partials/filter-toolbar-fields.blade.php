@@ -52,14 +52,12 @@
     @else
         <div @class([
             'flex min-w-0 flex-1 flex-row items-end gap-2',
-            'flex-nowrap' => ! empty($filterSingleRow),
-            'flex-wrap' => empty($filterSingleRow),
+            'flex-wrap',
         ]) data-filter-main-row>
             @if ($hasDateRange)
                 <div @class([
                     'flex shrink-0 flex-row items-end gap-2',
-                    'flex-nowrap' => ! empty($filterSingleRow),
-                    'flex-wrap' => empty($filterSingleRow),
+                    'flex-wrap',
                 ]) data-filter-date-range>
                     {{ $dateRange }}
                 </div>
@@ -68,8 +66,7 @@
             @if ($hasPrimary)
                 <div @class([
                     'flex min-w-0 flex-1 flex-row items-end gap-2',
-                    'flex-nowrap' => ! empty($filterSingleRow),
-                    'flex-wrap' => empty($filterSingleRow),
+                    'flex-wrap',
                 ]) data-filter-primary>
                     {{ $primary }}
                 </div>
@@ -78,8 +75,7 @@
             @if ($hasSecondary)
                 <div @class([
                     'flex shrink-0 flex-row items-end gap-2',
-                    'flex-nowrap' => ! empty($filterSingleRow),
-                    'flex-wrap' => empty($filterSingleRow),
+                    'flex-wrap',
                 ]) data-filter-secondary>
                     {{ $secondary }}
                 </div>

@@ -8,14 +8,14 @@
 @media (min-width: 768px) {
     .property-filter-toolbar[data-filter-compact] .property-filter-toolbar__form,
     .property-filter-toolbar[data-filter-compact] [data-filter-main-row] {
-        flex-wrap: nowrap !important;
+        flex-wrap: wrap !important;
         gap: 0.35rem;
     }
     .property-filter-toolbar[data-filter-compact] .property-filter-field {
-        min-width: 0 !important;
+        min-width: min(100%, 10rem) !important;
         max-width: none !important;
         width: auto !important;
-        flex: 1 1 0 !important;
+        flex: 1 1 10rem !important;
     }
     .property-filter-toolbar[data-filter-compact] .property-filter-field__control,
     .property-filter-toolbar[data-filter-compact] input[type="month"],
@@ -28,7 +28,7 @@
         padding-right: 0.3rem;
     }
     .property-filter-toolbar[data-filter-compact] [data-filter-actions] {
-        flex-wrap: nowrap !important;
+        flex-wrap: wrap !important;
         margin-left: 0.25rem;
     }
     .property-filter-toolbar[data-filter-compact] [data-page-size-custom] {

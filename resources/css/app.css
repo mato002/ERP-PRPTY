@@ -2563,7 +2563,7 @@ form label:not(.sr-only):not(.inline-flex):not(.flex) {
     .property-workspace-toolbar-host form > .grid {
       display: flex !important;
       flex-direction: row !important;
-      flex-wrap: nowrap !important;
+      flex-wrap: wrap !important;
       align-items: flex-end;
       gap: 0.35rem;
       width: 100%;
@@ -2574,7 +2574,8 @@ form label:not(.sr-only):not(.inline-flex):not(.flex) {
     .property-workspace-toolbar-host form.grid:not(.property-filter-toolbar__form) > *,
     .property-workspace-toolbar-host form > .grid > * {
       flex: 1 1 0;
-      min-width: 0 !important;
+      min-width: min(100%, 10rem) !important;
+      flex-basis: 10rem;
       width: auto !important;
       max-width: none;
     }
@@ -2633,15 +2634,15 @@ form label:not(.sr-only):not(.inline-flex):not(.flex) {
     @media (min-width: 768px) {
     .property-filter-toolbar[data-filter-compact] .property-filter-toolbar__form,
     .property-filter-toolbar[data-filter-compact] [data-filter-main-row] {
-      flex-wrap: nowrap !important;
+      flex-wrap: wrap !important;
       gap: 0.35rem;
     }
 
     .property-filter-toolbar[data-filter-compact] .property-filter-field {
-      min-width: 0 !important;
+      min-width: min(100%, 10rem) !important;
       max-width: none !important;
       width: auto !important;
-      flex: 1 1 0 !important;
+      flex: 1 1 10rem !important;
     }
 
     .property-filter-toolbar[data-filter-compact] .property-filter-field__control,
@@ -2656,7 +2657,7 @@ form label:not(.sr-only):not(.inline-flex):not(.flex) {
     }
 
     .property-filter-toolbar[data-filter-compact] [data-filter-actions] {
-      flex-wrap: nowrap !important;
+      flex-wrap: wrap !important;
       margin-left: 0.25rem;
     }
 

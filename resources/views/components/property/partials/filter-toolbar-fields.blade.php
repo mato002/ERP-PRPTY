@@ -55,8 +55,7 @@
     @else
         <div @class([
             'flex min-w-0 flex-1 flex-row items-end gap-2',
-            'flex-nowrap' => ! empty($filterSingleRow),
-            'flex-wrap' => empty($filterSingleRow),
+            'flex-wrap',
         ]) data-filter-main-row>
             @if ($hasDateRange)
                 <div class="contents" data-filter-date-range>

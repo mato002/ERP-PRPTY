@@ -35,7 +35,7 @@
     @if ($showDesktopToolbar && $submitFilters && $action)
         <div @class([
             'w-full min-w-0 items-end gap-2',
-            'flex flex-col md:flex-row flex-nowrap overflow-visible' => $filterSingleRow,
+            'flex flex-col md:flex-row flex-wrap overflow-visible' => $filterSingleRow,
             'contents' => ! $filterSingleRow,
         ])>
         <form
@@ -46,8 +46,7 @@
             @if ($revenueDateFilter) data-revenue-date-filter="{{ $revenueDateFilter }}" @endif
             @class([
                 'property-filter-toolbar__form hidden max-md:!hidden md:flex min-w-0 w-full flex-1 flex-row items-end gap-2 overflow-visible',
-                'flex-nowrap' => $filterSingleRow,
-                'flex-wrap' => ! $filterSingleRow,
+                'flex-wrap',
             ])
             data-property-filter-form-desktop
         >

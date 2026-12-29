@@ -5,7 +5,6 @@
 @endphp
 
 <x-property.filter-toolbar
-    single-row
     class="[&_[data-page-size-custom]]:hidden"
     :action="$directoryUrl"
     :reset-url="$directoryUrl"

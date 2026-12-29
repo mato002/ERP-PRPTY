@@ -2,9 +2,7 @@
     $u = $unit ?? null;
     $inputClass = 'mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-900 text-sm px-3 py-2';
     $labelClass = 'block text-xs font-medium text-slate-600 dark:text-slate-400';
-    if (! is_array($seedMeters)) {
-        $seedMeters = [];
-    }
+    $seedMeters = is_array($seedMeters ?? null) ? $seedMeters : [];
     $seedMeters = array_values(array_map(static function ($row): array {
         $row = is_array($row) ? $row : [];
 

@@ -114,15 +114,15 @@
             @media (min-width: 768px) {
                 .jobs-filter-toolbar .property-filter-toolbar__form,
                 .jobs-filter-toolbar [data-filter-main-row] {
-                    flex-wrap: nowrap;
+                    flex-wrap: wrap;
                     align-items: center;
                     gap: 0.35rem;
                 }
                 .jobs-filter-toolbar .property-filter-field {
-                    min-width: 0;
+                    min-width: min(100%, 10rem);
                     max-width: none;
                     width: auto;
-                    flex: 1 1 0;
+                    flex: 1 1 10rem;
                 }
                 .jobs-filter-toolbar .property-filter-field__label {
                     position: absolute;
@@ -159,7 +159,7 @@
                     min-height: 38px;
                 }
                 .jobs-filter-toolbar [data-filter-actions] {
-                    flex-wrap: nowrap;
+                    flex-wrap: wrap;
                     margin-left: 0.25rem;
                 }
             }

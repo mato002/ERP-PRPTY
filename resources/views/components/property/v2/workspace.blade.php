@@ -116,7 +116,7 @@
             .property-workspace-toolbar-host form.grid:not(.property-filter-toolbar__form) {
                 display: flex !important;
                 flex-direction: row !important;
-                flex-wrap: nowrap !important;
+                flex-wrap: wrap !important;
                 align-items: flex-end;
                 gap: 0.35rem;
                 width: 100%;
@@ -126,8 +126,8 @@
             .property-workspace-toolbar-host form.flex:not(.property-filter-toolbar__form) > *,
             .property-workspace-toolbar-host form.grid:not(.property-filter-toolbar__form) > *,
             .property-workspace-toolbar-host form > .grid > * {
-                flex: 1 1 0;
-                min-width: 0 !important;
+                flex: 1 1 10rem;
+                min-width: min(100%, 10rem) !important;
                 width: auto !important;
                 max-width: none;
             }
@@ -143,7 +143,7 @@
             .property-workspace-toolbar-host form > .grid {
                 display: flex !important;
                 flex-direction: row !important;
-                flex-wrap: nowrap !important;
+                flex-wrap: wrap !important;
                 align-items: flex-end;
                 gap: 0.35rem;
                 min-width: 0;
