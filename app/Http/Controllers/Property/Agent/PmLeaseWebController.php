@@ -3332,7 +3332,11 @@ SQL;
                 'balance_amount' => (float) ($line['balance_amount'] ?? 0),
                 'is_refundable' => (bool) ($line['is_refundable'] ?? true),
                 'refund_status' => (string) ($line['refund_status'] ?? 'not_refunded'),
-                'meta' => $line['meta'] ?? null,
+                // Query-builder inserts bypass the model's `meta` array cast.
+                // Encode it explicitly so MySQL receives JSON instead of PHP array.
+                'meta' => isset($line['meta'])
+                    ? json_encode($line['meta'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR)
+                    : null,
                 'created_at' => $now,
                 'updated_at' => $now,
             ];
