@@ -702,8 +702,98 @@
 
             if (leaseForm.dataset.leaseSubmitBound !== '1') {
                 leaseForm.dataset.leaseSubmitBound = '1';
-                leaseForm.addEventListener('submit', () => {
+                leaseForm.addEventListener('submit', async (event) => {
+                    event.preventDefault();
                     window.syncLeaseCarryForwardToForm?.(leaseFormId);
+
+                    if (leaseForm.dataset.leaseSaving === '1') return;
+                    leaseForm.dataset.leaseSaving = '1';
+
+                    const submitButton = event.submitter instanceof HTMLButtonElement
+                        ? event.submitter
+                        : leaseForm.querySelector('button[type="submit"]');
+                    const originalButtonText = submitButton?.textContent?.trim() || 'Save lease';
+                    const errorSummary = leaseForm.querySelector('[data-lease-form-error-summary]');
+                    const showSaveError = (messages) => {
+                        if (!(errorSummary instanceof HTMLElement)) return;
+                        errorSummary.replaceChildren();
+                        const heading = document.createElement('p');
+                        heading.className = 'font-semibold';
+                        heading.textContent = 'The lease was not saved. Please fix these items and try again:';
+                        const list = document.createElement('ul');
+                        list.className = 'mt-1 list-inside list-disc space-y-0.5';
+                        messages.forEach((message) => {
+                            const item = document.createElement('li');
+                            item.textContent = message;
+                            list.appendChild(item);
+                        });
+                        errorSummary.append(heading, list);
+                        errorSummary.classList.remove('hidden');
+                        errorSummary.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                    };
+
+                    if (errorSummary instanceof HTMLElement) {
+                        errorSummary.replaceChildren();
+                        errorSummary.classList.add('hidden');
+                    }
+                    if (submitButton instanceof HTMLButtonElement) {
+                        submitButton.disabled = true;
+                        submitButton.textContent = 'Saving…';
+                    }
+
+                    try {
+                        const response = await fetch(leaseForm.action, {
+                            method: 'POST',
+                            body: new FormData(leaseForm),
+                            headers: {
+                                Accept: 'application/json',
+                                'X-Requested-With': 'XMLHttpRequest',
+                            },
+                            credentials: 'same-origin',
+                        });
+                        const payload = await response.json().catch(() => ({}));
+
+                        if (!response.ok) {
+                            const messages = Object.values(payload.errors || {})
+                                .flat()
+                                .filter((message) => typeof message === 'string');
+                            showSaveError(messages.length > 0
+                                ? messages
+                                : [payload.message || `Could not save the lease (server returned ${response.status}).`]);
+                            return;
+                        }
+
+                        window.clearLeaseCreateFormPersistedOpen?.();
+                        if (leaseForm.closest('[data-property-modal]')) {
+                            window.PropertyModalManager?.closeAll?.('form-save-success');
+                        }
+                        window.closeLeaseCreateModal?.();
+
+                        if (window.Turbo?.visit) {
+                            window.Turbo.visit(window.location.href, {
+                                frame: 'property-main',
+                                action: 'replace',
+                            });
+                        } else {
+                            window.location.reload();
+                        }
+
+                        window.Swal?.fire({
+                            icon: 'success',
+                            title: payload.message || 'Lease saved successfully',
+                            timer: 2600,
+                            showConfirmButton: false,
+                        });
+                    } catch (error) {
+                        console.error('Failed to save lease', error);
+                        showSaveError(['A network error stopped the lease from saving. Check your connection and try again.']);
+                    } finally {
+                        delete leaseForm.dataset.leaseSaving;
+                        if (submitButton instanceof HTMLButtonElement) {
+                            submitButton.disabled = false;
+                            submitButton.textContent = originalButtonText;
+                        }
+                    }
                 });
             }
 

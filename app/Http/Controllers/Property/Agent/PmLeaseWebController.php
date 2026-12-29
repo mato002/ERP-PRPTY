@@ -1836,7 +1836,7 @@ SQL;
         ]));
     }
 
-    public function store(Request $request): RedirectResponse|Response
+    public function store(Request $request): RedirectResponse|Response|\Illuminate\Http\JsonResponse
     {
         // The shared lease modal is loaded into this Turbo frame. Keep the
         // legacy frame name accepted for any older cached page that still
@@ -1849,6 +1849,13 @@ SQL;
         try {
             return $this->storeLease($request, $fromCreateModal);
         } catch (ValidationException $e) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'message' => 'The lease could not be saved.',
+                    'errors' => $e->errors(),
+                ], 422);
+            }
+
             if ($fromCreateModal) {
                 return $this->renderLeaseCreateFormResponse($request, 422, $e->validator);
             }
@@ -1857,7 +1864,7 @@ SQL;
         }
     }
 
-    private function storeLease(Request $request, bool $fromCreateModal): RedirectResponse|Response
+    private function storeLease(Request $request, bool $fromCreateModal): RedirectResponse|Response|\Illuminate\Http\JsonResponse
     {
         $cfg = $this->leaseFieldConfig();
         $data = $request->validate([
@@ -1992,6 +1999,14 @@ SQL;
 
         if ($request->hasFile('document')) {
             $this->persistLeaseDocument($lease, $request->file('document'), $request->user()?->id);
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Lease saved successfully.',
+                'lease_id' => (int) $lease->id,
+            ], 201);
         }
 
         if ($fromCreateModal) {

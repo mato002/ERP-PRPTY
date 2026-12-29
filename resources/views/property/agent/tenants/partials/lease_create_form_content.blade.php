@@ -21,19 +21,23 @@
             enctype="multipart/form-data"
             id="lease-form-wrapper"
             data-turbo-frame="{{ $leaseFormTurboFrame ?? 'property-main' }}"
+            novalidate
             class="w-full max-w-none rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-4 sm:p-5 shadow-sm space-y-3"
         >
             @csrf
-            @if (($errors ?? null)?->any())
-                <div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert" aria-live="polite">
+            <div data-lease-form-error-summary @class([
+                'rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800',
+                'hidden' => ! (($errors ?? null)?->any()),
+            ]) role="alert" aria-live="polite">
+                @if (($errors ?? null)?->any())
                     <p class="font-semibold">The lease was not saved. Please fix these items and try again:</p>
                     <ul class="mt-1 list-inside list-disc space-y-0.5">
                         @foreach ($errors->all() as $error)
                             <li>{{ $error }}</li>
                         @endforeach
                     </ul>
-                </div>
-            @endif
+                @endif
+            </div>
             @if (request('return_to') === 'tenant_show' || old('return_to') === 'tenant_show')
                 <input type="hidden" name="return_to" value="tenant_show" />
                 <input type="hidden" name="return_tenant_id" value="{{ old('return_tenant_id', request('return_tenant_id', $leaseFormSelectedTenantId ?? '')) }}" />
