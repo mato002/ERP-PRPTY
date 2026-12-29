@@ -183,6 +183,22 @@ final class FinancialReportingFormulaService
         );
     }
 
+    /** Operational billing excludes refundable trust deposits. */
+    public function operationalBilledForPeriod(CarbonInterface $start, CarbonInterface $end): float
+    {
+        return round((float) $this->billableIssuedQuery($start, $end)
+            ->where('description', 'not like', PmInvoice::LEASE_DEPOSIT_DESCRIPTION_PREFIX.'%')
+            ->sum('amount'), 2);
+    }
+
+    /** Amount applied to operational bills issued in the period, excluding trust deposits. */
+    public function operationalCollectedOnIssuedBills(CarbonInterface $start, CarbonInterface $end): float
+    {
+        return round((float) $this->billableIssuedQuery($start, $end)
+            ->where('description', 'not like', PmInvoice::LEASE_DEPOSIT_DESCRIPTION_PREFIX.'%')
+            ->sum('amount_paid'), 2);
+    }
+
     /**
      * Billed vs collected vs outstanding, grouped by invoice charge type.
      *

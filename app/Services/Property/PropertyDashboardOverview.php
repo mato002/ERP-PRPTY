@@ -100,10 +100,17 @@ final class PropertyDashboardOverview
         $tenants = PmTenant::query()->count();
         $leasesActive = PmLease::query()
             ->where('status', PmLease::STATUS_ACTIVE)
+            ->whereDate('start_date', '<=', now()->toDateString())
+            ->whereHas('units', fn ($q) => $q->whereIn('property_id', $operationalPropertyIds))
+            ->count();
+        $leasesScheduled = PmLease::query()
+            ->where('status', PmLease::STATUS_ACTIVE)
+            ->whereDate('start_date', '>', now()->toDateString())
             ->whereHas('units', fn ($q) => $q->whereIn('property_id', $operationalPropertyIds))
             ->count();
         $leasesExpiring = PmLease::query()
             ->where('status', PmLease::STATUS_ACTIVE)
+            ->whereDate('start_date', '<=', now()->toDateString())
             ->whereHas('units', fn ($q) => $q->whereIn('property_id', $operationalPropertyIds))
             ->whereBetween('end_date', [now()->toDateString(), now()->addDays(60)->toDateString()])
             ->count();
@@ -143,7 +150,7 @@ final class PropertyDashboardOverview
                 'icon' => 'fa-door-open',
                 'route' => 'property.properties.units',
                 'bar' => 'bg-cyan-500',
-                'hint' => 'Occupied '.$unitsOccupied.' · Vacant '.$unitsVacant.' · Owner '.$unitsOwnerOccupied.($unitsNotice > 0 ? ' · Notice '.$unitsNotice : ''),
+                'hint' => 'Occupied '.$unitsOccupied.' · Vacant '.$unitsVacant.' · Notice '.$unitsNotice.' · Owner '.$unitsOwnerOccupied,
             ],
             [
                 'label' => 'Occupied units',
@@ -179,6 +186,7 @@ final class PropertyDashboardOverview
                 'icon' => 'fa-file-contract',
                 'route' => 'property.tenants.leases',
                 'bar' => 'bg-indigo-500',
+                'hint' => $leasesScheduled > 0 ? $leasesScheduled.' scheduled' : null,
             ],
             [
                 'label' => 'Leases expiring (60d)',
@@ -215,13 +223,6 @@ final class PropertyDashboardOverview
                 'route' => 'property.vendors.directory',
                 'bar' => 'bg-blue-600',
             ],
-            [
-                'label' => 'Unmatched bank payments',
-                'value' => (string) $unmatchedBankPayments,
-                'icon' => 'fa-building-columns',
-                'route' => 'property.equity.unmatched',
-                'bar' => 'bg-amber-600',
-            ],
         ];
 
         return [
@@ -236,12 +237,26 @@ final class PropertyDashboardOverview
     private static function buildMetricsForAgent(): array
     {
         $year = (int) now()->year;
-        $mtdCollected = app(FinancialReportingFormulaService::class)->collectedOnIssuedBills(
+        $financialFormulas = app(FinancialReportingFormulaService::class);
+        $mtdCollected = $financialFormulas->operationalCollectedOnIssuedBills(
             now()->startOfMonth(),
             now()->endOfMonth(),
         );
-        $mtdBilled = PropertyDashboardStats::mtdBilled();
-        $openBalance = PropertyDashboardStats::outstandingBalance();
+        $mtdBilled = $financialFormulas->operationalBilledForPeriod(
+            now()->startOfMonth(),
+            now()->endOfMonth(),
+        );
+        $graceDays = max(0, (int) \App\Models\PropertyPortalSetting::getValue('rules_grace_days', '3'));
+        $openBalance = (float) PmInvoice::query()
+            ->billableAr()
+            ->where('is_past_due', true)
+            ->where('balance_due', '>', 0)
+            ->whereDate('due_date', '<=', now()->subDays($graceDays)->toDateString())
+            ->where('description', 'not like', PmInvoice::LEASE_DEPOSIT_DESCRIPTION_PREFIX.'%')
+            ->sum('balance_due');
+        $unmatchedBankPayments = Schema::hasTable('unassigned_payments')
+            ? (int) UnassignedPayment::query()->count()
+            : 0;
         $commissionService = app(AgentCommissionService::class);
         $mtdStart = now()->startOfMonth();
         $mtdEnd = now()->endOfMonth();
@@ -351,6 +366,13 @@ final class PropertyDashboardOverview
                 'icon' => 'fa-scale-unbalanced',
                 'route' => 'property.revenue.arrears',
                 'bar' => 'bg-rose-500',
+            ],
+            [
+                'label' => 'Unmatched bank payments',
+                'value' => (string) $unmatchedBankPayments,
+                'icon' => 'fa-building-columns',
+                'route' => 'property.equity.unmatched',
+                'bar' => 'bg-amber-600',
             ],
         ];
 

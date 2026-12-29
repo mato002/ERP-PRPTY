@@ -17,6 +17,9 @@
                     <div class="min-w-0 flex-1">
                         <p class="kpi-card-label">{{ $kpi['label'] }}</p>
                         <p class="kpi-card-value">{{ $kpi['value'] }}</p>
+                        @if (!empty($kpi['hint']))
+                            <p class="kpi-card-hint">{{ $kpi['hint'] }}</p>
+                        @endif
                     </div>
                     <div class="kpi-card-icon" aria-hidden="true">
                         <i class="fa-solid {{ $kpi['icon'] }}"></i>

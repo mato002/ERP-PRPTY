@@ -53,6 +53,9 @@ class PmInvoice extends Model
 
     public const TYPE_LATE_PAYMENT = 'late_payment';
 
+    /** Internal invoice description prefix used for refundable lease deposits. */
+    public const LEASE_DEPOSIT_DESCRIPTION_PREFIX = '[Lease Deposit Charge]';
+
     /** @deprecated Not offered in the create dropdown — agents should add a named type instead. Kept for legacy rows. */
     public const TYPE_OTHER = 'other';
 
