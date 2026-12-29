@@ -2021,28 +2021,6 @@ SQL;
             return $lease;
         });
 
-        // Bill the first month when an active lease starts today or earlier.
-        // Scheduled leases wait, and generator checks prevent duplicate bills.
-        if (
-            $lease->status === PmLease::STATUS_ACTIVE
-            && $lease->start_date
-            && ! $lease->start_date->isFuture()
-        ) {
-            $unitKeys = $lease->units()->pluck('property_units.id')
-                ->map(static fn ($unitId): string => $lease->id.'-'.(int) $unitId)
-                ->all();
-            if ($unitKeys !== []) {
-                $rentResult = app(\App\Services\Property\RentInvoiceGenerator::class)
-                    ->generateMissing(now()->format('Y-m'), $unitKeys, $request->user());
-                if ($rentResult['errors'] !== []) {
-                    logger()->warning('Initial rent invoice generation reported errors after lease save.', [
-                        'lease_id' => (int) $lease->id,
-                        'errors' => $rentResult['errors'],
-                    ]);
-                }
-            }
-        }
-
         if ($request->hasFile('document')) {
             $this->persistLeaseDocument($lease, $request->file('document'), $request->user()?->id);
         }
