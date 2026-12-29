@@ -32,7 +32,8 @@
         ['label' => 'Status', 'value' => (string) (($profileStatus['label'] ?? '—')), 'hint' => (string) (($profileStatus['hint'] ?? 'Occupancy'))],
         ['label' => 'Ac/No', 'value' => (string) ($tenant->account_number ?: '—'), 'hint' => 'Tenant Payment Account'],
         ['label' => 'Monthly rent', 'value' => \App\Services\Property\PropertyMoney::kes((float) ($monthlyRentTotal ?? 0)), 'hint' => (int) ($activeLeaseCount ?? 0) > 0 ? ((int) $activeLeaseCount).' active lease(s)' : ((int) ($upcomingLeaseCount ?? 0) > 0 ? ((int) $upcomingLeaseCount).' scheduled lease(s)' : 'No active lease')],
-        ['label' => 'Total due', 'value' => \App\Services\Property\PropertyMoney::kes((float) ($totalDue['total_due'] ?? 0)), 'hint' => 'AR + carry-forward + deposit due − credit'],
+        ['label' => 'Total due now', 'value' => \App\Services\Property\PropertyMoney::kes((float) ($totalDue['due_now'] ?? 0)), 'hint' => 'Invoices due on or before today'],
+        ['label' => 'Total ledger balance', 'value' => \App\Services\Property\PropertyMoney::kes((float) ($totalDue['ledger_balance'] ?? $totalDue['total_due'] ?? 0)), 'hint' => 'Posted balance after available tenant credit'],
     ]"
     :columns="[]"
 >

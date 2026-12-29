@@ -1537,6 +1537,31 @@ class PmTenantDirectoryController extends Controller
             - (float) ($billing['total_due']['tenant_credit'] ?? 0),
             2,
         ));
+        $ledgerBalance = max(0.0, round(
+            (float) ($billing['total_due']['invoice_ar'] ?? 0)
+            + (float) ($billing['total_due']['uninvoiced_cf'] ?? 0)
+            + (float) ($billing['total_due']['opening_arrears'] ?? 0)
+            - (float) ($billing['total_due']['tenant_credit'] ?? 0),
+            2,
+        ));
+        $today = now()->toDateString();
+        $dueNowInvoiceAr = (float) $recentLedger['invoices']
+            ->filter(function (PmInvoice $invoice) use ($today): bool {
+                $dueDate = $invoice->due_date?->toDateString() ?? $invoice->issue_date?->toDateString();
+
+                return $dueDate === null || $dueDate <= $today;
+            })
+            ->sum(fn (PmInvoice $invoice): float => max(0.0, $invoice->balanceFloat()));
+        $dueNow = max(0.0, round(
+            $dueNowInvoiceAr
+            + (float) ($billing['total_due']['uninvoiced_cf'] ?? 0)
+            + (float) ($billing['total_due']['opening_arrears'] ?? 0)
+            - (float) ($billing['total_due']['tenant_credit'] ?? 0),
+            2,
+        ));
+        $billing['total_due']['ledger_balance'] = $ledgerBalance;
+        $billing['total_due']['due_now'] = $dueNow;
+        $billing['total_due']['future_billed'] = max(0.0, round($ledgerBalance - $dueNow, 2));
         $activityFeed = $this->tenantActivityFeed($tenant, $lastPayment, $lastPaymentAmount, $recentInvoices, $recentNotices);
         $alerts = $this->tenantHubAlerts($tenant, $billing['total_due'] ?? [], $profileStatus);
         $quickActions = [

@@ -60,9 +60,9 @@
             <p class="mt-1 text-xs text-slate-500">Rent {{ \App\Services\Property\PropertyMoney::kes($rentTotal) }} + standing extras {{ \App\Services\Property\PropertyMoney::kes($standingTotal) }}/month{{ $standingTotal > 0 ? ' · not yet invoiced' : '' }}</p>
         </div>
         <div class="bg-white px-4 py-4 sm:px-5">
-            <p class="text-xs font-medium uppercase tracking-wide text-slate-500">Current balance</p>
-            <p class="mt-1.5 text-lg font-semibold tabular-nums {{ (float) ($totalDue['total_due'] ?? 0) > 0 ? 'text-rose-700' : 'text-emerald-700' }}">{{ \App\Services\Property\PropertyMoney::kes((float) ($totalDue['total_due'] ?? 0)) }}</p>
-            <p class="mt-1 text-xs text-slate-500">{{ (float) ($uninvoicedDepositDue ?? 0) > 0 ? 'Includes '.\App\Services\Property\PropertyMoney::kes((float) $uninvoicedDepositDue).' deposit due' : 'After available tenant credit' }}</p>
+            <p class="text-xs font-medium uppercase tracking-wide text-slate-500">Future billed</p>
+            <p class="mt-1.5 text-lg font-semibold tabular-nums {{ (float) ($totalDue['future_billed'] ?? 0) > 0 ? 'text-amber-700' : 'text-emerald-700' }}">{{ \App\Services\Property\PropertyMoney::kes((float) ($totalDue['future_billed'] ?? 0)) }}</p>
+            <p class="mt-1 text-xs text-slate-500">Posted invoices due after today</p>
         </div>
         <div class="bg-white px-4 py-4 sm:px-5">
             <p class="text-xs font-medium uppercase tracking-wide text-slate-500">Deposits held</p>
