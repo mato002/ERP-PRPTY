@@ -124,9 +124,10 @@ Route::get('/robots.txt', function () {
     $lines = [
         'User-agent: *',
         'Allow: /',
-        'Disallow: /dashboard',
-        'Disallow: /property',
-        'Disallow: /superadmin',
+        'Disallow: /dashboard/',
+        'Disallow: /property/',
+        'Disallow: /property$',
+        'Disallow: /superadmin/',
         'Sitemap: '.url('/sitemap.xml'),
     ];
 
@@ -150,6 +151,7 @@ Route::get('/sitemap.xml', function () {
 
     $urls = [
         ['loc' => url('/'), 'lastmod' => $viewLastMod('public.home', $now), 'changefreq' => 'daily', 'priority' => '1.0'],
+        ['loc' => route('platform.pricing'), 'lastmod' => $viewLastMod('platform.pricing', $now), 'changefreq' => 'weekly', 'priority' => '0.9'],
         ['loc' => url('/properties'), 'lastmod' => $viewLastMod('public.properties', $now), 'changefreq' => 'daily', 'priority' => '0.9'],
         ['loc' => url('/about'), 'lastmod' => $viewLastMod('public.about', $now), 'changefreq' => 'monthly', 'priority' => '0.7'],
         ['loc' => url('/contact'), 'lastmod' => $viewLastMod('public.contact', $now), 'changefreq' => 'monthly', 'priority' => '0.7'],

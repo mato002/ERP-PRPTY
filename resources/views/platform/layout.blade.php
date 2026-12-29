@@ -9,9 +9,81 @@
         $platformFavicon .= (str_contains($platformFavicon, '?') ? '&' : '?')
             .'v='.rawurlencode(substr(md5($platformSite['site_name'].'|'.$platformSite['favicon_url']), 0, 12));
         $platformFontFamily = \App\Support\Property\PlatformWebsiteContent::publicFontFamily($platformSite['public_font_family'] ?? null);
+        $platformCanonicalUrl = url()->current();
+        $platformPageTitle = trim((string) $__env->yieldContent('title', $platformSite['site_name']));
+        $platformRouteName = request()->route()?->getName();
+        $platformIndexableRoutes = ['public.home', 'platform.pricing', 'public.properties', 'public.property_details', 'public.about', 'public.contact', 'public.privacy', 'public.terms'];
+        $platformRobots = in_array($platformRouteName, $platformIndexableRoutes, true) && ! request()->boolean('embed') ? 'index,follow' : 'noindex,nofollow';
+        $platformDescription = $platformRouteName === 'platform.pricing'
+            ? trim((string) ($platformSite['pricing_page_body'] ?? $platformSite['meta_description']))
+            : trim((string) $platformSite['meta_description']);
+        $platformDescription = $platformDescription !== '' ? $platformDescription : $platformSite['site_name'].' property management software for Kenya.';
+        $configuredLogo = trim((string) ($platformSite['logo_url'] ?? ''));
+        $platformLogoUrl = $configuredLogo === ''
+            ? $platformFavicon
+            : (\Illuminate\Support\Str::startsWith($configuredLogo, ['http://', 'https://']) ? $configuredLogo : url('/'.ltrim($configuredLogo, '/')));
+        $platformShareImage = $configuredLogo !== '' ? $platformLogoUrl : (string) ($platformSite['hero_image'] ?? $platformFavicon);
+        $platformSocialLinks = array_values(array_filter([
+            $platformSite['footer_facebook_url'] ?? '',
+            $platformSite['footer_instagram_url'] ?? '',
+            $platformSite['footer_linkedin_url'] ?? '',
+            $platformSite['footer_tiktok_url'] ?? '',
+        ], fn ($url) => trim((string) $url) !== ''));
+        $platformSchema = [
+            '@context' => 'https://schema.org',
+            '@graph' => [
+                [
+                    '@type' => 'Organization',
+                    '@id' => 'https://matechgrid.co.ke/#organization',
+                    'name' => 'MatechGrid Software',
+                    'url' => 'https://matechgrid.co.ke/',
+                ],
+                [
+                    '@type' => 'Organization',
+                    '@id' => url('/').'#brand',
+                    'name' => $platformSite['site_name'],
+                    'url' => url('/'),
+                    'parentOrganization' => ['@id' => 'https://matechgrid.co.ke/#organization'],
+                    'sameAs' => $platformSocialLinks,
+                    'logo' => $platformLogoUrl,
+                    'telephone' => trim((string) ($platformSite['footer_phone'] ?? '')) ?: null,
+                    'email' => trim((string) ($platformSite['footer_email'] ?? '')) ?: null,
+                ],
+                [
+                    '@type' => 'WebApplication',
+                    '@id' => url('/').'#application',
+                    'name' => $platformSite['site_name'],
+                    'url' => url('/'),
+                    'applicationCategory' => 'BusinessApplication',
+                    'operatingSystem' => 'Web',
+                    'description' => $platformSite['meta_description'],
+                    'provider' => ['@id' => 'https://matechgrid.co.ke/#organization'],
+                ],
+                [
+                    '@type' => 'WebSite',
+                    '@id' => url('/').'#website',
+                    'name' => $platformSite['site_name'],
+                    'url' => url('/'),
+                    'publisher' => ['@id' => url('/').'#brand'],
+                ],
+            ],
+        ];
     @endphp
     <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#092d29"><meta name="description" content="{{ $platformSite['meta_description'] }}">
+    <meta name="theme-color" content="#092d29"><meta name="description" content="{{ $platformDescription }}">
+    <meta name="robots" content="{{ $platformRobots }}">
+    <link rel="canonical" href="{{ $platformCanonicalUrl }}">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="{{ $platformSite['site_name'] }}">
+    <meta property="og:title" content="{{ $platformPageTitle }}">
+    <meta property="og:description" content="{{ $platformDescription }}">
+    <meta property="og:url" content="{{ $platformCanonicalUrl }}">
+    <meta property="og:image" content="{{ $platformShareImage }}">
+    <meta property="og:locale" content="en_KE">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="{{ $platformPageTitle }}">
+    <meta name="twitter:description" content="{{ $platformDescription }}">
+    <meta name="twitter:image" content="{{ $platformShareImage }}">
     <style>
         html[data-public-font-size="standard"]{font-size:100%}
         html[data-public-font-size="large"]{font-size:110%}
@@ -26,6 +98,7 @@
     @endif
     <link rel="icon" href="{{ $platformFavicon }}"><link rel="shortcut icon" href="{{ $platformFavicon }}">
     <title>@yield('title', $platformSite['site_name'])</title>
+    @if($platformRobots === 'index,follow')<script type="application/ld+json">{!! json_encode($platformSchema, JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_UNESCAPED_UNICODE) !!}</script>@endif
     <link rel="stylesheet" data-fontawesome-free href="{{ asset('vendor/fontawesome/css/all.min.css') }}?v=20261202">
     <link rel="stylesheet" href="{{ asset('vendor/fontawesome/css/app-icons.css') }}?v=20261202">
     <link rel="preconnect" href="https://images.unsplash.com"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -252,6 +325,7 @@
     </div>
     <div class="footer-bottom">
         <span>© {{ date('Y') }} {{ $platformSite['site_name'] }}. All rights reserved.</span>
+        <span>Product by <a href="https://matechgrid.co.ke/" target="_blank" rel="noopener noreferrer">MatechGrid Software</a></span>
         <a href="https://fontawesome.com" target="_blank" rel="noopener noreferrer">Icons by Font Awesome</a>
         <span>{{ $platformSite['footer_location'] }}</span>
     </div>
