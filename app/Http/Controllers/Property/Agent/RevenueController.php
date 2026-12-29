@@ -798,15 +798,27 @@ class RevenueController extends Controller
         $followUps = $followUps
             ->reject(fn (PmTenantCollectionContact $contact): bool => $contact->outcome === 'promise_to_pay' && $contact->promise_status === 'kept')
             ->values();
-        $statementBalances = $this->statementClosingBalances(array_merge(
+        $allArrearsTenantIds = array_values(array_unique(array_merge(
             $summaryTenantIds,
             $aggregated->pluck('tenant_id')->map(fn ($id) => (int) $id)->all(),
-        ));
-        $aggregated = $aggregated->map(function (array $row) use ($statementBalances) {
-            $tenantId = (int) $row['tenant_id'];
-            if (array_key_exists($tenantId, $statementBalances)) {
-                $row['balance'] = $statementBalances[$tenantId];
-            }
+        )));
+        $statementBalances = $this->statementClosingBalances($allArrearsTenantIds);
+        $notYetDueBalances = $allArrearsTenantIds === []
+            ? []
+            : app(FinanceBalanceSnapshotService::class)->billableArQuery()
+                ->whereIn('pm_tenant_id', $allArrearsTenantIds)
+                ->whereDate('due_date', '>=', $todayStr)
+                ->selectRaw('pm_tenant_id, COALESCE(SUM(balance_due), 0) as balance')
+                ->groupBy('pm_tenant_id')
+                ->pluck('balance', 'pm_tenant_id')
+                ->map(fn ($balance): float => (float) $balance)
+                ->all();
+        $adjustedStatementBalance = static fn (int $tenantId): float => max(
+            0.0,
+            (float) ($statementBalances[$tenantId] ?? 0.0) - (float) ($notYetDueBalances[$tenantId] ?? 0.0),
+        );
+        $aggregated = $aggregated->map(function (array $row) use ($adjustedStatementBalance) {
+            $row['balance'] = $adjustedStatementBalance((int) $row['tenant_id']);
 
             return $row;
         })->values();
@@ -870,21 +882,12 @@ class RevenueController extends Controller
             '61_90' => (float) ($summaryRow->bucket_61_90 ?? 0),
             'over_90' => (float) ($summaryRow->bucket_over_90 ?? 0),
         ];
-        $invoiceOpenTotal = (float) ($summaryRow->total_balance ?? 0);
+        // Exclude open future-due invoices from statement totals shown as arrears.
+        // Opening balances remain represented in the tenant statement balance.
         $summaryTotal = round(array_sum(array_map(
-            fn (int $tenantId): float => max(0.0, $statementBalances[$tenantId] ?? 0.0),
+            $adjustedStatementBalance,
             $summaryTenantIds,
         )), 2);
-        // Opening balances and receipts the statement counts are not stored on invoice.balance_due.
-        // Fold that gap into the oldest bucket so Total overdue + Not yet due still equals the directory total.
-        $summaryBuckets['over_90'] = round($summaryBuckets['over_90'] + ($summaryTotal - $invoiceOpenTotal), 2);
-        if ($summaryBuckets['over_90'] < 0) {
-            $summaryBuckets['not_due'] = round($summaryBuckets['not_due'] + $summaryBuckets['over_90'], 2);
-            $summaryBuckets['over_90'] = 0.0;
-        }
-        if ($summaryBuckets['not_due'] < 0) {
-            $summaryBuckets['not_due'] = 0.0;
-        }
         $summaryOverdue = $summaryBuckets['0_30'] + $summaryBuckets['31_60'] + $summaryBuckets['61_90'] + $summaryBuckets['over_90'];
         $summaryInvoiceCount = (int) ($summaryRow->invoice_count ?? 0);
         $summaryTenantCount = (int) ($summaryRow->tenant_count ?? 0);
@@ -901,10 +904,6 @@ class RevenueController extends Controller
                 'label' => 'Total overdue',
                 'value' => PropertyMoney::kes($summaryOverdue),
                 'emphasis' => true,
-            ],
-            [
-                'label' => 'Not yet due',
-                'value' => PropertyMoney::kes($summaryBuckets['not_due']),
             ],
             [
                 'label' => 'Partially paid (open)',
@@ -1261,6 +1260,10 @@ class RevenueController extends Controller
         $query = PmInvoice::query()
             ->with(['tenant', 'unit.property'])
             ->withOutstandingBalance()
+            // Arrears means an unpaid balance whose due date has passed.
+            // Invoices due today or later remain open receivables.
+            ->whereDate('due_date', '<', $today)
+            ->where('balance_due', '>', 0)
             ->where(function (\Illuminate\Database\Eloquent\Builder $inner) {
                 $inner->whereNull('invoice_kind')
                     ->orWhere('invoice_kind', PmInvoice::KIND_INVOICE);
@@ -1282,8 +1285,6 @@ class RevenueController extends Controller
         $aging = strtolower((string) ($filters['aging'] ?? ''));
         if ($aging === 'overdue') {
             $query->where('due_date', '<', $today);
-        } elseif ($aging === 'not_due') {
-            $query->where('due_date', '>=', $today);
         }
 
         if (! empty($filters['from'])) {
@@ -2471,7 +2472,7 @@ class RevenueController extends Controller
         $icon = '<svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 inline-block -mt-0.5 mr-1" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M2 3a1 1 0 0 1 1-1h2.153a1 1 0 0 1 .986.836l.74 4.435a1 1 0 0 1-.54 1.06l-1.548.773a11.037 11.037 0 0 0 6.105 6.105l.774-1.548a1 1 0 0 1 1.059-.54l4.435.74a1 1 0 0 1 .836.986V17a1 1 0 0 1-1 1h-2C7.82 18 2 12.18 2 5V3Z"/></svg>';
 
         return new HtmlString(
-            '<a href="tel:'.e($tel).'" class="inline-flex items-center text-emerald-700 hover:text-emerald-800 font-medium" title="Call '.e($display).'">'
+            '<a href="tel:'.e($tel).'" class="inline-flex whitespace-nowrap items-center text-emerald-700 hover:text-emerald-800 font-medium" title="Call '.e($display).'">'
             .$icon.e($display).'</a>'
         );
     }

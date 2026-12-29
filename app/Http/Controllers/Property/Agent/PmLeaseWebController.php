@@ -123,9 +123,14 @@ class PmLeaseWebController extends Controller
     {
         $this->applyLeaseSearchFilter($query, (string) ($filters['q'] ?? ''));
 
-        if ($applyStatus && ($filters['status'] ?? '') !== '' && in_array($filters['status'], [
+        if ($applyStatus && ($filters['status'] ?? '') === 'upcoming') {
+            $query->where('pm_leases.status', PmLease::STATUS_ACTIVE)
+                ->whereDate('pm_leases.start_date', '>', now()->toDateString());
+        } elseif ($applyStatus && ($filters['status'] ?? '') === PmLease::STATUS_ACTIVE) {
+            $query->where('pm_leases.status', PmLease::STATUS_ACTIVE)
+                ->whereDate('pm_leases.start_date', '<=', now()->toDateString());
+        } elseif ($applyStatus && ($filters['status'] ?? '') !== '' && in_array($filters['status'], [
             PmLease::STATUS_DRAFT,
-            PmLease::STATUS_ACTIVE,
             PmLease::STATUS_EXPIRED,
             PmLease::STATUS_TERMINATED,
         ], true)) {
@@ -255,12 +260,16 @@ SQL;
         $aggregates = $this->prepareLeaseListStatsQuery($query)
             ->selectRaw('COUNT(*) as total_count')
             ->selectRaw(
-                'COALESCE(SUM(CASE WHEN pm_leases.status = ? THEN 1 ELSE 0 END), 0) as active_count',
-                [PmLease::STATUS_ACTIVE]
+                'COALESCE(SUM(CASE WHEN pm_leases.status = ? AND DATE(pm_leases.start_date) <= ? THEN 1 ELSE 0 END), 0) as active_count',
+                [PmLease::STATUS_ACTIVE, $today]
             )
             ->selectRaw(
-                'COALESCE(SUM(CASE WHEN pm_leases.status = ? AND pm_leases.end_date IS NOT NULL AND DATE(pm_leases.end_date) >= ? AND DATE(pm_leases.end_date) <= ? THEN 1 ELSE 0 END), 0) as ending_soon_count',
-                [PmLease::STATUS_ACTIVE, $today, $endingBy]
+                'COALESCE(SUM(CASE WHEN pm_leases.status = ? AND DATE(pm_leases.start_date) > ? THEN 1 ELSE 0 END), 0) as upcoming_count',
+                [PmLease::STATUS_ACTIVE, $today]
+            )
+            ->selectRaw(
+                'COALESCE(SUM(CASE WHEN pm_leases.status = ? AND DATE(pm_leases.start_date) <= ? AND pm_leases.end_date IS NOT NULL AND DATE(pm_leases.end_date) >= ? AND DATE(pm_leases.end_date) <= ? THEN 1 ELSE 0 END), 0) as ending_soon_count',
+                [PmLease::STATUS_ACTIVE, $today, $today, $endingBy]
             )
             ->selectRaw(
                 'COALESCE(SUM(CASE WHEN pm_leases.status = ? THEN 1 ELSE 0 END), 0) as draft_count',
@@ -279,6 +288,7 @@ SQL;
         return [
             ['label' => 'All leases', 'value' => (string) (int) ($aggregates->total_count ?? 0), 'hint' => ''],
             ['label' => 'Active', 'value' => (string) (int) ($aggregates->active_count ?? 0), 'hint' => ''],
+            ['label' => 'Upcoming', 'value' => (string) (int) ($aggregates->upcoming_count ?? 0), 'hint' => ''],
             ['label' => 'Ending ≤60d', 'value' => (string) (int) ($aggregates->ending_soon_count ?? 0), 'hint' => ''],
             ['label' => 'Draft', 'value' => (string) (int) ($aggregates->draft_count ?? 0), 'hint' => ''],
             ['label' => 'Expired', 'value' => (string) (int) ($aggregates->expired_count ?? 0), 'hint' => ''],
@@ -532,7 +542,7 @@ SQL;
     /**
      * @return list<mixed>
      */
-    private function mapLeaseListRow(PmLease $l, bool $isLeasesTab): array
+    private function mapLeaseListRow(PmLease $l, bool $isLeasesTab, ?float $outstandingBalance = null): array
     {
         $units = $l->units->map(fn ($u) => $u->property->name.'/'.$u->label)->implode(', ');
         $tenant = $l->pmTenant;
@@ -540,7 +550,8 @@ SQL;
         $tenantAccount = $tenant?->account_number ?? '—';
         $tenantPhone = $tenant?->phone ?? '—';
         $tenantEmail = $tenant?->email ?? '—';
-        $tenantBalance = WorkspaceRowAlert::followUpAmount((float) ($tenant?->opening_arrears_amount ?? 0));
+        $balanceAmount = $outstandingBalance ?? (float) ($tenant?->opening_arrears_amount ?? 0);
+        $tenantBalance = WorkspaceRowAlert::followUpAmount($balanceAmount, PropertyMoney::kes($balanceAmount));
         $variationType = $l->lease_variation_type ?? '—';
 
         $actions = new HtmlString(view('property.agent.partials.lease_row_actions', [
@@ -559,7 +570,9 @@ SQL;
             $l->start_date->format('Y-m-d'),
             $l->end_date?->format('Y-m-d') ?? 'Open-ended',
             $variationType,
-            ucfirst($l->status),
+            $l->status === PmLease::STATUS_ACTIVE && $l->start_date?->isFuture()
+                ? 'Upcoming'
+                : ucfirst($l->status),
             $actions,
         ];
 
@@ -567,13 +580,10 @@ SQL;
             array_unshift(
                 $row,
                 new HtmlString(
-                    '<a href="'.route('property.leases.show', $l, false).'" data-turbo-frame="property-main" class="font-semibold text-indigo-700 hover:underline">#'.$l->id.'</a>'
+                    '<label class="inline-flex items-center" data-row-ignore-click><input type="checkbox" name="lease_ids[]" value="'.(int) $l->id.'" form="property-leases-bulk-form" class="property-bulk-row-checkbox h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"><span class="sr-only">Select lease</span></label>'
                 ),
                 new HtmlString(
-                    '<label class="inline-flex items-center" data-row-ignore-click>'.
-                    '<label class="inline-flex items-center" data-row-ignore-click><input type="checkbox" name="lease_ids[]" value="'.(int) $l->id.'" form="property-leases-bulk-form" class="property-bulk-row-checkbox h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"><span class="sr-only">Select lease</span></label>'.
-                    '<span class="sr-only">Select lease #'.(int) $l->id.'</span>'.
-                    '</label>'
+                    '<a href="'.route('property.leases.show', $l, false).'" data-turbo-frame="property-main" class="font-semibold text-indigo-700 hover:underline">#'.$l->id.'</a>'
                 )
             );
         }
@@ -1715,6 +1725,7 @@ SQL;
         $summaryStates = [
             'All leases' => ['status' => '', 'expiring' => ''],
             'Active' => ['status' => PmLease::STATUS_ACTIVE, 'expiring' => ''],
+            'Upcoming' => ['status' => 'upcoming', 'expiring' => ''],
             'Ending ≤60d' => ['status' => PmLease::STATUS_ACTIVE, 'expiring' => 'within60'],
             'Draft' => ['status' => PmLease::STATUS_DRAFT, 'expiring' => ''],
             'Expired' => ['status' => PmLease::STATUS_EXPIRED, 'expiring' => ''],
@@ -1744,14 +1755,23 @@ SQL;
             'pm_leases.lease_variation_type',
         ]);
         $leasePager = $this->paginateLeaseList($leaseQuery, $filters);
+        $leaseTenantIds = $leasePager->getCollection()->pluck('pm_tenant_id')->filter()->unique()->values();
+        $leaseBalances = $leaseTenantIds->isEmpty()
+            ? []
+            : app(FinanceBalanceSnapshotService::class)->billableArQuery()
+                ->whereIn('pm_tenant_id', $leaseTenantIds->all())
+                ->selectRaw('pm_tenant_id, COALESCE(SUM(balance_due), 0) as outstanding_balance')
+                ->groupBy('pm_tenant_id')
+                ->pluck('outstanding_balance', 'pm_tenant_id')
+                ->all();
         $rows = $leasePager->getCollection()
-            ->map(fn (PmLease $l) => $this->mapLeaseListRow($l, true))
+            ->map(fn (PmLease $l) => $this->mapLeaseListRow($l, true, (float) ($leaseBalances[$l->pm_tenant_id] ?? 0)))
             ->all();
 
         return property_view('property.agent.tenants.leases', array_merge([
             'activeTab' => $activeTab,
             'stats' => $stats,
-            'columns' => ['', 'Lease #', 'Unit(s)', 'Ac/No', 'Tenant', 'Phone', 'Email', 'Rent', 'A/c balance', 'Start', 'End', 'Variation', 'Status', 'Actions'],
+            'columns' => ['Pick', 'Lease #', 'Unit(s)', 'Ac/No', 'Tenant', 'Phone', 'Email', 'Rent', 'Outstanding', 'Start', 'End', 'Variation', 'Status', 'Actions'],
             'tableRows' => $rows,
             'expiryFilterTexts' => [],
             'filters' => $filters,

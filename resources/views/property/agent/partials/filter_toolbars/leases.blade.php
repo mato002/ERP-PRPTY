@@ -56,6 +56,7 @@
                 :options="[
                     ['value' => 'draft', 'label' => 'Draft'],
                     ['value' => 'active', 'label' => 'Active'],
+                    ['value' => 'upcoming', 'label' => 'Upcoming'],
                     ['value' => 'expired', 'label' => 'Expired'],
                     ['value' => 'terminated', 'label' => 'Terminated'],
                 ]"

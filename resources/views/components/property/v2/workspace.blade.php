@@ -415,8 +415,9 @@
                                                     @endphp
                                                     <td @class([
                                                         'px-2 sm:px-4 py-2 sm:py-3 text-slate-700 dark:text-slate-200 align-top text-xs sm:text-sm',
-                                                        $containsDropdown ? 'whitespace-normal overflow-visible' : 'whitespace-normal break-words min-w-[5rem]',
+                                                        $containsDropdown ? 'overflow-visible' : 'whitespace-normal break-words min-w-[5rem]',
                                                         'sticky right-0 z-10 bg-white dark:bg-gray-800 shadow-[-8px_0_12px_-10px_rgba(15,23,42,0.45)]' => mb_strtolower(trim((string) ($columns[$cellIndex] ?? ''))) === 'actions',
+                                                        'whitespace-nowrap' => in_array(mb_strtolower(trim((string) ($columns[$cellIndex] ?? ''))), ['actions', 'pick'], true),
                                                     ])>
                                                         @if ($isPhoneCol)
                                                             {!! \App\Support\Property\PhoneLink::html($cell) !!}

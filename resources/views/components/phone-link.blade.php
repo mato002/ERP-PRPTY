@@ -2,7 +2,7 @@
     'value' => null,
     'fallback' => '—',
     'class' => '',
-    'linkClass' => 'inline-flex items-center gap-1.5 text-indigo-700 hover:text-indigo-500 hover:underline dark:text-indigo-300',
+    'linkClass' => 'inline-flex whitespace-nowrap items-center gap-1.5 text-indigo-700 hover:text-indigo-500 hover:underline dark:text-indigo-300',
 ])
 
 @php
