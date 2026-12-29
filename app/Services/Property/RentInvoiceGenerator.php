@@ -411,7 +411,7 @@ final class RentInvoiceGenerator
                 'pm_tenant_id' => $lease->pm_tenant_id,
                 'agent_user_id' => $agentUserId,
                 'invoice_no' => $invoiceNo,
-                'issue_date' => $period['issue_date'],
+                'issue_date' => now()->toDateString(),
                 'due_date' => $dueDate,
                 'amount' => $amount,
                 'amount_paid' => 0,
@@ -580,6 +580,13 @@ final class RentInvoiceGenerator
         };
 
         $dueDate = app(RentDueDayResolver::class)->dueDateForBillingMonth($lease, $period['period_start']);
+        if (
+            $lease->start_date
+            && $lease->start_date->format('Y-m') === $period['ym']
+            && $dueDate < $lease->start_date->toDateString()
+        ) {
+            $dueDate = $lease->start_date->toDateString();
+        }
         $unitId = $unit?->id;
         $key = $unitId ? $lease->id.'-'.$unitId : (string) $lease->id.'-0';
 

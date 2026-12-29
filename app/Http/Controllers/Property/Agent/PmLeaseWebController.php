@@ -31,6 +31,7 @@ use App\Services\Property\PropertyDashboardCache;
 use App\Services\Property\PropertyMoney;
 use App\Services\Property\PropertyCommunicationService;
 use App\Support\Property\PropertyFilterCascadeCatalog;
+use App\Support\Property\PhoneLink;
 use App\Support\Property\WorkspaceRowAlert;
 use App\Support\TabularExport;
 use Illuminate\Contracts\Validation\Validator;
@@ -548,8 +549,11 @@ SQL;
         $tenant = $l->pmTenant;
         $tenantName = $tenant?->name ?? '—';
         $tenantAccount = $tenant?->account_number ?? '—';
-        $tenantPhone = $tenant?->phone ?? '—';
-        $tenantEmail = $tenant?->email ?? '—';
+        $tenantPhone = PhoneLink::html($tenant?->phone, class: 'whitespace-nowrap');
+        $tenantEmailValue = trim((string) ($tenant?->email ?? ''));
+        $tenantEmail = $tenantEmailValue === ''
+            ? '—'
+            : new HtmlString('<span class="inline-block max-w-[14rem] truncate align-bottom" title="'.e($tenantEmailValue).'">'.e($tenantEmailValue).'</span>');
         $balanceAmount = $outstandingBalance ?? (float) ($tenant?->opening_arrears_amount ?? 0);
         $tenantBalance = WorkspaceRowAlert::followUpAmount($balanceAmount, PropertyMoney::kes($balanceAmount));
         $variationType = $l->lease_variation_type ?? '—';
@@ -580,7 +584,7 @@ SQL;
             array_unshift(
                 $row,
                 new HtmlString(
-                    '<label class="inline-flex items-center" data-row-ignore-click><input type="checkbox" name="lease_ids[]" value="'.(int) $l->id.'" form="property-leases-bulk-form" class="property-bulk-row-checkbox h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"><span class="sr-only">Select lease</span></label>'
+                    '<label class="inline-flex items-center whitespace-nowrap" data-row-ignore-click><input type="checkbox" name="lease_ids[]" value="'.(int) $l->id.'" form="property-leases-bulk-form" aria-label="Select lease #'.(int) $l->id.'" class="property-bulk-row-checkbox h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"></label>'
                 ),
                 new HtmlString(
                     '<a href="'.route('property.leases.show', $l, false).'" data-turbo-frame="property-main" class="font-semibold text-indigo-700 hover:underline">#'.$l->id.'</a>'
@@ -2016,6 +2020,28 @@ SQL;
 
             return $lease;
         });
+
+        // Bill the first month when an active lease starts today or earlier.
+        // Scheduled leases wait, and generator checks prevent duplicate bills.
+        if (
+            $lease->status === PmLease::STATUS_ACTIVE
+            && $lease->start_date
+            && ! $lease->start_date->isFuture()
+        ) {
+            $unitKeys = $lease->units()->pluck('property_units.id')
+                ->map(static fn ($unitId): string => $lease->id.'-'.(int) $unitId)
+                ->all();
+            if ($unitKeys !== []) {
+                $rentResult = app(\App\Services\Property\RentInvoiceGenerator::class)
+                    ->generateMissing(now()->format('Y-m'), $unitKeys, $request->user());
+                if ($rentResult['errors'] !== []) {
+                    logger()->warning('Initial rent invoice generation reported errors after lease save.', [
+                        'lease_id' => (int) $lease->id,
+                        'errors' => $rentResult['errors'],
+                    ]);
+                }
+            }
+        }
 
         if ($request->hasFile('document')) {
             $this->persistLeaseDocument($lease, $request->file('document'), $request->user()?->id);

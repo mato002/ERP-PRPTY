@@ -497,7 +497,9 @@ class PmTenantDirectoryController extends Controller
                 new HtmlString('<a href="'.route('property.tenants.show', $t).'" class="font-medium text-slate-800 hover:text-indigo-700 hover:underline">'.$t->name.'</a>'),
                 $t->account_number ?? '—',
                 PhoneLink::html($t->phone),
-                $t->email ?? '—',
+                ($email = trim((string) ($t->email ?? ''))) === ''
+                    ? '—'
+                    : new HtmlString('<span class="inline-block max-w-[14rem] truncate align-bottom" title="'.e($email).'">'.e($email).'</span>'),
                 $unitLabel,
                 WorkspaceRowAlert::accountBalance($accountBalance),
                 $displayLease?->monthly_rent !== null
