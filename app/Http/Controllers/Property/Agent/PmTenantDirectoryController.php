@@ -152,7 +152,8 @@ class PmTenantDirectoryController extends Controller
                 'summary' => [
                     'Tenants' => (string) ($stats[0]['value'] ?? $tenants->count()),
                     'Active' => (string) ($stats[1]['value'] ?? ''),
-                    'Not active' => (string) ($stats[2]['value'] ?? ''),
+                    'Scheduled' => (string) ($stats[2]['value'] ?? ''),
+                    'Not active' => (string) ($stats[3]['value'] ?? ''),
                 ],
             ],
         );
@@ -981,26 +982,42 @@ class PmTenantDirectoryController extends Controller
         $filteredTenants = PmTenant::query();
         $this->applyTenantDirectoryFilters($filteredTenants, $request);
 
+        $today = now()->toDateString();
         $activeTenantIds = PmTenant::query()
-            ->whereHas('leases', fn ($query) => $query->where('status', PmLease::STATUS_ACTIVE))
+            ->whereHas('leases', fn ($query) => $query
+                ->where('status', PmLease::STATUS_ACTIVE)
+                ->where(fn ($dates) => $dates->whereNull('start_date')->orWhereDate('start_date', '<=', $today)))
+            ->select('pm_tenants.id')
+            ->distinct();
+        $scheduledTenantIds = PmTenant::query()
+            ->whereHas('leases', fn ($query) => $query
+                ->where('status', PmLease::STATUS_ACTIVE)
+                ->whereDate('start_date', '>', $today))
+            ->whereDoesntHave('leases', fn ($query) => $query
+                ->where('status', PmLease::STATUS_ACTIVE)
+                ->where(fn ($dates) => $dates->whereNull('start_date')->orWhereDate('start_date', '<=', $today)))
             ->select('pm_tenants.id')
             ->distinct();
 
         $aggregates = (clone $filteredTenants)
             ->leftJoinSub($activeTenantIds, 'active_tenants', 'active_tenants.id', '=', 'pm_tenants.id')
+            ->leftJoinSub($scheduledTenantIds, 'scheduled_tenants', 'scheduled_tenants.id', '=', 'pm_tenants.id')
             ->selectRaw('COUNT(DISTINCT pm_tenants.id) as total_count')
             ->selectRaw('COALESCE(SUM(CASE WHEN pm_tenants.user_id IS NOT NULL THEN 1 ELSE 0 END), 0) as portal_count')
             ->selectRaw("COALESCE(SUM(CASE WHEN pm_tenants.risk_level = 'high' THEN 1 ELSE 0 END), 0) as high_risk_count")
             ->selectRaw('COUNT(DISTINCT active_tenants.id) as active_count')
+            ->selectRaw('COUNT(DISTINCT scheduled_tenants.id) as scheduled_count')
             ->first();
 
         $totalTenants = (int) ($aggregates->total_count ?? 0);
         $activeTenants = (int) ($aggregates->active_count ?? 0);
+        $scheduledTenants = (int) ($aggregates->scheduled_count ?? 0);
 
         return [
             ['label' => 'Tenants', 'value' => (string) $totalTenants, 'hint' => 'Filtered records'],
             ['label' => 'Active', 'value' => (string) $activeTenants, 'hint' => 'Occupying a unit'],
-            ['label' => 'Not active', 'value' => (string) max(0, $totalTenants - $activeTenants), 'hint' => 'Expired, past tenant, draft, or no lease'],
+            ['label' => 'Scheduled', 'value' => (string) $scheduledTenants, 'hint' => 'Move-in pending'],
+            ['label' => 'Not active', 'value' => (string) max(0, $totalTenants - $activeTenants - $scheduledTenants), 'hint' => 'Expired, past tenant, draft, or no lease'],
             ['label' => 'High risk flagged', 'value' => (string) (int) ($aggregates->high_risk_count ?? 0), 'hint' => 'Manual'],
         ];
     }
