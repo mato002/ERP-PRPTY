@@ -325,6 +325,16 @@ function syncPropertyPortalNav(frame) {
             el.removeAttribute('data-section-active');
         }
     });
+
+    const workspaceLabel = document.querySelector('.property-topbar [data-property-header-workspace]');
+    const activeWorkspaceLink = document.querySelector('.property-sidebar a[data-workspace-label][aria-current="page"]');
+    if (workspaceLabel instanceof HTMLElement) {
+        const label = activeWorkspaceLink instanceof HTMLElement
+            ? (activeWorkspaceLink.dataset.workspaceLabel || '')
+            : '';
+        workspaceLabel.textContent = label;
+        workspaceLabel.classList.toggle('hidden', label === '');
+    }
 }
 
 function scrollPropertyMainToTop(frame) {

@@ -98,6 +98,7 @@
                             href="{{ PropertyNavigation::workspaceHref($workspace) }}"
                             data-turbo-frame="property-main"
                             data-property-nav="{{ $navPatterns }}"
+                            data-workspace-label="{{ $workspace['label'] }}"
                             @if ($active) aria-current="page" @endif
                             @click="if (window.innerWidth < 1024) sidebarOpen = false"
                             class="property-nav-single-link group flex flex-1 items-center gap-2.5 rounded-xl border-l-[3px] px-3 py-3 text-left transition-all duration-150 border-transparent text-[#d4e4e3] hover:bg-[#406866]/50 hover:text-white aria-[current=page]:border-emerald-300 aria-[current=page]:bg-[#406866]/80 aria-[current=page]:text-white property-collapse-center property-collapse-compact min-w-0"

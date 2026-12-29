@@ -180,7 +180,7 @@
                 @isset($header)
                     <div class="hidden md:flex items-center min-w-0 pl-3 sm:pl-4 ml-2 sm:ml-3 border-l border-white/25">
                         @if ($portalRole === 'agent' && $activeAgentWorkspace)
-                            <span class="hidden lg:inline-flex items-center rounded-md bg-white/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-100 mr-2 shrink-0">{{ $activeAgentWorkspace['label'] }}</span>
+                            <span data-property-header-workspace data-property-nav="{{ implode('|', $activeAgentWorkspace['active'] ?? []) }}" data-workspace-label="{{ $activeAgentWorkspace['label'] }}" class="hidden lg:inline-flex items-center rounded-md bg-white/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-100 mr-2 shrink-0">{{ $activeAgentWorkspace['label'] }}</span>
                         @endif
                         <span data-property-header-title class="text-xs sm:text-sm font-medium text-white/95 truncate max-w-[140px] sm:max-w-[200px] lg:max-w-[280px] xl:max-w-md">{{ $header }}</span>
                     </div>
