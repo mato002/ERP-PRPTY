@@ -500,7 +500,7 @@ class PmTenantDirectoryController extends Controller
                 PhoneLink::html($t->phone),
                 ($email = trim((string) ($t->email ?? ''))) === ''
                     ? '—'
-                    : new HtmlString('<span class="inline-block max-w-[14rem] truncate align-bottom" title="'.e($email).'">'.e($email).'</span>'),
+                    : new HtmlString('<span class="block w-full max-w-full truncate" title="'.e($email).'">'.e($email).'</span>'),
                 $unitLabel,
                 WorkspaceRowAlert::accountBalance($accountBalance),
                 $displayLease?->monthly_rent !== null

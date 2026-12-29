@@ -7,7 +7,8 @@
     :columns="$columns"
     :table-rows="$tableRows"
     :table-row-filters="$tableRowFilters ?? null"
-    table-min-width="1480px"
+    table-min-width="1792px"
+    :table-column-widths="['8rem', '8rem', '9rem', '10rem', '10rem', '8rem', '7rem', '10rem', '8rem', '8rem', '5rem', '7rem', '6rem', '8rem']"
     empty-title="No tenants on file"
     empty-hint="Create tenants here, then add leases and invoices against them."
 >

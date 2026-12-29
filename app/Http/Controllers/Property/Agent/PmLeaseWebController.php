@@ -553,7 +553,7 @@ SQL;
         $tenantEmailValue = trim((string) ($tenant?->email ?? ''));
         $tenantEmail = $tenantEmailValue === ''
             ? '—'
-            : new HtmlString('<span class="inline-block max-w-[14rem] truncate align-bottom" title="'.e($tenantEmailValue).'">'.e($tenantEmailValue).'</span>');
+            : new HtmlString('<span class="block w-full max-w-full truncate" title="'.e($tenantEmailValue).'">'.e($tenantEmailValue).'</span>');
         $balanceAmount = $outstandingBalance ?? (float) ($tenant?->opening_arrears_amount ?? 0);
         $tenantBalance = WorkspaceRowAlert::followUpAmount($balanceAmount, PropertyMoney::kes($balanceAmount));
         $variationType = $l->lease_variation_type ?? '—';

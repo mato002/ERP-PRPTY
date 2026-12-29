@@ -21,6 +21,8 @@
     /** When false, skip default search and extra mobile filter slots. Filter toolbars still collapse via x-property.filter-toolbar. */
     'legacyToolbar' => true,
     'tableMinWidth' => '720px',
+    /** @var list<string>|null $tableColumnWidths Optional fixed widths for table columns */
+    'tableColumnWidths' => null,
     /** When true, renders mobile-record-list below md and hides the table on small screens */
     'responsiveCards' => false,
     /** @var list<array<string, mixed>>|null $columnConfig */
@@ -359,7 +361,18 @@
                         'hidden md:block' => $useResponsiveCards,
                     ])>
                         <x-property.responsive.table-wrapper :min-width="$tableMinWidth">
-                            <table class="property-erp-table w-full table-auto border-collapse text-sm [&_th]:border [&_th]:border-slate-200 [&_th]:dark:border-slate-700 [&_td]:border [&_td]:border-slate-200 [&_td]:dark:border-slate-700">
+                            <table @class([
+                                'property-erp-table w-full border-collapse text-sm [&_th]:border [&_th]:border-slate-200 [&_th]:dark:border-slate-700 [&_td]:border [&_td]:border-slate-200 [&_td]:dark:border-slate-700',
+                                'table-fixed' => is_array($tableColumnWidths) && count($tableColumnWidths) === count($columns),
+                                'table-auto' => ! is_array($tableColumnWidths) || count($tableColumnWidths) !== count($columns),
+                            ])>
+                                @if (is_array($tableColumnWidths) && count($tableColumnWidths) === count($columns))
+                                    <colgroup>
+                                        @foreach ($tableColumnWidths as $columnWidth)
+                                            <col style="width: {{ $columnWidth }}">
+                                        @endforeach
+                                    </colgroup>
+                                @endif
                                 <thead class="bg-slate-50 dark:bg-slate-900/60 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700">
                                     <tr>
                                         @foreach ($columns as $col)

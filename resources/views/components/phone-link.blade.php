@@ -2,7 +2,7 @@
     'value' => null,
     'fallback' => '—',
     'class' => '',
-    'linkClass' => 'inline-flex whitespace-nowrap items-center gap-1.5 text-indigo-700 hover:text-indigo-500 hover:underline dark:text-indigo-300',
+    'linkClass' => 'inline-flex min-w-0 max-w-full whitespace-nowrap items-center gap-1.5 text-indigo-700 hover:text-indigo-500 hover:underline dark:text-indigo-300',
 ])
 
 @php
@@ -28,7 +28,7 @@
     @if ($telHref !== '')
         <a href="tel:{{ $telHref }}" data-turbo="false" data-row-ignore-click class="{{ $linkClass }} {{ $class }}" title="Call {{ $rawPhone }}">
             <i class="fa-solid fa-phone text-[11px] shrink-0" aria-hidden="true"></i>
-            <span>{{ $rawPhone }}</span>
+            <span class="min-w-0 truncate">{{ $rawPhone }}</span>
         </a>
     @else
         <span class="{{ $class }}">{{ $rawPhone }}</span>
