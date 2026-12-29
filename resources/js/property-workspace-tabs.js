@@ -33,31 +33,12 @@ function shouldSuppressTabClick(nav, dx, dy, scrollDelta) {
     return dx > dy * 1.35;
 }
 
-function isTabNavScrolling(nav) {
-    return nav instanceof HTMLElement && nav.dataset.workspaceTabsScrolling === '1';
-}
-
 function bindScrollableTabNav(nav) {
     if (!(nav instanceof HTMLElement) || nav.dataset.workspaceTabsBound === '1') {
         return;
     }
 
     nav.dataset.workspaceTabsBound = '1';
-
-    /** @type {number | undefined} */
-    let scrollIdleTimer;
-
-    nav.addEventListener(
-        'scroll',
-        () => {
-            nav.dataset.workspaceTabsScrolling = '1';
-            window.clearTimeout(scrollIdleTimer);
-            scrollIdleTimer = window.setTimeout(() => {
-                delete nav.dataset.workspaceTabsScrolling;
-            }, 180);
-        },
-        { passive: true },
-    );
 
     /** @type {{ pointerId: number, startX: number, startY: number, startScrollLeft: number } | null} */
     let gesture = null;
@@ -111,17 +92,6 @@ function bindScrollableTabNav(nav) {
     nav.addEventListener(
         'click',
         (event) => {
-            if (isTabNavScrolling(nav)) {
-                const tabLink = event.target?.closest?.('a.property-workspace-tab, a.property-workspace-subtab');
-                if (tabLink instanceof HTMLAnchorElement) {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    event.stopImmediatePropagation();
-                }
-
-                return;
-            }
-
             if (!suppressNextClick) {
                 return;
             }
