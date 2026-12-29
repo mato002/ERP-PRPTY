@@ -4303,6 +4303,7 @@ class PropertyPortfolioController extends Controller
         $defaults = [];
         $byUnit = [];
         $variableUnits = [];
+        $variableDefaults = [];
         foreach ($templates as $row) {
             $type = $this->normalizeUtilityChargeType((string) ($row['charge_type'] ?? ''));
             $unitId = isset($row['property_unit_id']) && $row['property_unit_id'] !== '' && $row['property_unit_id'] !== null
@@ -4310,6 +4311,8 @@ class PropertyPortfolioController extends Controller
                 : 0;
             if ($type !== '' && $unitId > 0 && $this->isVariableChargeTemplate($row)) {
                 $variableUnits[$unitId][$type] = true;
+            } elseif ($type !== '' && $unitId <= 0 && $this->isVariableChargeTemplate($row)) {
+                $variableDefaults[$type] = true;
             }
             if ($type === '' || $this->isVariableChargeTemplate($row)) {
                 continue;
@@ -4368,6 +4371,24 @@ class PropertyPortfolioController extends Controller
                     'type' => $type,
                     'amount' => number_format((float) $line['amount'], 2, '.', ''),
                     'fixed_charge' => number_format((float) $line['amount'], 2, '.', ''),
+                    'label' => (string) ($line['type_label'] ?? ''),
+                ];
+            }
+            foreach (LeaseStandingCharges::meteredLines($lease) as $line) {
+                $type = $this->normalizeUtilityChargeType((string) ($line['type'] ?? ''));
+                $configuredForLease = isset($variableDefaults[$type]);
+                foreach ($unitIds as $unitId) {
+                    $configuredForLease = $configuredForLease || isset($variableUnits[$unitId][$type]);
+                }
+                if ($type === '' || ! $configuredForLease) {
+                    continue;
+                }
+                $kept[] = [
+                    'type' => $type,
+                    'amount' => '0.00',
+                    'fixed_charge' => '0.00',
+                    'rate_per_unit' => number_format((float) $line['rate_per_unit'], 2, '.', ''),
+                    'billing_mode' => 'metered',
                     'label' => (string) ($line['type_label'] ?? ''),
                 ];
             }

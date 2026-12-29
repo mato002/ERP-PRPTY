@@ -6,7 +6,8 @@
     $tenantId = (int) ($lease->pm_tenant_id ?? 0);
     $isTerminated = $lease->status === PmLease::STATUS_TERMINATED;
     $depositLines = $lease->relationLoaded('depositLines') ? $lease->depositLines : collect();
-    $utilityExpenses = collect($lease->utility_expenses ?? [])->filter(fn ($row) => is_array($row) && !empty($row['type']) && (float) ($row['amount'] ?? 0) > 0);
+    $utilityExpenses = collect(\App\Support\Property\LeaseStandingCharges::lines($lease));
+    $meteredUtilityExpenses = collect(\App\Support\Property\LeaseStandingCharges::meteredLines($lease));
     $openingArrears = collect($lease->opening_arrears ?? [])->filter(fn ($row) => is_array($row));
     $additionalDeposits = collect($lease->additional_deposits ?? [])->filter(fn ($row) => is_array($row));
     $invoiceFilter = array_filter([
@@ -110,14 +111,16 @@
                 <p><span class="text-slate-500">Days to expire:</span> {{ $lease->days_to_expire ?? '—' }}</p>
                 <p><span class="text-slate-500">Review start:</span> {{ $lease->escalation_review_start?->format('Y-m-d') ?? '—' }}</p>
                 <p><span class="text-slate-500">Linked unit(s):</span> {{ $unitsLabel }}</p>
-                @if ($utilityExpenses->isNotEmpty())
+                @if ($utilityExpenses->isNotEmpty() || $meteredUtilityExpenses->isNotEmpty())
                     <p class="pt-1 font-medium text-slate-800">Utility expenses</p>
                     @foreach ($utilityExpenses as $row)
-                        <p><span class="text-slate-500">—</span> {{ ucfirst(str_replace('_', ' ', (string) ($row['type'] ?? 'other'))) }}: {{ PropertyMoney::kes((float) ($row['amount'] ?? 0)) }}</p>
+                        <p><span class="text-slate-500">—</span> {{ $row['type_label'] }}: {{ PropertyMoney::kes((float) $row['amount']) }} / month</p>
+                    @endforeach
+                    @foreach ($meteredUtilityExpenses as $row)
+                        <p><span class="text-slate-500">—</span> {{ $row['type_label'] }}: Metered @ {{ PropertyMoney::kes((float) $row['rate_per_unit']) }}/m³</p>
                     @endforeach
                 @else
-                    <p><span class="text-slate-500">Utility expense:</span> {{ $lease->utility_expense_type ? ucfirst($lease->utility_expense_type) : '—' }}</p>
-                    <p><span class="text-slate-500">Utility amount paid:</span> {{ $lease->utility_expense_amount ? PropertyMoney::kes((float) $lease->utility_expense_amount) : '—' }}</p>
+                    <p><span class="text-slate-500">Utility expenses:</span> —</p>
                 @endif
             </div>
         </div>

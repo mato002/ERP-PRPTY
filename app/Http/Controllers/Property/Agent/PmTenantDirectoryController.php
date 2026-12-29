@@ -1559,6 +1559,7 @@ class PmTenantDirectoryController extends Controller
         $utilityReadings = $this->tenantUtilityReadings($tenant, $unitIds);
 
         $standingExtras = $this->tenantStandingExtras($tenant);
+        $meteredUtilities = $this->tenantMeteredUtilities($tenant);
         $utilityCharges = $this->tenantUtilityCharges($tenant, $unitIds->all());
         $depositSnapshot = $this->tenantDepositSnapshot($tenant);
         $uninvoicedDepositDue = round((float) collect($depositSnapshot['lines'] ?? [])
@@ -1674,6 +1675,7 @@ class PmTenantDirectoryController extends Controller
             'recentCollectionContacts' => $recentCollectionContacts,
             'utilityReadings' => $utilityReadings,
             'standingExtras' => $standingExtras,
+            'meteredUtilities' => $meteredUtilities,
             'utilityCharges' => $utilityCharges,
             'depositSnapshot' => $depositSnapshot,
             'depositRefunds' => $this->tenantDepositRefunds($tenant),
@@ -2779,6 +2781,27 @@ class PmTenantDirectoryController extends Controller
                     'type_label' => ucwords(str_replace('_', ' ', $line['type'])),
                     'amount' => $line['amount'],
                     'property_name' => (string) ($unit?->property?->name ?? '—'),
+                    'unit_label' => (string) ($unit?->label ?? '—'),
+                ];
+            }
+        }
+
+        return $rows;
+    }
+
+    /** @return list<array{type_label: string, rate_per_unit: float, unit_label: string}> */
+    private function tenantMeteredUtilities(PmTenant $tenant): array
+    {
+        $rows = [];
+        foreach ($tenant->leases as $lease) {
+            if ((string) $lease->status !== PmLease::STATUS_ACTIVE) {
+                continue;
+            }
+            $unit = $lease->units->first();
+            foreach (LeaseStandingCharges::meteredLines($lease) as $line) {
+                $rows[] = [
+                    'type_label' => (string) $line['type_label'],
+                    'rate_per_unit' => (float) $line['rate_per_unit'],
                     'unit_label' => (string) ($unit?->label ?? '—'),
                 ];
             }

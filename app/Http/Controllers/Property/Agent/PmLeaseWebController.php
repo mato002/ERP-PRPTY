@@ -892,7 +892,7 @@ SQL;
 
     /**
      * @param  array<int,array<string,mixed>>  $rows
-     * @return array<int,array{type:string,amount:string}>
+     * @return array<int,array{type:string,amount:string,fixed_charge:string,rate_per_unit:string,billing_mode:string}>
      */
     private function normalizeUtilityExpenses(array $rows): array
     {
@@ -909,22 +909,26 @@ SQL;
             $rate = is_numeric($rateRaw) ? max(0.0, (float) $rateRaw) : 0.0;
             $fixed = is_numeric($fixedRaw) ? max(0.0, (float) $fixedRaw) : 0.0;
 
-            $amount = 0.0;
-            if (is_numeric($amountRaw) && (float) $amountRaw > 0) {
-                $amount = max(0.0, (float) $amountRaw);
-            } elseif ($fixed > 0) {
-                $amount = $fixed;
-            } elseif ($rate > 0) {
-                $amount = $rate;
+            $mode = strtolower(trim((string) ($row['billing_mode'] ?? $row['amount_mode'] ?? '')));
+            $metered = in_array($mode, ['metered', 'variable', 'per_unit', 'rate_per_unit'], true)
+                || ($rate > 0.009 && $fixed <= 0.009);
+            $fixedAmount = $fixed > 0.009
+                ? $fixed
+                : (! $metered && is_numeric($amountRaw) ? max(0.0, (float) $amountRaw) : 0.0);
+            if ($rate <= 0.009 && $metered && is_numeric($amountRaw)) {
+                $rate = max(0.0, (float) $amountRaw);
             }
 
-            if ($amount <= 0) {
+            if ($fixedAmount <= 0.009 && $rate <= 0.009) {
                 continue;
             }
 
             $normalized[] = [
                 'type' => mb_substr($type, 0, 50),
-                'amount' => number_format($amount, 2, '.', ''),
+                'amount' => number_format($fixedAmount, 2, '.', ''),
+                'fixed_charge' => number_format($fixedAmount, 2, '.', ''),
+                'rate_per_unit' => number_format($rate, 2, '.', ''),
+                'billing_mode' => $metered ? 'metered' : 'fixed',
             ];
         }
 
@@ -1053,6 +1057,7 @@ SQL;
                 'property_unit_id' => $def->property_unit_id ? (int) $def->property_unit_id : null,
                 'charge_type' => $key,
                 'label' => (string) ($def->label ?? $key),
+                'amount_mode' => $mode,
                 'rate_per_unit' => $mode === ExpenseDefinition::MODE_RATE_PER_UNIT ? round($amount, 2) : 0.0,
                 'fixed_charge' => $mode === ExpenseDefinition::MODE_RATE_PER_UNIT ? 0.0 : round($amount, 2),
                 'notes' => '',
@@ -1905,6 +1910,7 @@ SQL;
             'utility_expense_rate' => ['nullable', 'numeric', 'min:0', 'required_with:utility_expense_type'],
             'utility_expenses' => ['nullable', 'array', 'max:20'],
             'utility_expenses.*.type' => ['nullable', 'string', 'max:50'],
+            'utility_expenses.*.billing_mode' => ['nullable', 'in:fixed,metered'],
             'utility_expenses.*.amount' => ['nullable', 'numeric', 'min:0'],
             'utility_expenses.*.rate_per_unit' => ['nullable', 'numeric', 'min:0'],
             'utility_expenses.*.fixed_charge' => ['nullable', 'numeric', 'min:0'],
@@ -2641,6 +2647,7 @@ SQL;
             'utility_expense_rate' => ['nullable', 'numeric', 'min:0', 'required_with:utility_expense_type'],
             'utility_expenses' => ['nullable', 'array', 'max:20'],
             'utility_expenses.*.type' => ['nullable', 'string', 'max:50'],
+            'utility_expenses.*.billing_mode' => ['nullable', 'in:fixed,metered'],
             'utility_expenses.*.amount' => ['nullable', 'numeric', 'min:0'],
             'utility_expenses.*.rate_per_unit' => ['nullable', 'numeric', 'min:0'],
             'utility_expenses.*.fixed_charge' => ['nullable', 'numeric', 'min:0'],

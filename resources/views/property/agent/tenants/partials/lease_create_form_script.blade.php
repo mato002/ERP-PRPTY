@@ -354,6 +354,8 @@
                         const label = (row?.label || '').toString().trim() || type.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
                         const rate = Number(row?.rate_per_unit ?? 0);
                         const fixed = Number(row?.fixed_charge ?? 0);
+                        const configuredMode = String(row?.billing_mode || row?.amount_mode || '').toLowerCase();
+                        const billingMode = ['metered', 'variable', 'per_unit', 'rate_per_unit'].includes(configuredMode) || rate > 0 ? 'metered' : 'fixed';
                         let mode = 'fixed';
                         let amount = 0;
                         if (rate > 0 && fixed <= 0) {
@@ -370,7 +372,7 @@
                         if (rate > 0 && fixed <= 0) inputMode = 'rate_only';
                         else if (fixed > 0 && rate <= 0) inputMode = 'fixed_only';
                         else if (rate > 0 && fixed > 0) inputMode = 'mixed';
-                        return { value: type, label, amount, mode, tplRate: rate, tplFixed: fixed, inputMode };
+                        return { value: type, label, amount, mode, billingMode, tplRate: rate, tplFixed: fixed, inputMode };
                     })
                     .filter((row, idx, arr) => row && arr.findIndex((x) => x.value === row.value) === idx);
             };
@@ -463,6 +465,7 @@
                         <td class="px-3 py-2 font-medium text-slate-800 dark:text-slate-200">${tpl.label.replace(/</g, '&lt;')}</td>
                         <td class="px-3 py-2">
                             <input form="${leaseFormId}" type="hidden" name="utility_expenses[${idx}][type]" value="${escAttr(tpl.value)}" />
+                            <input form="${leaseFormId}" type="hidden" name="utility_expenses[${idx}][billing_mode]" value="${escAttr(tpl.billingMode)}" />
                             <input form="${leaseFormId}" type="hidden" name="utility_expenses[${idx}][rate_per_unit]" value="${escAttr(ratePost)}" />
                             <span class="text-sm tabular-nums text-slate-700 dark:text-slate-200">${rateShow === EMPTY_CELL ? EMPTY_CELL : escAttr(rateShow)}</span>
                         </td>

@@ -58,6 +58,9 @@
             <p class="text-xs font-medium uppercase tracking-wide text-slate-500">Monthly commitment</p>
             <p class="mt-1.5 text-lg font-semibold tabular-nums text-slate-900">{{ \App\Services\Property\PropertyMoney::kes((float) ($monthlyRentTotal ?? 0) + (float) ($standingTotal ?? collect($standingExtras ?? [])->sum('amount'))) }}</p>
             <p class="mt-1 text-xs text-slate-500">Rent {{ \App\Services\Property\PropertyMoney::kes($rentTotal) }} + standing extras {{ \App\Services\Property\PropertyMoney::kes($standingTotal) }}/month{{ $standingTotal > 0 ? ' · not yet invoiced' : '' }}</p>
+            @if (! empty($meteredUtilities ?? []))
+                <p class="mt-1 text-xs text-slate-500">Metered separately: {{ collect($meteredUtilities)->map(fn ($line) => $line['type_label'].' @ '.\App\Services\Property\PropertyMoney::kes((float) $line['rate_per_unit']).'/m³')->unique()->implode(' · ') }} (billed from readings)</p>
+            @endif
         </div>
         <div class="bg-white px-4 py-4 sm:px-5">
             <p class="text-xs font-medium uppercase tracking-wide text-slate-500">Future billed</p>
