@@ -1060,6 +1060,14 @@ form label:not(.sr-only):not(.inline-flex):not(.flex) {
     color: rgb(100 116 139);
   }
 
+  .kpi-card-hint {
+    margin-top: 0.2rem;
+    font-size: 0.6875rem;
+    font-weight: 500;
+    line-height: 1.25;
+    color: rgb(100 116 139);
+  }
+
   @media (min-width: 640px) {
     .kpi-card-label {
       margin-top: 0;

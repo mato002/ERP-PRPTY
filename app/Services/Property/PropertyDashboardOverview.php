@@ -97,6 +97,7 @@ final class PropertyDashboardOverview
         $unitsVacant = PropertyUnit::query()->whereIn('property_id', $operationalPropertyIds)->where('status', PropertyUnit::STATUS_VACANT)->count();
         $unitsOwnerOccupied = PropertyUnit::query()->whereIn('property_id', $operationalPropertyIds)->where('status', PropertyUnit::STATUS_OWNER_OCCUPIED)->count();
         $unitsNotice = PropertyUnit::query()->whereIn('property_id', $operationalPropertyIds)->where('status', PropertyUnit::STATUS_NOTICE)->count();
+        $unitsOther = max(0, $unitsTotal - $unitsOccupied - $unitsVacant - $unitsOwnerOccupied - $unitsNotice);
         $tenants = PmTenant::query()->count();
         $leasesActive = PmLease::query()
             ->where('status', PmLease::STATUS_ACTIVE)
@@ -150,7 +151,7 @@ final class PropertyDashboardOverview
                 'icon' => 'fa-door-open',
                 'route' => 'property.properties.units',
                 'bar' => 'bg-cyan-500',
-                'hint' => 'Occupied '.$unitsOccupied.' · Vacant '.$unitsVacant.' · Notice '.$unitsNotice.' · Owner '.$unitsOwnerOccupied,
+                'hint' => 'Occupied '.$unitsOccupied.' · Vacant '.$unitsVacant.' · Notice '.$unitsNotice.' · Owner '.$unitsOwnerOccupied.' · Other '.$unitsOther,
             ],
             [
                 'label' => 'Occupied units',
