@@ -58,29 +58,29 @@ class RevenueController extends Controller
             [
                 'label' => 'Billed ('.$overview['period_label'].')',
                 'value' => PropertyMoney::kes($totals['billed']),
-                'hint' => 'Invoices issued this month',
+                'hint' => 'Revenue invoices issued; refundable deposits excluded',
             ],
             [
                 'label' => 'Collected ('.$overview['period_label'].')',
                 'value' => PropertyMoney::kes($totals['applied']),
-                'hint' => 'Paid against invoices issued this month',
+                'hint' => 'Payments applied to revenue invoices',
             ],
             [
                 'label' => 'Still due this month',
                 'value' => PropertyMoney::kes($totals['due_this_month'] ?? max(0.0, $totals['billed'] - $totals['applied'])),
-                'hint' => 'Billed minus collected on this month’s invoices',
+                'hint' => 'Revenue billed minus collected this month',
             ],
             [
                 'label' => 'Outstanding',
                 'value' => PropertyMoney::kes($totals['outstanding']),
-                'hint' => 'All open balances, including older months',
+                'hint' => 'All open balances, including deposits and older months',
             ],
             [
                 'label' => 'Collection rate',
                 'value' => $totals['applied'] > 0.009 && $totals['billed'] > 0.009
                     ? number_format(round(100.0 * $totals['applied'] / $totals['billed'], 1), 1).'%'
                     : ($totals['billed'] > 0.009 ? '0.0%' : '—'),
-                'hint' => 'Paid vs billed on this month’s invoices',
+                'hint' => 'Paid vs billed on this month’s revenue invoices',
             ],
         ];
 

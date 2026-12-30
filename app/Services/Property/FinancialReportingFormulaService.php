@@ -186,16 +186,14 @@ final class FinancialReportingFormulaService
     /** Operational billing excludes refundable trust deposits. */
     public function operationalBilledForPeriod(CarbonInterface $start, CarbonInterface $end): float
     {
-        return round((float) $this->billableIssuedQuery($start, $end)
-            ->where('description', 'not like', PmInvoice::LEASE_DEPOSIT_DESCRIPTION_PREFIX.'%')
+        return round((float) $this->excludeDepositLiabilities($this->billableIssuedQuery($start, $end))
             ->sum('amount'), 2);
     }
 
     /** Amount applied to operational bills issued in the period, excluding trust deposits. */
     public function operationalCollectedOnIssuedBills(CarbonInterface $start, CarbonInterface $end): float
     {
-        return round((float) $this->billableIssuedQuery($start, $end)
-            ->where('description', 'not like', PmInvoice::LEASE_DEPOSIT_DESCRIPTION_PREFIX.'%')
+        return round((float) $this->excludeDepositLiabilities($this->billableIssuedQuery($start, $end))
             ->sum('amount_paid'), 2);
     }
 
@@ -221,7 +219,12 @@ final class FinancialReportingFormulaService
         $start = ($start ?? Carbon::now()->startOfMonth())->copy()->startOfDay();
         $end = ($end ?? Carbon::now()->endOfMonth())->copy()->endOfDay();
 
-        $invoiceRows = $this->balances->billableArQuery()
+        $depositOutstanding = $this->balances->outstandingSum(
+            $this->depositLiabilities($this->balances->billableArQuery())
+        );
+        $allOutstanding = $this->balances->outstandingSum($this->balances->billableArQuery());
+
+        $invoiceRows = $this->excludeDepositLiabilities($this->balances->billableArQuery())
             ->selectRaw('invoice_type')
             ->selectRaw('COALESCE(SUM(CASE WHEN issue_date BETWEEN ? AND ? THEN amount ELSE 0 END), 0) as billed', [
                 $start->toDateString(),
@@ -247,6 +250,7 @@ final class FinancialReportingFormulaService
                 $query->whereNull('pay.channel')
                     ->orWhere('pay.channel', '!=', 'tenant_credit');
             });
+        $this->excludeDepositLiabilities($collectedQuery);
 
         if (Schema::hasColumn('pm_payment_allocations', 'is_reversed')) {
             $collectedQuery->where(function ($query) {
@@ -315,11 +319,24 @@ final class FinancialReportingFormulaService
             ];
         }
 
+        if ($depositOutstanding > 0.009) {
+            $types[] = [
+                'key' => 'deposit',
+                'label' => 'Deposit (excluded from revenue)',
+                'billed' => 0.0,
+                'collected' => 0.0,
+                'applied' => 0.0,
+                'due_this_month' => 0.0,
+                'outstanding' => round($depositOutstanding, 2),
+                'rate' => null,
+            ];
+        }
+
         $totalsBilled = round((float) collect($types)->sum('billed'), 2);
         $totalsCollected = round((float) collect($types)->sum('collected'), 2);
         $totalsApplied = round((float) collect($types)->sum('applied'), 2);
         $totalsDueThisMonth = round((float) collect($types)->sum('due_this_month'), 2);
-        $totalsOutstanding = round((float) collect($types)->sum('outstanding'), 2);
+        $totalsOutstanding = round($allOutstanding, 2);
 
         return [
             'period_label' => $start->format('F Y'),
@@ -597,5 +614,31 @@ final class FinancialReportingFormulaService
                 $start->copy()->startOfDay()->toDateString(),
                 $end->copy()->endOfDay()->toDateString(),
             ]);
+    }
+
+    /**
+     * Exclude refundable security-deposit liabilities from operational revenue figures.
+     * Older deposit invoices may have a generic or mixed invoice type, so their description
+     * is also checked instead of trusting invoice_type alone.
+     */
+    private function excludeDepositLiabilities(Builder $query): Builder
+    {
+        return $query->where(function (Builder $query): void {
+            $query->where(function (Builder $query): void {
+                $query->whereNull('pm_invoices.invoice_type')
+                    ->orWhere('pm_invoices.invoice_type', 'not like', '%deposit%');
+            })->where(function (Builder $query): void {
+                $query->whereNull('pm_invoices.description')
+                    ->orWhere('pm_invoices.description', 'not like', '%deposit%');
+            });
+        });
+    }
+
+    private function depositLiabilities(Builder $query): Builder
+    {
+        return $query->where(function (Builder $query): void {
+            $query->where('pm_invoices.invoice_type', 'like', '%deposit%')
+                ->orWhere('pm_invoices.description', 'like', '%deposit%');
+        });
     }
 }

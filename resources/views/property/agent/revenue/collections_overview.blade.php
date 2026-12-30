@@ -21,7 +21,9 @@
         </div>
 
         @php
-            $collectionChartRows = collect($chargeSummaries ?? [])->values();
+            $collectionChartRows = collect($chargeSummaries ?? [])
+                ->reject(fn ($row) => ($row['key'] ?? '') === 'deposit')
+                ->values();
         @endphp
         <div
             id="collections-overview-chart-data"
@@ -36,7 +38,7 @@
                 <div class="mb-3 flex flex-wrap items-start justify-between gap-2">
                     <div>
                         <h3 class="text-sm font-semibold text-slate-900 dark:text-slate-100">Billed vs collected</h3>
-                        <p class="text-xs text-slate-500 dark:text-slate-400">Compare this month’s invoices with payments applied to them.</p>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Revenue charges only; refundable deposits are excluded.</p>
                     </div>
                     <div class="flex gap-3 text-xs text-slate-600 dark:text-slate-300">
                         <span class="inline-flex items-center gap-1.5"><i class="h-2.5 w-2.5 rounded-sm bg-emerald-500"></i>Billed</span>
@@ -51,7 +53,7 @@
             <article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-gray-800/80 xl:col-span-2">
                 <div class="mb-3">
                     <h3 class="text-sm font-semibold text-slate-900 dark:text-slate-100">Billed amount by charge type</h3>
-                    <p class="text-xs text-slate-500 dark:text-slate-400">See which charges make up this month’s invoices.</p>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">See which revenue charges make up this month’s invoices.</p>
                 </div>
                 <div class="relative mx-auto h-64 w-full max-w-sm">
                     <canvas id="collections-charge-mix-chart" role="img" aria-label="Share of billed amount by charge type"></canvas>
@@ -63,13 +65,14 @@
         <div class="mb-3 flex flex-wrap items-end justify-between gap-2">
             <div>
                 <h3 class="text-sm font-semibold text-slate-900 dark:text-slate-100">By charge type</h3>
-                <p class="text-xs text-slate-500 dark:text-slate-400">Still due this month is billed minus collected. Outstanding also includes older unpaid invoices.</p>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Revenue charges are shown by type. Overall outstanding includes refundable deposits and older unpaid invoices.</p>
             </div>
         </div>
 
         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             @foreach (($chargeSummaries ?? []) as $row)
                 @php
+                    $isDeposit = ($row['key'] ?? '') === 'deposit';
                     $rate = $row['rate'];
                     $bar = $rate === null ? 0 : min(100, max(0, (float) $rate));
                     $received = (float) ($row['collected'] ?? 0);
@@ -85,6 +88,21 @@
                         default => 'bg-rose-500',
                     };
                 @endphp
+                @if ($isDeposit)
+                    <div class="rounded-2xl border border-amber-200 bg-amber-50/80 p-4 shadow-sm dark:border-amber-900/60 dark:bg-amber-950/20">
+                        <div class="flex items-start justify-between gap-2">
+                            <h4 class="text-sm font-semibold text-slate-900 dark:text-slate-100">Refundable deposits</h4>
+                            <span class="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:bg-amber-900/50 dark:text-amber-200">Excluded from revenue</span>
+                        </div>
+                        <p class="mt-2 text-xs text-slate-600 dark:text-slate-300">Tenant funds held as a liability, separate from rent and operating revenue.</p>
+                        <dl class="mt-4 border-t border-amber-200 pt-3 dark:border-amber-900/60">
+                            <div class="flex items-center justify-between gap-3">
+                                <dt class="text-sm text-slate-600 dark:text-slate-300">Outstanding deposit balance</dt>
+                                <dd class="tabular-nums text-sm font-semibold text-slate-900 dark:text-slate-100">{{ \App\Services\Property\PropertyMoney::kes((float) $row['outstanding']) }}</dd>
+                            </div>
+                        </dl>
+                    </div>
+                @else
                 <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-gray-800/80">
                     <div class="flex items-start justify-between gap-2">
                         <h4 class="text-sm font-semibold text-slate-900 dark:text-slate-100">{{ $row['label'] }}</h4>
@@ -120,6 +138,7 @@
                         <p class="mt-2 text-[11px] text-amber-700">Catch-up on older invoices — nothing billed this month.</p>
                     @endif
                 </div>
+                @endif
             @endforeach
         </div>
     </x-property.page>
