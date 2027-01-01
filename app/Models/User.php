@@ -57,7 +57,7 @@ class User extends Authenticatable implements MustVerifyEmailContract
     public function landlordProperties(): BelongsToMany
     {
         return $this->belongsToMany(Property::class, 'property_landlord')
-            ->withPivot('ownership_percent', 'agreed_pay_day', 'agreed_pay_notes', 'settlement_basis', 'commission_basis', 'provider_cost_payer', 'advances_allowed')
+            ->withPivot('ownership_percent', 'agreed_pay_day', 'agreed_pay_notes', 'settlement_basis', 'commission_basis', 'provider_cost_payer', 'advances_allowed', 'remit_rent', 'remit_water', 'remit_garbage', 'remit_service_charge', 'commission_rent', 'commission_water', 'commission_garbage', 'commission_service_charge', 'repair_policy', 'collection_mode', 'commission_type', 'fixed_commission_amount')
             ->withTimestamps();
     }
 

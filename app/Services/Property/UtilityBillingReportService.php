@@ -13,10 +13,11 @@ class UtilityBillingReportService
     /**
      * @return array{stats: array<int, array{label: string, value: string, hint: string}>, columns: array<int, string>, tableRows: array<int, array<int, string>>}
      */
-    public function billingSummary(?string $monthFrom = null, ?string $monthTo = null): array
+    public function billingSummary(?string $monthFrom = null, ?string $monthTo = null, ?int $propertyId = null): array
     {
         $readings = PmWaterReading::query()
             ->with('unit.property')
+            ->when(($propertyId ?? 0) > 0, fn ($q) => $q->whereHas('unit', fn ($unit) => $unit->where('property_id', $propertyId)))
             ->when($monthFrom, fn ($q) => $q->where('billing_month', '>=', $monthFrom))
             ->when($monthTo, fn ($q) => $q->where('billing_month', '<=', $monthTo))
             ->orderByDesc('billing_month')
@@ -28,11 +29,32 @@ class UtilityBillingReportService
 
         $collected = (float) PmPaymentAllocation::query()
             ->whereHas('invoice', fn ($q) => $q->where('invoice_type', PmInvoice::TYPE_WATER))
+            ->whereHas('payment', fn ($q) => $q->where('status', \App\Models\PmPayment::STATUS_COMPLETED)->when($monthFrom, fn ($dateQ) => $dateQ->whereDate('paid_at', '>=', $monthFrom.'-01'))->when($monthTo, fn ($dateQ) => $dateQ->whereDate('paid_at', '<=', \Illuminate\Support\Carbon::parse($monthTo.'-01')->endOfMonth()->toDateString())))
+            ->when(($propertyId ?? 0) > 0, fn ($q) => $q->whereHas('invoice', fn ($invoice) => $invoice->where('property_unit_id', '>', 0)->whereIn('property_unit_id', \App\Models\PropertyUnit::query()->select('id')->where('property_id', $propertyId))))
             ->when($monthFrom, fn ($q) => $q->whereHas('invoice', fn ($iq) => $iq->where('billing_period', '>=', $monthFrom)))
             ->when($monthTo, fn ($q) => $q->whereHas('invoice', fn ($iq) => $iq->where('billing_period', '<=', $monthTo)))
             ->sum('amount');
 
         $recoveryRatio = $billedTotal > 0 ? round(($collected / $billedTotal) * 100, 1) : 0.0;
+        $garbageBilledQuery = PmInvoice::query()->where('invoice_type', PmInvoice::TYPE_GARBAGE)
+            ->when($monthFrom, fn ($q) => $q->where('billing_period', '>=', $monthFrom))
+            ->when($monthTo, fn ($q) => $q->where('billing_period', '<=', $monthTo))
+            ->when(($propertyId ?? 0) > 0, fn ($q) => $q->whereIn('property_unit_id', \App\Models\PropertyUnit::query()->select('id')->where('property_id', $propertyId)));
+        $garbageBilled = (float) (clone $garbageBilledQuery)->sum('amount');
+        $garbageCollected = (float) PmPaymentAllocation::query()->whereHas('invoice', fn ($q) => $q->where('invoice_type', PmInvoice::TYPE_GARBAGE)->when($monthFrom, fn ($iq) => $iq->where('billing_period', '>=', $monthFrom))->when($monthTo, fn ($iq) => $iq->where('billing_period', '<=', $monthTo))->when(($propertyId ?? 0) > 0, fn ($iq) => $iq->whereIn('property_unit_id', \App\Models\PropertyUnit::query()->select('id')->where('property_id', $propertyId))))
+            ->whereHas('payment', fn ($q) => $q->where('status', \App\Models\PmPayment::STATUS_COMPLETED)->when($monthFrom, fn ($dateQ) => $dateQ->whereDate('paid_at', '>=', $monthFrom.'-01'))->when($monthTo, fn ($dateQ) => $dateQ->whereDate('paid_at', '<=', \Illuminate\Support\Carbon::parse($monthTo.'-01')->endOfMonth()->toDateString())))
+            ->sum('amount');
+        $waterVendorPaid = 0.0;
+        $garbageVendorPaid = 0.0;
+        if (\Illuminate\Support\Facades\Schema::hasTable('pm_ezen_bills')) {
+            $bills = \App\Models\PmEzenBill::query()
+                ->when(($propertyId ?? 0) > 0, fn ($q) => $q->where('property_id', $propertyId))
+                ->when($monthFrom, fn ($q) => $q->whereDate('bill_date', '>=', $monthFrom.'-01'))
+                ->when($monthTo, fn ($q) => $q->whereDate('bill_date', '<=', \Illuminate\Support\Carbon::parse($monthTo.'-01')->endOfMonth()->toDateString()))
+                ->get(['vendor_name', 'memo', 'total_paid']);
+            $waterVendorPaid = (float) $bills->filter(fn ($bill) => str_contains(strtolower((string) $bill->vendor_name.' '.(string) $bill->memo), 'water'))->sum('total_paid');
+            $garbageVendorPaid = (float) $bills->filter(fn ($bill) => str_contains(strtolower((string) $bill->vendor_name.' '.(string) $bill->memo), 'garbage'))->sum('total_paid');
+        }
 
         return [
             'stats' => [
@@ -40,6 +62,12 @@ class UtilityBillingReportService
                 ['label' => 'Invoiced', 'value' => (string) $invoiced, 'hint' => 'Converted'],
                 ['label' => 'Uninvoiced', 'value' => (string) $uninvoiced, 'hint' => 'Pending'],
                 ['label' => 'Recovery', 'value' => $recoveryRatio.'%', 'hint' => 'Collected / billed'],
+                ['label' => 'Garbage billed', 'value' => PropertyMoney::kes($garbageBilled), 'hint' => 'Garbage invoices in selected period'],
+                ['label' => 'Garbage collected', 'value' => PropertyMoney::kes($garbageCollected), 'hint' => 'Completed allocations to garbage invoices'],
+                ['label' => 'Water / garbage vendor paid', 'value' => PropertyMoney::kes($waterVendorPaid + $garbageVendorPaid), 'hint' => 'Vendor bills matched by bill text'],
+                ['label' => 'Water vendor paid', 'value' => PropertyMoney::kes($waterVendorPaid), 'hint' => 'Matched by water in vendor / memo'],
+                ['label' => 'Garbage vendor paid', 'value' => PropertyMoney::kes($garbageVendorPaid), 'hint' => 'Matched by garbage in vendor / memo'],
+                ['label' => 'Water billed less vendor paid', 'value' => PropertyMoney::kes($billedTotal - $waterVendorPaid), 'hint' => 'Indicative gap; align billing and vendor periods'],
             ],
             'columns' => ['Month', 'Property / Unit', 'Usage', 'Amount', 'Status', 'Invoice'],
             'tableRows' => $readings->map(fn (PmWaterReading $r) => [

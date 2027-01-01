@@ -36,7 +36,7 @@
                 <label class="text-sm md:col-span-3">Checkout notes<textarea name="checkout_notes" rows="2" class="mt-1 block w-full rounded border-slate-300"></textarea></label>
                 <button class="md:col-span-4 justify-self-start rounded bg-amber-600 px-4 py-2 text-sm font-semibold text-white">Open move-out case</button>
             </form>
-            <div class="mt-4 space-y-3">@foreach ($lease->moveoutCases as $case)<div class="border-t pt-3 text-sm"><strong>{{ ucfirst(str_replace('_', ' ', $case->status)) }} · vacate {{ $case->vacate_on->format('Y-m-d') }}</strong>
+            <div class="mt-4 space-y-3">@foreach ($lease->moveoutCases as $case)<div class="border-t pt-3 text-sm"><div class="flex flex-wrap items-center justify-between gap-2"><strong>{{ ucfirst(str_replace('_', ' ', $case->status)) }} · vacate {{ $case->vacate_on->format('Y-m-d') }}</strong><a class="rounded border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700" href="{{ route('property.leases.moveout.settlement_pdf', [$lease, $case], false) }}">Print / Download Settlement PDF</a></div>
                 <dl class="mt-2 grid gap-x-4 gap-y-1 text-slate-600 sm:grid-cols-2">
                     <div><dt class="inline font-medium">Unit:</dt> <dd class="inline">{{ $case->unit?->property?->name ? $case->unit->property->name.' / ' : '' }}{{ $case->unit?->label ?? '—' }}</dd></div>
                     <div><dt class="inline font-medium">Notice received:</dt> <dd class="inline">{{ $case->notice_received_on?->format('Y-m-d') ?? 'Not recorded' }}</dd></div>
@@ -54,7 +54,31 @@
                 @if ($case->status !== 'completed')<form method="post" action="{{ route('property.leases.moveout.checklist', [$lease, $case], false) }}" class="mt-2 flex flex-wrap gap-x-4 gap-y-2">@csrf
                     @foreach (['keys_returned' => 'Keys returned', 'inspection_complete' => 'Inspection complete', 'utilities_finalized' => 'Utilities finalized', 'account_reconciled' => 'Account reconciled'] as $key => $label)<label class="inline-flex items-center gap-1"><input type="hidden" name="{{ $key }}" value="0"><input type="checkbox" name="{{ $key }}" value="1" @checked((bool) data_get($case->checklist, $key))> {{ $label }}</label>@endforeach
                     <button class="rounded bg-amber-600 px-3 py-1 font-semibold text-white">Save checklist</button>
-                </form>@else<div class="mt-2 text-emerald-700">Checkout checklist completed {{ $case->completed_at?->format('Y-m-d') }}.</div>@endif
+                </form>
+                    @if ($case->status === 'ready_to_finalize' || $case->status === 'completed')
+                        <form method="post" action="{{ route('property.leases.moveout.finalize', [$lease, $case], false) }}" class="mt-3" data-swal-confirm="Finalize this move-out, terminate the lease, and vacate units without another active lease?">@csrf<button class="rounded bg-rose-700 px-3 py-2 font-semibold text-white">Finalize Move-Out &amp; Vacate Unit</button></form>
+                    @endif
+                @else<div class="mt-2 text-emerald-700">Move-out finalized {{ $case->completed_at?->format('Y-m-d') }}.</div>
+                    @php($caseHeld = (float) $lease->depositLines->where('is_refundable', true)->sum('paid_amount'))
+                    @php($caseDeductions = (float) $lease->depositDeductions->whereIn('status', ['approved', 'posted'])->sum('amount'))
+                    @php($caseUtilityBalance = (float) ($case->finalUtilityInvoice?->balanceDue() ?? 0))
+                    @php($caseNetRefund = max(0, round($caseHeld - $caseDeductions - $caseUtilityBalance, 2)))
+                    @if ($caseNetRefund > 0 && $lease->pmTenant)
+                        <details class="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 p-3"><summary class="cursor-pointer font-semibold text-emerald-900">Record Refund Payout · KES {{ number_format($caseNetRefund, 2) }}</summary>
+                            <form method="post" action="{{ route('property.tenants.deposits.refund', $lease->pmTenant, false) }}" class="mt-3 grid gap-2 sm:grid-cols-2">@csrf
+                                <input type="hidden" name="property_id" value="{{ $case->unit?->property_id }}"><input type="hidden" name="property_unit_id" value="{{ $case->property_unit_id }}"><input type="hidden" name="pm_lease_id" value="{{ $lease->id }}">
+                                <label class="text-xs">Payout date<input required type="date" name="refunded_at" value="{{ now()->toDateString() }}" class="mt-1 block w-full rounded border-slate-300 text-sm"></label>
+                                <label class="text-xs">Refund amount (KES)<input required type="number" min="0.01" max="{{ $caseNetRefund }}" step="0.01" name="amount" value="{{ number_format($caseNetRefund, 2, '.', '') }}" class="mt-1 block w-full rounded border-slate-300 text-sm"></label>
+                                <label class="text-xs">Payout method<select name="payment_method" class="mt-1 block w-full rounded border-slate-300 text-sm"><option value="mpesa">M-Pesa</option><option value="bank">Bank transfer</option></select></label>
+                                <label class="text-xs">Bank<input name="bank_name" value="{{ $lease->pmTenant->bank_name }}" class="mt-1 block w-full rounded border-slate-300 text-sm"></label>
+                                <label class="text-xs">Account number<input name="bank_account_number" value="{{ $lease->pmTenant->bank_account_number }}" class="mt-1 block w-full rounded border-slate-300 text-sm"></label>
+                                <label class="text-xs">M-Pesa / bank reference<input name="transaction_reference" maxlength="128" class="mt-1 block w-full rounded border-slate-300 text-sm"></label>
+                                <label class="text-xs sm:col-span-2">Notes<input name="notes" maxlength="500" class="mt-1 block w-full rounded border-slate-300 text-sm"></label>
+                                <button class="sm:col-span-2 justify-self-start rounded bg-emerald-700 px-3 py-2 font-semibold text-white">Record Refund Payout</button>
+                            </form>
+                        </details>
+                    @endif
+                @endif
             </div>@endforeach</div>
         </section>
 
@@ -74,6 +98,30 @@
                 <button class="self-end rounded bg-indigo-600 px-4 py-2 text-sm font-semibold text-white">Add deduction draft</button>
             </form>
             <div class="mt-4 overflow-x-auto"><table class="min-w-full text-left text-sm"><thead><tr><th class="p-2">Deposit</th><th class="p-2">Category</th><th class="p-2">Description</th><th class="p-2">Amount</th><th class="p-2">Status</th><th class="p-2">Action</th></tr></thead><tbody>@forelse ($lease->depositDeductions as $deduction)<tr class="border-t"><td class="p-2">{{ $deduction->depositLine?->label }}</td><td class="p-2">{{ ucfirst(str_replace('_', ' ', $deduction->category)) }}</td><td class="p-2">{{ $deduction->description }}</td><td class="p-2">{{ number_format((float) $deduction->amount, 2) }}</td><td class="p-2">{{ ucfirst($deduction->status) }}</td><td class="p-2">@if ($deduction->status === 'draft')<form method="post" action="{{ route('property.leases.deposit_deductions.approve', [$lease, $deduction], false) }}">@csrf<button class="font-semibold text-emerald-700">Approve</button></form>@endif</td></tr>@empty<tr><td colspan="6" class="p-3 text-slate-500">No deductions recorded.</td></tr>@endforelse</tbody></table></div>
+            @if (($moveoutInspections ?? collect())->isNotEmpty())
+                <div class="mt-5 space-y-3 border-t pt-4"><h3 class="font-semibold">Move-out inspection findings</h3>
+                    @foreach ($moveoutInspections as $inspection)
+                        @php($failedItems = collect((array) $inspection->inspection_checklist)->filter(fn ($description) => is_string($description) && preg_match('/^\s*failed\s*:/i', $description)))
+                        @if ($failedItems->isNotEmpty())
+                            <div class="rounded-lg border border-amber-200 p-3"><p class="text-sm font-medium">{{ $inspection->unit?->label ?? 'Unit' }} · inspection {{ $inspection->completed_on?->format('Y-m-d') }}</p>
+                                <div class="mt-2 flex flex-wrap gap-2">@foreach ((array) $inspection->inspection_photos as $photoIndex => $photoPath)<a target="_blank" class="text-xs font-semibold text-indigo-700 underline" href="{{ route('property.tenants.movements.photos.show', [$inspection, $photoIndex], false) }}">Inspection photo {{ $photoIndex + 1 }}</a>@endforeach</div>
+                                @foreach ($failedItems as $inspectionKey => $description)
+                                    @php($alreadyLinked = $lease->depositDeductions->contains(fn ($d) => (int) $d->source_movement_id === (int) $inspection->id && (string) $d->inspection_item === (string) $inspectionKey))
+                                    <div class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-2"><span class="text-sm">{{ trim(preg_replace('/^\s*failed\s*:/i', '', $description)) }}</span>
+                                        @if (! $alreadyLinked && $inspection->status === 'done')
+                                            <form method="post" action="{{ route('property.tenants.movements.failed_item_charge', $inspection, false) }}" class="flex flex-wrap items-center gap-2">@csrf
+                                                <input type="hidden" name="pm_lease_id" value="{{ $lease->id }}"><input type="hidden" name="inspection_item" value="{{ $inspectionKey }}"><input type="hidden" name="charge_method" value="deposit">
+                                                <label class="text-xs">Deduction (KES)<input required type="number" min="0.01" step="0.01" name="amount" class="ml-2 w-28 rounded border-slate-300 text-sm"></label>
+                                                <button class="rounded bg-amber-700 px-3 py-1.5 text-xs font-semibold text-white">Add linked deduction</button>
+                                            </form>
+                                        @else<span class="text-xs font-semibold text-emerald-700">{{ $alreadyLinked ? 'Linked to deduction' : 'Inspection not complete' }}</span>@endif
+                                    </div>
+                                @endforeach
+                            </div>
+                        @endif
+                    @endforeach
+                </div>
+            @endif
         </section>
 
         <section class="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">

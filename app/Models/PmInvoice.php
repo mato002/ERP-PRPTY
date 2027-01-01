@@ -40,6 +40,8 @@ class PmInvoice extends Model
     public const STATUS_PAID = 'paid';
 
     public const STATUS_OVERDUE = 'overdue';
+    public const STATUS_WRITTEN_OFF = 'written_off';
+    public const STATUS_CREDITED = 'credited';
 
     public const TYPE_RENT = 'rent';
 
@@ -366,6 +368,11 @@ class PmInvoice extends Model
         'due_date',
         'amount',
         'amount_paid',
+        'written_off_amount',
+        'credited_amount',
+        'written_off_at',
+        'written_off_by',
+        'write_off_reason',
         'subtotal_amount',
         'discount_amount',
         'tax_amount',
@@ -398,6 +405,9 @@ class PmInvoice extends Model
             'due_date' => 'date',
             'amount' => 'decimal:2',
             'amount_paid' => 'decimal:2',
+            'written_off_amount' => 'decimal:2',
+            'credited_amount' => 'decimal:2',
+            'written_off_at' => 'datetime',
             'balance_due' => 'decimal:2',
             'subtotal_amount' => 'decimal:2',
             'discount_amount' => 'decimal:2',
@@ -781,19 +791,20 @@ class PmInvoice extends Model
             return round((float) $this->balance_due, 2);
         }
 
-        return self::computeBalanceDue((float) $this->amount, (float) ($this->amount_paid ?? 0));
+        return self::computeBalanceDue((float) $this->amount, (float) ($this->amount_paid ?? 0), (float) ($this->written_off_amount ?? 0) + (float) ($this->credited_amount ?? 0));
     }
 
-    public static function computeBalanceDue(float $amount, float $amountPaid): float
+    public static function computeBalanceDue(float $amount, float $amountPaid, float $writtenOff = 0): float
     {
-        return max(0.0, round($amount - $amountPaid, 2));
+        return max(0.0, round($amount - $amountPaid - $writtenOff, 2));
     }
 
     public function syncDerivedBalanceDue(): self
     {
         $this->balance_due = self::computeBalanceDue(
             (float) $this->amount,
-            (float) ($this->amount_paid ?? 0)
+            (float) ($this->amount_paid ?? 0),
+            (float) ($this->written_off_amount ?? 0) + (float) ($this->credited_amount ?? 0),
         );
 
         return $this;
@@ -1036,11 +1047,17 @@ class PmInvoice extends Model
 
         $amount = round((float) $this->amount, 2);
         $paid = round((float) $this->amount_paid, 2);
-        $balance = self::computeBalanceDue($amount, $paid);
+        $writtenOff = round((float) ($this->written_off_amount ?? 0), 2);
+        $credited = round((float) ($this->credited_amount ?? 0), 2);
+        $balance = self::computeBalanceDue($amount, $paid, $writtenOff + $credited);
         $this->balance_due = $balance;
 
         if ($balance <= 0.009) {
-            $this->status = self::STATUS_PAID;
+            $this->status = $credited > 0.009 && $paid + $writtenOff + $credited + 0.009 >= $amount
+                ? self::STATUS_CREDITED
+                : ($writtenOff > 0.009 && $paid + $writtenOff + 0.009 >= $amount
+                    ? self::STATUS_WRITTEN_OFF
+                    : self::STATUS_PAID);
             $this->is_past_due = false;
         } elseif ($paid > 0.009) {
             $this->status = self::STATUS_PARTIAL;

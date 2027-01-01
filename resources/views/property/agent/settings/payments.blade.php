@@ -148,6 +148,18 @@
                 </div>
                 <button type="submit" class="rounded-xl border border-slate-200 dark:border-slate-600 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50">Save receipt settings</button>
             </form>
+            <form method="post" action="{{ route('property.settings.payments.store') }}" class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-gray-800/80 p-4 sm:p-6 shadow-sm space-y-3 min-w-0">
+                @csrf
+                <input type="hidden" name="save_bounced_cheque_fee" value="1" />
+                <h2 class="text-sm font-semibold text-slate-900 dark:text-white">Bounced cheque fee</h2>
+                <p class="text-xs text-slate-500">Applied as a tenant penalty invoice only after a cheque payment reversal is approved. Set zero to disable the fee.</p>
+                <div>
+                    <label for="bounced_cheque_fee" class="block text-xs font-medium text-slate-500">Fee (KES)</label>
+                    <input id="bounced_cheque_fee" name="bounced_cheque_fee" type="number" min="0" max="1000000" step="0.01" value="{{ old('bounced_cheque_fee', $bouncedChequeFee ?? '0') }}" class="mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900/50 text-sm px-3 py-2" />
+                    @error('bounced_cheque_fee')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+                </div>
+                <button type="submit" class="rounded-xl border border-slate-200 dark:border-slate-600 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50">Save bounced cheque fee</button>
+            </form>
             </div>
         </div>
 

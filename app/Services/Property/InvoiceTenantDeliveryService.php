@@ -64,7 +64,7 @@ class InvoiceTenantDeliveryService
         $templateValues = [
             'tenant_name' => (string) ($tenant?->name ?? 'Tenant'),
             'invoice_number' => (string) $invoice->invoice_no,
-            'amount_due' => number_format((float) $invoice->amount - (float) $invoice->amount_paid, 2),
+            'amount_due' => number_format($invoice->balanceFloat(), 2),
             'due_date' => optional($invoice->due_date)->format('Y-m-d') ?? '',
             'view_url' => $publicUrl,
             'company_name' => $companyName,

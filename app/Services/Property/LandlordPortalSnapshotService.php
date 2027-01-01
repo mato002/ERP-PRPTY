@@ -322,7 +322,7 @@ final class LandlordPortalSnapshotService
         $invoices = PmInvoice::query()
             ->with(['unit.property'])
             ->whereIn('property_unit_id', $unitIds)
-            ->whereRaw('(amount - amount_paid) > 0.009')
+            ->where('balance_due', '>', 0.009)
             ->orderBy('due_date')
             ->limit(500)
             ->get();
@@ -330,7 +330,7 @@ final class LandlordPortalSnapshotService
         $buckets = ['current' => 0.0, '1_30' => 0.0, '31_60' => 0.0, '61_90' => 0.0, '90_plus' => 0.0];
 
         $rows = $invoices->map(function (PmInvoice $inv) use (&$buckets) {
-            $outstanding = max(0.0, (float) $inv->amount - (float) $inv->amount_paid);
+            $outstanding = $inv->balanceFloat();
             $due = $inv->due_date ? Carbon::parse($inv->due_date)->startOfDay() : now()->startOfDay();
             $days = now()->startOfDay()->diffInDays($due, false);
             $daysOverdue = $days < 0 ? abs($days) : 0;

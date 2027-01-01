@@ -82,8 +82,8 @@ class UtilityReconciliationService
         $openAr = (float) PmInvoice::query()
             ->liveBalances()
             ->where(fn ($q) => $invoiceScope($q))
-            ->whereColumn('amount_paid', '<', 'amount')
-            ->selectRaw('COALESCE(SUM(amount - amount_paid), 0) as open_total')
+            ->where('balance_due', '>', 0)
+            ->selectRaw('COALESCE(SUM(balance_due), 0) as open_total')
             ->value('open_total');
 
         $unappliedFunds = (float) PmTenantCreditBalance::query()->sum('balance');
@@ -138,7 +138,7 @@ class UtilityReconciliationService
             ->with('unit.property', 'tenant')
             ->where(fn ($q) => $this->scopeUtilityInvoices($q, $propertyId, $agentUserId))
             ->where('status', '!=', PmInvoice::STATUS_CANCELLED)
-            ->whereColumn('amount_paid', '<', 'amount')
+            ->where('balance_due', '>', 0)
             ->orderBy('due_date')
             ->limit(500)
             ->get();
@@ -154,7 +154,7 @@ class UtilityReconciliationService
         $rows = [];
 
         foreach ($invoices as $invoice) {
-            $balance = max(0.0, (float) $invoice->amount - (float) $invoice->amount_paid);
+            $balance = $invoice->balanceFloat();
             $daysOverdue = $invoice->due_date ? $invoice->due_date->diffInDays($today, false) : 0;
 
             $bucketKey = match (true) {

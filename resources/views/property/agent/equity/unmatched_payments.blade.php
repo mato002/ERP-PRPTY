@@ -6,7 +6,7 @@
         subtitle="Credits that could not be auto-linked to a tenant — bank statement, M-Pesa SMS, paybill API, or manual ingest. Assign a tenant here."
     >
         <div
-            x-data="{ printOpen: false, printUrl: '{{ route('property.equity.unmatched.print', request()->query()) }}', assignOpen: false, assignAction: '', assignItem: {} }"
+            x-data="{ printOpen: false, printUrl: '{{ route('property.equity.unmatched.print', request()->query()) }}' }"
             class="space-y-4"
         >
         <form method="get" data-auto-apply-filters="true" class="mb-4 flex flex-wrap items-end gap-2 lg:flex-nowrap">
@@ -116,20 +116,12 @@
                                         Auto re-match
                                     </button>
                                 </form>
-                                <button
-                                    type="button"
-                                    data-assign-url="{{ route('property.equity.unmatched.assign', array_merge(['unassignedPayment' => $item], request()->query())) }}"
-                                    data-transaction="{{ $item->transaction_id }}"
-                                    data-amount="{{ number_format((float) $item->amount, 2) }}"
-                                    data-date="{{ optional($item->created_at)->format('Y-m-d H:i') }}"
-                                    data-account="{{ $item->account_number ?: '—' }}"
-                                    data-phone="{{ $item->phone ?: '—' }}"
-                                    data-reason="{{ $item->reason }}"
-                                    @click="assignAction = $event.currentTarget.dataset.assignUrl; assignItem = $event.currentTarget.dataset; assignOpen = true"
+                                <a
+                                    href="{{ route('property.equity.unmatched.show', array_merge(['unassignedPayment' => $item], request()->query())) }}"
                                     class="ml-2 inline-flex items-center rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-700"
                                 >
-                                    Assign
-                                </button>
+                                    Allocate
+                                </a>
                             </td>
                         </tr>
                     @empty
@@ -145,57 +137,21 @@
             {{ $items->links() }}
         </div>
 
-        <div
-            x-show="assignOpen"
-            x-cloak
-            x-transition.opacity
-            @keydown.escape.window="assignOpen = false"
-            @click.self="assignOpen = false"
-            class="fixed inset-0 z-[8000] flex items-center justify-center bg-slate-950/55 p-4"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="unmatched-assign-title"
-        >
-            <section class="w-full max-w-2xl overflow-hidden rounded-2xl bg-white shadow-2xl">
-                <header class="flex items-start justify-between border-b border-slate-200 px-5 py-4">
-                    <div>
-                        <h2 id="unmatched-assign-title" class="text-lg font-bold text-slate-900">Assign unposted payment</h2>
-                        <p class="mt-1 text-sm text-slate-500">Select the tenant and post this transaction to their account.</p>
-                    </div>
-                    <button type="button" @click="assignOpen = false" class="rounded-lg px-3 py-1 text-xl text-slate-500 hover:bg-slate-100" aria-label="Close">×</button>
-                </header>
-                <form method="POST" :action="assignAction" data-turbo-frame="property-main" class="space-y-4 p-5">
-                    @csrf
-                    <div class="grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-4 text-sm sm:grid-cols-3">
-                        <div><div class="text-xs text-slate-500">Transaction</div><div class="mt-1 break-all font-semibold text-slate-900" x-text="assignItem.transaction"></div></div>
-                        <div><div class="text-xs text-slate-500">Amount</div><div class="mt-1 font-semibold text-slate-900" x-text="assignItem.amount"></div></div>
-                        <div><div class="text-xs text-slate-500">Date</div><div class="mt-1 font-semibold text-slate-900" x-text="assignItem.date"></div></div>
-                        <div><div class="text-xs text-slate-500">Account</div><div class="mt-1 font-semibold text-slate-900" x-text="assignItem.account"></div></div>
-                        <div><div class="text-xs text-slate-500">Phone</div><div class="mt-1 font-semibold text-slate-900" x-text="assignItem.phone"></div></div>
-                        <div class="col-span-2 sm:col-span-1"><div class="text-xs text-slate-500">Reason</div><div class="mt-1 font-semibold text-slate-900" x-text="assignItem.reason"></div></div>
-                    </div>
-                    <div>
-                        <label for="unmatched-assign-tenant" class="text-xs font-bold uppercase tracking-widest text-slate-600">Assign to tenant</label>
-                        <select id="unmatched-assign-tenant" name="tenant_id" required class="mt-1 block w-full rounded-xl border-slate-300 shadow-sm">
-                            <option value="">Select tenant…</option>
-                            @foreach ($tenants as $tenantOption)
-                                <option value="{{ $tenantOption->id }}">{{ $tenantOption->name }}{{ $tenantOption->account_number ? ' • '.$tenantOption->account_number : '' }}{{ $tenantOption->phone ? ' • '.$tenantOption->phone : '' }}</option>
-                            @endforeach
-                        </select>
-                        @error('tenant_id')<p class="mt-1 text-sm text-rose-600">{{ $message }}</p>@enderror
-                    </div>
-                    <div>
-                        <label for="unmatched-assign-note" class="text-xs font-bold uppercase tracking-widest text-slate-600">Internal note (optional)</label>
-                        <input id="unmatched-assign-note" type="text" name="note" value="{{ old('note') }}" maxlength="255" class="mt-1 block w-full rounded-xl border-slate-300 shadow-sm" placeholder="e.g. Verified with tenant via call">
-                        @error('note')<p class="mt-1 text-sm text-rose-600">{{ $message }}</p>@enderror
-                    </div>
-                    <footer class="flex justify-end gap-2 border-t border-slate-100 pt-4">
-                        <button type="button" @click="assignOpen = false" class="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50">Cancel</button>
-                        <button type="submit" class="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-emerald-700">Assign &amp; Post Payment</button>
-                    </footer>
-                </form>
-            </section>
-        </div>
+        <section class="overflow-hidden rounded-2xl border border-amber-200 bg-white shadow-sm">
+            <div class="border-b border-amber-100 px-4 py-3"><h2 class="font-bold text-slate-900">Unmatched Payments receipts</h2><p class="text-xs text-slate-600">These arrived as property payment records and can be allocated here, including a split across open invoices for one tenant.</p></div>
+            <div class="overflow-x-auto"><table class="min-w-full text-sm"><thead class="bg-slate-50"><tr><th class="px-3 py-2 text-left">Date / reference</th><th class="px-3 py-2 text-left">Current tenant</th><th class="px-3 py-2 text-right">Amount</th><th class="px-3 py-2 text-left">Allocate</th></tr></thead><tbody class="divide-y divide-slate-100">
+                @forelse ($pmUnmatchedPayments as $payment)
+                    <tr><td class="px-3 py-3">{{ optional($payment->paid_at ?? $payment->created_at)->format('Y-m-d H:i') }}<br><span class="font-mono text-xs text-slate-500">{{ $payment->external_ref ?: 'PAY-'.$payment->id }}</span></td><td class="px-3 py-3">{{ $payment->tenant?->name ?: 'Tenant not linked' }}</td><td class="px-3 py-3 text-right font-semibold">{{ \App\Services\Property\PropertyMoney::kes((float) $payment->amount) }}</td><td class="px-3 py-3">
+                        <form method="post" action="{{ route('property.payments.allocate_unmatched', $payment) }}" x-data="{ tenantUrl:@js(route('property.revenue.payments.reconciliation_tenant_options', absolute:false)), invoiceUrl:@js(route('property.revenue.payments.reconciliation_invoice_options', absolute:false)), q:'', tenants:[], tenantId:'', invoices:[], chosen:{}, amounts:{}, async find() { if(this.q.trim().length<2){this.tenants=[];return;} const u=new URL(this.tenantUrl,location.origin);u.searchParams.set('q',this.q);const r=await fetch(u,{headers:{Accept:'application/json'}});this.tenants=(await r.json()).tenants||[]; }, async load() { this.invoices=[];this.chosen={};this.amounts={};if(!this.tenantId)return;const u=new URL(this.invoiceUrl,location.origin);u.searchParams.set('tenant_id',this.tenantId);const r=await fetch(u,{headers:{Accept:'application/json'}});this.invoices=(await r.json()).invoices||[]; }, toggle(id) {this.chosen[id]=!this.chosen[id];if(this.chosen[id])this.amounts[id]=this.invoices.find(i=>i.id===id)?.balance||0;else delete this.amounts[id];} }" class="min-w-72 space-y-2">@csrf
+                            <input type="search" x-model="q" @input.debounce.250ms="find()" placeholder="Search tenant, phone, account or unit" class="w-full rounded-lg border-slate-300 px-2 py-1.5 text-xs">
+                            <select name="tenant_id" x-model="tenantId" @change="load()" required class="w-full rounded-lg border-slate-300 px-2 py-1.5 text-xs"><option value="">Choose tenant…</option><template x-for="t in tenants" :key="t.id"><option :value="t.id" x-text="t.label"></option></template></select>
+                            <div x-show="invoices.length" class="max-h-32 space-y-1 overflow-y-auto rounded border border-slate-200 p-2"><template x-for="i in invoices" :key="i.id"><label class="flex items-center gap-2 text-xs"><input type="checkbox" @change="toggle(i.id)"><span class="min-w-0 flex-1 truncate" x-text="i.label"></span><input x-show="chosen[i.id]" :disabled="!chosen[i.id]" type="hidden" :name="'allocations['+i.id+'][invoice_id]'" :value="i.id"><input x-show="chosen[i.id]" :disabled="!chosen[i.id]" type="number" step="0.01" min="0.01" :max="i.balance" :name="'allocations['+i.id+'][amount]'" x-model="amounts[i.id]" class="w-20 rounded border-slate-300 px-1 py-1 text-right"></label></template></div>
+                            <button class="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white">Allocate to Tenant</button>
+                        </form>
+                    </td></tr>
+                @empty<tr><td colspan="4" class="px-4 py-5 text-center text-slate-500">No unmatched Payments receipts.</td></tr>@endforelse
+            </tbody></table></div>
+        </section>
 
         <div
             x-show="printOpen"

@@ -93,6 +93,7 @@
                 <a href="{{ route('property.accounting.reports.aged_receivables') }}" data-turbo-frame="property-main" class="quick-action-btn border border-slate-200 bg-white text-slate-800 hover:bg-slate-50">Aged receivables</a>
                 <a href="{{ route('property.accounting.reports.aged_payables') }}" data-turbo-frame="property-main" class="quick-action-btn border border-slate-200 bg-white text-slate-800 hover:bg-slate-50">Aged payables</a>
                 <a href="{{ route('property.accounting.reports.deposit_liability') }}" data-turbo-frame="property-main" class="quick-action-btn border border-slate-200 bg-white text-slate-800 hover:bg-slate-50">Deposit liability</a>
+                <a href="{{ route('property.accounting.reports.agency_net_revenue') }}" data-turbo-frame="property-main" class="quick-action-btn border border-slate-200 bg-white text-slate-800 hover:bg-slate-50">Agency net revenue</a>
                 <a href="{{ route('property.accounting.reports.landlord_remittance') }}" data-turbo-frame="property-main" class="quick-action-btn border border-slate-200 bg-white text-slate-800 hover:bg-slate-50">Landlord remittance</a>
                 <a href="{{ route('property.accounting.reports.collection_reconciliation') }}" data-turbo-frame="property-main" class="quick-action-btn border border-slate-200 bg-white text-slate-800 hover:bg-slate-50">Bank / M-Pesa reconciliation</a>
                 @if (\App\Support\Property\OperatingRegion::currentCountryCode() === 'KE')

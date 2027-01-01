@@ -18,6 +18,8 @@ final class MaintenanceSettlementPostingService
         return DB::transaction(function () use ($job, $amount, $sourceType, $sourceId, $date, $actorId): float {
             $locked = PmMaintenanceJob::query()->lockForUpdate()->findOrFail($job->id);
             if ($locked->expense_borne_by !== 'landlord' || ! $locked->deduct_from_landlord || $amount <= 0) return 0.0;
+            if (($locked->repair_policy ?? '') === 'agency_absorbs') return 0.0;
+            if (($locked->repair_policy ?? '') === 'landlord_requires_approval' && ! $locked->landlord_approved_at) return 0.0;
 
             $alreadyPosted = DB::table('pm_landlord_ledger_entries')
                 ->where('reference_type', $sourceType)->where('reference_id', $sourceId)

@@ -108,8 +108,8 @@ class WorkspaceReportsHubController extends Controller
                 });
         } elseif ($propertyIds->isNotEmpty() && $report === 'daily-ops') {
             $arrears = DB::table('pm_invoices as i')->join('property_units as u', 'u.id', '=', 'i.property_unit_id')->join('properties as p', 'p.id', '=', 'u.property_id')->join('pm_tenants as t', 't.id', '=', 'i.pm_tenant_id')
-                ->whereIn('p.id', $propertyIds)->whereDate('i.due_date', '<', today())->whereRaw('GREATEST(COALESCE(i.balance_due, i.amount - i.amount_paid), 0) > 0')->whereNotIn('i.status', ['void', 'cancelled', 'draft'])
-                ->select(['p.name as property', 'u.label as unit', 't.name as tenant', 't.phone', 'i.invoice_no', 'i.due_date'])->selectRaw('GREATEST(COALESCE(i.balance_due, i.amount - i.amount_paid), 0) as balance')->selectRaw('DATEDIFF(CURDATE(), i.due_date) as days_overdue')->orderByDesc('days_overdue')->get();
+                ->whereIn('p.id', $propertyIds)->whereDate('i.due_date', '<', today())->whereRaw('GREATEST(COALESCE(i.balance_due, i.amount - i.amount_paid - COALESCE(i.written_off_amount, 0) - COALESCE(i.credited_amount, 0)), 0) > 0')->whereNotIn('i.status', ['void', 'cancelled', 'draft'])
+                ->select(['p.name as property', 'u.label as unit', 't.name as tenant', 't.phone', 'i.invoice_no', 'i.due_date'])->selectRaw('GREATEST(COALESCE(i.balance_due, i.amount - i.amount_paid - COALESCE(i.written_off_amount, 0) - COALESCE(i.credited_amount, 0)), 0) as balance')->selectRaw('DATEDIFF(CURDATE(), i.due_date) as days_overdue')->orderByDesc('days_overdue')->get();
             $jobs = DB::table('pm_maintenance_requests as r')->join('property_units as u', 'u.id', '=', 'r.property_unit_id')->join('properties as p', 'p.id', '=', 'u.property_id')->leftJoin('pm_maintenance_jobs as j', 'j.pm_maintenance_request_id', '=', 'r.id')
                 ->whereIn('p.id', $propertyIds)->whereNotIn('r.status', ['completed', 'closed', 'cancelled'])
                 ->select(['p.name as property', 'u.label as unit', 'r.category', 'r.urgency', 'r.status', 'r.created_at', 'j.status as job_status'])->orderBy('r.created_at')->get();

@@ -34,18 +34,15 @@
             </div>
 
             <div class="lg:col-span-2 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                <form method="POST" action="{{ route('property.equity.unmatched.assign', $item) }}" class="space-y-4">
+                <form method="POST" action="{{ route('property.equity.unmatched.assign', $item) }}" x-data="{ endpoint: @js(route('property.revenue.payments.reconciliation_tenant_options', absolute: false)), q: '', options: [], async search() { if (this.q.trim().length < 2) { this.options=[]; return; } const u=new URL(this.endpoint,location.origin); u.searchParams.set('q',this.q); const r=await fetch(u,{headers:{Accept:'application/json'}}); this.options=(await r.json()).tenants||[]; } }" class="space-y-4">
                     @csrf
 
                     <div>
                         <label class="text-xs font-bold text-slate-600 uppercase tracking-widest">Assign to tenant</label>
-                        <select name="tenant_id" class="mt-1 block w-full rounded-xl border-slate-300 shadow-sm" required>
+                        <input type="search" x-model="q" @input.debounce.250ms="search()" placeholder="Search tenant, phone, account or unit" class="mt-1 block w-full rounded-xl border-slate-300 shadow-sm">
+                        <select name="tenant_id" class="mt-2 block w-full rounded-xl border-slate-300 shadow-sm" required>
                             <option value="">Select tenant…</option>
-                            @foreach ($tenants as $t)
-                                <option value="{{ $t->id }}">
-                                    {{ $t->name }}{{ $t->account_number ? ' • '.$t->account_number : '' }}{{ $t->phone ? ' • '.$t->phone : '' }}
-                                </option>
-                            @endforeach
+                            <template x-for="tenant in options" :key="tenant.id"><option :value="tenant.id" x-text="tenant.label"></option></template>
                         </select>
                         @error('tenant_id')
                             <div class="mt-1 text-sm text-red-600">{{ $message }}</div>

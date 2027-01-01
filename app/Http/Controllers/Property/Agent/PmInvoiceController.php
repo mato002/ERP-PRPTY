@@ -26,6 +26,7 @@ use App\Services\Property\RentInvoiceGenerator;
 use App\Services\Property\PropertyMoney;
 use App\Services\Property\PropertyPaymentSettlementService;
 use App\Services\Property\PropertyReversalFinalizeService;
+use App\Services\Property\BadDebtWriteOffService;
 use App\Support\Property\PropertyFilterCascadeCatalog;
 use App\Support\Property\WorkspaceRowAlert;
 use App\Exceptions\Property\UtilityPeriodClosedException;
@@ -125,6 +126,9 @@ class PmInvoiceController extends Controller
     {
         if ($this->hasAcceptedEtimsSubmission($invoice)) {
             return back()->withErrors(['invoice' => 'This invoice has been accepted by eTIMS and is locked. Issue a credit note to adjust it.'])->withInput();
+        }
+        if ((float) ($invoice->written_off_amount ?? 0) > 0.009 || (float) ($invoice->credited_amount ?? 0) > 0.009) {
+            return back()->withErrors(['invoice' => 'An invoice with a posted write-off or credit adjustment is locked. Use another credit note to make a further adjustment.'])->withInput();
         }
         // The status select on this form only exposes statuses an agent can
         // _set manually_: draft, sent, cancelled. Computed statuses
@@ -1622,7 +1626,7 @@ class PmInvoiceController extends Controller
                 'allocations' => ['required', 'array', 'min:1', 'max:40'],
                 'allocations.*.invoice_id' => ['required', 'integer', 'exists:pm_invoices,id'],
                 'allocations.*.amount' => ['nullable', 'numeric', 'min:0.01'],
-                'reason' => ['nullable', 'string', 'max:255'],
+                'reason' => ['required', 'string', 'min:3', 'max:500'],
             ]);
             $allocations = collect($data['allocations'])
                 ->filter(fn ($row) => is_numeric($row['amount'] ?? null) && (float) $row['amount'] > 0)->values();
@@ -1651,7 +1655,7 @@ class PmInvoiceController extends Controller
                 }
             }
 
-            $reason = trim((string) ($data['reason'] ?? ''));
+            $reason = trim((string) $data['reason']);
             $creditNotes = DB::transaction(function () use ($allocations, $originals, $reason, $request) {
                 $created = collect();
                 foreach ($allocations as $allocation) {
@@ -1698,13 +1702,20 @@ class PmInvoiceController extends Controller
 
         $data = $request->validate([
             'amount' => ['required', 'numeric', 'min:0.01'],
-            'reason' => ['nullable', 'string', 'max:255'],
+            'reason' => ['required', 'string', 'min:3', 'max:500'],
         ]);
 
         if ($invoice->isCreditNote()) {
             return back()->withErrors(['amount' => 'You cannot issue a credit note against a credit note.']);
         }
-        $maxRefundable = (float) $invoice->amount;
+        $invoice->syncAmountPaidFromAllocations();
+        $alreadyCredited = abs((float) PmInvoice::query()
+            ->where('original_invoice_id', (int) $invoice->id)
+            ->where('invoice_kind', PmInvoice::KIND_CREDIT_NOTE)->sum('amount'));
+        $maxRefundable = max(0.0, round((float) $invoice->amount - $alreadyCredited, 2));
+        if (in_array((string) $invoice->status, [PmInvoice::STATUS_SENT, PmInvoice::STATUS_PARTIAL, PmInvoice::STATUS_WRITTEN_OFF], true)) {
+            $maxRefundable = min($maxRefundable, $invoice->balanceFloat());
+        }
         if ((float) $data['amount'] > $maxRefundable + 0.0001) {
             return back()->withErrors(['amount' => 'Credit note amount cannot exceed the invoice amount.']);
         }
@@ -1732,15 +1743,22 @@ class PmInvoiceController extends Controller
                 'invoice_type' => $invoice->invoice_type,
                 'invoice_kind' => PmInvoice::KIND_CREDIT_NOTE,
                 'original_invoice_id' => $invoice->id,
-                'description' => 'Credit note for '.$invoice->invoice_no.($data['reason'] ? ' — '.$data['reason'] : ''),
+                'description' => 'Credit note for '.$invoice->invoice_no.' — '.trim((string) $data['reason']),
             ]);
+
+            if (in_array((string) $invoice->status, [PmInvoice::STATUS_SENT, PmInvoice::STATUS_PARTIAL, PmInvoice::STATUS_WRITTEN_OFF], true)) {
+                $invoice->forceFill([
+                    'credited_amount' => round((float) ($invoice->credited_amount ?? 0) + abs($amount), 2),
+                ])->save();
+                $invoice->syncAmountPaidFromAllocations();
+            }
 
             PmInvoiceEvent::record(
                 (int) $invoice->id,
                 PmInvoiceEvent::EVENT_CREDIT_NOTE_ISSUED,
                 $request->user()?->id,
                 'Credit note '.$cn->invoice_no.' issued for KES '.number_format(abs($amount), 2),
-                ['credit_note_id' => (int) $cn->id, 'reason' => $data['reason'] ?? null]
+                ['credit_note_id' => (int) $cn->id, 'reason' => trim((string) $data['reason'])]
             );
             PmInvoiceEvent::record(
                 (int) $cn->id,
@@ -1757,6 +1775,22 @@ class PmInvoiceController extends Controller
         return redirect()
             ->route('property.revenue.invoices.show', $creditNote)
             ->with('success', 'Credit note '.$creditNote->invoice_no.' issued.');
+    }
+
+    public function writeOffBadDebt(Request $request, PmInvoice $invoice, BadDebtWriteOffService $writeOffs): RedirectResponse
+    {
+        $data = $request->validate([
+            'amount' => ['required', 'numeric', 'min:0.01'],
+            'reason' => ['required', 'string', 'min:3', 'max:500'],
+        ]);
+        try {
+            $amount = $writeOffs->writeOff($invoice, (float) $data['amount'], trim((string) $data['reason']), $request->user());
+        } catch (\RuntimeException $exception) {
+            return back()->withErrors(['write_off' => $exception->getMessage()])->withInput();
+        }
+
+        return redirect()->route('property.revenue.invoices.show', $invoice)
+            ->with('success', 'KES '.number_format($amount, 2).' written off as bad debt. The original invoice and audit history remain available.');
     }
 
     /**

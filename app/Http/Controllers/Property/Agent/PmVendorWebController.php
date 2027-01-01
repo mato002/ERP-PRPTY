@@ -220,7 +220,7 @@ class PmVendorWebController extends Controller
                     '<form method="POST" action="'.route('property.vendors.jobs.mark_paid', ['vendor' => $vendor, 'job' => $j], false).'" class="inline-flex flex-wrap items-center gap-1" data-swal-title="Mark job as paid?" data-swal-confirm="This will post settlement entries for job #'.$j->id.'. Continue?" data-swal-confirm-text="Yes, mark paid">'
                     .csrf_field()
                     .'<input type="date" name="paid_date" value="'.now()->toDateString().'" class="rounded border border-slate-300 px-2 py-1 text-xs text-slate-700" />'
-                    .'<select name="wht_rate" class="rounded border border-slate-300 px-2 py-1 text-xs text-slate-700"><option value="0">0% WHT</option><option value="5">5% WHT</option></select>'
+                    .'<select name="wht_rate" class="rounded border border-slate-300 px-2 py-1 text-xs text-slate-700"><option value="0">No WHT</option><option value="3">3% contractual</option><option value="5">5% professional / management</option><option value="20">20% non-resident</option></select>'
                     .'<input type="text" name="payment_note" placeholder="Ref / note (optional)" class="rounded border border-slate-300 px-2 py-1 text-xs text-slate-700" />'
                     .'<button type="submit" class="rounded border border-blue-300 px-2 py-1 text-xs text-blue-700 hover:bg-blue-50">Mark paid</button>'
                     .'</form>'
@@ -332,7 +332,7 @@ class PmVendorWebController extends Controller
         $data = $request->validate([
             'paid_date' => ['nullable', 'date'],
             'payment_note' => ['nullable', 'string', 'max:255'],
-            'wht_rate' => ['nullable', 'numeric', 'in:0,5'],
+            'wht_rate' => ['nullable', 'numeric', 'in:0,3,5,20'],
         ]);
 
         if ((int) $job->pm_vendor_id !== (int) $vendor->id) {
@@ -400,7 +400,7 @@ class PmVendorWebController extends Controller
                 'entry_date' => $entryDate, 'property_id' => $propertyId, 'recorded_by_user_id' => $request->user()->id,
                 'account_name' => 'Withholding Tax Payable', 'category' => PmAccountingEntry::CATEGORY_LIABILITY,
                 'entry_type' => PmAccountingEntry::TYPE_CREDIT, 'amount' => $whtAmount, 'reference' => $reference,
-                'description' => $description.' (5% WHT)', 'source_key' => 'maintenance_payment_wht',
+                'description' => $description.' ('.$whtRate.'% WHT)', 'source_key' => 'maintenance_payment_wht',
             ]);
             $lockedJob->forceFill(['vendor_wht_rate' => $whtRate, 'vendor_wht_amount' => $whtAmount])->save();
             $property = $propertyId ? Property::query()->find((int) $propertyId) : null;
@@ -423,7 +423,7 @@ class PmVendorWebController extends Controller
             'paid_date' => ['nullable', 'date'],
             'payment_note' => ['nullable', 'string', 'max:255'],
             'confirm_phrase' => ['required', 'string'],
-            'wht_rate' => ['nullable', 'numeric', 'in:0,5'],
+            'wht_rate' => ['nullable', 'numeric', 'in:0,3,5,20'],
         ]);
         if (strtoupper(trim((string) $data['confirm_phrase'])) !== 'PAY') {
             return back()->withErrors(['confirm_phrase' => 'Type PAY to confirm bulk settlement.'])->withInput();
@@ -502,7 +502,7 @@ class PmVendorWebController extends Controller
                     'entry_date' => $entryDate, 'property_id' => $propertyId, 'recorded_by_user_id' => $request->user()->id,
                     'account_name' => 'Withholding Tax Payable', 'category' => PmAccountingEntry::CATEGORY_LIABILITY,
                     'entry_type' => PmAccountingEntry::TYPE_CREDIT, 'amount' => $whtAmount, 'reference' => $reference,
-                    'description' => $description.' (5% WHT)', 'source_key' => 'maintenance_payment_wht',
+                    'description' => $description.' ('.$whtRate.'% WHT)', 'source_key' => 'maintenance_payment_wht',
                 ]);
                 $lockedJob->forceFill(['vendor_wht_rate' => $whtRate, 'vendor_wht_amount' => $whtAmount])->save();
                 $property = $propertyId ? Property::query()->find((int) $propertyId) : null;
@@ -522,7 +522,7 @@ class PmVendorWebController extends Controller
             'mpesa_phone' => ['required', 'string', 'max:32'],
             'payment_note' => ['nullable', 'string', 'max:255'],
             'confirm_phrase' => ['required', 'string'],
-            'wht_rate' => ['nullable', 'numeric', 'in:0,5'],
+            'wht_rate' => ['nullable', 'numeric', 'in:0,3,5,20'],
         ]);
         if (strtoupper(trim((string) $data['confirm_phrase'])) !== 'PAY') {
             return back()->withErrors(['confirm_phrase' => 'Type PAY to confirm M-Pesa B2C settlement.'])->withInput();

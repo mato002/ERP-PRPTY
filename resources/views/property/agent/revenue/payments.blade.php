@@ -41,6 +41,7 @@
 
     <x-slot name="actions">
         <a href="{{ route('property.revenue.reconciliation') }}" data-turbo-frame="property-main" class="inline-flex items-center justify-center gap-2 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-sm font-semibold text-indigo-800 hover:bg-indigo-100">Payment reconciliation</a>
+        <a href="{{ route('property.equity.unmatched') }}" data-turbo-frame="property-main" class="inline-flex items-center justify-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900 hover:bg-amber-100">Unmatched / suspense</a>
         <button
             type="button"
             class="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700"

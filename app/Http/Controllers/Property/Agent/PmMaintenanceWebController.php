@@ -747,9 +747,17 @@ class PmMaintenanceWebController extends Controller
             'deduct_from_landlord' => ['nullable', 'boolean'],
             'vendor_receipt' => ['nullable', 'file', 'max:10240', 'mimes:pdf,jpg,jpeg,png'],
         ]);
-        $data['expense_borne_by'] = $data['expense_borne_by'] ?? 'landlord';
+        $maintenanceRequest = PmMaintenanceRequest::query()->with('unit.property.landlords')->findOrFail((int) $data['pm_maintenance_request_id']);
+        $repairPolicy = $this->agreementRepairPolicy($maintenanceRequest);
+        $data['repair_policy'] = $repairPolicy;
+        $data['expense_borne_by'] = $repairPolicy === 'agency_absorbs'
+            ? 'agency'
+            : ($data['expense_borne_by'] ?? $maintenanceRequest->cost_bearer ?? 'landlord');
         $data['recoverable'] = $request->boolean('recoverable') || $data['expense_borne_by'] === 'tenant';
         $data['deduct_from_landlord'] = $data['expense_borne_by'] === 'landlord';
+        if ($data['status'] === 'done' && $repairPolicy === 'landlord_requires_approval') {
+            throw ValidationException::withMessages(['status' => 'Landlord approval is required before this repair can be completed. Keep the job quoted or approved until the landlord decides.']);
+        }
         if (PmMaintenanceJob::query()->where('pm_maintenance_request_id', $data['pm_maintenance_request_id'])->whereIn('status', ['quoted', 'approved', 'in_progress'])->exists()) throw ValidationException::withMessages(['pm_maintenance_request_id' => 'An active job already exists for this request. Open that job instead.']);
         $this->assertRecoverableRequestHasTenant((int) $data['pm_maintenance_request_id'], $data['recoverable']);
         if ($data['status'] === 'done' && in_array($data['expense_borne_by'], ['landlord', 'tenant'], true) && ! $request->hasFile('vendor_receipt')) {
@@ -812,9 +820,17 @@ class PmMaintenanceWebController extends Controller
             'deduct_from_landlord' => ['nullable', 'boolean'],
             'vendor_receipt' => ['nullable', 'file', 'max:10240', 'mimes:pdf,jpg,jpeg,png'],
         ]);
-        $data['expense_borne_by'] = $data['expense_borne_by'] ?? ($job->expense_borne_by ?: 'landlord');
+        $maintenanceRequest = PmMaintenanceRequest::query()->with('unit.property.landlords')->findOrFail((int) $data['pm_maintenance_request_id']);
+        $repairPolicy = $this->agreementRepairPolicy($maintenanceRequest);
+        $data['repair_policy'] = $repairPolicy;
+        $data['expense_borne_by'] = $repairPolicy === 'agency_absorbs'
+            ? 'agency'
+            : ($data['expense_borne_by'] ?? ($job->expense_borne_by ?: $maintenanceRequest->cost_bearer ?: 'landlord'));
         $data['recoverable'] = $request->boolean('recoverable') || $data['expense_borne_by'] === 'tenant';
         $data['deduct_from_landlord'] = $data['expense_borne_by'] === 'landlord';
+        if ($data['status'] === 'done' && $repairPolicy === 'landlord_requires_approval' && ! $job->landlord_approved_at) {
+            throw ValidationException::withMessages(['status' => 'Landlord approval is required before this repair can be completed.']);
+        }
         if (PmMaintenanceJob::query()->where('pm_maintenance_request_id', $data['pm_maintenance_request_id'])->where('id', '!=', $job->id)->whereIn('status', ['quoted', 'approved', 'in_progress'])->exists()) throw ValidationException::withMessages(['pm_maintenance_request_id' => 'An active job already exists for this request. Open that job instead.']);
         $this->assertRecoverableRequestHasTenant((int) $data['pm_maintenance_request_id'], $data['recoverable']);
         if ($job->tenant_charge_invoice_id && $data['status'] !== 'done') {
@@ -901,6 +917,9 @@ class PmMaintenanceWebController extends Controller
         ]);
         if ($data['status'] === 'done' && $job->actual_amount === null) {
             throw ValidationException::withMessages(['actual_amount' => 'Enter the final actual cost in Edit job before marking this job complete.']);
+        }
+        if ($data['status'] === 'done' && $job->repair_policy === 'landlord_requires_approval' && ! $job->landlord_approved_at) {
+            throw ValidationException::withMessages(['status' => 'Landlord approval is required before this repair can be completed.']);
         }
         if ($data['status'] === 'done' && in_array((string) $job->expense_borne_by, ['landlord', 'tenant'], true)
             && ! $job->files()->where('role', 'vendor_receipt')->exists()) {
@@ -1036,6 +1055,17 @@ class PmMaintenanceWebController extends Controller
             'columns' => ['Scope', 'Property / unit', 'Period', 'Spend', 'Tickets', 'vs budget', 'Notes'],
             'tableRows' => $rows,
         ]);
+    }
+
+    private function agreementRepairPolicy(PmMaintenanceRequest $request): string
+    {
+        $policies = $request->unit?->property?->landlords
+            ?->map(fn ($landlord): string => (string) ($landlord->pivot->repair_policy ?? 'landlord_auto_deduct'))
+            ->filter()->values() ?? collect();
+
+        if ($policies->contains('landlord_requires_approval')) return 'landlord_requires_approval';
+        if ($policies->isNotEmpty() && $policies->every(fn (string $policy): bool => $policy === 'agency_absorbs')) return 'agency_absorbs';
+        return 'landlord_auto_deduct';
     }
 
     private function assertRecoverableRequestHasTenant(int $requestId, bool $recoverable): void

@@ -82,8 +82,25 @@ class PropertyPaymentSettlementService
                 default => null,
             };
 
-            $targetInvoiceId = (int) data_get($payment->meta, 'invoice_id', 0);
-            if ($targetInvoiceId > 0) {
+            $allocationPlan = data_get($payment->meta, 'allocation_plan');
+            if (is_array($allocationPlan) && $allocationPlan !== []) {
+                $remaining = round((float) $payment->amount, 2);
+                foreach ($allocationPlan as $allocationRow) {
+                    $invoiceId = (int) ($allocationRow['invoice_id'] ?? 0);
+                    $amount = round((float) ($allocationRow['amount'] ?? 0), 2);
+                    if ($invoiceId <= 0 || $amount <= 0) continue;
+
+                    $invoice = PmInvoice::query()->findOrFail($invoiceId);
+                    $allocation = $this->createAllocation($payment, $invoice, $amount, false);
+                    if (abs((float) $allocation->amount - $amount) > 0.009) {
+                        throw new RuntimeException('An invoice balance changed while this split was being posted. Refresh the allocation screen and try again.');
+                    }
+                    $remaining = round($remaining - (float) $allocation->amount, 2);
+                }
+                app(TenantCreditService::class)->syncOverpaymentCreditToPaymentRemainder($payment);
+            } else {
+                $targetInvoiceId = (int) data_get($payment->meta, 'invoice_id', 0);
+                if ($targetInvoiceId > 0) {
                 $targetInvoice = PmInvoice::query()
                     ->whereKey($targetInvoiceId)
                     ->where(function (Builder $q) use ($payment): void {
@@ -102,10 +119,12 @@ class PropertyPaymentSettlementService
                 } else {
                     $remaining = $this->allocatePaymentToOpenInvoices($payment, $invoiceType);
                 }
-            } else {
-                $remaining = $this->allocatePaymentToOpenInvoices($payment, $invoiceType);
+                } else {
+                    $remaining = $this->allocatePaymentToOpenInvoices($payment, $invoiceType);
+                }
             }
 
+            $this->registerDepositAllocations($payment);
             $payment->load('allocations.invoice.unit');
             $this->reconcileTenantCreditQuietly((int) $payment->pm_tenant_id);
             try {
@@ -292,6 +311,7 @@ class PropertyPaymentSettlementService
                 ->sum('amount'), 2);
             $remaining = round($amount - $allocated, 2);
 
+            $this->registerDepositAllocations($payment);
             $payment->load('allocations.invoice.unit');
             $this->finalizeIdentifiedPayment($payment, $actor, $remaining);
             $this->repairTenantIfDriftDetected($tenantId);
@@ -947,6 +967,35 @@ class PropertyPaymentSettlementService
     {
         return \App\Models\PropertyPortalSetting::isPaymentReceiptAutomationEnabled()
             && \App\Support\Property\MpesaIntegrationConfig::autoReceiptEnabled();
+    }
+
+    /** Record deposit invoice portions as held liabilities tied to the source receipt. */
+    private function registerDepositAllocations(PmPayment $payment): void
+    {
+        if (! Schema::hasTable('pm_tenant_deposits') || ! Schema::hasColumn('pm_tenant_deposits', 'pm_payment_id')) return;
+        $payment->loadMissing('allocations.invoice');
+        $ids = [];
+        $meta = is_array($payment->meta) ? $payment->meta : [];
+        $registered = (array) ($meta['held_deposit_allocation_ids'] ?? []);
+        foreach ($payment->allocations->filter(fn ($allocation) => ! $allocation->is_reversed) as $allocation) {
+            $invoice = $allocation->invoice;
+            if (! $invoice || ! in_array(strtolower((string) $invoice->invoice_type), ['deposit', 'security_deposit'], true)) continue;
+            if (isset($registered[(string) $allocation->id])) continue;
+            $deposit = PmTenantDeposit::query()->create([
+                'tenant_id' => (int) $payment->pm_tenant_id,
+                'pm_payment_id' => (int) $payment->id,
+                'amount' => round((float) $allocation->amount, 2),
+                'status' => 'held',
+                'agent_user_id' => $payment->agent_user_id,
+            ]);
+            $ids[] = (int) $deposit->id;
+            $registered[(string) $allocation->id] = (int) $deposit->id;
+        }
+        if ($ids !== []) {
+            $meta['held_deposit_allocation_ids'] = $registered;
+            $meta['held_security_deposit_ids'] = array_values(array_unique(array_merge((array) ($meta['held_security_deposit_ids'] ?? []), $ids)));
+            $payment->update(['meta' => $meta]);
+        }
     }
 
     private function lockPayment(PmPayment $payment): PmPayment

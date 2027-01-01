@@ -31,6 +31,8 @@ final class LandlordSettlementService
 
     public const LINE_OTHER = 'other';
 
+    public const LINE_COMMISSION = 'commission';
+
     public const LINE_ADVANCE = 'advance';
 
     /** @var array<string, array{properties: array<int, int>}>|null */
@@ -61,6 +63,11 @@ final class LandlordSettlementService
                 'property_landlord.commission_basis',
                 'property_landlord.provider_cost_payer',
                 'property_landlord.advances_allowed',
+                'property_landlord.remit_rent', 'property_landlord.remit_water',
+                'property_landlord.remit_garbage', 'property_landlord.remit_service_charge',
+                'property_landlord.commission_type', 'property_landlord.fixed_commission_amount',
+                'property_landlord.collection_mode',
+                'property_landlord.repair_policy',
                 'u.name as landlord_name',
                 'p.name as property_name',
             ])
@@ -75,13 +82,17 @@ final class LandlordSettlementService
         $commissionPct = $this->commission->commissionPercentForProperty($propertyId);
 
         $collected = $this->collectedByTypeForProperty($propertyId, $periodStart, $periodEnd);
+        $remitRent = (bool) ($link->remit_rent ?? true);
+        $remitWater = (bool) ($link->remit_water ?? true);
+        $remitGarbage = (bool) ($link->remit_garbage ?? true);
+        $remitServiceCharge = (bool) ($link->remit_service_charge ?? true);
         $ownerCollected = [
-            'rent' => round($collected['rent'] * $ownershipFactor, 2),
-            'garbage' => round($collected['garbage'] * $ownershipFactor, 2),
-            'water' => round($collected['water'] * $ownershipFactor, 2),
-            'other' => round($collected['other'] * $ownershipFactor, 2),
+            'rent' => round(($remitRent ? $collected['rent'] : 0) * $ownershipFactor, 2),
+            'garbage' => round(($remitGarbage ? $collected['garbage'] : 0) * $ownershipFactor, 2),
+            'water' => round(($remitWater ? $collected['water'] : 0) * $ownershipFactor, 2),
+            'other' => round(($remitServiceCharge ? $collected['other'] : 0) * $ownershipFactor, 2),
             'penalties' => round($collected['penalties'] * $ownershipFactor, 2),
-            'total' => round(max(0.0, $collected['total'] - $collected['penalties']) * $ownershipFactor, 2),
+            'total' => round((($remitRent ? $collected['rent'] : 0) + ($remitGarbage ? $collected['garbage'] : 0) + ($remitWater ? $collected['water'] : 0) + ($remitServiceCharge ? $collected['other'] : 0)) * $ownershipFactor, 2),
         ];
 
         $settlementBasis = in_array((string) ($link->settlement_basis ?? 'collected'), ['collected', 'guaranteed_rent'], true)
@@ -90,9 +101,11 @@ final class LandlordSettlementService
             ? (string) ($link->commission_basis ?? 'all_collected') : 'all_collected';
         $providerCostPayer = in_array((string) ($link->provider_cost_payer ?? 'agency'), ['landlord', 'agency'], true)
             ? (string) ($link->provider_cost_payer ?? 'agency') : 'agency';
+        $collectionMode = (string) ($link->collection_mode ?? 'agency_collects');
+        $commissionType = (string) ($link->commission_type ?? 'percentage');
         $advancesAllowed = (bool) ($link->advances_allowed ?? true);
         $contractRent = $settlementBasis === 'guaranteed_rent'
-            ? round($this->contractedRentForPeriod($propertyId, $periodStart, $periodEnd) * $ownershipFactor, 2)
+            ? round(($remitRent ? $this->contractedRentForPeriod($propertyId, $periodStart, $periodEnd) : 0) * $ownershipFactor, 2)
             : 0.0;
         $nonRentCollected = round($ownerCollected['garbage'] + $ownerCollected['water'] + $ownerCollected['other'], 2);
         $agreementGross = $settlementBasis === 'guaranteed_rent'
@@ -106,8 +119,12 @@ final class LandlordSettlementService
         ];
         $commissionCalculation = app(CommissionCalculatorService::class)->forLandlord($propertyId, $landlordId, $commissionAmounts);
         $commissionable = (float) $commissionCalculation['commissionable'];
-        $agreementManagementFee = (float) $commissionCalculation['commission'];
-        $managementVat = (float) $commissionCalculation['vat'];
+        $agreementManagementFee = $commissionType === 'fixed_amount'
+            ? round((float) ($link->fixed_commission_amount ?? 0), 2)
+            : (float) $commissionCalculation['commission'];
+        $managementVat = $commissionType === 'fixed_amount'
+            ? round($agreementManagementFee * (float) $commissionCalculation['vat_rate'] / 100, 2)
+            : (float) $commissionCalculation['vat'];
         $managementFee = $agreementManagementFee;
         $netCollected = round($ownerCollected['total'] - $managementFee - $managementVat, 2);
 
@@ -116,7 +133,6 @@ final class LandlordSettlementService
         $periodCredits = $this->ledgerSum($landlordId, $propertyId, PmLandlordLedgerEntry::DIRECTION_CREDIT, $periodStart, $periodEnd);
         $periodDebits = round($this->ledgerSum($landlordId, $propertyId, PmLandlordLedgerEntry::DIRECTION_DEBIT, $periodStart, $periodEnd) + $periodRemitted, 2);
         $closingBalance = round($balanceBf + $periodCredits - $periodDebits, 2);
-        $netAmountDue = max(0.0, $closingBalance);
 
         $deductions = $this->periodDeductions($landlordId, $propertyId, $periodStart, $periodEnd);
         $additions = $this->periodAdditions($propertyId, $periodStart, $periodEnd);
@@ -135,6 +151,17 @@ final class LandlordSettlementService
             ? round(collect($deductions)->where('line_type', self::LINE_OTHER)->sum('amount'), 2)
             : 0.0;
         $agreementNetEstimate = round(max(0.0, $agreementGross - $agreementManagementFee - $managementVat - $providerCostDeductions), 2);
+        $fixedCommissionPosted = $commissionType === 'fixed_amount' && $collectionMode === 'agency_collects' && $commissionInvoice
+            && PmLandlordLedgerEntry::query()->where('reference_type', 'landlord_fixed_commission_invoice')
+                ->where('reference_id', (int) $commissionInvoice->id)->where('user_id', $landlordId)
+                ->where('property_id', $propertyId)->where('direction', PmLandlordLedgerEntry::DIRECTION_DEBIT)->whereNull('reversal_of_id')->exists();
+        $fixedCommissionToSubtract = $commissionType === 'fixed_amount' && ! $fixedCommissionPosted ? $managementFee + $managementVat : 0.0;
+        $baseDue = max(0.0, round($closingBalance - $fixedCommissionToSubtract, 2));
+        $guaranteedShortfall = $settlementBasis === 'guaranteed_rent' && $advancesAllowed && $collectionMode === 'agency_collects'
+            ? max(0.0, round($agreementNetEstimate - $baseDue, 2)) : 0.0;
+        $netAmountDue = $collectionMode === 'landlord_collects'
+            ? 0.0
+            : max(0.0, round($baseDue + $guaranteedShortfall, 2));
         $utilityReceived = round($collected['garbage'] + $collected['water'], 2);
         $otherExpenses = round(max(0.0, $collected['other']), 2);
 
@@ -172,7 +199,14 @@ final class LandlordSettlementService
                 'commission_basis' => $commissionBasis,
                 'provider_cost_payer' => $providerCostPayer,
                 'advances_allowed' => $advancesAllowed,
+                'collection_mode' => $collectionMode,
+                'repair_policy' => (string) ($link->repair_policy ?? 'landlord_auto_deduct'),
+                'commission_type' => $commissionType,
+                'fixed_commission_amount' => round((float) ($link->fixed_commission_amount ?? 0), 2),
+                'remit_rent' => $remitRent, 'remit_water' => $remitWater,
+                'remit_garbage' => $remitGarbage, 'remit_service_charge' => $remitServiceCharge,
                 'contracted_rent_share' => $contractRent,
+                'auto_advance_shortfall' => $guaranteedShortfall,
                 'gross_entitlement' => $agreementGross,
                 'commissionable_amount' => round($commissionable, 2),
                 'management_fee' => $agreementManagementFee,
@@ -205,43 +239,8 @@ final class LandlordSettlementService
         User $actor,
         ?float $amountOverride = null,
     ): PmLandlordPayout {
-        $amount = $amountOverride ?? (float) ($settlement['net_amount_due'] ?? 0);
-        if ($amount <= 0) {
-            throw new InvalidArgumentException('Settlement net amount due must be greater than zero.');
-        }
-
-        $propertyId = (int) ($settlement['property_id'] ?? 0);
-        $landlordId = (int) ($settlement['landlord_id'] ?? 0);
-        $periodMonth = (string) ($settlement['period_month'] ?? '');
-        $propertyName = (string) ($settlement['property_name'] ?? 'Property');
-        $periodLabel = (string) ($settlement['period_label'] ?? $periodMonth);
-
-        return DB::transaction(function () use ($amount, $actor, $propertyId, $landlordId, $periodMonth, $propertyName, $periodLabel, $settlement) {
-            $this->assertSettlementPeriodAvailable((int) $actor->id, $landlordId, $propertyId, $periodMonth);
-            $payout = PmLandlordPayout::query()->create([
-                'agent_user_id' => (int) $actor->id,
-                'total_amount' => $amount,
-                'status' => 'draft',
-                'created_by' => (int) $actor->id,
-            ]);
-            PmFinanceAuditLog::record('landlord_payout_created', 'pm_landlord_payout', (int) $payout->id, [
-                'actor_user_id' => (int) $actor->id,
-                'new_values' => ['status' => 'draft', 'total_amount' => $amount, 'landlord_id' => $landlordId, 'property_id' => $propertyId],
-            ]);
-
-            PmLandlordPayoutItem::query()->create([
-                'payout_id' => (int) $payout->id,
-                'landlord_id' => $landlordId,
-                'property_id' => $propertyId > 0 ? $propertyId : null,
-                'amount' => $amount,
-                'line_type' => self::LINE_REMITTANCE,
-                'description' => 'Rent remittance — '.$propertyName.' ('.$periodLabel.')',
-                'period_month' => $periodMonth !== '' ? $periodMonth : null,
-                'settlement_lock_key' => $this->settlementLockKey((int) $actor->id, $landlordId, $propertyId, $periodMonth),
-            ]);
-
-            return $payout->fresh(['items']);
-        });
+        if ($amountOverride !== null) $settlement['net_amount_due'] = $amountOverride;
+        return $this->createPayoutFromSettlements([$settlement], $actor);
     }
 
     /** Create one landlord payout with separate ledger items for multiple properties. */
@@ -277,16 +276,17 @@ final class LandlordSettlementService
             ]);
             foreach ($settlements as $settlement) {
                 $periodMonth = (string) ($settlement['period_month'] ?? '');
-                PmLandlordPayoutItem::query()->create([
-                    'payout_id' => (int) $payout->id,
-                    'landlord_id' => $landlordIds[0],
-                    'property_id' => (int) $settlement['property_id'],
-                    'amount' => round((float) $settlement['net_amount_due'], 2),
+                $shortfall = min((float) $settlement['net_amount_due'], max(0.0, (float) data_get($settlement, 'agreement.auto_advance_shortfall', 0)));
+                $remittance = max(0.0, round((float) $settlement['net_amount_due'] - $shortfall, 2));
+                if ($remittance > 0) PmLandlordPayoutItem::query()->create([
+                    'payout_id' => (int) $payout->id, 'landlord_id' => $landlordIds[0],
+                    'property_id' => (int) $settlement['property_id'], 'amount' => $remittance,
                     'line_type' => self::LINE_REMITTANCE,
                     'description' => 'Rent remittance — '.((string) ($settlement['property_name'] ?? 'Property')).' ('.((string) ($settlement['period_label'] ?? $periodMonth)).')',
                     'period_month' => $periodMonth !== '' ? $periodMonth : null,
                     'settlement_lock_key' => $this->settlementLockKey((int) $actor->id, $landlordIds[0], (int) $settlement['property_id'], $periodMonth),
                 ]);
+                if ($shortfall > 0) app(LandlordAdvanceService::class)->attachGuaranteedShortfallAdvance($payout, $settlement, $shortfall);
             }
             return $payout->fresh(['items']);
         });
@@ -306,7 +306,7 @@ final class LandlordSettlementService
             ->join('pm_landlord_payouts as payout', 'payout.id', '=', 'item.payout_id')
             ->where('payout.agent_user_id', $agentId)->where('item.landlord_id', $landlordId)
             ->where('item.property_id', $propertyId)->where('item.period_month', $periodMonth)
-            ->where('item.line_type', self::LINE_REMITTANCE)->whereIn('payout.status', ['draft', 'approved', 'paid'])
+            ->whereIn('item.line_type', [self::LINE_REMITTANCE, self::LINE_ADVANCE])->whereIn('payout.status', ['draft', 'approved', 'paid'])
             ->exists();
         if ($exists) throw new InvalidArgumentException('A payout already exists for this landlord, property and period. Review its draft or paid status before creating another.');
     }
@@ -436,6 +436,9 @@ final class LandlordSettlementService
                     (int) $payout->id,
                     $paidAt,
                 );
+                if ($lineType === self::LINE_ADVANCE) {
+                    $item->update(['advance_status' => LandlordAdvanceService::STATUS_OPEN]);
+                }
             }
 
             $payout->update([
@@ -480,7 +483,7 @@ final class LandlordSettlementService
                 COALESCE(SUM(CASE WHEN invoice_type = '".PmInvoice::TYPE_RENT."' THEN principal_amount ELSE 0 END), 0) as rent,
                 COALESCE(SUM(CASE WHEN invoice_type = '".PmInvoice::TYPE_GARBAGE."' THEN allocation_amount ELSE 0 END), 0) as garbage,
                 COALESCE(SUM(CASE WHEN invoice_type = '".PmInvoice::TYPE_WATER."' THEN principal_amount ELSE 0 END), 0) as water,
-                COALESCE(SUM(CASE WHEN invoice_type NOT IN ('".PmInvoice::TYPE_RENT."', '".PmInvoice::TYPE_GARBAGE."', '".PmInvoice::TYPE_WATER."') THEN allocation_amount ELSE 0 END), 0) as other,
+                COALESCE(SUM(CASE WHEN invoice_type NOT IN ('".PmInvoice::TYPE_RENT."', '".PmInvoice::TYPE_GARBAGE."', '".PmInvoice::TYPE_WATER."', 'deposit', 'security_deposit') THEN allocation_amount ELSE 0 END), 0) as other,
                 COALESCE(SUM(CASE WHEN invoice_type IN ('".PmInvoice::TYPE_RENT."', '".PmInvoice::TYPE_WATER."') THEN allocation_amount - principal_amount ELSE 0 END), 0) as penalties,
                 COALESCE(SUM(allocation_amount), 0) as total
             ")
@@ -1639,6 +1642,7 @@ final class LandlordSettlementService
             ->map(function (PmLandlordLedgerEntry $entry) {
                 $refType = (string) ($entry->reference_type ?? '');
                 $lineType = match (true) {
+                    $refType === 'landlord_fixed_commission_invoice' => self::LINE_COMMISSION,
                     $refType === 'pm_tenant_deposit' => self::LINE_DEPOSIT_REFUND,
                     str_contains(strtolower((string) $entry->description), 'deposit refund') => self::LINE_DEPOSIT_REFUND,
                     str_contains(strtolower((string) $entry->description), 'kra'),

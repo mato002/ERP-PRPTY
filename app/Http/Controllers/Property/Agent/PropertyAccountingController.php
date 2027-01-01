@@ -17,6 +17,7 @@ use App\Models\StaffFinalSettlement;
 use App\Models\PmInvoice;
 use App\Models\PmPayment;
 use App\Models\PmLandlordLedgerEntry;
+use App\Models\PmLandlordCommissionInvoice;
 use App\Models\PmLandlordPayout;
 use App\Models\PmLandlordPayoutItem;
 use App\Models\PmMaintenanceJob;
@@ -54,6 +55,7 @@ use App\Services\Property\PropertyMoney;
 use App\Services\Property\KenyaPayrollCalculator;
 use App\Services\Property\PropertyPayrollHrInputs;
 use App\Services\Property\MriScheduleService;
+use App\Services\Property\PropertyTrustAccountingService;
 use App\Services\Property\PropertyTakeonBalanceService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
@@ -95,6 +97,7 @@ class PropertyAccountingController extends Controller
         $formulas = app(FinancialReportingFormulaService::class);
         $accountsReceivable = $formulas->outstandingGlobal();
         $landlordPayable = $formulas->landlordPayableGlobal();
+        $trustBalances = app(PropertyTrustAccountingService::class)->balances((int) (AgentWorkspaceScope::currentAgentUserId() ?? 0), now());
 
         $accountsPayable = (float) PmAccountingEntry::query()
             ->where('account_name', 'like', '%payable%')
@@ -153,6 +156,9 @@ class PropertyAccountingController extends Controller
                 ['label' => 'Cash Balance', 'value' => PropertyMoney::kes($cashBalance), 'hint' => 'Cash & bank'],
                 ['label' => 'Tenant arrears', 'value' => PropertyMoney::kes($accountsReceivable), 'hint' => 'Billable open invoice balances'],
                 ['label' => 'Landlord payable', 'value' => PropertyMoney::kes($landlordPayable), 'hint' => 'Net owed to landlords'],
+                ['label' => 'Tenant deposits held', 'value' => PropertyMoney::kes((float) $trustBalances['tenant_deposit_liability']), 'hint' => 'Ring-fenced refundable liability'],
+                ['label' => 'Trust cash available', 'value' => PropertyMoney::kes((float) $trustBalances['cash_available_after_deposits']), 'hint' => 'Cash and bank less held deposits'],
+                ['label' => 'Agency earned revenue', 'value' => PropertyMoney::kes((float) $trustBalances['agency_earned_revenue']), 'hint' => 'Posted income this month'],
                 ['label' => 'Accounts Payable', 'value' => PropertyMoney::kes($accountsPayable), 'hint' => 'Supplier and other payables'],
                 ['label' => 'Revenue (This Month)', 'value' => PropertyMoney::kes($income), 'hint' => 'Income credits'],
                 ['label' => 'Expenses (This Month)', 'value' => PropertyMoney::kes($expenses), 'hint' => 'Expense debits'],
@@ -3891,7 +3897,7 @@ class PropertyAccountingController extends Controller
             'narration' => ['nullable', 'string', 'max:500'],
             'notes' => ['nullable', 'string', 'max:2000'],
             'control_amount' => ['required', 'numeric', 'gt:0'],
-            'wht_rate' => ['nullable', 'numeric', 'in:0,5'],
+            'wht_rate' => ['nullable', 'numeric', 'in:0,3,5,20'],
             'pm_ezen_bill_id' => ['nullable', 'integer'],
             'return_to' => ['nullable', 'in:vendors'],
             'lines' => ['required', 'array', 'min:1'],
@@ -4265,6 +4271,26 @@ class PropertyAccountingController extends Controller
         return redirect()
             ->route('property.accounting.payables.landlord_payouts')
             ->with('status', $payouts->count().' separate draft payout(s) created for '.PropertyMoney::kes($total).'. Each landlord must be paid as a separate recipient.');
+    }
+
+    public function issueDirectCollectionCommissionInvoice(Request $request, \App\Services\Property\LandlordCommissionInvoiceService $invoices): RedirectResponse
+    {
+        $data = $request->validate([
+            'property_id' => ['required', 'integer', 'min:1'],
+            'landlord_id' => ['required', 'integer', 'min:1'],
+            'month' => ['required', 'date_format:Y-m'],
+        ]);
+        $property = Property::query()->findOrFail((int) $data['property_id']);
+        abort_unless($property->landlords()->whereKey((int) $data['landlord_id'])->exists(), 403);
+        try {
+            $invoice = $invoices->issueForDirectCollectionSettlement(
+                (int) $data['property_id'], (int) $data['landlord_id'], (string) $data['month'], (int) $request->user()->id,
+            );
+        } catch (\Throwable $exception) {
+            return back()->withErrors(['commission_invoice' => $exception->getMessage()]);
+        }
+        if (! $invoice) return back()->withErrors(['commission_invoice' => 'No commission is due for this direct-collection settlement.']);
+        return back()->with('status', 'Commission invoice '.$invoice->invoice_no.' is ready for '.$invoice->currency.' '.number_format((float) $invoice->total_amount, 2).'.');
     }
 
     public function approveLandlordPayout(Request $request, PmLandlordPayout $payout, LandlordSettlementService $settlements): RedirectResponse
@@ -4950,45 +4976,92 @@ class PropertyAccountingController extends Controller
             }, $format);
         }
 
-        return property_view('property.agent.accounting.reports.balance_sheet', compact('asAt', 'assets', 'liabilities', 'equity', 'currentEarnings'));
+        $trustBalances = app(PropertyTrustAccountingService::class)->balances((int) (AgentWorkspaceScope::currentAgentUserId() ?? 0), Carbon::parse($asAt));
+        return property_view('property.agent.accounting.reports.balance_sheet', compact('asAt', 'assets', 'liabilities', 'equity', 'currentEarnings', 'trustBalances'));
     }
 
     public function agedReceivables(Request $request): View|StreamedResponse
     {
+        $propertyId = max(0, (int) $request->query('property_id', 0));
+        $asOf = $request->date('as_of') ?? now();
         $balanceSnapshot = app(FinanceBalanceSnapshotService::class);
-        $rows = $balanceSnapshot
-            ->withPositiveBalance($balanceSnapshot->billableArQuery()->with(['tenant', 'unit.property']))
-            ->get()
-            ->map(function (PmInvoice $inv) use ($balanceSnapshot) {
-                $balance = $balanceSnapshot->invoiceBalance($inv);
-                $days = \App\Support\Property\InvoiceAging::overdueDays($inv->due_date, now());
-                return ['invoice' => $inv, 'balance' => $balance, 'days' => $days];
-            });
+        $invoices = $balanceSnapshot->billableArQuery()->with(['tenant', 'unit.property'])
+            ->whereDate('issue_date', '<=', $asOf->toDateString())
+            ->when($propertyId > 0, fn ($query) => $query->whereHas('unit', fn ($unit) => $unit->where('property_id', $propertyId)))
+            ->get();
+        $appliedByInvoice = DB::table('pm_payment_allocations as a')->join('pm_payments as pay', 'pay.id', '=', 'a.pm_payment_id')
+            ->whereIn('a.pm_invoice_id', $invoices->pluck('id'))
+            ->where('pay.status', PmPayment::STATUS_COMPLETED)->whereDate('pay.paid_at', '<=', $asOf->toDateString())
+            ->where(function ($query) use ($asOf): void {
+                $query->whereNull('a.is_reversed')->orWhere('a.is_reversed', false)->orWhere('a.reversed_at', '>', $asOf->endOfDay());
+            })
+            ->selectRaw('a.pm_invoice_id, SUM(a.amount) as applied')->groupBy('a.pm_invoice_id')->pluck('applied', 'a.pm_invoice_id');
+        $rows = $invoices->map(function (PmInvoice $inv) use ($appliedByInvoice, $asOf): array {
+            $balance = max(0.0, round((float) $inv->amount - (float) ($appliedByInvoice[$inv->id] ?? 0), 2));
+            $days = \App\Support\Property\InvoiceAging::overdueDays($inv->due_date, $asOf);
+            return ['invoice' => $inv, 'balance' => $balance, 'days' => $days];
+        })->filter(fn (array $row) => $row['balance'] > 0.009)->values();
+
+        $tenantIds = $rows->pluck('invoice.pm_tenant_id')->filter()->unique()->values();
+        $lastPayments = DB::table('pm_payment_allocations as a')
+            ->join('pm_payments as pay', 'pay.id', '=', 'a.pm_payment_id')
+            ->join('pm_invoices as i', 'i.id', '=', 'a.pm_invoice_id')
+            ->whereIn('i.pm_tenant_id', $tenantIds)
+            ->where('pay.status', PmPayment::STATUS_COMPLETED)
+            ->whereDate('pay.paid_at', '<=', $asOf->toDateString())
+            ->whereNotNull('pay.paid_at')
+            ->when($propertyId > 0, fn ($query) => $query->where('i.property_unit_id', '>', 0)->whereExists(fn ($sub) => $sub->selectRaw('1')->from('property_units as u')->whereColumn('u.id', 'i.property_unit_id')->where('u.property_id', $propertyId)))
+            ->when(Schema::hasColumn('pm_payment_allocations', 'is_reversed'), fn ($query) => $query->where(fn ($active) => $active->whereNull('a.is_reversed')->orWhere('a.is_reversed', false)))
+            ->selectRaw('i.pm_tenant_id, MAX(pay.paid_at) as last_paid_at')->groupBy('i.pm_tenant_id')->pluck('last_paid_at', 'i.pm_tenant_id');
+        $rows = $rows->groupBy(fn ($row) => (int) $row['invoice']->pm_tenant_id.'-'.(int) $row['invoice']->property_unit_id)->map(function ($invoices) use ($lastPayments) {
+            $first = $invoices->first();
+            $tenantId = (int) $first['invoice']->pm_tenant_id;
+            $days = max(array_column($invoices->all(), 'days'));
+            $buckets = ['0-30' => 0.0, '31-60' => 0.0, '61-90' => 0.0, '90+' => 0.0];
+            foreach ($invoices as $invoiceRow) {
+                $bucket = match (true) {
+                    $invoiceRow['days'] <= 30 => '0-30',
+                    $invoiceRow['days'] <= 60 => '31-60',
+                    $invoiceRow['days'] <= 90 => '61-90',
+                    default => '90+',
+                };
+                $buckets[$bucket] += (float) $invoiceRow['balance'];
+            }
+            return [
+                'invoice' => $first['invoice'],
+                'invoices' => $invoices->pluck('invoice')->values(),
+                'balance' => round((float) $invoices->sum('balance'), 2),
+                'days' => $days,
+                'buckets' => array_map(fn ($amount) => round($amount, 2), $buckets),
+                'last_payment_date' => ! empty($lastPayments[$tenantId]) ? Carbon::parse($lastPayments[$tenantId])->toDateString() : null,
+            ];
+        })->values();
 
         $export = strtolower((string) $request->query('export', $request->query('format', '')));
         if (in_array($export, TabularExport::REVENUE_FORMATS, true)) {
-            return TabularExport::stream('aged-receivables', ['Tenant', 'Property', 'Invoice', 'Due date', 'Days overdue', '0-30', '31-60', '61-90', '90+', 'Balance (KES)'], static function () use ($rows): iterable {
+            return TabularExport::stream('aged-receivables', ['Tenant', 'Tenant phone', 'Property', 'Invoices', 'Last payment date', 'Days overdue', '0-30', '31-60', '61-90', '90+', 'Balance (KES)'], static function () use ($rows): iterable {
                 foreach ($rows as $row) {
                     $invoice = $row['invoice'];
                     $balance = (float) $row['balance'];
                     $days = (int) $row['days'];
                     yield [
                         (string) ($invoice->tenant?->name ?? ''),
+                        (string) ($invoice->tenant?->phone ?? ''),
                         (string) ($invoice->unit?->property?->name ?? ''),
-                        (string) ($invoice->invoice_number ?? $invoice->id),
-                        $invoice->due_date?->format('Y-m-d') ?? '',
+                        $row['invoices']->pluck('invoice_no')->filter()->implode(', '),
+                        (string) ($row['last_payment_date'] ?? ''),
                         (string) $days,
-                        (string) ($days <= 30 ? $balance : 0),
-                        (string) ($days > 30 && $days <= 60 ? $balance : 0),
-                        (string) ($days > 60 && $days <= 90 ? $balance : 0),
-                        (string) ($days > 90 ? $balance : 0),
+                        (string) $row['buckets']['0-30'],
+                        (string) $row['buckets']['31-60'],
+                        (string) $row['buckets']['61-90'],
+                        (string) $row['buckets']['90+'],
                         (string) $balance,
                     ];
                 }
             }, $export);
         }
 
-        return property_view('property.agent.accounting.reports.aged_receivables', ['rows' => $rows]);
+        return property_view('property.agent.accounting.reports.aged_receivables', ['rows' => $rows, 'properties' => Property::query()->orderBy('name')->get(['id', 'name']), 'propertyId' => $propertyId, 'asOf' => $asOf->toDateString()]);
     }
 
     public function agedPayables(Request $request): View|StreamedResponse
@@ -5013,6 +5086,44 @@ class PropertyAccountingController extends Controller
             : collect();
 
         return $this->agedPayablesResponse($request, $rows);
+    }
+
+    public function agencyNetRevenue(Request $request): View|StreamedResponse
+    {
+        $from = $request->date('from')?->toDateString() ?? now()->startOfMonth()->toDateString();
+        $to = $request->date('to')?->toDateString() ?? now()->toDateString();
+        abort_if($from > $to, 422, 'The start date must be before the end date.');
+        $propertyId = max(0, (int) $request->query('property_id', 0));
+        $rows = [];
+        $commissionRows = PmLandlordCommissionInvoice::query()->with(['property', 'landlord'])
+            ->whereBetween('issue_date', [$from, $to])->when($propertyId > 0, fn ($q) => $q->where('property_id', $propertyId))->get();
+        foreach ($commissionRows as $invoice) {
+            $rows[] = [$invoice->issue_date?->toDateString() ?? '', $invoice->property?->name ?? '—', 'Management commission', $invoice->landlord?->name ?? '—', (float) $invoice->commission_amount, 0.0, 'Commission invoice '.$invoice->invoice_no];
+        }
+        $entries = PmAccountingEntry::query()->whereBetween('entry_date', [$from, $to])
+            ->when($propertyId > 0, fn ($q) => $q->where(fn ($scope) => $scope->where('property_id', $propertyId)->orWhereNull('property_id')))
+            ->where(function ($q) { $q->where('account_name', 'like', '%agency%')->orWhere('account_name', 'like', '%letting%')->orWhere('account_name', 'like', '%placement%')->orWhere('account_name', 'like', '%retained%'); })
+            ->where('account_name', 'not like', '%commission%')
+            ->get();
+        foreach ($entries as $entry) {
+            $income = strtolower((string) $entry->category) === PmAccountingEntry::CATEGORY_INCOME && strtolower((string) $entry->entry_type) === PmAccountingEntry::TYPE_CREDIT;
+            $expense = strtolower((string) $entry->category) === PmAccountingEntry::CATEGORY_EXPENSE;
+            if (! $income && ! $expense) continue;
+            $rows[] = [$entry->entry_date?->toDateString() ?? '', $entry->property?->name ?? 'Agency-wide', (string) $entry->account_name, '', $income ? (float) $entry->amount : 0.0, $expense ? (float) $entry->amount : 0.0, (string) ($entry->description ?: $entry->reference)];
+        }
+        usort($rows, static fn (array $a, array $b) => strcmp((string) $a[0], (string) $b[0]));
+        $incomeTotal = round(array_sum(array_column($rows, 4)), 2);
+        $expenseTotal = round(array_sum(array_column($rows, 5)), 2);
+        $columns = ['Date', 'Property', 'Revenue / expense category', 'Landlord', 'Agency income (KES)', 'Agency expense (KES)', 'Reference'];
+        $export = strtolower((string) $request->query('export', $request->query('format', '')));
+        if (in_array($export, TabularExport::REVENUE_FORMATS, true)) {
+            return TabularExport::stream('agency-net-revenue-'.$from.'-'.$to, $columns, static function () use ($rows): iterable { yield from $rows; }, $export, ['title' => 'Agency net revenue and expenses']);
+        }
+        return property_view('property.agent.accounting.reports.agency_net_revenue', [
+            'rows' => $rows, 'columns' => $columns, 'incomeTotal' => $incomeTotal, 'expenseTotal' => $expenseTotal,
+            'netTotal' => round($incomeTotal - $expenseTotal, 2), 'from' => $from, 'to' => $to, 'propertyId' => $propertyId,
+            'properties' => Property::query()->orderBy('name')->get(['id', 'name']),
+        ]);
     }
 
     private function agedPayablesResponse(Request $request, $rows): View|StreamedResponse
@@ -5043,7 +5154,10 @@ class PropertyAccountingController extends Controller
             abort(422, 'Select a reporting year within the available range.');
         }
 
-        $rows = $mri->build($year, AgentWorkspaceScope::workspaceOwnerIds());
+        $propertyId = max(0, (int) $request->query('property_id', 0));
+        $landlordId = max(0, (int) $request->query('landlord_id', 0));
+        $allRows = $mri->build($year, AgentWorkspaceScope::workspaceOwnerIds());
+        $rows = array_values(array_filter($allRows, static fn (array $row): bool => ($propertyId <= 0 || (int) $row['property_id'] === $propertyId) && ($landlordId <= 0 || (int) $row['landlord_id'] === $landlordId)));
         $export = strtolower(trim((string) $request->query('export', '')));
         if (in_array($export, TabularExport::REVENUE_FORMATS, true)) {
             return TabularExport::stream(
@@ -5071,6 +5185,10 @@ class PropertyAccountingController extends Controller
         return property_view('property.agent.accounting.reports.mri_schedule', [
             'year' => $year,
             'rows' => $rows,
+            'properties' => Property::query()->orderBy('name')->get(['id', 'name']),
+            'landlords' => DB::table('property_landlord as pl')->join('properties as p', 'p.id', '=', 'pl.property_id')->join('users as u', 'u.id', '=', 'pl.user_id')->whereIn('p.agent_user_id', AgentWorkspaceScope::workspaceOwnerIds())->distinct()->orderBy('u.name')->get(['u.id', 'u.name']),
+            'propertyId' => $propertyId,
+            'landlordId' => $landlordId,
             'grossTotal' => round((float) collect($rows)->sum('gross_rent'), 2),
             'estimateTotal' => round((float) collect($rows)->sum('mri_estimate'), 2),
             'landlordCount' => collect($rows)->pluck('landlord_id')->unique()->count(),
@@ -5233,8 +5351,10 @@ class PropertyAccountingController extends Controller
 
     public function depositLiabilityReport(Request $request): View|StreamedResponse
     {
+        $propertyId = max(0, (int) $request->query('property_id', 0));
+        $landlordId = max(0, (int) $request->query('landlord_id', 0));
         $rows = [];
-        $deposits = PmTenantDeposit::query()->with('tenant')->latest('id')->get();
+        $deposits = PmTenantDeposit::query()->with(['tenant.leases.unit.property'])->when($propertyId > 0, fn ($query) => $query->whereHas('tenant.leases.unit', fn ($unit) => $unit->where('property_id', $propertyId)))->when($landlordId > 0, fn ($query) => $query->whereHas('tenant.leases.unit.property.landlords', fn ($landlord) => $landlord->where('users.id', $landlordId)))->latest('id')->get();
         $refundTotals = Schema::hasTable('pm_tenant_deposit_refunds')
             ? PmTenantDepositRefund::query()->whereIn('pm_tenant_deposit_id', $deposits->pluck('id'))
                 ->selectRaw('pm_tenant_deposit_id, SUM(amount) as total')->groupBy('pm_tenant_deposit_id')->pluck('total', 'pm_tenant_deposit_id')
@@ -5257,7 +5377,7 @@ class PropertyAccountingController extends Controller
             ];
         }
         if (Schema::hasTable('lease_deposit_lines') && Schema::hasTable('pm_lease_deposit_deductions')) {
-            $lines = LeaseDepositLine::query()->where('is_refundable', true)->whereHas('lease')->with('lease.pmTenant')->orderBy('id')->get();
+            $lines = LeaseDepositLine::query()->where('is_refundable', true)->whereHas('lease')->with(['lease.pmTenant', 'lease.unit.property'])->when($propertyId > 0, fn ($query) => $query->whereHas('lease.unit', fn ($unit) => $unit->where('property_id', $propertyId)))->when($landlordId > 0, fn ($query) => $query->whereHas('lease.unit.property.landlords', fn ($landlord) => $landlord->where('users.id', $landlordId)))->orderBy('id')->get();
             foreach ($lines as $line) {
                 $paid = (float) $line->paid_amount;
                 $deducted = (float) PmLeaseDepositDeduction::query()->where('lease_deposit_line_id', $line->id)->whereIn('status', ['approved', 'posted'])->sum('amount');
@@ -5284,7 +5404,7 @@ class PropertyAccountingController extends Controller
             }, $export);
         }
 
-        return property_view('property.agent.accounting.reports.deposit_liability', ['rows' => $rows]);
+        return property_view('property.agent.accounting.reports.deposit_liability', ['rows' => $rows, 'properties' => Property::query()->orderBy('name')->get(['id', 'name']), 'landlords' => DB::table('property_landlord as pl')->join('properties as p', 'p.id', '=', 'pl.property_id')->join('users as u', 'u.id', '=', 'pl.user_id')->whereIn('p.agent_user_id', AgentWorkspaceScope::workspaceOwnerIds())->distinct()->orderBy('u.name')->get(['u.id', 'u.name']), 'propertyId' => $propertyId, 'landlordId' => $landlordId]);
     }
 
     public function reversals(Request $request): View

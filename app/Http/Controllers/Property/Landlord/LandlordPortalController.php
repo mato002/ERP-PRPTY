@@ -828,6 +828,7 @@ class LandlordPortalController extends Controller
         $nextStatus = $data['decision'] === 'approve' ? 'approved' : 'cancelled';
         $job->update([
             'status' => $nextStatus,
+            'landlord_approved_at' => $data['decision'] === 'approve' ? now() : null,
             'notes' => trim(($job->notes ? $job->notes."\n" : '').'Landlord '.$data['decision'].($data['note'] ? ': '.$data['note'] : '')),
         ]);
 

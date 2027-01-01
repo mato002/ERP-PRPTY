@@ -142,6 +142,19 @@ class PropertyPaymentReceiptNotifier
         ];
     }
 
+    /** Explicit staff resend, preserving the normal eligibility and delivery checks. */
+    public function resend(PmPayment $payment): array
+    {
+        DB::transaction(function () use ($payment): void {
+            $locked = PmPayment::query()->whereKey($payment->id)->lockForUpdate()->firstOrFail();
+            $meta = is_array($locked->meta) ? $locked->meta : [];
+            unset($meta['receipt_notified_at'], $meta['receipt_claim_at'], $meta['receipt_claim_by'], $meta['skip_notification'], $meta['receipt_skip_reason']);
+            $locked->update(['meta' => $meta]);
+        });
+
+        return $this->notify($payment->fresh());
+    }
+
     /**
      * Atomically claim one payment for receipt sending.
      * Returns the locked payment when this caller owns the claim; null otherwise.

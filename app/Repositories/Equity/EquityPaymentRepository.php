@@ -126,6 +126,9 @@ class EquityPaymentRepository
                     $meta[$splitKey] = $tx[$splitKey];
                 }
             }
+            if (isset($tx['allocation_plan']) && is_array($tx['allocation_plan'])) {
+                $meta['allocation_plan'] = array_values($tx['allocation_plan']);
+            }
             if (! empty($tx['invoice_id'])) {
                 $meta['invoice_id'] = (int) $tx['invoice_id'];
             }

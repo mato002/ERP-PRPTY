@@ -3,6 +3,7 @@
 namespace App\Services\Property;
 
 use App\Models\AccountingJournalBatch;
+use App\Models\AccountingChartAccount;
 use App\Models\PmLandlordPayout;
 use App\Models\PmPayment;
 use App\Models\PmTenantDeposit;
@@ -91,6 +92,19 @@ class PropertyTrustAccountingService
             throw new RuntimeException('Payout amount must be positive.');
         }
 
+        $alreadyPosted = AccountingJournalBatch::query()
+            ->where('source_type', 'pm_landlord_payout')->where('source_id', (int) $payout->id)
+            ->where('event_type', 'landlord_payout_paid')->where('status', AccountingJournalBatch::STATUS_POSTED)->exists();
+        if ($alreadyPosted) return;
+
+        $trust = $this->balances((int) $payout->agent_user_id, Carbon::parse($payout->paid_at ?? now()));
+        if ($trust['cash_available_after_deposits'] + 0.009 < (float) $payout->total_amount) {
+            throw new RuntimeException(
+                'Payout blocked: cash available after ring-fencing tenant deposits is KES '
+                .number_format($trust['cash_available_after_deposits'], 2).'. Tenant deposit funds cannot be used for landlord payouts.'
+            );
+        }
+
         $journal = app(PropertyJournalService::class);
         $journal->postBatch([
             'date' => optional($payout->paid_at)->toDateString() ?? now()->toDateString(),
@@ -118,6 +132,54 @@ class PropertyTrustAccountingService
                 'agent_user_id' => $payout->agent_user_id,
             ],
         ]);
+    }
+
+    /** @return array{cash_and_bank:float,landlord_payable:float,tenant_deposit_liability:float,cash_available_after_deposits:float,agency_earned_revenue:float} */
+    public function balances(int $agentUserId, ?Carbon $asAt = null): array
+    {
+        $asAt ??= now();
+        if ($agentUserId <= 0 || ! \Illuminate\Support\Facades\Schema::hasTable('accounting_journal_lines')) {
+            return ['cash_and_bank' => 0.0, 'landlord_payable' => 0.0, 'tenant_deposit_liability' => 0.0, 'cash_available_after_deposits' => 0.0, 'agency_earned_revenue' => 0.0];
+        }
+
+        $accountIds = AccountingChartAccount::query()
+            ->where(function ($query) use ($agentUserId): void {
+                $query->whereNull('agent_user_id')->orWhere('agent_user_id', $agentUserId);
+            })
+            ->where(function ($query): void {
+                $query->where('code', '1100')->orWhere('is_cash_account', true);
+            })
+            ->pluck('id')->map(fn ($id): int => (int) $id)->all();
+
+        $base = \Illuminate\Support\Facades\DB::table('accounting_journal_lines as line')
+            ->join('accounting_journal_batches as batch', 'batch.id', '=', 'line.batch_id')
+            ->where('batch.agent_user_id', $agentUserId)
+            ->where('batch.status', AccountingJournalBatch::STATUS_POSTED)
+            ->whereDate('batch.date', '<=', $asAt->toDateString());
+
+        $cash = $accountIds === [] ? 0.0 : (float) (clone $base)->whereIn('line.account_id', $accountIds)
+            ->selectRaw('COALESCE(SUM(line.debit - line.credit), 0) as balance')->value('balance');
+        $liabilityForCode = function (string $code) use ($base): float {
+            return (float) (clone $base)
+                ->join('accounting_chart_accounts as account', 'account.id', '=', 'line.account_id')
+                ->where('account.code', $code)
+                ->selectRaw('COALESCE(SUM(line.credit - line.debit), 0) as balance')->value('balance');
+        };
+        $landlordPayable = round($liabilityForCode(self::ACC_LANDLORD_PAYABLE), 2);
+        $depositLiability = round($liabilityForCode(self::ACC_TENANT_DEPOSIT_LIABILITY), 2);
+        $income = (float) (clone $base)
+            ->join('accounting_chart_accounts as income_account', 'income_account.id', '=', 'line.account_id')
+            ->whereIn('income_account.account_type', ['income'])
+            ->whereDate('batch.date', '>=', $asAt->copy()->startOfMonth()->toDateString())
+            ->selectRaw('COALESCE(SUM(line.credit - line.debit), 0) as balance')->value('balance');
+
+        return [
+            'cash_and_bank' => round($cash, 2),
+            'landlord_payable' => $landlordPayable,
+            'tenant_deposit_liability' => $depositLiability,
+            'cash_available_after_deposits' => round(max(0.0, $cash - $depositLiability), 2),
+            'agency_earned_revenue' => round($income, 2),
+        ];
     }
 
     public function postTenantDepositReceived(PmTenantDeposit $deposit, ?int $actorId = null, ?int $cashAccountId = null): void

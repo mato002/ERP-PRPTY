@@ -1487,6 +1487,7 @@ class PropertySettingsStoreWebController extends Controller
             }, BankIntegrationRegistry::optionsForUi()),
             'autoReceiptEnabled' => PropertyPortalSetting::getWorkspaceValue('payment_auto_receipt_enabled', '1') === '1',
             'autoReceiptChannel' => PropertyPortalSetting::getWorkspaceValue('payment_auto_receipt_channel', 'sms') ?: 'sms',
+            'bouncedChequeFee' => PropertyPortalSetting::getWorkspaceValue('bounced_cheque_fee', '0') ?: '0',
         ]);
     }
 
@@ -1583,6 +1584,13 @@ class PropertySettingsStoreWebController extends Controller
             \App\Support\Property\MpesaIntegrationConfig::forget();
 
             return back()->with('success', __('Automatic payment receipt settings saved.'));
+        }
+
+        if ($request->boolean('save_bounced_cheque_fee')) {
+            $data = $request->validate(['bounced_cheque_fee' => ['required', 'numeric', 'min:0', 'max:1000000']]);
+            PropertyPortalSetting::setWorkspaceValue('bounced_cheque_fee', number_format((float) $data['bounced_cheque_fee'], 2, '.', ''));
+            $this->logSettingsActivity('payments', 'Bounced cheque fee updated', ['amount' => (float) $data['bounced_cheque_fee']]);
+            return back()->with('success', __('Bounced cheque fee saved.'));
         }
 
         $data = $request->validate([

@@ -11,7 +11,7 @@ final class PmLandlordCommissionInvoice extends Model
 {
     protected $table = 'pm_landlord_commission_invoices';
 
-    protected $fillable = ['agent_user_id', 'landlord_id', 'property_id', 'payout_item_id', 'period_month', 'invoice_no', 'issue_date', 'commission_amount', 'vat_rate', 'vat_amount', 'total_amount', 'currency', 'status', 'etims_error'];
+    protected $fillable = ['agent_user_id', 'landlord_id', 'property_id', 'payout_item_id', 'source_key', 'collection_mode', 'period_month', 'invoice_no', 'issue_date', 'commission_amount', 'vat_rate', 'vat_amount', 'total_amount', 'currency', 'status', 'etims_error'];
 
     protected function casts(): array
     {

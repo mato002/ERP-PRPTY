@@ -5,9 +5,13 @@
     $discount = (float) ($invoice->discount_amount ?? 0);
     $total = (float) ($invoice->total_amount ?? $invoice->amount);
     $paid = (float) $invoice->amount_paid;
-    $balance = max(0, $total - $paid);
+    $balance = $invoice->balanceFloat();
+    $creditableRemaining = max(0, (float) $invoice->amount - (float) $invoice->creditNotes->sum(fn ($note) => abs((float) $note->amount)));
+    $creditNoteLimit = in_array($invoice->status, ['paid'], true) ? $creditableRemaining : min($creditableRemaining, $balance);
     $statusBadge = match ($invoice->status) {
         'paid' => 'bg-emerald-100 text-emerald-700',
+        'written_off' => 'bg-slate-200 text-slate-700',
+        'credited' => 'bg-violet-100 text-violet-700',
         'partial' => 'bg-amber-100 text-amber-700',
         'overdue' => 'bg-red-100 text-red-700',
         'cancelled' => 'bg-slate-200 text-slate-600',
@@ -265,21 +269,33 @@
                                 <button type="submit" class="w-full rounded-lg bg-slate-700 text-white px-3 py-2.5 text-sm font-semibold hover:bg-slate-800"><i class="fa-solid fa-arrow-rotate-left" aria-hidden="true"></i> Reopen</button>
                             </form>
                         @endif
-                        @if ($canManage && $invoice->status === 'paid')
+                        @if ($canManage && $creditNoteLimit > 0.009 && ! $invoice->isCreditNote() && in_array($invoice->status, ['paid', 'sent', 'partial', 'written_off'], true))
                             <details class="rounded-lg border border-slate-200" data-dropdown-root>
                                 <summary data-dropdown-trigger class="cursor-pointer list-none px-3 py-2.5 min-h-[44px] text-sm font-semibold text-rose-700 flex items-center">Issue credit note…</summary>
                                 <form method="post" action="{{ route('property.revenue.invoices.credit_note', $invoice) }}" class="space-y-2 p-3 border-t border-slate-100">
                                     @csrf
-                                    <input type="number" step="0.01" min="0.01" max="{{ (float) $invoice->amount }}" name="amount" placeholder="Amount ({{ $workspaceCurrency }})" required class="w-full min-h-[44px] rounded-lg border border-slate-200 px-3 py-2 text-sm">
-                                    <input type="text" name="reason" placeholder="Reason" class="w-full min-h-[44px] rounded-lg border border-slate-200 px-3 py-2 text-sm">
+                                    <input type="number" step="0.01" min="0.01" max="{{ $creditNoteLimit }}" name="amount" placeholder="Amount ({{ $workspaceCurrency }})" required class="w-full min-h-[44px] rounded-lg border border-slate-200 px-3 py-2 text-sm">
+                                    <input type="text" name="reason" placeholder="Reason (required)" minlength="3" maxlength="500" required class="w-full min-h-[44px] rounded-lg border border-slate-200 px-3 py-2 text-sm">
                                     <button type="submit" class="w-full rounded-lg bg-rose-600 text-white px-3 py-2.5 text-sm font-semibold hover:bg-rose-700 min-h-[44px]">Issue credit note</button>
+                                </form>
+                            </details>
+                        @endif
+                        @if ($canManage && $balance > 0.009 && ! $invoice->isCreditNote() && ! in_array($invoice->status, ['draft', 'cancelled'], true))
+                            <details class="rounded-lg border border-amber-200" data-dropdown-root>
+                                <summary data-dropdown-trigger class="cursor-pointer list-none px-3 py-2.5 min-h-[44px] text-sm font-semibold text-amber-800 flex items-center">Write off bad debt…</summary>
+                                <form method="post" action="{{ route('property.revenue.invoices.write_off', $invoice) }}" class="space-y-2 p-3 border-t border-amber-100">
+                                    @csrf
+                                    <input type="number" step="0.01" min="0.01" max="{{ $balance }}" value="{{ number_format($balance, 2, '.', '') }}" name="amount" placeholder="Amount ({{ $workspaceCurrency }})" required class="w-full min-h-[44px] rounded-lg border border-slate-200 px-3 py-2 text-sm">
+                                    <textarea name="reason" placeholder="Mandatory write-off reason" minlength="3" maxlength="500" required class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"></textarea>
+                                    @error('write_off')<p class="text-xs text-rose-700">{{ $message }}</p>@enderror
+                                    <button type="submit" class="w-full rounded-lg bg-amber-700 text-white px-3 py-2.5 text-sm font-semibold hover:bg-amber-800 min-h-[44px]">Write off balance</button>
                                 </form>
                             </details>
                         @endif
                     </div>
                 </div>
 
-                @if ($canPay && $invoice->status !== 'paid' && $invoice->status !== 'cancelled')
+                @if ($canPay && $balance > 0.009 && ! in_array($invoice->status, ['paid', 'cancelled', 'written_off'], true))
                     <div id="record-payment" class="rounded-xl md:rounded-2xl border border-emerald-200 bg-emerald-50/60 p-3 md:p-5 shadow-sm">
                         <h3 class="text-sm font-semibold text-emerald-800 mb-2 md:mb-3">Record payment</h3>
                         <form method="post" action="{{ route('property.revenue.invoices.record_payment', $invoice) }}" class="space-y-2 [&_input]:min-h-[44px] [&_select]:min-h-[44px] [&_button]:min-h-[44px]">

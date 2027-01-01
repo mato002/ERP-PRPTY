@@ -231,6 +231,9 @@ Route::post('/webhooks/mpesa/b2c-result', [MpesaDarajaWebhookController::class, 
 Route::post('/webhooks/mpesa/transaction-status', [MpesaDarajaWebhookController::class, 'transactionStatusCallback'])
     ->withoutMiddleware([PreventRequestForgery::class])
     ->name('webhooks.mpesa.transaction_status');
+Route::post('/webhooks/mpesa/reversal-result', [MpesaDarajaWebhookController::class, 'reversalResultCallback'])
+    ->withoutMiddleware([PreventRequestForgery::class])
+    ->name('webhooks.mpesa.reversal_result');
 Route::match(['get', 'post'], '/webhooks/property/payments/coop/ipn', [CoopIpnWebhookController::class, 'handle'])
     ->withoutMiddleware([PreventRequestForgery::class])
     ->name('webhooks.property.payments.coop_ipn');

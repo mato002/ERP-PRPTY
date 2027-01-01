@@ -83,6 +83,12 @@
                                         'commissionBasis' => $u->pivot->commission_basis ?? 'all_collected',
                                         'providerCostPayer' => $u->pivot->provider_cost_payer ?? 'agency',
                                         'advancesAllowed' => $u->pivot->advances_allowed ?? true,
+                                        'remitRent' => $u->pivot->remit_rent ?? true, 'remitWater' => $u->pivot->remit_water ?? true,
+                                        'remitGarbage' => $u->pivot->remit_garbage ?? true, 'remitServiceCharge' => $u->pivot->remit_service_charge ?? true,
+                                        'commissionRent' => $u->pivot->commission_rent ?? true, 'commissionWater' => $u->pivot->commission_water ?? (($u->pivot->commission_basis ?? 'all_collected') !== 'rent_only'),
+                                        'commissionGarbage' => $u->pivot->commission_garbage ?? (($u->pivot->commission_basis ?? 'all_collected') !== 'rent_only'), 'commissionServiceCharge' => $u->pivot->commission_service_charge ?? (($u->pivot->commission_basis ?? 'all_collected') !== 'rent_only'),
+                                        'repairPolicy' => $u->pivot->repair_policy ?? 'landlord_auto_deduct', 'collectionMode' => $u->pivot->collection_mode ?? 'agency_collects',
+                                        'commissionType' => $u->pivot->commission_type ?? 'percentage', 'fixedCommissionAmount' => $u->pivot->fixed_commission_amount ?? 0,
                                     ])
                                 </form>
                             </td>

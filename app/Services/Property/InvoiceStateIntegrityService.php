@@ -33,7 +33,9 @@ final class InvoiceStateIntegrityService
         $amount = round((float) $invoice->amount, 2);
         $paid = round((float) $invoice->amount_paid, 2);
         $allocated = $invoice->allocatedAmount();
-        $balance = max(0.0, round($amount - $paid, 2));
+        $writtenOff = round((float) ($invoice->written_off_amount ?? 0), 2);
+        $credited = round((float) ($invoice->credited_amount ?? 0), 2);
+        $balance = max(0.0, round($amount - $paid - $writtenOff - $credited, 2));
         $status = (string) $invoice->status;
 
         if (abs($allocated - $paid) > 0.009) {
@@ -41,6 +43,12 @@ final class InvoiceStateIntegrityService
         }
 
         if ($status === PmInvoice::STATUS_PAID && $balance > 0.009) {
+            $violations[] = self::VIOLATION_PAID_WITH_BALANCE;
+        }
+        if ($status === PmInvoice::STATUS_WRITTEN_OFF && $balance > 0.009) {
+            $violations[] = self::VIOLATION_PAID_WITH_BALANCE;
+        }
+        if ($status === PmInvoice::STATUS_CREDITED && $balance > 0.009) {
             $violations[] = self::VIOLATION_PAID_WITH_BALANCE;
         }
 
@@ -186,7 +194,7 @@ final class InvoiceStateIntegrityService
     public function expectedPastDue(PmInvoice $invoice, ?float $balance = null): bool
     {
         $status = (string) $invoice->status;
-        if (in_array($status, [PmInvoice::STATUS_DRAFT, PmInvoice::STATUS_CANCELLED, PmInvoice::STATUS_PAID], true)) {
+        if (in_array($status, [PmInvoice::STATUS_DRAFT, PmInvoice::STATUS_CANCELLED, PmInvoice::STATUS_PAID, PmInvoice::STATUS_WRITTEN_OFF, PmInvoice::STATUS_CREDITED], true)) {
             return false;
         }
 
