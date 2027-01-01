@@ -20,6 +20,7 @@
         <div class="grid gap-4 lg:grid-cols-2">
             @include('property.agent.properties.partials.edit_property_form')
 
+            @unless (auth()->user()?->isSelfManagedLandlordWorkspace())
             <form
                 method="post"
                 action="{{ route('property.properties.landlords.attach') }}"
@@ -47,6 +48,7 @@
                 </div>
                 <button type="submit" class="rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm font-medium text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/80">Attach landlord</button>
             </form>
+            @endunless
         </div>
     </x-slot>
 

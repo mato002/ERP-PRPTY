@@ -26,6 +26,10 @@
                 bulkFilter: '',
                 bulkFilledCount: 0,
                 bulkPrevious: {},
+                bulkCurrent: {},
+                bulkReset: {},
+                bulkCsvText: '',
+                bulkCsvMessage: '',
                 penaltyPreviewUrl: @js(route('property.revenue.utilities.water_penalties.preview', [], true)),
                 allUnits: @js($unitOptions),
                 properties: @js($propertyOptions),
@@ -225,6 +229,53 @@
                     const q = String(this.bulkFilter || '').trim().toLowerCase();
                     return !q || String(label || '').toLowerCase().includes(q);
                 },
+                bulkRowFlagged(unitId) {
+                    const id = String(unitId);
+                    const prevRaw = this.bulkPrevious[id];
+                    const curRaw = this.bulkCurrent[id];
+                    if (prevRaw === '' || prevRaw === undefined || prevRaw === null) return false;
+                    if (curRaw === '' || curRaw === undefined || curRaw === null) return false;
+                    const prev = Number(prevRaw);
+                    const cur = Number(curRaw);
+                    if (!Number.isFinite(prev) || !Number.isFinite(cur)) return false;
+                    return cur < prev && !this.bulkReset[id];
+                },
+                bulkFlaggedCount() {
+                    const pid = Number(this.selectedWaterPropertyId || 0);
+                    if (!pid) return 0;
+                    return this.waterUnits.filter((unit) => Number(unit.property_id) === pid && this.bulkRowFlagged(unit.id)).length;
+                },
+                applyBulkCsv() {
+                    const root = this.$refs.bulkReadingsRoot;
+                    const pid = Number(this.selectedWaterPropertyId || 0);
+                    if (!root || !pid) { this.bulkCsvMessage = 'Select a property first.'; return; }
+                    const units = this.waterUnits.filter((unit) => Number(unit.property_id) === pid);
+                    const byLabel = {};
+                    units.forEach((unit) => { byLabel[String(unit.label || '').trim().toLowerCase()] = unit; });
+                    const lines = String(this.bulkCsvText || '').split(/\r?\n/);
+                    let filled = 0;
+                    const missed = [];
+                    lines.forEach((line, index) => {
+                        const trimmed = line.trim();
+                        if (trimmed === '') return;
+                        const parts = trimmed.split(/[\t,;]+/).map((part) => part.trim());
+                        if (parts.length < 2) return;
+                        let label = parts[0];
+                        let current = parts[1];
+                        if (index === 0 && /^unit$/i.test(label)) return;
+                        if (!Number.isFinite(Number(current)) || Number(current) < 0) return;
+                        const unit = byLabel[label.toLowerCase()];
+                        if (!unit) { missed.push(label); return; }
+                        const id = Number(unit.id);
+                        if (this.isReadingRecorded(id)) return;
+                        const el = root.querySelector('[data-bulk-current][data-unit-id="' + id + '"]');
+                        this.bulkCurrent[String(id)] = String(current);
+                        if (el instanceof HTMLInputElement) el.value = String(current);
+                        filled++;
+                    });
+                    this.updateBulkFilledCount();
+                    this.bulkCsvMessage = filled + ' reading(s) filled' + (missed.length ? ', ' + missed.length + ' unit(s) not matched: ' + missed.slice(0, 5).join(', ') : '') + '.';
+                },
                 async openPenaltyPreview() {
                     if (!this.penaltyPreviewUrl) return;
                     this.penaltyModalOpen = true;
@@ -300,10 +351,11 @@
                         </div>
                         <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                             <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Month <span class="text-rose-600">*</span><input type="month" x-model="selectedWaterMonth" name="billing_month" required class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-gray-900" />@error('billing_month')<span class="mt-1 block text-xs text-rose-600">{{ $message }}</span>@enderror</label>
-                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Previous reading<input type="number" step="0.001" min="0" name="previous_reading" x-ref="singlePreviousReadingInput" value="{{ old('previous_reading') }}" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-gray-900" />@error('previous_reading')<span class="mt-1 block text-xs text-rose-600">{{ $message }}</span>@enderror</label>
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Previous reading<input type="number" step="0.001" min="0" name="previous_reading" x-ref="singlePreviousReadingInput" value="{{ old('previous_reading') }}" readonly class="mt-1 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm read-only:bg-slate-100 dark:border-slate-600 dark:bg-gray-900" />@error('previous_reading')<span class="mt-1 block text-xs text-rose-600">{{ $message }}</span>@enderror</label>
                             <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Current reading <span class="text-rose-600">*</span><input type="number" step="0.001" min="0" name="current_reading" value="{{ old('current_reading') }}" required class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-gray-900" />@error('current_reading')<span class="mt-1 block text-xs text-rose-600">{{ $message }}</span>@enderror</label>
                             <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Rate / unit <span class="text-rose-600">*</span><input x-ref="singleRatePerUnit" type="number" step="0.01" min="0" name="rate_per_unit" value="{{ old('rate_per_unit') }}" required :readonly="hasSelectedWaterTemplate()" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm read-only:bg-slate-100 dark:border-slate-600 dark:bg-gray-900" />@error('rate_per_unit')<span class="mt-1 block text-xs text-rose-600">{{ $message }}</span>@enderror</label>
                             <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Fixed charge<input x-ref="singleFixedCharge" type="number" step="0.01" min="0" name="fixed_charge" :disabled="selectedWaterTemplateMode() === 'rate_only'" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm disabled:bg-slate-100 dark:border-slate-600 dark:bg-gray-900" />@error('fixed_charge')<span class="mt-1 block text-xs text-rose-600">{{ $message }}</span>@enderror</label>
+                            <label class="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300 sm:col-span-2"><input type="checkbox" name="is_meter_reset" value="1" class="h-4 w-4 rounded" /> Meter reset (meter replaced or dial rolled over)</label>
                         </div>
                         <div class="flex justify-end border-t border-slate-100 pt-3 dark:border-slate-700">
                             <button type="submit" :disabled="!hasSelectedWaterProperty()" class="min-h-[44px] rounded-lg bg-cyan-700 px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-800 disabled:cursor-not-allowed disabled:bg-slate-400">Save reading</button>
@@ -327,22 +379,34 @@
                             <input type="search" x-model="bulkFilter" placeholder="Filter units..." class="min-h-[44px] min-w-[12rem] flex-1 rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-slate-600 dark:bg-gray-900" />
                             <span class="text-xs font-semibold tabular-nums text-teal-800" x-text="`${bulkFilledCount} filled`"></span>
                         </div>
+                        <details class="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm dark:border-slate-700 dark:bg-slate-800/60">
+                            <summary class="cursor-pointer text-xs font-semibold text-indigo-700 dark:text-indigo-300">Paste CSV (unit, current reading)</summary>
+                            <p class="mt-2 text-xs text-slate-600 dark:text-slate-300">One row per unit. Example: <code>A1, 132.5</code>. Unit labels must match the list below.</p>
+                            <textarea x-model="bulkCsvText" rows="4" placeholder="A1, 132.5&#10;B2, 88.0" class="mt-2 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-slate-600 dark:bg-gray-900"></textarea>
+                            <div class="mt-2 flex flex-wrap items-center gap-2">
+                                <button type="button" @click="applyBulkCsv()" class="rounded-lg bg-slate-800 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-900">Fill from CSV</button>
+                                <span class="text-xs text-slate-600 dark:text-slate-300" x-show="bulkCsvMessage" x-text="bulkCsvMessage"></span>
+                            </div>
+                        </details>
+                        <p class="text-sm font-semibold text-rose-600" x-show="bulkFlaggedCount() > 0" x-cloak>Flagged: <span x-text="bulkFlaggedCount()"></span> unit(s) have a current reading lower than the previous reading. Fix the reading or tick "Meter reset" for that unit.</p>
                         <div x-ref="bulkReadingsRoot" x-init="$nextTick(() => updateBulkFilledCount())" class="max-h-[48vh] overflow-auto rounded-xl border border-slate-200 dark:border-slate-700">
-                            <table class="w-full min-w-[600px] border-collapse text-sm [&_th]:border-b [&_th]:border-slate-200 [&_td]:border-b [&_td]:border-slate-100 dark:[&_th]:border-slate-700 dark:[&_td]:border-slate-700">
-                                <thead class="sticky top-0 z-10 bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:bg-slate-800 dark:text-slate-300"><tr><th class="px-3 py-2">Unit</th><th class="px-3 py-2">Previous</th><th class="px-3 py-2">Current reading</th></tr></thead>
+                            <table class="w-full min-w-[720px] border-collapse text-sm [&_th]:border-b [&_th]:border-slate-200 [&_td]:border-b [&_td]:border-slate-100 dark:[&_th]:border-slate-700 dark:[&_td]:border-slate-700">
+                                <thead class="sticky top-0 z-10 bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:bg-slate-800 dark:text-slate-300"><tr><th class="px-3 py-2">Unit</th><th class="px-3 py-2">Previous</th><th class="px-3 py-2">Current reading</th><th class="px-3 py-2">Meter reset</th></tr></thead>
                                 <tbody>
                                     @foreach ($waterUnitOptions as $unit)
-                                        <tr x-show="Number(selectedWaterPropertyId) === {{ (int) $unit['property_id'] }} && bulkRowVisible(@js($unit['label']))" x-cloak :class="{ 'bg-emerald-50/60 dark:bg-emerald-900/10': isReadingRecorded({{ (int) $unit['id'] }}) }">
-                                            <td class="px-3 py-2 font-medium text-slate-700 dark:text-slate-200">{{ $unit['label'] }}</td>
-                                            <td class="px-3 py-2"><input type="number" step="0.001" min="0" name="previous_readings[{{ (int) $unit['id'] }}]" data-water-bulk-prev="{{ (int) $unit['id'] }}" x-model="bulkPrevious['{{ (int) $unit['id'] }}']" value="{{ old('previous_readings.'.(int) $unit['id']) }}" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-slate-600 dark:bg-gray-900" />@error('previous_readings.'.(int) $unit['id'])<span class="mt-1 block text-xs text-rose-600">{{ $message }}</span>@enderror</td>
-                                            <td class="px-3 py-2"><input type="number" step="0.001" min="0" name="current_readings[{{ (int) $unit['id'] }}]" data-bulk-current value="{{ old('current_readings.'.(int) $unit['id']) }}" @input="updateBulkFilledCount()" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-slate-600 dark:bg-gray-900" placeholder="Reading" />@error('current_readings.'.(int) $unit['id'])<span class="mt-1 block text-xs text-rose-600">{{ $message }}</span>@enderror</td>
+                                        <tr x-show="Number(selectedWaterPropertyId) === {{ (int) $unit['property_id'] }} && bulkRowVisible(@js($unit['label']))" x-cloak :class="{ 'bg-emerald-50/60 dark:bg-emerald-900/10': isReadingRecorded({{ (int) $unit['id'] }}) && !bulkRowFlagged({{ (int) $unit['id'] }}), 'bg-rose-50 dark:bg-rose-900/20': bulkRowFlagged({{ (int) $unit['id'] }}) }">
+                                            <td class="px-3 py-2 font-medium text-slate-700 dark:text-slate-200">{{ $unit['label'] }}<span x-show="isReadingRecorded({{ (int) $unit['id'] }})" class="ml-1 text-[10px] font-semibold uppercase text-emerald-700">recorded</span></td>
+                                            <td class="px-3 py-2"><input type="number" step="0.001" min="0" name="previous_readings[{{ (int) $unit['id'] }}]" data-water-bulk-prev="{{ (int) $unit['id'] }}" x-model="bulkPrevious['{{ (int) $unit['id'] }}']" value="{{ old('previous_readings.'.(int) $unit['id']) }}" readonly class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm read-only:bg-slate-100 dark:border-slate-600 dark:bg-gray-900" />@error('previous_readings.'.(int) $unit['id'])<span class="mt-1 block text-xs text-rose-600">{{ $message }}</span>@enderror</td>
+                                            <td class="px-3 py-2"><input type="number" step="0.001" min="0" name="current_readings[{{ (int) $unit['id'] }}]" data-bulk-current data-unit-id="{{ (int) $unit['id'] }}" x-model="bulkCurrent['{{ (int) $unit['id'] }}']" value="{{ old('current_readings.'.(int) $unit['id']) }}" @input="updateBulkFilledCount()" :disabled="isReadingRecorded({{ (int) $unit['id'] }})" :class="{ 'border-rose-400 bg-rose-50': bulkRowFlagged({{ (int) $unit['id'] }}) }" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm disabled:bg-slate-100 dark:border-slate-600 dark:bg-gray-900" placeholder="Reading" />@error('current_readings.'.(int) $unit['id'])<span class="mt-1 block text-xs text-rose-600">{{ $message }}</span>@enderror<span x-show="bulkRowFlagged({{ (int) $unit['id'] }})" x-cloak class="mt-1 block text-xs font-semibold text-rose-600">Lower than previous. Fix the reading or tick Meter reset.</span></td>
+                                            <td class="px-3 py-2 text-center"><input type="checkbox" name="is_meter_reset[{{ (int) $unit['id'] }}]" value="1" x-model="bulkReset['{{ (int) $unit['id'] }}']" :disabled="isReadingRecorded({{ (int) $unit['id'] }})" class="h-4 w-4 rounded" aria-label="Meter reset for {{ $unit['label'] }}" /></td>
                                         </tr>
                                     @endforeach
                                 </tbody>
                             </table>
                         </div>
-                        <div class="flex justify-end border-t border-slate-100 pt-3 dark:border-slate-700">
-                            <button type="submit" :disabled="!hasSelectedWaterProperty()" class="min-h-[44px] rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-800 disabled:cursor-not-allowed disabled:bg-slate-400">Save bulk readings</button>
+                        <div class="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-3 dark:border-slate-700">
+                            <span class="text-xs font-semibold text-rose-600" x-show="bulkFlaggedCount() > 0" x-cloak x-text="`${bulkFlaggedCount()} flagged`"></span>
+                            <button type="submit" :disabled="!hasSelectedWaterProperty() || bulkFlaggedCount() > 0" class="min-h-[44px] rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-800 disabled:cursor-not-allowed disabled:bg-slate-400">Save bulk readings</button>
                         </div>
                     </form>
                 </x-property.modal>

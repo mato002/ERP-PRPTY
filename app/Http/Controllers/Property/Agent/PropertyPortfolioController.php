@@ -3819,6 +3819,9 @@ class PropertyPortfolioController extends Controller
         $property = Property::query()->create($data);
         if ($landlordId > 0) {
             $property->landlords()->attach($landlordId, ['ownership_percent' => 100]);
+        } elseif ($request->user()?->isSelfManagedLandlordWorkspace()) {
+            // Self-managed owners are the landlord of their own properties.
+            $property->landlords()->attach($request->user()->id, ['ownership_percent' => 100]);
         }
         if ($collectionPaybill !== '') {
             $this->savePropertyPaybillMapping($provider, $collectionPaybill, (int) $property->id, $collectionAccountId);
@@ -3914,6 +3917,9 @@ class PropertyPortfolioController extends Controller
         $data['agent_user_id'] = AgentWorkspaceScope::ownerIdForNewRecord();
 
         $property = Property::query()->create($data);
+        if ($request->user()?->isSelfManagedLandlordWorkspace()) {
+            $property->landlords()->attach($request->user()->id, ['ownership_percent' => 100]);
+        }
         $this->setPropertyCommissionOverride((int) $property->id, $commissionPercent);
         $this->setPropertyChargeTemplates((int) $property->id, $chargeTemplates);
         $this->syncExpenseRulesFromUtilityTemplates((int) $property->id, $chargeTemplates);

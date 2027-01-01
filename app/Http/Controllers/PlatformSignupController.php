@@ -6,6 +6,7 @@ use App\Models\AgentSubscriptionCheckout;
 use App\Models\AgentSubscription;
 use App\Models\PropertyPortalSetting;
 use App\Models\SubscriptionPackage;
+use App\Models\PmLandlordPortalProfile;
 use App\Models\User;
 use App\Models\UserModuleAccess;
 use App\Services\Payments\PaystackSubscriptionService;
@@ -173,6 +174,13 @@ class PlatformSignupController extends Controller
                 PropertyPortalSetting::query()->updateOrCreate(['agent_user_id' => $user->id, 'key' => 'public_website_domain'], ['value' => $slug.'.'.$mainHost]);
             }
             PropertyPortalSetting::query()->updateOrCreate(['agent_user_id' => $user->id, 'key' => 'company_name'], ['value' => $data['company_name']]);
+
+            // Self-managed landlords own their properties, so seed a default
+            // landlord profile for the workspace owner to avoid an empty/confusing
+            // landlord setup step.
+            if ($workspaceType === 'self_managed_landlord') {
+                PmLandlordPortalProfile::forUser($user);
+            }
 
             return $user;
         });

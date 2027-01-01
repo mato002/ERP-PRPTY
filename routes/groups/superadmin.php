@@ -3,6 +3,8 @@
 use App\Http\Controllers\SuperAdmin\SuperAdminAgentWorkspaceController;
 use App\Http\Controllers\SuperAdmin\SuperAdminConsoleController;
 use App\Http\Controllers\SuperAdmin\SuperAdminCommunicationsController;
+use App\Http\Controllers\SuperAdmin\SuperAdminSmsWalletController;
+use App\Http\Controllers\SuperAdmin\SuperAdminIntegrationHealthController;
 use App\Http\Controllers\SuperAdmin\SuperAdminOpsConsoleController;
 use App\Http\Controllers\SuperAdmin\SuperAdminUserController;
 use App\Http\Controllers\SuperAdmin\SuperAdminMobileNavigationController;
@@ -41,6 +43,10 @@ Route::middleware('superadmin')->prefix('superadmin')->name('superadmin.')->grou
     Route::post('/agent-workspaces/{agent}/transfer', [SuperAdminAgentWorkspaceController::class, 'transfer'])->name('agent_workspaces.transfer');
     Route::post('/agent-workspaces/{agent}/toggle-status', [SuperAdminAgentWorkspaceController::class, 'toggleStatus'])->name('agent_workspaces.toggle_status');
     Route::post('/agent-workspaces/{agent}/subscription', [SuperAdminAgentWorkspaceController::class, 'updateSubscription'])->name('agent_workspaces.subscription');
+    Route::get('/sms-wallets', [SuperAdminSmsWalletController::class, 'index'])->name('sms_wallets');
+    Route::get('/integration-health', [SuperAdminIntegrationHealthController::class, 'index'])->name('integration_health');
+    Route::get('/webhook-logs', [SuperAdminIntegrationHealthController::class, 'index'])->name('webhook_logs');
+    Route::get('/integrations', [SuperAdminIntegrationHealthController::class, 'index'])->name('integrations');
     Route::get('/audit-trail', [SuperAdminConsoleController::class, 'auditTrail'])->name('audit_trail');
     Route::post('/audit-trail/export-selected', [SuperAdminConsoleController::class, 'auditTrailExportSelected'])->name('audit_trail.export_selected');
     Route::get('/packages', [SuperAdminConsoleController::class, 'subscriptionPackages'])->name('console.packages');

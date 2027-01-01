@@ -900,7 +900,17 @@ class PropertyUtilityChargeController extends Controller
         }
 
         if ($result['errors'] !== []) {
-            return back()->withErrors($result['errors'])->withInput();
+            $warning = $result['saved'] > 0
+                ? $result['saved'].' reading(s) saved. Fix the flagged row(s) below and save again.'
+                : 'No readings were saved. Fix the flagged row(s) below.';
+            if ($result['saved'] > 0) {
+                $this->refreshUtilityIntelligence((int) $request->user()?->id);
+            }
+
+            return back()
+                ->withErrors($result['errors'])
+                ->with('warning', $warning)
+                ->withInput();
         }
 
         $this->refreshUtilityIntelligence((int) $request->user()?->id);

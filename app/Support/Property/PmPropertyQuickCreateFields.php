@@ -41,9 +41,13 @@ final class PmPropertyQuickCreateFields
             ['name' => 'code', 'label' => 'Property code', 'required' => false, 'span' => '2', 'placeholder' => 'Auto if blank — e.g. A00039A'],
             ['name' => 'address_line', 'label' => 'Address', 'required' => false, 'span' => '2', 'placeholder' => 'Street / building'],
             ['name' => 'city', 'label' => 'City', 'required' => false, 'span' => '2', 'placeholder' => 'Nairobi'],
-            ['name' => 'commission_percent', 'label' => 'Commission %', 'required' => false, 'type' => 'number', 'span' => '2', 'placeholder' => 'Uses default if blank'],
-            ['name' => 'rent_due_day', 'label' => 'Rent due day (1–31)', 'required' => false, 'type' => 'number', 'placeholder' => 'Blank = system default'],
         ];
+
+        if (! (auth()->user()?->isSelfManagedLandlordWorkspace() ?? false)) {
+            $fields[] = ['name' => 'commission_percent', 'label' => 'Commission %', 'required' => false, 'type' => 'number', 'span' => '2', 'placeholder' => 'Uses default if blank'];
+        }
+
+        $fields[] = ['name' => 'rent_due_day', 'label' => 'Rent due day (1–31)', 'required' => false, 'type' => 'number', 'placeholder' => 'Blank = system default'];
 
         if ($officerOptions !== []) {
             $fields[] = [
