@@ -475,6 +475,7 @@
 
         <x-public.pwa-install-prompt context="portal" position="left" />
         @include('layouts.partials.mobile-filter-collapse')
+        @include('layouts.partials.subscription-grace-banner')
         @include('layouts.partials.subscription-expired-gate')
         @include('layouts.partials.module-chooser-frame-escape')
         @include('layouts.partials.workspace-palette-turbo-sync')

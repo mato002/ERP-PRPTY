@@ -38,4 +38,5 @@
 <span class="property-collapse-text relative z-10 flex flex-col gap-0.5 text-[11px]" title="{{ $workspaceStatusText }}">
     <span class="inline-flex items-center gap-1.5 font-semibold text-emerald-200"><span class="h-1.5 w-1.5 rounded-full bg-emerald-300 shadow-[0_0_8px_rgba(110,231,183,.9)]"></span>Active</span>
     <span class="truncate text-white/85">{{ $workspaceStatusText }}</span>
+    <a href="{{ route('property.billing') }}" class="text-[10px] font-bold text-emerald-200 underline">Billing &amp; Plan</a>
 </span>

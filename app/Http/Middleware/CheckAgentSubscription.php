@@ -34,6 +34,7 @@ class CheckAgentSubscription
             && (str_starts_with($request->path(), 'property/') || $request->routeIs('property.dashboard'));
 
         if (!$activeSubscription) {
+            if ($request->routeIs('property.billing') && ! $user->isScopedStaffLogin()) return $next($request);
             $trialEndsAtValue = User::query()->whereKey($subscriptionOwnerId)->value('property_trial_ends_at');
             $trialEndsAt = $trialEndsAtValue ? \Illuminate\Support\Carbon::parse($trialEndsAtValue) : null;
             if ($trialEndsAt && $trialEndsAt->isFuture()) {
@@ -77,22 +78,29 @@ class CheckAgentSubscription
                 ->orderByDesc('id')
                 ->first();
             if ($latestSubscription?->isExpired()) {
-                // Keep safe workspace pages visible behind the renewal gate. The layout
-                // renders a blocking modal; mutations remain blocked until renewal.
-                if ($isWorkspaceRead) {
-                    $request->attributes->set('subscription_expired', $latestSubscription);
-                    $response = $next($request);
-                    if ($request->headers->has('Turbo-Frame')) {
-                        $response->headers->set('Turbo-Visit-Control', 'reload');
-                    }
+                $graceDays = max(0, (int) config('services.subscription_grace_days', 7));
+                $graceEndsAt = $latestSubscription->ends_at?->copy()->endOfDay()->addDays($graceDays);
+                $withinGrace = $graceEndsAt && now()->lte($graceEndsAt);
+                if ($withinGrace) {
+                    $request->attributes->set('subscription_grace', [
+                        'subscription' => $latestSubscription,
+                        'days_remaining' => max(0, (int) now()->startOfDay()->diffInDays($graceEndsAt->copy()->startOfDay(), false)),
+                        'grace_ends_at' => $graceEndsAt,
+                    ]);
+                    return $next($request);
+                }
 
+                // Keep workspace pages and exports readable after grace, while blocking writes.
+                if ($isWorkspaceRead) {
+                    $request->attributes->set('subscription_read_only', $latestSubscription);
+                    $response = $next($request);
+                    if ($request->headers->has('Turbo-Frame')) $response->headers->set('Turbo-Visit-Control', 'reload');
                     return $response;
                 }
 
                 $packageName = $latestSubscription->subscriptionPackage?->name ?? 'Your subscription';
-
                 return redirect()->route('subscription.required')
-                    ->with('error', $packageName.' ended on '.$latestSubscription->ends_at->format('F j, Y').'. Choose a package to renew and restore access.')
+                    ->with('error', $packageName.' ended on '.$latestSubscription->ends_at->format('F j, Y').'. Renew to restore write access.')
                     ->with('subscription_type', 'expired');
             }
 

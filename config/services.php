@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'subscription_grace_days' => (int) env('SUBSCRIPTION_GRACE_DAYS', 7),
 
     'cloudflare' => [
         'turnstile' => [

@@ -538,6 +538,7 @@
                 };
             });
         </script>
+        @include('layouts.partials.subscription-grace-banner')
         @include('layouts.partials.subscription-expired-gate')
         @include('layouts.partials.workspace-palette-turbo-sync')
     </body>

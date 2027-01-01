@@ -81,6 +81,19 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
 });
 
 Route::middleware(['property.portal:agent', 'property.module', 'property.subscription', 'property.package_feature', \App\Http\Middleware\EnsureFieldOfficerDataBoundary::class, \App\Http\Middleware\EnsureSelfManagedWorkspaceRouteAccess::class, \App\Http\Middleware\QueueReportExportRequests::class, \App\Http\Middleware\ValidateWorkspaceDynamicFields::class])->prefix('property')->name('property.')->group(function () {
+    Route::get('/billing', function () {
+        $user = request()->user();
+        $ownerId = $user->subscriptionOwnerId();
+        $subscription = \App\Models\AgentSubscription::query()->with('subscriptionPackage')->forUser($ownerId)->orderByDesc('ends_at')->orderByDesc('id')->first();
+        $packages = \App\Models\SubscriptionPackage::query()->active()->ordered()->get();
+        $currentUnits = \Illuminate\Support\Facades\DB::table('property_units')->join('properties', 'properties.id', '=', 'property_units.property_id')->where('properties.agent_user_id', $ownerId)->count();
+        $checkouts = \App\Models\AgentSubscriptionCheckout::query()->with('package')->where('user_id', $ownerId)->latest('id')->limit(8)->get();
+        return view('subscription.billing', [
+            'subscription' => $subscription, 'packages' => $packages, 'checkouts' => $checkouts, 'currentUnits' => $currentUnits,
+            'paymentGateway' => app(\App\Services\Payments\SubscriptionGatewayManager::class)->selected(),
+            'isWorkspaceStaff' => $user->isScopedStaffLogin(),
+        ]);
+    })->name('billing');
     Route::get('/dashboard', fn () => redirect()->route('property.dashboard', status: 301))->name('dashboard.legacy');
     Route::get('/dashboard/metrics', fn () => redirect()->route('property.dashboard.metrics', status: 301))->name('dashboard.metrics.legacy');
     Route::get('/search', [PropertySearchController::class, 'index'])->name('search');
