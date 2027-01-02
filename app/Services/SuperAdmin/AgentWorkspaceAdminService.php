@@ -321,7 +321,13 @@ final class AgentWorkspaceAdminService
             return;
         }
 
-        $packageId = SubscriptionPackage::query()->active()->ordered()->value('id');
+        $packageQuery = SubscriptionPackage::query()->active();
+        if (Schema::hasColumn('subscription_packages', 'workspace_mode')) {
+            $packageQuery->where(function ($mode): void {
+                $mode->whereNull('workspace_mode')->orWhere('workspace_mode', 'management');
+            });
+        }
+        $packageId = $packageQuery->ordered()->value('id');
         if (! $packageId) {
             return;
         }

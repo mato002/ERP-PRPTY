@@ -30,9 +30,11 @@
 
         <p class="text-2xl sm:text-3xl font-black text-gray-900 mb-1">
             KES {{ number_format($unit->listedRentAmount(), 0) }}
-            <span class="text-sm font-semibold text-gray-500">/ month</span>
+            <span class="text-sm font-semibold text-gray-500">{{ ($unit->listing_purpose ?? 'rent') === 'sale' ? 'asking' : '/ month' }}</span>
         </p>
-        @if ($moveInTotal > 0)
+        @if (($unit->listing_purpose ?? 'rent') === 'sale')
+            <p class="text-xs text-gray-500 mb-5">Contact the agent to arrange a viewing and confirm sale details.</p>
+        @elseif ($moveInTotal > 0)
             <p class="text-xs text-gray-500 mb-5">About KES {{ number_format($moveInTotal, 0) }} to move in (rent + deposits)</p>
         @else
             <p class="text-xs text-gray-500 mb-5">Ask us to confirm deposits before you apply</p>
@@ -44,10 +46,12 @@
                     WhatsApp this listing
                 </a>
             @endif
+            @if (($unit->listing_purpose ?? 'rent') !== 'sale')
             <a href="{{ $applyUrl }}" class="public-btn public-btn-primary w-full !rounded-xl !py-3.5">
                 Apply online
                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
             </a>
+            @endif
             <a href="{{ $contactUrl }}" class="public-btn public-btn-secondary w-full !rounded-xl !py-3">
                 Schedule viewing
             </a>

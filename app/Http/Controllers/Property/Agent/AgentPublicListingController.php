@@ -162,7 +162,14 @@ class AgentPublicListingController extends Controller
         $data = $request->validate([
             'public_listing_description' => ['nullable', 'string', 'max:20000'],
             'public_listing_published' => ['sometimes', 'boolean'],
+            'listing_purpose' => ['required', 'in:rent,sale'],
+            'sale_price' => ['nullable', 'numeric', 'min:1'],
+            'public_video_url' => ['nullable', 'url', 'max:1000'],
         ]);
+
+        if ($data['listing_purpose'] === 'sale' && empty($data['sale_price'])) {
+            return back()->withErrors(['sale_price' => 'Enter the asking price for a property for sale.'])->withInput();
+        }
 
         $publish = $request->boolean('public_listing_published');
         if ($publish && ! $property_unit->hasPublicAskingRent()) {
@@ -178,6 +185,9 @@ class AgentPublicListingController extends Controller
         $property_unit->update([
             'public_listing_description' => $desc,
             'public_listing_published' => $publish,
+            'listing_purpose' => $data['listing_purpose'],
+            'sale_price' => $data['listing_purpose'] === 'sale' ? ($data['sale_price'] ?? null) : null,
+            'public_video_url' => $data['public_video_url'] ?? null,
         ]);
 
         return back()->with(

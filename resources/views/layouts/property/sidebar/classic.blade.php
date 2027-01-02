@@ -1194,7 +1194,8 @@
         </form>
 
         <a
-            href="{{ route('public.home') }}"
+            href="{{ \App\Support\Property\PropertyWorkspaceBranding::publicUrlForCurrentWorkspace('/properties') }}"
+            target="_blank" rel="noopener noreferrer" data-turbo="false"
             target="_blank"
             rel="noopener"
             class="property-sidebar-footer-link mt-2 flex items-center gap-3 p-2.5 rounded-xl border border-[#406866]/60 text-[#d4e4e3] hover:bg-[#406866]/50 hover:text-white transition-colors property-collapse-center property-collapse-compact"

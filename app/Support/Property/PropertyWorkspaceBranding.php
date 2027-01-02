@@ -774,6 +774,25 @@ final class PropertyWorkspaceBranding
         return $remember(null);
     }
 
+    public static function publicUrlForAgent(int $agentUserId, string $path = '/'): string
+    {
+        $slug = trim((string) self::readScopedValue('public_workspace_slug', $agentUserId));
+        if ($slug === '') $slug = str((string) self::readScopedValue('company_name', $agentUserId))->slug()->toString() ?: 'agency-'.$agentUserId;
+        $baseDomain = self::normalizePublicHost((string) config('property.public_base_domain', 'bomaledger.co.ke'));
+        $customDomain = self::normalizePublicHost((string) self::readScopedValue('public_website_domain', $agentUserId));
+        $verifiedAt = trim((string) self::readScopedValue('custom_domain_verified_at', $agentUserId));
+        $customEnabled = self::readScopedValue('custom_domain_addon_enabled', $agentUserId) === '1';
+        $host = $customDomain !== '' && $verifiedAt !== '' && $customEnabled ? $customDomain : trim($slug.'.'.$baseDomain, '.');
+        return 'https://'.$host.'/'.ltrim($path, '/');
+    }
+
+    public static function publicUrlForCurrentWorkspace(string $path = '/'): string
+    {
+        $agentId = \App\Models\Concerns\AgentWorkspaceScope::currentAgentUserId()
+            ?? self::settingsEditorAgentUserId();
+        return $agentId ? self::publicUrlForAgent((int) $agentId, $path) : url($path);
+    }
+
     public static function isManagedPublicWorkspaceHost(?string $host = null): bool
     {
         $normalizedHost = self::normalizePublicHost($host ?? (string) request()->getHost());

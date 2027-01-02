@@ -62,6 +62,14 @@ final class SubscriptionPackageFeatureAccess
             return true;
         }
 
+        $package = self::packageForUser($user);
+        if ($package?->isListingsOnly()) {
+            foreach (['property.dashboard', 'property.properties', 'property.units', 'property.listings', 'property.settings.branding', 'property.profile'] as $allowedPrefix) {
+                if ($routeName === $allowedPrefix || str_starts_with($routeName, $allowedPrefix.'.')) return true;
+            }
+            return in_array($routeName, ['logout', 'subscription.required'], true);
+        }
+
         $feature = self::featureForRoute($routeName);
         if ($feature === null) {
             return true;

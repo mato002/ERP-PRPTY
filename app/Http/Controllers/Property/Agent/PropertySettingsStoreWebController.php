@@ -1393,23 +1393,41 @@ class PropertySettingsStoreWebController extends Controller
         }
 
         $data = $request->validate([
-            'commission_default_percent' => ['nullable', 'string', 'max:32'],
-            'commission_vat_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
-            'commission_notes' => ['nullable', 'string', 'max:2000'],
-            'agency_vat_registered' => ['required', 'boolean'],
-            'agency_mri_withholding_agent' => ['required', 'boolean'],
-            'commission_default_basis' => ['required', 'in:rent_only,all_collected'],
+            'commission_default_percent' => ['sometimes', 'nullable', 'string', 'max:32'],
+            'commission_vat_percent' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:100'],
+            'commission_notes' => ['sometimes', 'nullable', 'string', 'max:2000'],
+            'agency_vat_registered' => ['sometimes', 'boolean'],
+            'agency_mri_withholding_agent' => ['sometimes', 'boolean'],
+            'commission_default_basis' => ['sometimes', 'in:rent_only,all_collected'],
         ]);
 
-        PropertyPortalSetting::setWorkspaceValue('commission_default_percent', $data['commission_default_percent'] ?? '');
-        PropertyPortalSetting::setWorkspaceValue('commission_vat_percent', (string) ($data['agency_vat_registered'] ? ($data['commission_vat_percent'] ?? 16) : 0));
-        PropertyPortalSetting::setWorkspaceValue('commission_notes', $data['commission_notes'] ?? '');
-        PropertyPortalSetting::setWorkspaceValue('agency_vat_registered', (string) (int) $data['agency_vat_registered']);
-        PropertyPortalSetting::setWorkspaceValue('agency_mri_withholding_agent', (string) (int) $data['agency_mri_withholding_agent']);
-        PropertyPortalSetting::setWorkspaceValue('commission_default_basis', $data['commission_default_basis']);
+        if (array_key_exists('commission_default_percent', $data)) {
+            PropertyPortalSetting::setWorkspaceValue('commission_default_percent', $data['commission_default_percent'] ?? '');
+        }
+        if (array_key_exists('agency_vat_registered', $data)) {
+            PropertyPortalSetting::setWorkspaceValue('agency_vat_registered', (string) (int) $data['agency_vat_registered']);
+            if (! $data['agency_vat_registered']) {
+                PropertyPortalSetting::setWorkspaceValue('commission_vat_percent', '0');
+            } elseif (! array_key_exists('commission_vat_percent', $data)) {
+                PropertyPortalSetting::setWorkspaceValue('commission_vat_percent', '16');
+            }
+        }
+        if (array_key_exists('commission_vat_percent', $data)) {
+            $vatRegistered = $data['agency_vat_registered'] ?? PropertyPortalSetting::getWorkspaceValue('agency_vat_registered', '0') === '1';
+            PropertyPortalSetting::setWorkspaceValue('commission_vat_percent', (string) ($vatRegistered ? ($data['commission_vat_percent'] ?? 0) : 0));
+        }
+        if (array_key_exists('commission_notes', $data)) {
+            PropertyPortalSetting::setWorkspaceValue('commission_notes', $data['commission_notes'] ?? '');
+        }
+        if (array_key_exists('agency_mri_withholding_agent', $data)) {
+            PropertyPortalSetting::setWorkspaceValue('agency_mri_withholding_agent', (string) (int) $data['agency_mri_withholding_agent']);
+        }
+        if (array_key_exists('commission_default_basis', $data)) {
+            PropertyPortalSetting::setWorkspaceValue('commission_default_basis', $data['commission_default_basis']);
+        }
 
         $this->logSettingsActivity('commission', 'Commission settings updated', [
-            'default_percent' => $data['commission_default_percent'] ?? '',
+            'updated_fields' => array_keys($data),
         ]);
 
         return back()->with('success', __('Commission settings saved.'));

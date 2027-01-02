@@ -55,24 +55,30 @@ final class PublicListingPage
             ->all();
 
         $addr = trim(collect([$unit->property?->address_line, $unit->property?->city])->filter()->implode(', '));
-        $mapsQuery = $addr !== '' ? $addr : (string) ($unit->property?->name ?? '');
+        $coordinates = ((float) ($unit->property?->latitude ?? 0) !== 0.0 || (float) ($unit->property?->longitude ?? 0) !== 0.0)
+            ? (string) $unit->property->latitude.','.((string) $unit->property->longitude) : '';
+        $mapsQuery = $coordinates !== '' ? $coordinates : ($addr !== '' ? $addr : (string) ($unit->property?->name ?? ''));
+        $isSale = (string) ($unit->listing_purpose ?? 'rent') === 'sale';
+        $videoUrl = self::youtubeEmbedUrl((string) ($unit->public_video_url ?? ''));
         $whatsappDigits = PropertyWorkspaceBranding::whatsappDigitsForWeb($whatsapp, $phone);
         $shareText = $unit->property?->name.' — Unit '.$unit->label
-            .($rent > 0 ? ' · KES '.number_format($rent, 0).'/month' : '')
+            .($rent > 0 ? ' · KES '.number_format($rent, 0).($isSale ? ' asking price' : '/month') : '')
             .($mapsQuery !== '' ? ' in '.$mapsQuery : '')
             .'. '.$listingUrl;
         $waMessage = 'Hi '.$companyName.', I am interested in '.$unit->property?->name
             .' — Unit '.$unit->label
-            .($rent > 0 ? ' (KES '.number_format($rent, 0).'/month)' : '')
+            .($rent > 0 ? ' (KES '.number_format($rent, 0).($isSale ? ' asking price' : '/month').')' : '')
             .'. Listing: '.$listingUrl
             .'. Can we schedule a viewing?';
 
-        $moveIn = self::moveInCosts($unit, $rent);
+        $moveIn = $isSale ? ['lines' => [], 'monthly' => [], 'total' => 0.0] : self::moveInCosts($unit, $rent);
         $customDescription = trim((string) $unit->public_listing_description);
 
         return [
             'gallery' => $items,
             'videos' => $videos,
+            'videoEmbedUrl' => $videoUrl,
+            'isSale' => $isSale,
             'floorPlans' => $floorPlans,
             'hasUploadedMedia' => $items !== [],
             'facts' => self::facts($unit),
@@ -99,6 +105,20 @@ final class PublicListingPage
             'shareText' => $shareText,
             'listingUrl' => $listingUrl,
         ];
+    }
+
+    private static function youtubeEmbedUrl(string $url): string
+    {
+        $parts = parse_url(trim($url));
+        $host = strtolower((string) ($parts['host'] ?? ''));
+        $path = trim((string) ($parts['path'] ?? ''), '/');
+        $id = '';
+        if (in_array($host, ['youtu.be', 'www.youtu.be'], true)) $id = explode('/', $path)[0] ?? '';
+        elseif (in_array($host, ['youtube.com', 'www.youtube.com', 'm.youtube.com'], true)) {
+            parse_str((string) ($parts['query'] ?? ''), $query);
+            $id = (string) ($query['v'] ?? (str_starts_with($path, 'embed/') ? substr($path, 6) : ''));
+        }
+        return preg_match('/^[A-Za-z0-9_-]{11}$/', $id) ? 'https://www.youtube-nocookie.com/embed/'.$id : '';
     }
 
     /**

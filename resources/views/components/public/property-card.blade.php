@@ -66,7 +66,7 @@
         <div class="absolute bottom-2.5 left-2.5 right-2.5 flex items-end justify-between gap-2 pointer-events-none">
             <div class="rounded-lg bg-gray-900/90 px-2.5 py-1 text-white shadow-lg backdrop-blur-sm">
                 <span class="text-sm sm:text-base font-black">{{ $rentLabel }}</span>
-                <span class="text-[10px] sm:text-xs font-semibold text-gray-300"> / mo</span>
+                <span class="text-[10px] sm:text-xs font-semibold text-gray-300">{{ ($unit->listing_purpose ?? 'rent') === 'sale' ? ' asking' : ' / mo' }}</span>
             </div>
             <template x-if="hasMultiple">
                 <span class="rounded-full bg-black/50 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm" x-text="`${index + 1}/${items.length}`"></span>

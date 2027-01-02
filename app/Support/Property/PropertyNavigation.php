@@ -146,8 +146,10 @@ final class PropertyNavigation
             if ($key === 'reports' && $user?->isFieldOfficerOrCaretakerStaff()) $flyout = [];
             $workspace['flyout'] = array_values(array_filter(
                 $flyout,
-                static fn (array $item): bool => PropertyModuleAccess::allows($user, (string) ($item['route'] ?? ''))
-                    && SubscriptionPackageFeatureAccess::allowsRoute($user, (string) ($item['route'] ?? '')),
+                static fn (array $item): bool => ! empty($item['url']) || (
+                    PropertyModuleAccess::allows($user, (string) ($item['route'] ?? ''))
+                    && SubscriptionPackageFeatureAccess::allowsRoute($user, (string) ($item['route'] ?? ''))
+                ),
             ));
 
             if ($key === '' || ! in_array($key, PropertyWorkspaceTabs::implementedWorkspaceKeys(), true)) {
@@ -582,6 +584,7 @@ final class PropertyNavigation
 
     public static function workspaceHref(array $workspace): string
     {
+        if (! empty($workspace['url'])) return (string) $workspace['url'];
         // The People & HR sidebar item should always return managers to the
         // employee directory, not to a create form or another last-used tab.
         if (($workspace['key'] ?? null) === 'hr') {

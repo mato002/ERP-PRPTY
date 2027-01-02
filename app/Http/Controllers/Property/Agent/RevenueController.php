@@ -62,7 +62,7 @@ class RevenueController extends Controller
         $matrix = [];
         $allocations = DB::table('pm_payment_allocations as a')
             ->leftJoin('pm_invoices as i', 'i.id', '=', 'a.pm_invoice_id')
-            ->leftJoin('pm_lease_deposit_lines as dl', 'dl.id', '=', 'a.lease_deposit_line_id')
+            ->leftJoin('lease_deposit_lines as dl', 'dl.id', '=', 'a.lease_deposit_line_id')
             ->leftJoin('pm_leases as dep_lease', 'dep_lease.id', '=', 'dl.pm_lease_id')
             ->join('pm_payments as pay', 'pay.id', '=', 'a.pm_payment_id')
             ->leftJoin('property_units as iu', 'iu.id', '=', 'i.property_unit_id')

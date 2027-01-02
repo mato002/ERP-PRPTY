@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\PmTenant;
 use App\Models\PmListingApplication;
+use App\Models\PmListingLead;
 use App\Models\PmMessageLog;
 use App\Models\DemoBooking;
 use App\Models\PlatformTestimonial;
@@ -613,11 +614,12 @@ class PublicController extends Controller
             ]);
         }
         $unitLabel = null;
+        $publicUnit = null;
         if (! empty($data['property_unit_id'])) {
-            $unit = PropertyUnit::query()->with('property')->find($data['property_unit_id']);
-            if ($unit && $unit->property) {
-                $unitLabel = $unit->property->name.' / '.$unit->label;
-            }
+            $publicUnit = $this->scopePublicPropertyUnits(PropertyUnit::query())
+                ->publiclyListed()->with('property')->whereKey($data['property_unit_id'])->first();
+            abort_unless($publicUnit && $publicUnit->property, 404);
+            $unitLabel = $publicUnit->property->name.' / '.$publicUnit->label;
         }
 
         $bodyParts = array_filter([
@@ -640,6 +642,18 @@ class PublicController extends Controller
             'delivery_error' => null,
             'sent_at' => now(),
         ]);
+
+        if ($publicUnit && Schema::hasTable('pm_listing_leads')) {
+            PmListingLead::query()->create([
+                'name' => $name,
+                'phone' => $data['phone'] ?? null,
+                'email' => $data['email'],
+                'source' => 'Public website viewing request',
+                'stage' => 'new',
+                'property_unit_id' => $publicUnit->id,
+                'notes' => trim(($data['message'] ?? 'Viewing requested')."\nIntent: ".$intent),
+            ]);
+        }
 
         return redirect()->route('public.thank_you', ['type' => 'contact']);
     }
