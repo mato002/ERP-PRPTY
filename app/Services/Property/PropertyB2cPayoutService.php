@@ -97,7 +97,7 @@ class PropertyB2cPayoutService
         }
 
         $grossAmount = round((float) $eligible->sum(fn (PmMaintenanceJob $j) => (float) ($j->actual_amount ?? 0)), 2);
-        $whtRate = in_array($whtRate, [0.0, 5.0], true) ? $whtRate : 0.0;
+        $whtRate = in_array($whtRate, [0.0, 3.0, 5.0, 20.0], true) ? $whtRate : 0.0;
         $whtTotal = round((float) $eligible->sum(fn (PmMaintenanceJob $j) => round((float) $j->actual_amount * $whtRate / 100, 2)), 2);
         $amount = round($grossAmount - $whtTotal, 2);
         if ($amount < 1) {
@@ -470,7 +470,7 @@ class PropertyB2cPayoutService
             ->whereIn('id', $jobIds)
             ->get();
 
-        $whtRate = in_array((float) ($txMeta['wht_rate'] ?? 0), [0.0, 5.0], true) ? (float) $txMeta['wht_rate'] : 0.0;
+        $whtRate = in_array((float) ($txMeta['wht_rate'] ?? 0), [0.0, 3.0, 5.0, 20.0], true) ? (float) $txMeta['wht_rate'] : 0.0;
         DB::transaction(function () use ($jobs, $entryDate, $actorId, $description, $transactionId, $whtRate) {
             foreach ($jobs as $job) {
                 $amount = (float) ($job->actual_amount ?? 0);
@@ -503,7 +503,7 @@ class PropertyB2cPayoutService
                     'entry_date' => $entryDate, 'property_id' => $propertyId, 'recorded_by_user_id' => $actorId ?: null,
                     'account_name' => 'Withholding Tax Payable', 'category' => PmAccountingEntry::CATEGORY_LIABILITY,
                     'entry_type' => PmAccountingEntry::TYPE_CREDIT, 'amount' => $whtAmount, 'reference' => $reference,
-                    'description' => $description.' (5% WHT)', 'source_key' => 'maintenance_payment_wht',
+                    'description' => $description.' ('.$whtRate.'% WHT)', 'source_key' => 'maintenance_payment_wht',
                 ]);
                 $job->forceFill(['vendor_wht_rate' => $whtRate, 'vendor_wht_amount' => $whtAmount])->save();
                 PmAccountingEntry::query()->create([

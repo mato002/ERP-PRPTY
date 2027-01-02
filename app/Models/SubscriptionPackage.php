@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Schema;
 
 class SubscriptionPackage extends Model
 {
@@ -20,6 +21,7 @@ class SubscriptionPackage extends Model
         'is_active',
         'sort_order',
         'features',
+        'workspace_mode',
     ];
 
     protected function casts(): array
@@ -36,6 +38,11 @@ class SubscriptionPackage extends Model
     public function agentSubscriptions(): HasMany
     {
         return $this->hasMany(AgentSubscription::class);
+    }
+
+    public function isListingsOnly(): bool
+    {
+        return (string) ($this->workspace_mode ?? 'management') === 'listings_only';
     }
 
     public function getFormattedMonthlyPriceAttribute(): string
@@ -69,7 +76,13 @@ class SubscriptionPackage extends Model
 
     public static function getPackageForUnits(int $unitCount): ?self
     {
-        return static::active()
+        $query = static::active();
+        if (Schema::hasColumn('subscription_packages', 'workspace_mode')) {
+            $query->where(function ($mode): void {
+                $mode->whereNull('workspace_mode')->orWhere('workspace_mode', 'management');
+            });
+        }
+        return $query
             ->where('min_units', '<=', $unitCount)
             ->where(function ($query) use ($unitCount) {
                 $query->whereNull('max_units')

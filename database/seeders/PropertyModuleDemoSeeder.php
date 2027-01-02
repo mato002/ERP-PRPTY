@@ -36,15 +36,20 @@ class PropertyModuleDemoSeeder extends Seeder
 
     public function run(): void
     {
+        if (! app()->environment(['local', 'testing'])) {
+            throw new \RuntimeException('Property demo accounts can only be seeded in local or testing environments.');
+        }
+
         $password = Hash::make('password');
 
-        $agentUser = User::query()->firstOrCreate(
+        $agentUser = User::query()->updateOrCreate(
             ['email' => 'agent@property.demo'],
             [
                 'name' => 'Demo Agent',
                 'password' => $password,
                 'email_verified_at' => now(),
                 'property_portal_role' => 'agent',
+                'property_trial_ends_at' => now()->addYears(5),
             ],
         );
 

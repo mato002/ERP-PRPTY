@@ -428,6 +428,17 @@ final class PropertyWorkspaceTabs
             $items[] = $item;
         }
 
+        if ($workspaceKey === 'listings' && $user && ! $user->is_super_admin) {
+            $items[] = [
+                'key' => 'public_website',
+                'label' => 'Open public website ↗',
+                'route' => 'property.listings.ads',
+                'url' => PropertyWorkspaceBranding::publicUrlForAgent((int) $user->subscriptionOwnerId(), '/properties'),
+                'active' => ['property.listings.public_website'],
+                'external' => true,
+            ];
+        }
+
         return $items;
     }
 

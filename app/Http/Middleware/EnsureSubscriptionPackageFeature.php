@@ -20,6 +20,10 @@ final class EnsureSubscriptionPackageFeature
         }
 
         $routeName = (string) ($request->route()?->getName() ?? '');
+        $package = SubscriptionPackageFeatureAccess::packageForUser($user);
+        if ($package?->isListingsOnly() && ! SubscriptionPackageFeatureAccess::allowsRoute($user, $routeName)) {
+            return redirect()->route('property.listings.index')->with('error', 'This Marketing & Listings workspace does not include rent collection or accounting tools.');
+        }
         $feature = SubscriptionPackageFeatureAccess::featureForRoute($routeName);
         if ($feature !== null && ! SubscriptionPackageFeatureAccess::allowsRoute($user, $routeName)) {
             return redirect()->route('subscription.required')->with(

@@ -74,6 +74,7 @@
                     <label class="block text-sm font-medium text-slate-700 mb-1">Description <span class="text-rose-600">*</span></label>
                     <textarea name="description" required rows="3" class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">{{ old('description') }}</textarea>
                 </div>
+                <div><label class="block text-sm font-medium text-slate-700 mb-1">Workspace mode</label><select name="workspace_mode" class="w-full rounded-lg border border-slate-300 px-3 py-2"><option value="management" @selected(old('workspace_mode', 'management') === 'management')>Property management</option><option value="listings_only" @selected(old('workspace_mode') === 'listings_only')>Marketing &amp; Listings only</option></select></div>
                 <div class="flex items-center gap-4">
                     <label class="flex items-center gap-2">
                         <input type="hidden" name="is_active" value="0">
@@ -333,6 +334,7 @@
                             <label class="mb-1 block text-sm font-medium text-slate-700">Description *</label>
                             <textarea name="description" required rows="3" class="w-full rounded-lg border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">{{ $editOld['description'] ?? $package->description }}</textarea>
                         </div>
+                        <div><label class="mb-1 block text-sm font-medium text-slate-700">Workspace mode</label><select name="workspace_mode" class="w-full rounded-lg border border-slate-300 px-3 py-2"><option value="management" @selected(($editOld['workspace_mode'] ?? $package->workspace_mode ?? 'management') === 'management')>Property management</option><option value="listings_only" @selected(($editOld['workspace_mode'] ?? $package->workspace_mode ?? 'management') === 'listings_only')>Marketing &amp; Listings only</option></select></div>
                         <div class="flex items-center justify-between gap-4">
                             <label class="flex items-center gap-2 text-sm text-slate-700">
                                 <input type="hidden" name="is_active" value="0">

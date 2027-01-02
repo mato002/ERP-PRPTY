@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\EquitySyncRun;
 use App\Models\Payment;
 use App\Models\PmBankStatementLine;
+use App\Models\PmInvoice;
 use App\Models\PmPayment;
 use App\Models\PmSmsIngest;
 use App\Models\PmTenant;
@@ -214,6 +215,7 @@ class EquitySyncController extends Controller
 
         return property_view('property.agent.equity.unmatched_payments', [
             'items' => $items,
+            'pmUnmatchedPayments' => PmPayment::query()->with('tenant:id,name,phone,account_number')->where('status', 'unmatched')->latest('created_at')->limit(100)->get(),
             'tenants' => $tenantQuery->get(['id', 'name', 'phone', 'account_number']),
             'hasPaymentMethod' => $hasPaymentMethod,
             'sourceOptions' => $sourceOptions,
@@ -367,6 +369,34 @@ class EquitySyncController extends Controller
         ]);
     }
 
+    public function openInvoicesForUnmatchedTenant(Request $request, PmTenant $tenant): \Illuminate\Http\JsonResponse
+    {
+        $this->authorizeTenantAccess($request, (int) $tenant->id);
+
+        $invoices = PmInvoice::query()
+            ->with(['unit:id,label,property_id', 'unit.property:id,name'])
+            ->openBillable()
+            ->where('pm_tenant_id', (int) $tenant->id)
+            ->orderBy('due_date')
+            ->orderBy('id')
+            ->get()
+            ->map(function (PmInvoice $invoice): array {
+                return [
+                    'id' => (int) $invoice->id,
+                    'invoice_no' => (string) $invoice->invoice_no,
+                    'unit' => (string) ($invoice->unit?->label ?? 'Unit'),
+                    'property' => (string) ($invoice->unit?->property?->name ?? 'Property'),
+                    'type' => (string) ($invoice->invoice_type ?? 'charge'),
+                    'due_date' => $invoice->due_date ? Carbon::parse($invoice->due_date)->format('Y-m-d') : null,
+                    'balance' => round((float) $invoice->balanceFloat(), 2),
+                ];
+            })
+            ->filter(fn (array $invoice): bool => $invoice['balance'] > 0.009)
+            ->values();
+
+        return response()->json(['invoices' => $invoices]);
+    }
+
     public function assignUnmatchedPayment(
         Request $request,
         UnassignedPayment $unassignedPayment,
@@ -382,10 +412,45 @@ class EquitySyncController extends Controller
         $data = $request->validate([
             'tenant_id' => ['required', 'integer', 'exists:pm_tenants,id'],
             'note' => ['nullable', 'string', 'max:255'],
+            'allocation_plan' => ['nullable', 'array', 'max:30'],
+            'allocation_plan.*.invoice_id' => ['nullable', 'integer', 'min:1'],
+            'allocation_plan.*.amount' => ['nullable', 'numeric', 'gt:0'],
         ]);
 
         // The selected tenant must belong to the agent's workspace.
         $this->authorizeTenantAccess($request, (int) $data['tenant_id']);
+
+        $allocationPlan = collect($data['allocation_plan'] ?? [])
+            ->filter(fn ($row): bool => is_array($row) && (float) ($row['amount'] ?? 0) > 0)
+            ->map(fn (array $row): array => [
+                'invoice_id' => (int) ($row['invoice_id'] ?? 0),
+                'amount' => round((float) ($row['amount'] ?? 0), 2),
+            ])
+            ->values();
+        if ($allocationPlan->isNotEmpty()) {
+            $invoiceIds = $allocationPlan->pluck('invoice_id')->all();
+            if (count($invoiceIds) !== count(array_unique($invoiceIds))) {
+                return back()->withErrors(['allocation_plan' => 'Each invoice can appear only once in the allocation split.'])->withInput();
+            }
+            $invoices = PmInvoice::query()
+                ->openBillable()
+                ->whereIn('id', $invoiceIds)
+                ->where('pm_tenant_id', (int) $data['tenant_id'])
+                ->get()
+                ->keyBy('id');
+            if ($invoices->count() !== count($invoiceIds)) {
+                return back()->withErrors(['allocation_plan' => 'One or more selected invoices do not belong to this tenant or are no longer available.'])->withInput();
+            }
+            foreach ($allocationPlan as $row) {
+                $invoice = $invoices->get((int) $row['invoice_id']);
+                if (! $invoice || (float) $row['amount'] > (float) $invoice->balanceFloat() + 0.009) {
+                    return back()->withErrors(['allocation_plan' => 'A split amount exceeds the invoice’s current balance. Refresh the invoice list and try again.'])->withInput();
+                }
+            }
+            if ((float) $allocationPlan->sum('amount') > (float) $unassignedPayment->amount + 0.009) {
+                return back()->withErrors(['allocation_plan' => 'Split allocations cannot exceed the received payment amount.'])->withInput();
+            }
+        }
 
         $method = (string) ($unassignedPayment->payment_method ?: 'equity');
         $isSms = $method === 'sms_forwarder';
@@ -409,6 +474,7 @@ class EquitySyncController extends Controller
                 'reason' => (string) ($unassignedPayment->reason ?? ''),
                 'note' => (string) ($data['note'] ?? ''),
             ],
+            'allocation_plan' => $allocationPlan->all(),
         ];
 
         $options = [
@@ -431,7 +497,11 @@ class EquitySyncController extends Controller
             ->where('status', 'unmatched')
             ->delete();
 
-        $payment = $payments->storeMatched($tx, (int) $data['tenant_id'], 'manual', $options);
+        try {
+            $payment = $payments->storeMatched($tx, (int) $data['tenant_id'], 'manual', $options);
+        } catch (\RuntimeException $exception) {
+            return back()->withErrors(['allocation_plan' => $exception->getMessage()])->withInput();
+        }
 
         if ($isSms) {
             PmSmsIngest::query()
@@ -451,6 +521,7 @@ class EquitySyncController extends Controller
             'unassigned_payment_id' => (int) $unassignedPayment->id,
             'transaction_id' => (string) $unassignedPayment->transaction_id,
             'tenant_id' => (int) $data['tenant_id'],
+            'allocation_plan' => $allocationPlan->all(),
             'payment_id' => (int) $payment->id,
             'pm_payment_id' => (int) ($payment->pm_payment_id ?? 0),
             'note' => (string) ($data['note'] ?? ''),

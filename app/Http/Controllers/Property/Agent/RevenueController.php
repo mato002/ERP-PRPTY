@@ -49,10 +49,65 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class RevenueController extends Controller
 {
-    public function collectionsOverview(): View
+    public function collectionsOverview(Request $request): View|StreamedResponse
     {
-        $overview = app(FinancialReportingFormulaService::class)->collectionsOverviewByChargeType();
+        $from = $request->date('from')?->toDateString() ?? now()->startOfMonth()->toDateString();
+        $to = $request->date('to')?->toDateString() ?? now()->toDateString();
+        abort_if($from > $to, 422, 'The start date must be before the end date.');
+        $propertyId = max(0, (int) $request->query('property_id', 0));
+        $overview = app(FinancialReportingFormulaService::class)->collectionsOverviewByChargeType(Carbon::parse($from)->startOfDay(), Carbon::parse($to)->endOfDay());
         $totals = $overview['totals'];
+
+        $categories = ['Rent', 'Water', 'Garbage', 'Deposit', 'Penalties'];
+        $matrix = [];
+        $allocations = DB::table('pm_payment_allocations as a')
+            ->leftJoin('pm_invoices as i', 'i.id', '=', 'a.pm_invoice_id')
+            ->leftJoin('lease_deposit_lines as dl', 'dl.id', '=', 'a.lease_deposit_line_id')
+            ->leftJoin('pm_leases as dep_lease', 'dep_lease.id', '=', 'dl.pm_lease_id')
+            ->join('pm_payments as pay', 'pay.id', '=', 'a.pm_payment_id')
+            ->leftJoin('property_units as iu', 'iu.id', '=', 'i.property_unit_id')
+            ->leftJoin('property_units as du', 'du.id', '=', 'dep_lease.property_unit_id')
+            ->where('pay.status', PmPayment::STATUS_COMPLETED)->whereBetween('pay.paid_at', [$from, $to])
+            ->when($propertyId > 0, fn ($query) => $query->whereRaw('COALESCE(iu.property_id, du.property_id) = ?', [$propertyId]))
+            ->when(Schema::hasColumn('pm_payment_allocations', 'is_reversed'), fn ($query) => $query->where(fn ($active) => $active->whereNull('a.is_reversed')->orWhere('a.is_reversed', false)))
+            ->selectRaw('pay.channel, COALESCE(i.invoice_type, CASE WHEN a.lease_deposit_line_id IS NOT NULL THEN "deposit" ELSE "other" END) as category, SUM(a.amount) as amount')
+            ->groupBy('pay.channel', 'category')->get();
+        $channelLabel = static function (?string $channel): string {
+            $value = strtolower((string) $channel);
+            return match (true) {
+                str_contains($value, 'mpesa'), str_contains($value, 'daraja') => 'M-Pesa',
+                str_contains($value, 'equity') => 'Equity',
+                str_contains($value, 'kcb') => 'KCB',
+                str_contains($value, 'coop') => 'Co-op',
+                str_contains($value, 'cash') => 'Cash',
+                str_contains($value, 'cheque') => 'Cheque',
+                str_contains($value, 'bank') => 'Bank',
+                default => ucfirst(str_replace('_', ' ', $value ?: 'Other')),
+            };
+        };
+        foreach ($allocations as $allocation) {
+            $channel = $channelLabel($allocation->channel);
+            $type = strtolower((string) $allocation->category);
+            $category = match (true) {
+                $type === 'deposit' => 'Deposit',
+                in_array($type, ['water', 'electricity'], true) => 'Water',
+                $type === 'garbage' => 'Garbage',
+                in_array($type, ['late_payment', 'penalty'], true) => 'Penalties',
+                $type === 'rent' => 'Rent',
+                default => null,
+            };
+            if ($category === null) continue;
+            $matrix[$channel] ??= array_fill_keys([...$categories, 'Total'], 0.0);
+            $matrix[$channel][$category] += (float) $allocation->amount;
+            $matrix[$channel]['Total'] += (float) $allocation->amount;
+        }
+        ksort($matrix);
+        $matrixRows = [];
+        foreach ($matrix as $channel => $amounts) $matrixRows[] = [$channel, ...array_map(static fn ($key) => round((float) $amounts[$key], 2), [...$categories, 'Total'])];
+        $export = strtolower((string) $request->query('export', $request->query('format', '')));
+        if (in_array($export, TabularExport::REVENUE_FORMATS, true)) {
+            return TabularExport::stream('collections-channel-category', ['Payment channel', ...$categories, 'Total'], static function () use ($matrixRows): iterable { yield from $matrixRows; }, $export);
+        }
 
         $stats = [
             [
@@ -88,6 +143,12 @@ class RevenueController extends Controller
             'stats' => $stats,
             'chargeSummaries' => $overview['types'],
             'periodLabel' => $overview['period_label'],
+            'matrixRows' => $matrixRows,
+            'matrixCategories' => $categories,
+            'from' => $from,
+            'to' => $to,
+            'propertyId' => $propertyId,
+            'properties' => Property::query()->orderBy('name')->get(['id', 'name']),
         ]);
     }
 
@@ -204,7 +265,7 @@ class RevenueController extends Controller
         if (in_array($export, TabularExport::REVENUE_FORMATS, true)) {
             return TabularExport::stream(
                 'rent-roll-'.$month.'-'.now()->format('Ymd_His'),
-                ['Unit', 'Tenant', 'Period', 'Rent due', 'Other charges', 'Collected', 'Balance', 'Status'],
+                ['Unit', 'Tenant', 'Period', 'Rent due', 'Other charges', 'Collected', 'Balance', 'Status', 'Lease end date', 'Vacancy loss'],
                 function () use ($rows) {
                     foreach ($rows as $row) {
                         yield $row;
@@ -229,6 +290,7 @@ class RevenueController extends Controller
             ['label' => 'Collected ('.$monthLabel.')', 'value' => PropertyMoney::kes($formula->collectedOnIssuedBills($periodStart, $periodEnd, null, $unitIds)), 'hint' => 'Paid on those invoices'],
             ['label' => 'Tenant arrears', 'value' => PropertyMoney::kes(PropertyDashboardStats::outstandingBalance()), 'hint' => 'Billable open balances'],
             ['label' => 'Units on roll', 'value' => (string) count($rows), 'hint' => 'Filtered total'],
+            ['label' => 'Vacancy loss', 'value' => PropertyMoney::kes((float) array_sum(array_map(static fn (array $row): float => (float) preg_replace('/[^0-9.\\-]/', '', $row[9] ?? '0'), $rows))), 'hint' => 'Contractual monthly rent on vacant units'],
         ];
 
         $propertyId = (int) $filters['property_id'];
@@ -237,7 +299,7 @@ class RevenueController extends Controller
 
         return property_view('property.agent.revenue.rent_roll', [
             'stats' => $stats,
-            'columns' => ['Unit', 'Tenant', 'Period', 'Rent due', 'Other charges', 'Collected', 'Balance', 'Status'],
+            'columns' => ['Unit', 'Tenant', 'Period', 'Rent due', 'Other charges', 'Collected', 'Balance', 'Status', 'Lease end date', 'Vacancy loss'],
             'tableRows' => $pageRows,
             'paginator' => $paginator,
             'filters' => $filters,

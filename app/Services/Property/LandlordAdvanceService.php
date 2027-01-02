@@ -141,6 +141,26 @@ final class LandlordAdvanceService
         });
     }
 
+    public function attachGuaranteedShortfallAdvance(PmLandlordPayout $payout, array $settlement, float $amount): ?PmLandlordPayoutItem
+    {
+        $agreement = (array) ($settlement['agreement'] ?? []);
+        if ($amount <= 0 || ($agreement['settlement_basis'] ?? '') !== 'guaranteed_rent'
+            || ! (bool) ($agreement['advances_allowed'] ?? false)
+            || ($agreement['collection_mode'] ?? 'agency_collects') !== 'agency_collects') {
+            return null;
+        }
+
+        return PmLandlordPayoutItem::query()->create([
+            'payout_id' => (int) $payout->id,
+            'landlord_id' => (int) ($settlement['landlord_id'] ?? 0),
+            'property_id' => (int) ($settlement['property_id'] ?? 0),
+            'amount' => round($amount, 2),
+            'line_type' => LandlordSettlementService::LINE_ADVANCE,
+            'description' => 'Guaranteed rent shortfall advance — '.((string) ($settlement['property_name'] ?? 'Property')).' ('.((string) ($settlement['period_label'] ?? $settlement['period_month'] ?? '')).')',
+            'period_month' => (string) ($settlement['period_month'] ?? '') ?: null,
+        ]);
+    }
+
     public function updateAgreedPaySchedule(
         int $propertyId,
         int $landlordId,

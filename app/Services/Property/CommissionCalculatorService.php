@@ -19,7 +19,11 @@ final class CommissionCalculatorService
         $agentUserId = (int) DB::table('properties')->where('id', $propertyId)->value('agent_user_id') ?: null;
         $link = DB::table('property_landlord')
             ->where('property_id', $propertyId)->where('user_id', $landlordId)
-            ->first(['ownership_percent', 'commission_basis']);
+            ->first([
+                'ownership_percent', 'commission_basis', 'commission_type', 'collection_mode',
+                'remit_rent', 'remit_water', 'remit_garbage', 'remit_service_charge',
+                'commission_rent', 'commission_water', 'commission_garbage', 'commission_service_charge',
+            ]);
         if (! $link) {
             return ['rate_percent' => $this->rates->commissionPercentForProperty($propertyId), 'basis' => 'rent_only', 'gross' => 0.0, 'commissionable' => 0.0, 'commission' => 0.0, 'net' => 0.0];
         }
@@ -28,19 +32,35 @@ final class CommissionCalculatorService
         $defaultBasis = PropertyPortalSetting::getWorkspaceValue('commission_default_basis', 'rent_only', $agentUserId);
         $basis = in_array((string) $link->commission_basis, ['rent_only', 'all_collected'], true)
             ? (string) $link->commission_basis : (in_array($defaultBasis, ['rent_only', 'all_collected'], true) ? (string) $defaultBasis : 'rent_only');
-        $commissionableTypes = $amountsByType;
-        unset($commissionableTypes[PmInvoice::TYPE_LATE_PAYMENT]);
-        $gross = round(array_sum(array_map('floatval', $commissionableTypes)) * $factor, 2);
-        $commissionable = round(($basis === 'rent_only'
-            ? (float) ($amountsByType[PmInvoice::TYPE_RENT] ?? 0)
-            : array_sum(array_map('floatval', $commissionableTypes))) * $factor, 2);
+        $types = [
+            PmInvoice::TYPE_RENT => ['remit_rent', 'commission_rent'],
+            PmInvoice::TYPE_WATER => ['remit_water', 'commission_water'],
+            PmInvoice::TYPE_GARBAGE => ['remit_garbage', 'commission_garbage'],
+            PmInvoice::TYPE_SERVICE => ['remit_service_charge', 'commission_service_charge'],
+        ];
+        $grossTotal = 0.0;
+        $commissionableTotal = 0.0;
+        $collectionMode = (string) ($link->collection_mode ?? 'agency_collects');
+        foreach ($amountsByType as $type => $amount) {
+            if ($type === PmInvoice::TYPE_LATE_PAYMENT) continue;
+            [$remitKey, $commissionKey] = $types[$type] ?? ['remit_service_charge', 'commission_service_charge'];
+            $legacyCommission = $basis === 'all_collected' || $type === PmInvoice::TYPE_RENT;
+            if ((bool) ($link->{$remitKey} ?? true)) $grossTotal += (float) $amount;
+            if ((bool) ($link->{$commissionKey} ?? $legacyCommission)
+                && ((bool) ($link->{$remitKey} ?? true) || $collectionMode === 'landlord_collects')) {
+                $commissionableTotal += (float) $amount;
+            }
+        }
+        $gross = round($grossTotal * $factor, 2);
+        $commissionable = round($commissionableTotal * $factor, 2);
         $rate = $this->rates->commissionPercentForProperty($propertyId);
-        $fee = round($commissionable * $rate / 100, 2);
+        $fee = ($link->commission_type ?? 'percentage') === 'fixed_amount' ? 0.0 : round($commissionable * $rate / 100, 2);
         $vatRegistered = PropertyPortalSetting::getWorkspaceValue('agency_vat_registered', '0', $agentUserId) === '1';
         $vatRate = $vatRegistered ? max(0.0, (float) PropertyPortalSetting::getWorkspaceValue('commission_vat_percent', '16', $agentUserId)) : 0.0;
         $vat = round($fee * $vatRate / 100, 2);
 
-        return ['rate_percent' => $rate, 'basis' => $basis, 'gross' => $gross, 'commissionable' => $commissionable, 'commission' => $fee, 'vat_rate' => $vatRate, 'vat' => $vat, 'net' => round($gross - $fee - $vat, 2)];
+        $net = $collectionMode === 'landlord_collects' ? 0.0 : round($gross - $fee - $vat, 2);
+        return ['rate_percent' => $rate, 'basis' => $basis, 'gross' => $gross, 'commissionable' => $commissionable, 'commission' => $fee, 'vat_rate' => $vatRate, 'vat' => $vat, 'net' => $net];
     }
 
     /** @param Collection<int, mixed> $allocations @return array<int, array<string, mixed>> */

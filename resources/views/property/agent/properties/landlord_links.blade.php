@@ -98,6 +98,12 @@
                         'commissionBasis' => $link->commission_basis ?? 'all_collected',
                         'providerCostPayer' => $link->provider_cost_payer ?? 'agency',
                         'advancesAllowed' => $link->advances_allowed ?? true,
+                        'remitRent' => $link->remit_rent ?? true, 'remitWater' => $link->remit_water ?? true,
+                        'remitGarbage' => $link->remit_garbage ?? true, 'remitServiceCharge' => $link->remit_service_charge ?? true,
+                        'commissionRent' => $link->commission_rent ?? true, 'commissionWater' => $link->commission_water ?? (($link->commission_basis ?? 'all_collected') !== 'rent_only'),
+                        'commissionGarbage' => $link->commission_garbage ?? (($link->commission_basis ?? 'all_collected') !== 'rent_only'), 'commissionServiceCharge' => $link->commission_service_charge ?? (($link->commission_basis ?? 'all_collected') !== 'rent_only'),
+                        'repairPolicy' => $link->repair_policy ?? 'landlord_auto_deduct', 'collectionMode' => $link->collection_mode ?? 'agency_collects',
+                        'commissionType' => $link->commission_type ?? 'percentage', 'fixedCommissionAmount' => $link->fixed_commission_amount ?? 0,
                         'compact' => false,
                     ])
                     <div class="flex justify-end gap-2 border-t border-slate-200 pt-4 dark:border-slate-700">

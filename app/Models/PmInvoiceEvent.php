@@ -22,6 +22,7 @@ class PmInvoiceEvent extends Model
     public const EVENT_REOPENED = 'reopened';
     public const EVENT_DELETED = 'deleted';
     public const EVENT_CREDIT_NOTE_ISSUED = 'credit_note_issued';
+    public const EVENT_BAD_DEBT_WRITTEN_OFF = 'bad_debt_written_off';
     public const EVENT_PENALTY_APPLIED = 'penalty_applied';
 
     protected $fillable = [

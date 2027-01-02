@@ -162,7 +162,7 @@ class UtilityLedgerService
 
             if ((string) $invoice->status === PmInvoice::STATUS_CANCELLED && $invoice->cancelled_at) {
                 $cancelTs = $invoice->cancelled_at->timestamp;
-                $outstanding = max(0.0, $amount - (float) $invoice->amount_paid);
+                $outstanding = $invoice->balanceFloat();
                 if ($outstanding > 0) {
                     $entries->push([
                         'timestamp' => $cancelTs,
@@ -398,10 +398,10 @@ class UtilityLedgerService
             ->selectSub(
                 PmInvoice::query()
                     ->liveBalances()
-                    ->selectRaw('COALESCE(SUM(amount - amount_paid), 0)')
+                    ->selectRaw('COALESCE(SUM(balance_due), 0)')
                     ->whereColumn('pm_tenant_id', 'pm_tenants.id')
                     ->whereIn('invoice_type', [PmInvoice::TYPE_WATER, PmInvoice::TYPE_MIXED])
-                    ->whereColumn('amount_paid', '<', 'amount'),
+                    ->where('balance_due', '>', 0),
                 'utility_balance'
             )
             ->selectSub(
@@ -410,7 +410,7 @@ class UtilityLedgerService
                     ->selectRaw('COUNT(*)')
                     ->whereColumn('pm_tenant_id', 'pm_tenants.id')
                     ->whereIn('invoice_type', [PmInvoice::TYPE_WATER, PmInvoice::TYPE_MIXED])
-                    ->whereColumn('amount_paid', '<', 'amount'),
+                    ->where('balance_due', '>', 0),
                 'open_invoices'
             )
             ->whereExists(function ($sub) use ($propertyId) {
@@ -455,7 +455,7 @@ class UtilityLedgerService
             ->liveBalances()
             ->where('pm_tenant_id', $tenantId)
             ->whereIn('invoice_type', [PmInvoice::TYPE_WATER, PmInvoice::TYPE_MIXED])
-            ->selectRaw('COALESCE(SUM(GREATEST(amount - amount_paid, 0)), 0) as bal')
+            ->selectRaw('COALESCE(SUM(balance_due), 0) as bal')
             ->value('bal'), 2);
     }
 }

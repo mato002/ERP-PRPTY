@@ -116,8 +116,8 @@ class DatabaseSeeder extends Seeder
         $this->call(EmployeeModuleSeeder::class);
         $this->call(LoanAccountPageSeeder::class);
         $this->call(LoanPortfolioDemoSeeder::class);
-        $this->call(PropertyModuleDemoSeeder::class);
-        if (! app()->environment('production')) {
+        if (app()->environment(['local', 'testing'])) {
+            $this->call(PropertyModuleDemoSeeder::class);
             $this->call(SelfManagedLandlordDemoSeeder::class);
         }
     }

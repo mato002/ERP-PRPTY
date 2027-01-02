@@ -141,5 +141,18 @@
                 @endif
             @endforeach
         </div>
+        <section class="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-gray-800/80">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-4 dark:border-slate-700">
+                <div><h3 class="font-semibold text-slate-900 dark:text-slate-100">Collections by payment channel and charge</h3><p class="text-xs text-slate-500">Completed receipts allocated to invoices or deposit lines.</p></div>
+                <div class="flex gap-2">@foreach(['csv'=>'CSV','xlsx'=>'Excel','pdf'=>'PDF'] as $format=>$label)<a class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold" href="{{ route('property.revenue.overview', array_merge(request()->query(), ['export'=>$format])) }}">{{ $label }}</a>@endforeach</div>
+            </div>
+            <form method="get" action="{{ route('property.revenue.overview') }}" class="flex flex-wrap items-end gap-2 border-b border-slate-100 p-4 dark:border-slate-700">
+                <label class="text-xs text-slate-600">From<input type="date" name="from" value="{{ $from }}" class="mt-1 block rounded-lg border-slate-300 text-sm"></label>
+                <label class="text-xs text-slate-600">To<input type="date" name="to" value="{{ $to }}" class="mt-1 block rounded-lg border-slate-300 text-sm"></label>
+                <label class="text-xs text-slate-600">Property<select name="property_id" class="mt-1 block rounded-lg border-slate-300 text-sm"><option value="">All properties</option>@foreach($properties as $property)<option value="{{ $property->id }}" @selected((int)$propertyId === (int)$property->id)>{{ $property->name }}</option>@endforeach</select></label>
+                <button class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold">Apply</button>
+            </form>
+            <div class="overflow-x-auto"><table class="min-w-full text-sm"><thead class="bg-slate-50 text-left text-xs uppercase text-slate-500"><tr><th class="px-4 py-3">Channel</th>@foreach($matrixCategories as $category)<th class="px-4 py-3 text-right">{{ $category }}</th>@endforeach<th class="px-4 py-3 text-right">Total</th></tr></thead><tbody class="divide-y divide-slate-100">@forelse($matrixRows as $row)<tr><td class="px-4 py-3 font-semibold">{{ $row[0] }}</td>@foreach(array_slice($row,1) as $amount)<td class="px-4 py-3 text-right tabular-nums">{{ \App\Services\Property\PropertyMoney::kes((float)$amount) }}</td>@endforeach</tr>@empty<tr><td colspan="7" class="px-4 py-6 text-center text-slate-500">No allocated collections for this date range.</td></tr>@endforelse</tbody></table></div>
+        </section>
     </x-property.page>
 </x-property-layout>

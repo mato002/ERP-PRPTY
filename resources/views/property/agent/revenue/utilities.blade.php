@@ -346,13 +346,13 @@
                     <input type="month" name="billing_month" required class="w-full rounded-lg border border-slate-200 text-sm px-3 py-2" />
                     <button type="submit" class="rounded-lg bg-slate-800 px-3 py-2 text-sm font-medium text-white hover:bg-slate-900" data-swal-confirm="Create charge lines for this billing month?">Create charge lines</button>
                 </form>
-                <form method="post" action="{{ route('property.revenue.utilities.water_invoices.generate') }}" class="space-y-2 rounded-xl border border-slate-200 p-3" data-billing-form="water-invoices">
+                <form method="post" action="{{ route('property.revenue.utilities.water_invoices.generate') }}" class="space-y-2 rounded-xl border border-slate-200 p-3" data-billing-form="water-invoices" @if(collect($billingReadiness['missing'] ?? [])->isNotEmpty()) data-swal-confirm="Warning: {{ collect($billingReadiness['missing'] ?? [])->count() }} metered units are missing water readings for {{ $billingReadiness['month'] }}. Generate invoices anyway?" @endif>
                     @csrf
                     <label class="block text-xs text-slate-500">Billing month</label>
-                    <input type="month" name="billing_month" required class="w-full rounded-lg border border-slate-200 text-sm px-3 py-2" />
+                    <input type="month" name="billing_month" value="{{ $billingReadiness['month'] ?? now()->format('Y-m') }}" required class="w-full rounded-lg border border-slate-200 text-sm px-3 py-2" />
                     <label class="block text-xs text-slate-500">Due date</label>
                     <input type="date" name="due_date" required class="w-full rounded-lg border border-slate-200 text-sm px-3 py-2" />
-                    <button type="submit" class="rounded-lg bg-emerald-600 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-700" data-swal-confirm="Generate water invoices for this billing month?">Generate water invoices</button>
+                    <button type="submit" class="rounded-lg bg-emerald-600 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-700" data-swal-confirm="@if(collect($billingReadiness['missing'] ?? [])->isNotEmpty()) Warning: {{ collect($billingReadiness['missing'] ?? [])->count() }} metered units are missing water readings for {{ $billingReadiness['month'] }}. Generate invoices anyway? @else Generate water invoices for this billing month? @endif">Generate water invoices</button>
                 </form>
                 <form method="post" action="{{ route('property.revenue.utilities.invoices.generate') }}" class="space-y-2 rounded-xl border border-slate-200 p-3" data-billing-form="utility-invoices">
                     @csrf

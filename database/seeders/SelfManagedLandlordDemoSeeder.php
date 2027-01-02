@@ -15,8 +15,8 @@ class SelfManagedLandlordDemoSeeder extends Seeder
 {
     public function run(): void
     {
-        if (app()->environment('production')) {
-            throw new \RuntimeException('Demo landlord accounts must not be seeded in production.');
+        if (! app()->environment(['local', 'testing'])) {
+            throw new \RuntimeException('Demo landlord accounts can only be seeded in local or testing environments.');
         }
 
         $landlord = User::query()->updateOrCreate(
@@ -27,8 +27,10 @@ class SelfManagedLandlordDemoSeeder extends Seeder
                 'email_verified_at' => now(),
                 'property_portal_role' => 'agent',
                 'property_workspace_type' => 'self_managed_landlord',
+                'property_trial_ends_at' => now()->addYears(5),
             ],
         );
+        $landlord->forceFill(['property_trial_ends_at' => now()->addYears(5)])->save();
 
         if (Schema::hasTable('user_module_accesses')) {
             UserModuleAccess::query()->updateOrCreate(

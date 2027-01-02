@@ -2191,6 +2191,9 @@ class PmTenantDirectoryController extends Controller
         $data = $request->validate([
             'refunded_at' => ['required', 'date'],
             'amount' => ['required', 'numeric', 'min:0.01'],
+            'payment_method' => ['nullable', 'in:mpesa,bank'],
+            'transaction_reference' => ['nullable', 'string', 'max:128'],
+            'pm_lease_id' => ['nullable', 'integer', 'exists:pm_leases,id'],
             'property_id' => ['nullable', 'integer'],
             'property_unit_id' => ['nullable', 'integer'],
             'bank_name' => ['nullable', 'string', 'max:120'],
@@ -2209,9 +2212,19 @@ class PmTenantDirectoryController extends Controller
             'bank_account_name' => trim((string) ($data['bank_account_name'] ?? '')) ?: null,
             'bank_account_number' => trim((string) ($data['bank_account_number'] ?? '')) ?: null,
         ];
+        $leaseId = (int) ($data['pm_lease_id'] ?? 0);
+        $availableRefund = null;
+        if ($leaseId > 0) {
+            $lease = PmLease::query()->whereKey($leaseId)->where('pm_tenant_id', $tenant->id)->with('depositLines')->firstOrFail();
+            $heldForLease = (float) $lease->depositLines->where('is_refundable', true)->sum('paid_amount');
+            $deductionsForLease = (float) \App\Models\PmLeaseDepositDeduction::query()->where('pm_lease_id', $lease->id)->whereIn('status', ['approved', 'posted'])->sum('amount');
+            $utilityBalance = (float) \App\Models\PmTenantMoveoutCase::query()->where('pm_lease_id', $lease->id)->with('finalUtilityInvoice')->get()->sum(fn ($case) => (float) ($case->finalUtilityInvoice?->balanceDue() ?? 0));
+            $availableRefund = max(0, round($heldForLease - $deductionsForLease - $utilityBalance, 2));
+            abort_if((float) $data['amount'] > $availableRefund + 0.009, 422, 'Refund exceeds the net refundable move-out deposit balance.');
+        }
 
         $refund = null;
-        DB::transaction(function () use ($request, $tenant, $data, $propertyId, $unitId, $bank, &$refund): void {
+        DB::transaction(function () use ($request, $tenant, $data, $propertyId, $unitId, $bank, $leaseId, $availableRefund, &$refund): void {
             $heldDeposit = null;
             if (Schema::hasTable('pm_tenant_deposits')) {
                 $heldDeposit = PmTenantDeposit::query()
@@ -2226,8 +2239,11 @@ class PmTenantDirectoryController extends Controller
                 'property_id' => $propertyId > 0 ? $propertyId : null,
                 'property_unit_id' => $unitId > 0 ? $unitId : null,
                 'pm_tenant_deposit_id' => $heldDeposit?->id,
+                'pm_lease_id' => $leaseId > 0 ? $leaseId : null,
                 'amount' => round((float) $data['amount'], 2),
                 'refunded_at' => $data['refunded_at'],
+                'payment_method' => (string) ($data['payment_method'] ?? 'bank'),
+                'transaction_reference' => trim((string) ($data['transaction_reference'] ?? '')) ?: null,
                 ...$bank,
                 'notes' => trim((string) ($data['notes'] ?? '')) ?: null,
                 'created_by' => $request->user()?->id,
@@ -2244,13 +2260,13 @@ class PmTenantDirectoryController extends Controller
                 $tenant->update($tenantBank);
             }
 
-            if ($heldDeposit) {
+            if ($heldDeposit && (float) $data['amount'] + 0.009 >= (float) $heldDeposit->amount) {
                 $heldDeposit->update(['status' => 'refunded']);
             }
 
             if (Schema::hasTable('lease_deposit_lines')) {
-                $leaseIds = $tenant->leases()->pluck('id');
-                if ($leaseIds->isNotEmpty()) {
+                $leaseIds = $leaseId > 0 ? collect([$leaseId]) : $tenant->leases()->pluck('id');
+                if ($leaseIds->isNotEmpty() && ($leaseId <= 0 || (float) $data['amount'] + 0.009 >= (float) $availableRefund)) {
                     \App\Models\LeaseDepositLine::query()
                         ->whereIn('pm_lease_id', $leaseIds)
                         ->where('is_refundable', true)
@@ -2260,7 +2276,7 @@ class PmTenantDirectoryController extends Controller
             }
         });
 
-        if ($refund?->pm_tenant_deposit_id) {
+        if ($refund?->pm_tenant_deposit_id && (float) $refund->amount + 0.009 >= (float) PmTenantDeposit::query()->whereKey($refund->pm_tenant_deposit_id)->value('amount')) {
             $deposit = PmTenantDeposit::query()->find($refund->pm_tenant_deposit_id);
             if ($deposit) {
                 try {
@@ -2275,9 +2291,11 @@ class PmTenantDirectoryController extends Controller
             }
         }
 
-        return redirect()
-            ->route('property.tenants.show', ['tenant' => $tenant->id, 'tab' => 'deposits'])
-            ->with('success', 'Deposit refund recorded.');
+        if ($leaseId > 0) {
+            return redirect()->route('property.leases.rent_terms', $leaseId)->with('success', 'Move-out deposit refund payout recorded.');
+        }
+
+        return redirect()->route('property.tenants.show', ['tenant' => $tenant->id, 'tab' => 'deposits'])->with('success', 'Deposit refund recorded.');
     }
 
     public function destroy(PmTenant $tenant): RedirectResponse

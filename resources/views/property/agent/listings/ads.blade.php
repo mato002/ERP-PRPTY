@@ -13,7 +13,7 @@
             class="w-full min-w-0 sm:max-w-md rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-800 text-sm px-3 py-2"
         />
         <a
-            href="{{ route('public.properties') }}"
+            href="{{ \App\Support\Property\PropertyWorkspaceBranding::publicUrlForCurrentWorkspace('/properties') }}"
             target="_blank"
             rel="noopener noreferrer"
             class="inline-flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-gray-800 text-sm font-medium text-slate-700 dark:text-slate-200 px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-700/50"
@@ -28,7 +28,7 @@
                 <tr>
                     <th class="px-3 sm:px-4 py-3 whitespace-nowrap">Unit</th>
                     <th class="px-3 sm:px-4 py-3 whitespace-nowrap">Property</th>
-                    <th class="px-3 sm:px-4 py-3 whitespace-nowrap">Rent</th>
+                    <th class="px-3 sm:px-4 py-3 whitespace-nowrap">Purpose / asking</th>
                     <th class="px-3 sm:px-4 py-3 whitespace-nowrap">Photos</th>
                     <th class="px-3 sm:px-4 py-3 whitespace-nowrap">Public page</th>
                     <th class="px-3 sm:px-4 py-3 whitespace-nowrap">Portal</th>
@@ -47,11 +47,11 @@
                     >
                         <td class="px-3 sm:px-4 py-3 text-slate-900 dark:text-white font-medium">{{ $u->label }}</td>
                         <td class="px-3 sm:px-4 py-3 text-slate-700 dark:text-slate-200">{{ $u->property->name }}</td>
-                        <td class="px-3 sm:px-4 py-3 text-slate-700 dark:text-slate-200 tabular-nums">{{ \App\Services\Property\PropertyMoney::kes((float) $u->rent_amount) }}</td>
+                        <td class="px-3 sm:px-4 py-3 text-slate-700 dark:text-slate-200 tabular-nums">{{ ($u->listing_purpose ?? 'rent') === 'sale' ? 'For sale · ' : 'For rent · ' }}{{ \App\Services\Property\PropertyMoney::kes($u->listedRentAmount()) }}{{ ($u->listing_purpose ?? 'rent') === 'sale' ? '' : ' / mo' }}</td>
                         <td class="px-3 sm:px-4 py-3 text-slate-700 dark:text-slate-200 tabular-nums">{{ $u->publicImages->count() }}</td>
                         <td class="px-3 sm:px-4 py-3">
                             <a
-                                href="{{ route('public.property_details', $u) }}"
+                                href="{{ \App\Support\Property\PropertyWorkspaceBranding::publicUrlForCurrentWorkspace('/properties/'.$u->id) }}"
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 class="text-blue-600 dark:text-blue-400 font-medium hover:underline"

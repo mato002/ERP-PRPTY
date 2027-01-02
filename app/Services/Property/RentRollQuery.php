@@ -95,6 +95,8 @@ final class RentRollQuery
                     PropertyMoney::kes(max(0, $paid)),
                     PropertyMoney::kes($balance),
                     ucfirst($unit->status),
+                    $lease?->end_date?->toDateString() ?? '—',
+                    PropertyMoney::kes(! $lease && (string) $unit->status === PropertyUnit::STATUS_VACANT ? (float) $unit->rent_amount : 0.0),
                 ],
             ];
         }

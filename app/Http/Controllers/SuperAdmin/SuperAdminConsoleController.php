@@ -712,6 +712,7 @@ class SuperAdminConsoleController extends Controller
             'extra_unit_price_ksh' => ['required', 'numeric', 'min:0'],
             'is_active' => ['required', 'boolean'],
             'features' => ['nullable', 'array'],
+            'workspace_mode' => ['nullable', 'in:management,listings_only'],
         ]);
         if ($validator->fails()) {
             return redirect()->route('superadmin.console.packages')
@@ -728,6 +729,7 @@ class SuperAdminConsoleController extends Controller
 
         $data['max_units'] = ($data['unlimited_units'] ?? false) ? null : $data['max_units'];
         unset($data['unlimited_units']);
+        $data['workspace_mode'] = $data['workspace_mode'] ?? 'management';
         $data['sort_order'] = 0;
         SubscriptionPackage::create($data);
 
@@ -749,6 +751,7 @@ class SuperAdminConsoleController extends Controller
             'extra_unit_price_ksh' => ['required', 'numeric', 'min:0'],
             'is_active' => ['required', 'boolean'],
             'features' => ['nullable', 'array'],
+            'workspace_mode' => ['nullable', 'in:management,listings_only'],
         ]);
         if ($validator->fails()) {
             return redirect()->route('superadmin.console.packages', ['edit_package' => $package->id])
@@ -765,6 +768,7 @@ class SuperAdminConsoleController extends Controller
 
         $data['max_units'] = ($data['unlimited_units'] ?? false) ? null : $data['max_units'];
         unset($data['unlimited_units']);
+        $data['workspace_mode'] = $data['workspace_mode'] ?? 'management';
         $package->update($data);
 
         return redirect()->route('superadmin.console.packages')

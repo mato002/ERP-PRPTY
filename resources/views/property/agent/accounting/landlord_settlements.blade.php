@@ -143,6 +143,9 @@
                     <div><span class="block text-xs text-slate-600">Commission</span><strong>{{ $s['agreement']['commission_basis'] === 'rent_only' ? 'Rent only' : 'All rent and charges' }}</strong></div>
                     <div><span class="block text-xs text-slate-600">Provider costs</span><strong>{{ $s['agreement']['provider_cost_payer'] === 'agency' ? 'Agency pays and deducts' : 'Landlord pays providers' }}</strong></div>
                     <div><span class="block text-xs text-slate-600">Advances</span><strong>{{ $s['agreement']['advances_allowed'] ? 'Allowed' : 'Not allowed' }}</strong></div>
+                    <div><span class="block text-xs text-slate-600">Collection mode</span><strong>{{ ($s['agreement']['collection_mode'] ?? 'agency_collects') === 'landlord_collects' ? 'Direct to landlord' : 'Agency collects' }}</strong></div>
+                    <div><span class="block text-xs text-slate-600">Repair policy</span><strong>{{ str_replace('_', ' ', ucfirst((string) ($s['agreement']['repair_policy'] ?? 'landlord_auto_deduct'))) }}</strong></div>
+                    <div><span class="block text-xs text-slate-600">Commission model</span><strong>{{ ($s['agreement']['commission_type'] ?? 'percentage') === 'fixed_amount' ? 'Fixed monthly KES '.number_format((float) ($s['agreement']['fixed_commission_amount'] ?? 0), 2) : number_format((float) $s['commission_percent'], 2).'% · selected charges' }}</strong></div>
                 </div>
                 <div class="mt-3 overflow-x-auto">
                     <table class="min-w-full text-xs">
@@ -167,6 +170,16 @@
                         </tbody>
                     </table>
                 </div>
+                @if (($s['agreement']['collection_mode'] ?? 'agency_collects') === 'landlord_collects' || ($s['agreement']['commission_type'] ?? 'percentage') === 'fixed_amount')
+                    <form method="post" action="{{ route('property.accounting.payables.landlord_settlements.commission_invoice') }}" class="mt-3 border-t border-indigo-100 pt-3">
+                        @csrf
+                        <input type="hidden" name="property_id" value="{{ $s['property_id'] }}">
+                        <input type="hidden" name="landlord_id" value="{{ $s['landlord_id'] }}">
+                        <input type="hidden" name="month" value="{{ $s['period_month'] }}">
+                        <p class="mb-2 text-xs text-indigo-900">{{ ($s['agreement']['collection_mode'] ?? 'agency_collects') === 'landlord_collects' ? 'Direct collections leave landlord payout at KES 0. Issue the agency commission invoice for this month.' : 'Issue this fixed monthly retainer invoice, including when rent collected is insufficient to deduct it from a payout.' }}</p>
+                        <button type="submit" class="rounded-lg bg-indigo-700 px-3 py-2 text-xs font-semibold text-white">Issue commission invoice</button>
+                    </form>
+                @endif
             </div>
         @endif
 

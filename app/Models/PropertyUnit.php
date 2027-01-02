@@ -66,6 +66,9 @@ class PropertyUnit extends Model
         'features',
         'public_listing_published',
         'public_listing_description',
+        'listing_purpose',
+        'sale_price',
+        'public_video_url',
     ];
 
     protected function casts(): array
@@ -85,6 +88,7 @@ class PropertyUnit extends Model
             'extra_meters' => 'array',
             'features' => 'array',
             'public_listing_published' => 'boolean',
+            'sale_price' => 'decimal:2',
         ];
     }
 
@@ -123,7 +127,10 @@ class PropertyUnit extends Model
             ->where('status', self::STATUS_VACANT)
             ->where(function (Builder $inner) {
                 $inner->where('market_rent', '>', 0)
-                    ->orWhere('rent_amount', '>', 0);
+                    ->orWhere('rent_amount', '>', 0)
+                    ->orWhere(function (Builder $sale): void {
+                        $sale->where('listing_purpose', 'sale')->where('sale_price', '>', 0);
+                    });
             });
     }
 
@@ -167,6 +174,7 @@ class PropertyUnit extends Model
 
     public function listedRentAmount(): float
     {
+        if ((string) ($this->listing_purpose ?? 'rent') === 'sale') return (float) ($this->sale_price ?? 0);
         $current = (float) ($this->rent_amount ?? 0);
         $market = (float) ($this->market_rent ?? 0);
 

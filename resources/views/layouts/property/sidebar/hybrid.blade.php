@@ -148,8 +148,9 @@
                             @php $linkActive = $navActive($link['active']); @endphp
                             <a
                                 href="{{ PropertyNavigation::workspaceHref($link) }}"
-                                data-turbo-frame="property-main"
+                                @unless (!empty($link['external'])) data-turbo-frame="property-main" @endunless
                                 data-property-nav="{{ implode('|', $link['active']) }}"
+                                @if (!empty($link['external'])) target="_blank" rel="noopener noreferrer" @endif
                                 @if ($linkActive) aria-current="page" @endif
                                 @click="if (window.innerWidth < 1024) sidebarOpen = false"
                                 class="block rounded-md px-2 py-1.5 text-xs font-medium text-[#b8d4d2] hover:bg-[#406866]/50 hover:text-white aria-[current=page]:bg-[#406866]/70 aria-[current=page]:text-white aria-[current=page]:font-semibold"

@@ -10,6 +10,7 @@ use App\Models\PmPaymentAllocation;
 use App\Models\PmBankStatement;
 use App\Models\PmBankStatementLine;
 use App\Models\PmTenant;
+use App\Models\PropertyPortalSetting;
 use App\Support\Property\PropertyFilterCascadeCatalog;
 use App\Support\Property\PmPaymentPresentation;
 use App\Support\Property\ResponsiveTableColumns;
@@ -18,6 +19,7 @@ use App\Services\Property\PropertyAccountingPostingService;
 use App\Services\Property\PropertyMoney;
 use App\Services\Property\PropertyPaymentReversalApprovalService;
 use App\Services\Property\PropertyPaymentSettlementService;
+use App\Services\Property\PropertyPaymentReceiptNotifier;
 use App\Services\Property\PropertyTransactionReversalService;
 use App\Services\Integrations\MpesaDarajaService;
 use App\Services\Integrations\MpesaReceiptVerificationService;
@@ -1013,6 +1015,30 @@ class PmPaymentController extends Controller
         return back()->with('success', 'Reversal request submitted for checker approval.');
     }
 
+    public function markChequeBounced(Request $request, PmPayment $payment): RedirectResponse
+    {
+        abort_unless(strtolower(trim((string) $payment->channel)) === 'cheque', 404);
+        $fee = max(0, (float) PropertyPortalSetting::getWorkspaceValue('bounced_cheque_fee', '0'));
+        try {
+            $pending = app(PropertyPaymentReversalApprovalService::class)->request(
+                $payment,
+                (int) $request->user()->id,
+                'Cheque dishonored / bounced. Reversal requested from Payments.',
+            );
+            $meta = is_array($pending->meta) ? $pending->meta : [];
+            $meta['bounced_cheque'] = ['enabled' => $fee > 0, 'fee_amount' => round($fee, 2), 'requested_at' => now()->toIso8601String()];
+            $pending->update(['meta' => $meta]);
+        } catch (RuntimeException $e) {
+            return back()->withErrors(['payment' => $e->getMessage()]);
+        } catch (\App\Exceptions\Property\UtilityPeriodClosedException $e) {
+            return back()->withErrors(['payment' => $e->getMessage()]);
+        }
+
+        return back()->with('success', $fee > 0
+            ? 'Cheque reversal submitted for checker approval. A KES '.number_format($fee, 2).' penalty invoice will be issued after approval.'
+            : 'Cheque reversal submitted for checker approval. No bounced-cheque fee is configured.');
+    }
+
     public function approveReversal(Request $request, PmPayment $payment): RedirectResponse
     {
         $data = $request->validate([
@@ -1198,6 +1224,16 @@ class PmPaymentController extends Controller
         ]);
     }
 
+    public function resendReceipt(Request $request, PmPayment $payment, PropertyPaymentReceiptNotifier $notifier): RedirectResponse
+    {
+        abort_unless($payment->status === PmPayment::STATUS_COMPLETED, 404);
+        $result = $notifier->resend($payment);
+
+        return back()->with(($result['sent_sms'] ?? false) || ($result['sent_email'] ?? false) ? 'success' : 'error',
+            ($result['message'] ?? 'Receipt resend requested.')
+        );
+    }
+
     public function reconciliationTenantOptions(Request $request): JsonResponse
     {
         $q = trim((string) $request->query('q', ''));
@@ -1209,7 +1245,8 @@ class PmPaymentController extends Controller
             ->where(function (Builder $query) use ($q): void {
                 $query->where('name', 'like', '%'.$q.'%')
                     ->orWhere('account_number', 'like', '%'.$q.'%')
-                    ->orWhere('phone', 'like', '%'.$q.'%');
+                    ->orWhere('phone', 'like', '%'.$q.'%')
+                    ->orWhereHas('invoices.unit', fn (Builder $unit) => $unit->where('label', 'like', '%'.$q.'%'));
             })
             ->orderBy('name')
             ->limit(40)
@@ -1227,6 +1264,77 @@ class PmPaymentController extends Controller
         })->values();
 
         return response()->json(['tenants' => $options]);
+    }
+
+    public function reconciliationInvoiceOptions(Request $request): JsonResponse
+    {
+        $data = $request->validate(['tenant_id' => ['required', 'integer', 'exists:pm_tenants,id']]);
+        $invoices = PmInvoice::query()->with(['unit:id,label,property_id', 'unit.property:id,name'])
+            ->where('pm_tenant_id', (int) $data['tenant_id'])
+            ->whereNotIn('status', [PmInvoice::STATUS_CANCELLED, PmInvoice::STATUS_PAID])
+            ->orderBy('due_date')->orderBy('id')->get()
+            ->map(function (PmInvoice $invoice): array {
+                $unit = $invoice->unit?->label ?: 'Unit';
+                $property = $invoice->unit?->property?->name;
+                return [
+                    'id' => (int) $invoice->id,
+                    'label' => implode(' · ', array_filter([$unit, $property, $invoice->invoice_no ?: ('Invoice #'.$invoice->id), number_format($invoice->balanceFloat(), 2)])),
+                    'balance' => round($invoice->balanceFloat(), 2),
+                ];
+            })->filter(fn (array $invoice) => $invoice['balance'] > 0.009)->values();
+
+        return response()->json(['invoices' => $invoices]);
+    }
+
+    public function allocateUnmatched(Request $request, PmPayment $payment, PropertyPaymentSettlementService $settlement): RedirectResponse
+    {
+        $data = $request->validate([
+            'tenant_id' => ['required', 'integer', 'exists:pm_tenants,id'],
+            'allocations' => ['nullable', 'array'],
+            'allocations.*.invoice_id' => ['required', 'integer', 'exists:pm_invoices,id'],
+            'allocations.*.amount' => ['required', 'numeric', 'gt:0'],
+            'note' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        if ($payment->status !== 'unmatched') {
+            return back()->withErrors(['payment' => 'Only unmatched payments can be allocated here.']);
+        }
+        $tenant = PmTenant::query()->findOrFail((int) $data['tenant_id']);
+        $allocations = collect($data['allocations'] ?? [])->filter(fn ($row) => ! empty($row['invoice_id']))->values();
+        $invoiceIds = $allocations->pluck('invoice_id')->map(fn ($id) => (int) $id)->all();
+        $invoices = $invoiceIds ? PmInvoice::query()->whereIn('id', $invoiceIds)->where('pm_tenant_id', $tenant->id)->get()->keyBy('id') : collect();
+        if ($allocations->count() !== $invoices->count()) {
+            return back()->withErrors(['allocations' => 'Choose open invoices belonging to the selected tenant.']);
+        }
+        $allocationTotal = round((float) $allocations->sum(fn ($row) => (float) $row['amount']), 2);
+        if ($allocationTotal - (float) $payment->amount > 0.009) {
+            return back()->withErrors(['allocations' => 'Invoice allocations cannot exceed the receipt amount.']);
+        }
+
+        try {
+            DB::transaction(function () use ($payment, $tenant, $allocations, $invoices, $allocationTotal, $data, $settlement, $request): void {
+                $locked = PmPayment::query()->lockForUpdate()->findOrFail($payment->id);
+                if ($locked->status !== 'unmatched') {
+                    throw new RuntimeException('This payment has already been handled.');
+                }
+                $locked->pm_tenant_id = (int) $tenant->id;
+                $locked->status = PmPayment::STATUS_COMPLETED;
+                $meta = (array) ($locked->meta ?? []);
+                $meta['manual_reconciliation'] = ['allocated_by' => (int) $request->user()->id, 'note' => (string) ($data['note'] ?? ''), 'allocated_at' => now()->toIso8601String()];
+                $locked->meta = $meta;
+                $locked->save();
+
+                foreach ($allocations as $row) {
+                    $settlement->createAllocation($locked, $invoices->get((int) $row['invoice_id']), (float) $row['amount'], false);
+                }
+                $locked->load('allocations.invoice.unit');
+                $settlement->finalizeIdentifiedPayment($locked, $request->user(), round((float) $locked->amount - $allocationTotal, 2));
+            });
+        } catch (RuntimeException $exception) {
+            return back()->withErrors(['payment' => $exception->getMessage()]);
+        }
+
+        return back()->with('success', 'Unmatched receipt allocated to '.$tenant->name.'.');
     }
 
     public function downloadReceipt(Request $request, PmPayment $payment)

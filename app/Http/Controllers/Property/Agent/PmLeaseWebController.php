@@ -2390,8 +2390,27 @@ SQL;
     public function rentTerms(PmLease $lease): View
     {
         $lease->load(['pmTenant:id,name', 'units:id,label,property_id', 'units.property:id,name', 'rentTerms', 'amendments', 'parties.tenant:id,name,phone', 'moveoutCases.unit:id,label,property_id', 'moveoutCases.unit.property:id,name', 'moveoutCases.finalUtilityInvoice:id,invoice_no,amount,amount_paid,status', 'depositDeductions.depositLine', 'depositLines']);
+        $moveoutInspections = PmUnitMovement::query()->whereIn('property_unit_id', $lease->units->pluck('id'))
+            ->where('movement_type', 'move_out')->with('unit')->latest('completed_on')->get();
         $tenants = PmTenant::query()->orderBy('name')->get(['id', 'name', 'phone']);
-        return view('property.agent.tenants.lease_rent_terms', compact('lease', 'tenants'));
+        return view('property.agent.tenants.lease_rent_terms', compact('lease', 'tenants', 'moveoutInspections'));
+    }
+
+    public function moveoutSettlementPdf(PmLease $lease, PmTenantMoveoutCase $case): StreamedResponse
+    {
+        abort_unless((int) $case->pm_lease_id === (int) $lease->id, 404);
+        $lease->load(['pmTenant', 'units.property', 'depositLines', 'depositDeductions.depositLine']);
+        $held = round((float) $lease->depositLines->where('is_refundable', true)->sum('paid_amount'), 2);
+        $deductions = $lease->depositDeductions->whereIn('status', ['approved', 'posted'])->values();
+        $deducted = round((float) $deductions->sum('amount'), 2);
+        $utilityBalance = round((float) ($case->finalUtilityInvoice?->balanceDue() ?? 0), 2);
+        $pdf = app('dompdf.wrapper');
+        $pdf->loadView('property.agent.tenants.moveout_settlement_statement', [
+            'lease' => $lease, 'case' => $case->load('unit.property', 'finalUtilityInvoice'),
+            'held' => $held, 'deductions' => $deductions, 'deducted' => $deducted, 'utilityBalance' => $utilityBalance,
+            'netRefund' => max(0, round($held - $deducted - $utilityBalance, 2)), 'balanceOwed' => max(0, round($deducted + $utilityBalance - $held, 2)),
+        ]);
+        return response()->streamDownload(static fn () => print($pdf->output()), 'moveout-settlement-'.$case->id.'.pdf', ['Content-Type' => 'application/pdf']);
     }
 
     public function storeRentTerm(Request $request, PmLease $lease): RedirectResponse
@@ -2539,6 +2558,10 @@ SQL;
             if (! $lease->end_date || $lease->end_date->gt($case->vacate_on)) {
                 $lease->update(['end_date' => $case->vacate_on]);
             }
+            if ($unitId > 0) {
+                PropertyUnit::query()->whereKey($unitId)->where('status', PropertyUnit::STATUS_OCCUPIED)
+                    ->update(['status' => PropertyUnit::STATUS_NOTICE]);
+            }
             return $case;
         });
         return redirect()->route('property.leases.rent_terms', $lease)->with('success', 'Move-out case opened. Rent billing is limited through the vacate date; complete checkout and deposit clearance separately.');
@@ -2565,10 +2588,33 @@ SQL;
         }
         $case->update([
             'checklist' => $checklist,
-            'status' => $complete ? 'completed' : 'checkout',
-            'completed_at' => $complete ? now() : null,
+            'status' => $complete ? 'ready_to_finalize' : 'checkout',
+            'completed_at' => null,
         ]);
-        return redirect()->route('property.leases.rent_terms', $lease)->with('success', $complete ? 'Move-out checklist complete and final utilities settled.' : 'Move-out checklist updated.');
+        return redirect()->route('property.leases.rent_terms', $lease)->with('success', $complete ? 'Move-out checklist complete. Review deductions and finalize the move-out to vacate the unit.' : 'Move-out checklist updated.');
+    }
+
+    public function finalizeMoveout(Request $request, PmLease $lease, PmTenantMoveoutCase $case): RedirectResponse
+    {
+        abort_unless((int) $case->pm_lease_id === (int) $lease->id, 404);
+        $checklist = (array) $case->checklist;
+        abort_if(in_array(false, array_map(fn ($key) => (bool) ($checklist[$key] ?? false), ['keys_returned', 'inspection_complete', 'utilities_finalized', 'account_reconciled']), true), 422, 'Complete all move-out checklist items before finalizing.');
+        if (PmLeaseDepositDeduction::query()->where('pm_lease_id', $lease->id)->where('status', 'draft')->exists()) {
+            return back()->withErrors(['moveout' => 'Approve or remove every draft deposit deduction before finalizing the move-out.']);
+        }
+
+        DB::transaction(function () use ($lease, $case, $request): void {
+            $locked = PmTenantMoveoutCase::query()->whereKey($case->id)->lockForUpdate()->firstOrFail();
+            if (! $locked->final_utility_invoice_id && ! $locked->utilities_settled_at) {
+                app(\App\Services\Property\MoveoutUtilitySettlementService::class)->settle($locked, $request->user()?->id);
+                $locked->refresh();
+            }
+            PmLeaseDepositDeduction::query()->where('pm_lease_id', $lease->id)->where('status', 'approved')->update(['status' => 'posted']);
+            $this->terminateLease($lease->fresh());
+            $locked->update(['status' => 'completed', 'completed_at' => now()]);
+        });
+
+        return redirect()->route('property.leases.rent_terms', $lease)->with('success', 'Move-out finalized. The lease is terminated and units without another active lease are now vacant.');
     }
 
     public function storeDepositDeduction(Request $request, PmLease $lease): RedirectResponse

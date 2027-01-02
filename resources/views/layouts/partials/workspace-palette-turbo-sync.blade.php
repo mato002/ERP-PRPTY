@@ -15,11 +15,22 @@
         // switch can otherwise leave the previous workspace's palette on <html>.
         document.addEventListener('turbo:before-frame-render', (event) => {
             const nextFrame = event.detail?.newFrame;
-            if (nextFrame?.id === 'property-main' && nextFrame.dataset.brandStyle) {
-                document.documentElement.dataset.brandPalette = nextFrame.dataset.brandPalette || '';
-                document.documentElement.setAttribute('style', nextFrame.dataset.brandStyle);
-            }
+            syncPaletteFromFrame(nextFrame);
         });
+
+        // Re-apply after Turbo has committed the frame. The persistent shell
+        // (header/sidebar) sits outside property-main, so it must follow the
+        // palette on the newly loaded page rather than a previously visited one.
+        document.addEventListener('turbo:frame-load', (event) => {
+            syncPaletteFromFrame(event.target);
+        });
+
+        function syncPaletteFromFrame(frame) {
+            if (frame?.id !== 'property-main' || !frame.dataset.brandStyle) return;
+
+            document.documentElement.dataset.brandPalette = frame.dataset.brandPalette || '';
+            document.documentElement.setAttribute('style', frame.dataset.brandStyle);
+        }
 
         function syncRootAttributes(nextRoot) {
             const currentRoot = document.documentElement;

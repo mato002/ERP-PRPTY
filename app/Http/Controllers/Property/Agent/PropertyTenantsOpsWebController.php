@@ -466,13 +466,16 @@ class PropertyTenantsOpsWebController extends Controller
             'inspection_item' => ['required', 'string', 'max:191'],
             'amount' => ['required', 'numeric', 'min:0.01'],
             'charge_method' => ['required', 'in:deposit,invoice'],
+            'pm_lease_id' => ['nullable', 'integer', 'exists:pm_leases,id'],
         ]);
         $checklist = (array) ($movement->inspection_checklist ?? []);
         $description = $checklist[$data['inspection_item']] ?? null;
         abort_unless(is_string($description) && preg_match('/^\s*failed\s*:/i', $description), 422, 'Mark the checklist item as Failed: before drafting a deduction.');
 
-        $lease = PmLease::query()->whereHas('units', fn ($query) => $query->where('property_units.id', $movement->property_unit_id))
-            ->orderByDesc('id')->with('depositLines')->firstOrFail();
+        $leaseQuery = PmLease::query()->whereHas('units', fn ($query) => $query->where('property_units.id', $movement->property_unit_id));
+        if (! empty($data['pm_lease_id'])) $leaseQuery->whereKey((int) $data['pm_lease_id']);
+        $lease = $leaseQuery->orderByDesc('id')->with('depositLines')->firstOrFail();
+        abort_if($lease->status === PmLease::STATUS_TERMINATED, 422, 'A move-out inspection deduction cannot be added after the lease is finalized.');
         if ($data['charge_method'] === 'invoice') {
             DB::transaction(function () use ($movement, $lease, $data, $description, $request): void {
                 if (\App\Models\PmInvoice::query()->where('source_movement_id', $movement->id)->where('inspection_item', $data['inspection_item'])->exists()) {

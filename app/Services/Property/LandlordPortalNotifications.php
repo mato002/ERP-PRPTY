@@ -98,7 +98,7 @@ final class LandlordPortalNotifications
             $items[] = [
                 'at' => Carbon::parse($inv->updated_at),
                 'title' => 'Overdue invoice',
-                'body' => $inv->invoice_no.' · '.$inv->unit->property->name.'/'.$inv->unit->label.' · balance '.PropertyMoney::kes((float) $inv->amount - (float) $inv->amount_paid),
+                'body' => $inv->invoice_no.' · '.$inv->unit->property->name.'/'.$inv->unit->label.' · balance '.PropertyMoney::kes($inv->balanceFloat()),
                 'tone' => 'rose',
             ];
         }

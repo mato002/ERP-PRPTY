@@ -22,6 +22,7 @@ class PropertyAccountingPostingService
     private const ACC_LANDLORD_CLEARING = '1300';
     private const ACC_LANDLORD_PAYABLE = '2100';
     private const ACC_TENANT_CREDIT_LIABILITY = '2260';
+    private const ACC_TENANT_DEPOSIT_LIABILITY = '2200';
     private const ACC_ACCOUNTS_PAYABLE = '2300';
     private const ACC_RENTAL_INCOME = '4100';
     private const ACC_MANAGEMENT_FEE_INCOME = '4200';
@@ -337,6 +338,7 @@ class PropertyAccountingPostingService
     {
         return match ($type) {
             PmInvoice::TYPE_RENT => self::ACC_RENTAL_INCOME,
+            'deposit', 'security_deposit' => self::ACC_TENANT_DEPOSIT_LIABILITY,
             PmInvoice::TYPE_WATER => self::resolveAccountCode(self::ACC_WATER_REVENUE, self::ACC_UTILITY_RECOVERY_INCOME),
             PmInvoice::TYPE_LATE_PAYMENT => self::resolveAccountCode(self::ACC_PENALTY_INCOME, self::ACC_RENTAL_INCOME),
             default => self::resolveAccountCode(self::ACC_UTILITY_RECOVERY_INCOME, self::ACC_RENTAL_INCOME),
@@ -560,7 +562,7 @@ class PropertyAccountingPostingService
             ],
         ];
 
-        $landlordNet = self::creditMemoLandlordNetAmount($creditNote, $accountSource, $amount);
+        $landlordNet = self::creditMemoLandlordNetAmount($creditNote, $accountSource, min($amount, round((float) $accountSource->amount_paid, 2)));
         if ($landlordNet > 0) {
             $lines[] = [
                 'account_id' => $journal->accountIdByCode(self::ACC_LANDLORD_PAYABLE),

@@ -37,10 +37,13 @@ class PropertyReversalFinalizeService
             return;
         }
 
+        $landlordReversalAmount = min(round(abs((float) $creditNote->amount), 2), round((float) $original->amount_paid, 2));
+        if ($landlordReversalAmount <= 0.009) return;
+
         $this->landlordSubledger->adjustForCreditMemo(
             $creditNote,
             $original,
-            round(abs((float) $creditNote->amount), 2),
+            $landlordReversalAmount,
             $actor?->id,
         );
     }

@@ -1114,9 +1114,10 @@ class PropertyReportsController extends Controller
         $to = $this->filterDateTo();
         $monthFrom = $from ? substr($from, 0, 7) : null;
         $monthTo = $to ? substr($to, 0, 7) : null;
+        $propertyId = (int) (ReportScope::fromRequest()['property_id'] ?? 0) ?: null;
 
         return app(\App\Services\Property\UtilityBillingReportService::class)
-            ->billingSummary($monthFrom, $monthTo);
+            ->billingSummary($monthFrom, $monthTo, $propertyId);
     }
 
     private function buildUtilityAgingReport(): array

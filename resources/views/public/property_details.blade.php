@@ -80,14 +80,14 @@
                 @endif
             </div>
             <div class="flex flex-col items-start lg:items-end gap-2 shrink-0">
-                <p class="text-2xl sm:text-3xl font-black text-emerald-700">{{ $rentDisplay }}<span class="text-sm font-semibold text-gray-500"> /mo</span></p>
+                <p class="text-2xl sm:text-3xl font-black text-emerald-700">{{ $rentDisplay }}<span class="text-sm font-semibold text-gray-500">{{ !empty($listing['isSale']) ? ' asking' : ' /mo' }}</span></p>
                 <div class="flex flex-wrap gap-2">
                     <button type="button" @click="$store.publicFavorites.toggle('{{ $unit->id }}')" class="public-btn public-btn-secondary !min-h-[2.25rem] !text-xs !rounded-lg">
                         <span x-text="$store.publicFavorites.isSaved('{{ $unit->id }}') ? 'Saved' : 'Save'"></span>
                     </button>
                     <button type="button" @click="shareListing()" class="public-btn public-btn-secondary !min-h-[2.25rem] !text-xs !rounded-lg">Share</button>
                     @if ($whatsappUrl)
-                        <a href="{{ $whatsappUrl }}" target="_blank" rel="noopener noreferrer" class="public-btn !min-h-[2.25rem] !text-xs !rounded-lg bg-[#25D366] text-white">WhatsApp</a>
+                        <a href="{{ $whatsappUrl }}" target="_blank" rel="noopener noreferrer" class="public-btn !min-h-[2.25rem] !text-xs !rounded-lg bg-[#25D366] text-white">Chat on WhatsApp</a>
                     @endif
                 </div>
                 <p x-show="copied" x-cloak class="text-xs font-semibold text-emerald-700">Link copied</p>
@@ -110,6 +110,22 @@
             :has-uploaded-media="$listing['hasUploadedMedia'] ?? false"
         />
     </div>
+    <section class="public-container pb-8" id="book-viewing">
+        <div class="max-w-3xl rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-7">
+            <h2 class="text-xl font-black text-gray-900">Book a viewing</h2>
+            <p class="mt-1 text-sm text-gray-600">Send your details and the agent will follow up to arrange a visit for {{ $unit->property->name }} / {{ $unit->label }}.</p>
+            <form method="POST" action="{{ route('public.contact.store') }}" class="mt-5 grid gap-4 sm:grid-cols-2">
+                @csrf
+                <input type="hidden" name="intent" value="viewing">
+                <input type="hidden" name="property_unit_id" value="{{ $unit->id }}">
+                <label class="text-sm font-semibold text-gray-700">Your name<input name="full_name" required maxlength="255" class="mt-1 w-full rounded-xl border-gray-200 text-sm" autocomplete="name"></label>
+                <label class="text-sm font-semibold text-gray-700">Phone number<input name="phone" required maxlength="64" class="mt-1 w-full rounded-xl border-gray-200 text-sm" autocomplete="tel" placeholder="07xx xxx xxx"></label>
+                <label class="text-sm font-semibold text-gray-700 sm:col-span-2">Email<input type="email" name="email" required maxlength="255" class="mt-1 w-full rounded-xl border-gray-200 text-sm" autocomplete="email"></label>
+                <label class="text-sm font-semibold text-gray-700 sm:col-span-2">Preferred viewing time / message<textarea name="message" rows="3" maxlength="5000" class="mt-1 w-full rounded-xl border-gray-200 text-sm" placeholder="Tell the agent when you would like to visit."></textarea></label>
+                <button type="submit" class="public-btn public-btn-primary sm:col-span-2 sm:justify-self-start">Request a viewing</button>
+            </form>
+        </div>
+    </section>
     <script>
         document.querySelectorAll('[data-property-qr-print]').forEach(button => button.addEventListener('click', () => {
             const image = button.dataset.qrImage;
@@ -196,6 +212,12 @@
                                 <video src="{{ $video['url'] }}" class="w-full rounded-2xl bg-black max-h-[28rem]" controls playsinline preload="metadata"></video>
                             @endforeach
                         </div>
+                    </section>
+                @endif
+                @if (! empty($listing['videoEmbedUrl']))
+                    <section>
+                        <h2 class="text-xl font-black text-gray-900 mb-4">Video tour</h2>
+                        <div class="aspect-video overflow-hidden rounded-2xl bg-black"><iframe src="{{ $listing['videoEmbedUrl'] }}" title="Property video tour" class="h-full w-full" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe></div>
                     </section>
                 @endif
 

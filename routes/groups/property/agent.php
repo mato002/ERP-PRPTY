@@ -150,6 +150,7 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::get('/revenue/invoices/{invoice}/print', [PmInvoiceController::class, 'printable'])->middleware('property.permission:invoices.manage')->name('revenue.invoices.print');
     Route::post('/revenue/invoices/{invoice}/send', [PmInvoiceController::class, 'sendToTenant'])->middleware('property.permission:communications.manage')->name('revenue.invoices.send');
     Route::post('/revenue/invoices/{invoice}/credit-note', [PmInvoiceController::class, 'createCreditNote'])->middleware('property.permission:financial.adjustments.manage')->name('revenue.invoices.credit_note');
+    Route::post('/revenue/invoices/{invoice}/write-off', [PmInvoiceController::class, 'writeOffBadDebt'])->middleware('property.permission:financial.adjustments.manage')->name('revenue.invoices.write_off');
     Route::get('/revenue/invoices/lease/{lease}/info', [PmInvoiceController::class, 'leaseInfo'])->name('invoices.lease_info');
     Route::get('/revenue/invoices/lease-options', [PmInvoiceController::class, 'leaseOptions'])->name('invoices.lease_options');
     Route::get('/revenue/invoices/unit-options', [PmInvoiceController::class, 'unitOptions'])->name('invoices.unit_options');
@@ -165,6 +166,8 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::get('/revenue/payments/tenant-options', [PmPaymentController::class, 'tenantOptions'])->name('revenue.payments.tenant_options');
     Route::get('/revenue/payments/receipt-options', [PmPaymentController::class, 'receiptOptions'])->name('revenue.payments.receipt_options');
     Route::get('/revenue/payments/reconciliation-tenant-options', [PmPaymentController::class, 'reconciliationTenantOptions'])->middleware('property.permission:payments.settle')->name('revenue.payments.reconciliation_tenant_options');
+    Route::get('/revenue/payments/reconciliation-invoice-options', [PmPaymentController::class, 'reconciliationInvoiceOptions'])->middleware('property.permission:payments.settle')->name('revenue.payments.reconciliation_invoice_options');
+    Route::post('/revenue/payments/{payment}/allocate-unmatched', [PmPaymentController::class, 'allocateUnmatched'])->middleware('property.permission:payments.settle')->name('payments.allocate_unmatched');
     Route::get('/revenue/mpesa-inbox', [PmPaymentController::class, 'mpesaInbox'])->name('revenue.mpesa_inbox');
     Route::post('/revenue/mpesa-inbox/register-c2b', [PmPaymentController::class, 'registerMpesaC2bUrls'])->middleware('property.permission:settings.manage')->name('revenue.mpesa_inbox.register_c2b');
     Route::post('/revenue/mpesa-inbox/verify-receipt', [PmPaymentController::class, 'verifyMpesaReceipt'])->middleware('property.permission:payments.record')->name('revenue.mpesa_inbox.verify_receipt');
@@ -188,11 +191,13 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::get('/revenue/payments/advance-preview', [PmPaymentController::class, 'advancePreview'])->middleware('property.permission:payments.record')->name('revenue.payments.advance_preview');
     Route::patch('/revenue/payments/{payment}/settle', [PmPaymentController::class, 'settle'])->middleware('property.permission:payments.settle')->name('payments.settle');
     Route::post('/revenue/payments/{payment}/reversal/request', [PmPaymentController::class, 'requestReversal'])->middleware('property.permission:payments.settle')->name('payments.reversal.request');
+    Route::post('/revenue/payments/{payment}/cheque-bounced', [PmPaymentController::class, 'markChequeBounced'])->middleware('property.permission:payments.settle')->name('payments.cheque.bounced');
     Route::post('/revenue/payments/{payment}/reversal/approve', [PmPaymentController::class, 'approveReversal'])->middleware('property.permission:payments.reversal.approve')->name('payments.reversal.approve');
     Route::post('/revenue/payments/{payment}/reverse-bank-statement-match', [PmPaymentController::class, 'reverseBankStatementMatch'])->middleware('property.permission:payments.settle')->name('payments.bank_statement.reverse_match');
     Route::post('/revenue/payments/bank-statement-matches/reverse-selected', [PmPaymentController::class, 'bulkReverseBankStatementMatches'])->middleware('property.permission:payments.settle')->name('payments.bank_statement.bulk_reverse_matches');
     Route::get('/revenue/payments/{payment}/receipt', [PmPaymentController::class, 'showReceipt'])->middleware('property.permission:payments.record')->name('payments.receipt.show');
     Route::get('/revenue/payments/{payment}/receipt/download', [PmPaymentController::class, 'downloadReceipt'])->middleware('property.permission:payments.record')->name('payments.receipt.download');
+    Route::post('/revenue/payments/{payment}/receipt/resend', [PmPaymentController::class, 'resendReceipt'])->middleware('property.permission:payments.record')->name('payments.receipt.resend');
     Route::get('/revenue/payments/{payment}/proof', [PmPaymentController::class, 'downloadAdvanceProof'])->middleware('property.permission:payments.record')->name('payments.proof.download');
     Route::get('/revenue/tenant-credits', [PmTenantCreditController::class, 'report'])->name('revenue.tenant_credits');
     Route::get('/tenants/{tenant}/credit', [PmTenantCreditController::class, 'ledger'])->name('tenants.credit.ledger');
@@ -255,6 +260,9 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::get('/revenue/equity/unmatched/print', [EquitySyncController::class, 'unmatchedPaymentsPrint'])
         ->middleware('property.permission:payments.settle')
         ->name('equity.unmatched.print');
+    Route::get('/revenue/equity/unmatched/tenants/{tenant}/open-invoices', [EquitySyncController::class, 'openInvoicesForUnmatchedTenant'])
+        ->middleware('property.permission:payments.settle')
+        ->name('equity.unmatched.tenant_invoices');
     Route::get('/revenue/equity/unmatched/{unassignedPayment}', [EquitySyncController::class, 'showUnmatchedPayment'])
         ->middleware('property.permission:payments.settle')
         ->name('equity.unmatched.show');
@@ -341,6 +349,8 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::post('/leases/{lease}/parties', [PmLeaseWebController::class, 'storeLeaseParty'])->middleware('property.permission:leases.manage')->name('leases.parties.store');
     Route::post('/leases/{lease}/moveout', [PmLeaseWebController::class, 'storeMoveoutCase'])->middleware('property.permission:tenants.manage')->name('leases.moveout.store');
     Route::post('/leases/{lease}/moveout/{case}/checklist', [PmLeaseWebController::class, 'updateMoveoutChecklist'])->middleware('property.permission:tenants.manage')->name('leases.moveout.checklist');
+    Route::post('/leases/{lease}/moveout/{case}/finalize', [PmLeaseWebController::class, 'finalizeMoveout'])->middleware('property.permission:tenants.manage')->name('leases.moveout.finalize');
+    Route::get('/leases/{lease}/moveout/{case}/settlement.pdf', [PmLeaseWebController::class, 'moveoutSettlementPdf'])->middleware('property.permission:leases.manage')->name('leases.moveout.settlement_pdf');
     Route::post('/leases/{lease}/deposit-deductions', [PmLeaseWebController::class, 'storeDepositDeduction'])->middleware('property.permission:tenants.manage')->name('leases.deposit_deductions.store');
     Route::post('/leases/{lease}/deposit-deductions/{deduction}/approve', [PmLeaseWebController::class, 'approveDepositDeduction'])->middleware('property.permission:tenants.manage')->name('leases.deposit_deductions.approve');
     Route::get('/leases/{lease}/edit', [PmLeaseWebController::class, 'edit'])->name('leases.edit');
@@ -647,6 +657,7 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::get('/accounting/payables/payment-vouchers/{voucher}', [PropertyAccountingController::class, 'showPaymentVoucher'])->whereNumber('voucher')->name('accounting.payables.payment_vouchers.show');
     Route::get('/accounting/payables/landlord-settlements', [PropertyAccountingController::class, 'landlordSettlements'])->middleware('property.permission:accounting.entries.manage')->name('accounting.payables.landlord_settlements');
     Route::post('/accounting/payables/landlord-settlements/payout', [PropertyAccountingController::class, 'storeLandlordSettlementPayout'])->middleware('property.permission:accounting.entries.manage')->name('accounting.payables.landlord_settlements.payout');
+    Route::post('/accounting/payables/landlord-settlements/commission-invoice', [PropertyAccountingController::class, 'issueDirectCollectionCommissionInvoice'])->middleware('property.permission:accounting.entries.manage')->name('accounting.payables.landlord_settlements.commission_invoice');
     Route::get('/accounting/payables/landlord-payables', [PropertyAccountingController::class, 'landlordPayables'])->middleware('property.permission:accounting.entries.manage')->name('accounting.payables.landlord_payables');
     Route::get('/accounting/payables/landlord-payouts', [PropertyAccountingController::class, 'landlordPayouts'])->middleware('property.permission:accounting.entries.manage')->name('accounting.payables.landlord_payouts');
     Route::post('/accounting/payables/landlord-payouts/{payout}/approve', [PropertyAccountingController::class, 'approveLandlordPayout'])->middleware('property.permission:accounting.entries.manage')->name('accounting.payables.landlord_payouts.approve');
@@ -721,6 +732,7 @@ Route::middleware(['property.portal:agent', 'property.module', 'property.subscri
     Route::get('/accounting/reports/income-statement/export', [PropertyAccountingController::class, 'exportIncomeStatementCsv'])->name('accounting.reports.income_statement.export');
     Route::get('/accounting/reports/balance-sheet', [PropertyAccountingController::class, 'balanceSheet'])->name('accounting.reports.balance_sheet');
     Route::get('/accounting/reports/aged-receivables', [PropertyAccountingController::class, 'agedReceivables'])->name('accounting.reports.aged_receivables');
+    Route::get('/accounting/reports/agency-net-revenue', [PropertyAccountingController::class, 'agencyNetRevenue'])->name('accounting.reports.agency_net_revenue');
     Route::get('/accounting/reports/mri-schedule', [PropertyAccountingController::class, 'mriSchedule'])->name('accounting.reports.mri_schedule');
     Route::get('/accounting/reports/rental-withholding', [PropertyAccountingController::class, 'rentalWithholdingSchedule'])->name('accounting.reports.rental_withholding');
     Route::get('/accounting/reports/vat-schedule', [PropertyAccountingController::class, 'vatSchedule'])->name('accounting.reports.vat_schedule');

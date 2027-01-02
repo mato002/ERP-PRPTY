@@ -427,6 +427,9 @@ class PropertyPortfolioController extends Controller
                 'property_landlord.commission_basis',
                 'property_landlord.provider_cost_payer',
                 'property_landlord.advances_allowed',
+                'property_landlord.remit_rent', 'property_landlord.remit_water', 'property_landlord.remit_garbage', 'property_landlord.remit_service_charge',
+                'property_landlord.commission_rent', 'property_landlord.commission_water', 'property_landlord.commission_garbage', 'property_landlord.commission_service_charge',
+                'property_landlord.repair_policy', 'property_landlord.collection_mode', 'property_landlord.commission_type', 'property_landlord.fixed_commission_amount',
             ]);
         if ($actor && $this->isAgentActor($actor)) {
             $linksQuery->where('properties.agent_user_id', (int) $actor->id);
@@ -2127,6 +2130,9 @@ class PropertyPortfolioController extends Controller
                 'pl.commission_basis',
                 'pl.provider_cost_payer',
                 'pl.advances_allowed',
+                'pl.remit_rent', 'pl.remit_water', 'pl.remit_garbage', 'pl.remit_service_charge',
+                'pl.commission_rent', 'pl.commission_water', 'pl.commission_garbage', 'pl.commission_service_charge',
+                'pl.repair_policy', 'pl.collection_mode', 'pl.commission_type', 'pl.fixed_commission_amount',
                 'p.name as property_name',
             ])
             ->orderBy('p.name');
@@ -2216,6 +2222,15 @@ class PropertyPortfolioController extends Controller
                 'commission_basis' => (string) ($link->commission_basis ?? 'all_collected'),
                 'provider_cost_payer' => (string) ($link->provider_cost_payer ?? 'agency'),
                 'advances_allowed' => (bool) ($link->advances_allowed ?? true),
+                'remit_rent' => (bool) ($link->remit_rent ?? true), 'remit_water' => (bool) ($link->remit_water ?? true),
+                'remit_garbage' => (bool) ($link->remit_garbage ?? true), 'remit_service_charge' => (bool) ($link->remit_service_charge ?? true),
+                'commission_rent' => (bool) ($link->commission_rent ?? true), 'commission_water' => (bool) ($link->commission_water ?? (($link->commission_basis ?? 'all_collected') !== 'rent_only')),
+                'commission_garbage' => (bool) ($link->commission_garbage ?? (($link->commission_basis ?? 'all_collected') !== 'rent_only')),
+                'commission_service_charge' => (bool) ($link->commission_service_charge ?? (($link->commission_basis ?? 'all_collected') !== 'rent_only')),
+                'repair_policy' => (string) ($link->repair_policy ?? 'landlord_auto_deduct'),
+                'collection_mode' => (string) ($link->collection_mode ?? 'agency_collects'),
+                'commission_type' => (string) ($link->commission_type ?? 'percentage'),
+                'fixed_commission_amount' => (float) ($link->fixed_commission_amount ?? 0),
                 'owner_share' => $ownerShare,
                 'pending_share' => $pendingShare,
                 'agent_earning' => $agentEarning,
@@ -6134,6 +6149,14 @@ class PropertyPortfolioController extends Controller
             'commission_basis' => ['nullable', 'in:rent_only,all_collected'],
             'provider_cost_payer' => ['nullable', 'in:landlord,agency'],
             'advances_allowed' => ['nullable', 'boolean'],
+            'remit_rent' => ['nullable', 'boolean'], 'remit_water' => ['nullable', 'boolean'],
+            'remit_garbage' => ['nullable', 'boolean'], 'remit_service_charge' => ['nullable', 'boolean'],
+            'commission_rent' => ['nullable', 'boolean'], 'commission_water' => ['nullable', 'boolean'],
+            'commission_garbage' => ['nullable', 'boolean'], 'commission_service_charge' => ['nullable', 'boolean'],
+            'repair_policy' => ['nullable', 'in:landlord_auto_deduct,landlord_requires_approval,agency_absorbs'],
+            'collection_mode' => ['nullable', 'in:agency_collects,landlord_collects'],
+            'commission_type' => ['nullable', 'in:percentage,fixed_amount'],
+            'fixed_commission_amount' => ['nullable', 'numeric', 'min:0', 'max:100000000'],
         ];
     }
 
@@ -6154,6 +6177,18 @@ class PropertyPortfolioController extends Controller
             'commission_basis' => $data['commission_basis'] ?? \App\Models\PropertyPortalSetting::getWorkspaceValue('commission_default_basis', 'rent_only'),
             'provider_cost_payer' => $data['provider_cost_payer'] ?? 'agency',
             'advances_allowed' => filter_var($data['advances_allowed'] ?? true, FILTER_VALIDATE_BOOLEAN),
+            'remit_rent' => filter_var($data['remit_rent'] ?? true, FILTER_VALIDATE_BOOLEAN),
+            'remit_water' => filter_var($data['remit_water'] ?? true, FILTER_VALIDATE_BOOLEAN),
+            'remit_garbage' => filter_var($data['remit_garbage'] ?? true, FILTER_VALIDATE_BOOLEAN),
+            'remit_service_charge' => filter_var($data['remit_service_charge'] ?? true, FILTER_VALIDATE_BOOLEAN),
+            'commission_rent' => filter_var($data['commission_rent'] ?? true, FILTER_VALIDATE_BOOLEAN),
+            'commission_water' => filter_var($data['commission_water'] ?? (($data['commission_basis'] ?? 'all_collected') !== 'rent_only'), FILTER_VALIDATE_BOOLEAN),
+            'commission_garbage' => filter_var($data['commission_garbage'] ?? (($data['commission_basis'] ?? 'all_collected') !== 'rent_only'), FILTER_VALIDATE_BOOLEAN),
+            'commission_service_charge' => filter_var($data['commission_service_charge'] ?? (($data['commission_basis'] ?? 'all_collected') !== 'rent_only'), FILTER_VALIDATE_BOOLEAN),
+            'repair_policy' => $data['repair_policy'] ?? 'landlord_auto_deduct',
+            'collection_mode' => $data['collection_mode'] ?? 'agency_collects',
+            'commission_type' => $data['commission_type'] ?? 'percentage',
+            'fixed_commission_amount' => round((float) ($data['fixed_commission_amount'] ?? 0), 2),
         ];
     }
 

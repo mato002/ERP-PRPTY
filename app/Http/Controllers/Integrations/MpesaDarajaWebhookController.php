@@ -374,4 +374,42 @@ class MpesaDarajaWebhookController extends Controller
 
         return response()->json(['ok' => true]);
     }
+
+    /** Safaricom reversal result callback: flag, but never auto-reverse, the tenant receipt. */
+    public function reversalResultCallback(Request $request): JsonResponse
+    {
+        $payload = $request->all();
+        $result = (array) data_get($payload, 'Result', []);
+        $transactionId = trim((string) ($result['TransactionID'] ?? $result['OriginalTransactionID'] ?? ''));
+        $resultCode = (int) ($result['ResultCode'] ?? 1);
+        if ($transactionId === '') return response()->json(['ok' => true, 'message' => 'Missing transaction reference.']);
+
+        $payment = PmPayment::query()->where('external_ref', $transactionId)
+            ->where(function ($q): void { $q->where('channel', 'like', '%mpesa%')->orWhere('channel', 'like', '%daraja%'); })
+            ->first();
+        if ($payment && $resultCode === 0 && $payment->status === PmPayment::STATUS_COMPLETED && $payment->reversal_status !== PmPayment::REVERSAL_STATUS_REVERSED) {
+            $meta = is_array($payment->meta) ? $payment->meta : [];
+            $alreadyAlerted = ! empty($meta['daraja_reversal']['alert_dispatched_at']);
+            $meta['daraja_reversal'] = ['result_code' => $resultCode, 'result_desc' => (string) ($result['ResultDesc'] ?? ''), 'received_at' => now()->toIso8601String(), 'payload' => $payload, 'review_required' => true];
+            if ($alreadyAlerted) $meta['daraja_reversal']['alert_dispatched_at'] = data_get($payment->meta, 'daraja_reversal.alert_dispatched_at');
+            $payment->update(['reversal_status' => PmPayment::REVERSAL_STATUS_PENDING, 'reversal_reason' => 'Safaricom reported a successful M-Pesa reversal; accountant review required.', 'reversal_requested_at' => now(), 'meta' => $meta]);
+            \App\Models\PmFinanceAuditLog::record('daraja_payment_reversal_callback', 'pm_payment', (int) $payment->id, [
+                'pm_tenant_id' => (int) $payment->pm_tenant_id,
+                'summary' => 'Safaricom reported a reversal for payment '.$transactionId.'; accountant review required.',
+                'payload' => ['transaction_id' => $transactionId, 'result_desc' => (string) ($result['ResultDesc'] ?? '')],
+            ]);
+            \Illuminate\Support\Facades\Log::critical('Safaricom reported a tenant payment reversal; accountant review required', ['pm_payment_id' => $payment->id, 'transaction_id' => $transactionId, 'agent_user_id' => $payment->agent_user_id]);
+            if (! $alreadyAlerted) {
+                try {
+                    \App\Jobs\NotifyPaymentReversalReviewJob::dispatch((int) $payment->id);
+                    $meta['daraja_reversal']['alert_dispatched_at'] = now()->toIso8601String();
+                    $payment->update(['meta' => $meta]);
+                } catch (\Throwable $e) {
+                    \Illuminate\Support\Facades\Log::error('Unable to queue M-Pesa reversal notification', ['pm_payment_id' => $payment->id, 'error' => $e->getMessage()]);
+                }
+            }
+        }
+
+        return response()->json(['ok' => true, 'matched' => (bool) $payment]);
+    }
 }
