@@ -319,6 +319,16 @@ class PropertyPaymentReceiptNotifier
         $account = trim((string) ($tenant->account_number ?? ''));
         $paidAt = $payment->paid_at?->format('d M Y H:i') ?? now()->format('d M Y H:i');
         $brand = trim((string) (\App\Support\Property\PropertyWorkspaceBranding::get('company_name', config('app.name')) ?? config('app.name')));
+
+        $updatedBalance = 0.0;
+        try {
+            $updatedBalance = round((float) \App\Models\PmInvoice::query()
+                ->where('pm_tenant_id', (int) $tenant->id)
+                ->openBillable()
+                ->sum('balance_due'), 2);
+        } catch (\Throwable) {
+            $updatedBalance = 0.0;
+        }
         $advanceType = (string) data_get($payment->meta, 'advance_type');
         $forWhat = match ($advanceType) {
             'held_security_deposit' => 'held security deposit',
@@ -336,6 +346,8 @@ class PropertyPaymentReceiptNotifier
             'account_number' => $account !== '' ? $account : '—',
             'paid_at' => $paidAt,
             'company_name' => $brand,
+            'balance' => number_format($updatedBalance, 2),
+            'updated_balance' => number_format($updatedBalance, 2),
         ]);
     }
 

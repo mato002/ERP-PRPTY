@@ -22,8 +22,8 @@ final class ScheduledMessageTemplateService
                 'label' => 'Payment received',
                 'description' => 'Confirmation sent after a payment is settled and posted to the tenant account.',
                 'subject' => 'Payment received — KES {amount}',
-                'body' => '{company_name}: payment of KES {amount} received. {allocation_summary} Ref {payment_reference}. Ac/No {account_number}. {paid_at}. Thank you.',
-                'placeholders' => ['tenant_name', 'amount', 'allocation_summary', 'payment_reference', 'account_number', 'paid_at', 'company_name'],
+                'body' => '{company_name}: payment of KES {amount} received. {allocation_summary} Ref {payment_reference}. Ac/No {account_number}. Balance KES {balance}. {paid_at}. Thank you.',
+                'placeholders' => ['tenant_name', 'amount', 'allocation_summary', 'payment_reference', 'account_number', 'paid_at', 'company_name', 'balance', 'updated_balance'],
             ],
             'landlord_alert' => [
                 'label' => 'Landlord portal alerts',

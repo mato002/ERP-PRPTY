@@ -1005,6 +1005,25 @@ class PropertyCommunicationService
 
         foreach ($variables as $key => $value) {
             $text = str_replace('{{'.$key.'}}', (string) $value, $text);
+            $text = str_replace('{'.$key.'}', (string) $value, $text);
+        }
+
+        // Support human-friendly single-brace placeholders used in bulk
+        // reminders (e.g. {Name}, {Unit}, {Balance}).
+        $aliases = [
+            'Name' => ['tenant_name', 'name', 'tenant'],
+            'Unit' => ['unit_name', 'unit', 'property_unit'],
+            'Balance' => ['balance', 'account_balance', 'balance_due', 'updated_balance'],
+        ];
+        foreach ($aliases as $placeholder => $keys) {
+            foreach ($keys as $key) {
+                if (array_key_exists($key, $variables)) {
+                    $value = (string) $variables[$key];
+                    $text = str_replace('{'.$placeholder.'}', $value, $text);
+                    $text = str_replace('{'.strtolower($placeholder).'}', $value, $text);
+                    break;
+                }
+            }
         }
 
         return $text;

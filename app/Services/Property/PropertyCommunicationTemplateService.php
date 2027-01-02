@@ -194,6 +194,24 @@ class PropertyCommunicationTemplateService
         $replacements = [];
         foreach ($variables as $key => $value) {
             $replacements['{'.$key.'}'] = (string) $value;
+            $replacements['{{'.$key.'}}'] = (string) $value;
+        }
+
+        // Support human-friendly placeholders {Name}, {Unit}, {Balance}.
+        $aliases = [
+            'Name' => ['tenant_name', 'tenant', 'name'],
+            'Unit' => ['unit_name', 'unit', 'property_unit'],
+            'Balance' => ['balance', 'account_balance', 'balance_due', 'updated_balance'],
+        ];
+        foreach ($aliases as $placeholder => $keys) {
+            foreach ($keys as $key) {
+                if (array_key_exists($key, $variables)) {
+                    $value = (string) $variables[$key];
+                    $replacements['{'.$placeholder.'}'] = $value;
+                    $replacements['{'.strtolower($placeholder).'}'] = $value;
+                    break;
+                }
+            }
         }
 
         return strtr($body, $replacements);
